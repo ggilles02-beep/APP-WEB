@@ -16,6 +16,7 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
 
   return (
     <>
+      <div className="mod-center">
       <div className="mod-welcome">
         <p className="shop">{tenant.name}</p>
         <p className="muted date">{today}</p>
@@ -29,6 +30,7 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
           </Link>
         ))}
       </nav>
+      </div>
       {mod.sections.map((s) => (
         <section key={s.title} className="rub-section rub-mobile">
           <p className="section-title">{s.title}</p>
