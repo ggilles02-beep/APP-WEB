@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
+import { useRouter } from "next/navigation";
+import { FicheWindow } from "@/components/FicheWindow";
 import { euros, parseEuros } from "@/lib/money";
 import { PAYMENT_LABELS, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
@@ -70,6 +72,9 @@ export default function Pos(props: {
   const [buffer, setBuffer] = useState("");
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [customerId, setCustomerId] = useState(SALE.defaultCustomerId);
+  // Fiche client ouverte en fenêtre au-dessus de la vente (création ou consultation).
+  const router = useRouter();
+  const [clientWin, setClientWin] = useState<{ href: string; title: string } | null>(null);
   const [extra, setExtra] = useState<Record<string, string>>(isResto ? { service: PREFS.defaultService } : {});
   const [paying, setPaying] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -513,7 +518,22 @@ export default function Pos(props: {
                     <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ""}</option>
                   ))}
                 </select>
+                <button type="button" className="tk-client-btn" title={customerId ? "Ouvrir la fiche du client" : "Nouveau client"} onClick={() => setClientWin({ href: customerId ? `/app/clients/fiche?id=${customerId}` : "/app/clients/fiche", title: "Fiche client" })}>
+                  {customerId ? "Fiche" : "+ Nouveau"}
+                </button>
               </label>
+            )}
+            {clientWin && (
+              <FicheWindow
+                win={clientWin}
+                onClose={(changed, lastHref) => {
+                  setClientWin(null);
+                  if (!changed) return;
+                  const id = new URLSearchParams(lastHref.split("?")[1] ?? "").get("id");
+                  if (id) setCustomerId(id);
+                  router.refresh();
+                }}
+              />
             )}
             {B.client && settings.modules.prestataire && (
               <select value={extra.prestataire ?? ""} onChange={(e) => setExtra({ ...extra, prestataire: e.target.value })}>

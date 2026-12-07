@@ -684,3 +684,36 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tk-logo.size-s { width: 90px; } .tk-logo.size-m { width: 150px; } .tk-logo.size-l { width: 220px; }
 .logo-preview { width: 220px; height: 140px; border: 1px dashed var(--border); border-radius: 12px; display: grid; place-items: center; background: #fff; }
 .logo-preview img { max-width: 90%; max-height: 90%; object-fit: contain; }
+
+/* ---- Fenêtres de fiche ---- */
+.fw-bg { position: fixed; inset: 0; z-index: 100; background: rgba(16, 24, 40, .35); }
+.fw {
+  position: fixed; left: 50%; top: 4vh; transform: translateX(-50%);
+  width: min(1040px, 94vw); height: 90vh; min-width: 360px; min-height: 300px;
+  background: var(--bg); border-radius: 14px; box-shadow: 0 24px 60px rgba(16, 24, 40, .35);
+  display: flex; flex-direction: column; overflow: hidden; resize: both;
+}
+.fw.moved { transform: none; }
+.fw-bar { display: flex; align-items: center; gap: .6rem; padding: .45rem .5rem .45rem 1rem; background: #0c3558; color: #fff; cursor: move; user-select: none; touch-action: none; }
+.fw-bar b { font-size: .98rem; }
+.fw-bar .icon-btn { color: #fff; }
+.fw-bar .icon-btn:hover { background: rgba(255, 255, 255, .15); }
+.fw-back { display: none; align-items: center; gap: .3rem; border: 0; background: none; color: #fff; font: inherit; font-weight: 600; cursor: pointer; padding: .3rem .2rem; }
+.fw iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+@media (max-width: 760px) {
+  .fw, .fw.moved { left: 0 !important; top: 0 !important; transform: none; width: 100vw; height: 100dvh; min-width: 0; border-radius: 0; resize: none; }
+  .fw-bar { cursor: default; padding: .6rem .6rem; }
+  .fw-back { display: inline-flex; }
+  .fw-bar b { display: none; }
+  .fw-tab { display: none; }
+}
+/* Page dans une fenêtre : seulement le contenu */
+.in-frame .sidebar, .in-frame .topbar, .in-frame .tabbar, .in-frame .drawer-bg, .in-frame .hors-fenetre { display: none !important; }
+.in-frame .shell { display: block; }
+.in-frame .main-wrap { margin: 0 !important; padding: 0 !important; }
+.in-frame .main { padding: 1.2rem 1.4rem 2rem !important; max-width: none; }
+.cat-dot { display: inline-block; width: 12px; height: 12px; border-radius: 999px; vertical-align: middle; margin-right: .3rem; }
+.tk-client { display: flex; gap: .3rem; align-items: center; }
+.tk-client select { flex: 1; min-width: 0; }
+.tk-client-btn { flex: none; min-height: 40px; padding: 0 .6rem; border: 1px solid var(--border); background: #fff; border-radius: 10px; font: inherit; font-size: .8rem; font-weight: 600; color: #0c3558; cursor: pointer; white-space: nowrap; }
+.tk-client-btn:hover { background: #d3eaf8; }

@@ -8,7 +8,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        {/* Page affichée dans une fenêtre de fiche : sans menu ni barres (avant le premier affichage). */}
+        <script dangerouslySetInnerHTML={{ __html: "if(window.self!==window.top)document.documentElement.classList.add('in-frame')" }} />
+      </head>
       <body>{children}</body>
     </html>
   );

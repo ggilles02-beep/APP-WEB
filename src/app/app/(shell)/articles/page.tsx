@@ -36,7 +36,7 @@ export default async function ArticlesPage({
 
   return (
     <>
-      <div className="row">
+      <div className={`row ${edit ? "hors-fenetre" : ""}`}>
         <h1>Articles</h1>
         <span className="spacer" />
         {isManager && (
@@ -108,7 +108,7 @@ export default async function ArticlesPage({
         </form>
       )}
 
-      <table className="list">
+      <table className={`list ${edit ? "hors-fenetre" : ""}`}>
         <thead>
           <tr>
             <th>Article</th>

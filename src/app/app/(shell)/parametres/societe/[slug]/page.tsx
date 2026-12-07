@@ -10,7 +10,7 @@ import {
   DROITS, SOCIETE_BASE, comptesFor, droitsVendeur, etablissementsFor, findRubrique, soc,
   type DroitKey, type SocField, type SocRubrique,
 } from "@/lib/societe";
-import { addUser, importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveRubrique, updateUser } from "../actions";
+import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -326,26 +326,21 @@ async function Utilisateurs({ s, tenantId, me }: { s: TenantSettings; tenantId: 
   return (
     <>
       <div className="card soc-card">
-        <h3 style={{ marginTop: 0 }}>Utilisateurs</h3>
-        <div className="soc-users">
-          {members.map((m) => (
-            <form key={m.id} action={updateUser} className="soc-user">
-              <input type="hidden" name="id" value={m.id} />
-              <div className="field"><label>Nom</label><input name="name" defaultValue={m.name} /></div>
-              <div className="field"><label>E-mail</label><input value={m.email} disabled /></div>
-              <div className="field">
-                <label>Rôle</label>
-                <select name="role" defaultValue={m.role} disabled={m.id === me}>
-                  <option value="vendeur">Vendeur</option>
-                  <option value="gerant">Gérant (tous les droits)</option>
-                </select>
-              </div>
-              <div className="field"><label>Nouveau mot de passe</label><input name="password" type="password" minLength={8} placeholder="Inchangé" autoComplete="new-password" /></div>
-              <label className="chk"><input type="checkbox" name="active" defaultChecked={m.active} disabled={m.id === me} /><span>Actif</span></label>
-              <button className="btn">Enregistrer</button>
-            </form>
-          ))}
-        </div>
+        <div className="row"><h3 style={{ margin: 0 }}>Utilisateurs</h3><span className="spacer" /><Link className="btn btn-primary" href="/app/parametres/societe/utilisateur">+ Nouvel utilisateur</Link></div>
+        <table className="list" style={{ marginTop: ".8rem" }}>
+          <thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Statut</th><th /></tr></thead>
+          <tbody>
+            {members.map((m) => (
+              <tr key={m.id} style={m.active ? undefined : { opacity: .6 }}>
+                <td><b>{m.name}</b>{m.id === me && <small className="muted"> (toi)</small>}</td>
+                <td>{m.email}</td>
+                <td>{m.role === "gerant" ? "Gérant" : "Vendeur"}</td>
+                <td>{m.active ? "Actif" : "Désactivé"}</td>
+                <td className="num"><Link className="btn" href={`/app/parametres/societe/utilisateur?id=${m.id}`}>Modifier</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <form action={saveDroits} className="card soc-card" style={{ marginTop: "1rem" }}>
         <h3 style={{ marginTop: 0 }}>Droits des vendeurs</h3>
@@ -354,19 +349,6 @@ async function Utilisateurs({ s, tenantId, me }: { s: TenantSettings; tenantId: 
           <label key={k} className="chk"><input type="checkbox" name={k} defaultChecked={droits[k]} /><span>{DROITS[k]}</span></label>
         ))}
         <button className="btn btn-primary">Enregistrer les droits</button>
-      </form>
-      <form action={addUser} className="card soc-card" style={{ marginTop: "1rem" }}>
-        <h3 style={{ marginTop: 0 }}>Ajouter un utilisateur</h3>
-        <div className="grid2">
-          <div className="field"><label>Nom</label><input name="name" required /></div>
-          <div className="field"><label>E-mail</label><input name="email" type="email" required /></div>
-          <div className="field"><label>Mot de passe (8 caractères min.)</label><input name="password" type="password" minLength={8} required autoComplete="new-password" /></div>
-          <div className="field">
-            <label>Rôle</label>
-            <select name="role"><option value="vendeur">Vendeur</option><option value="gerant">Gérant</option></select>
-          </div>
-        </div>
-        <button className="btn btn-primary">Ajouter</button>
       </form>
     </>
   );

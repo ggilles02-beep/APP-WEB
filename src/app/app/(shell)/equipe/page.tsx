@@ -1,29 +1,9 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { and, asc, eq } from "drizzle-orm";
-import bcrypt from "bcryptjs";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-
-async function addMember(form: FormData) {
-  "use server";
-  const { user, tenant } = await requireManager();
-  const email = String(form.get("email") ?? "").toLowerCase().trim();
-  const password = String(form.get("password") ?? "");
-  const name = String(form.get("name") ?? "").trim();
-  if (!email || !name || password.length < 8) return;
-  const exists = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
-  if (exists) return;
-  await db.insert(schema.users).values({
-    tenantId: tenant.id,
-    email,
-    name,
-    passwordHash: await bcrypt.hash(password, 10),
-    role: form.get("role") === "gerant" ? "gerant" : "vendeur",
-  });
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur créé : ${name}` });
-  revalidatePath("/app/equipe");
-}
 
 async function toggleMember(form: FormData) {
   "use server";
@@ -58,8 +38,9 @@ export default async function EquipePage() {
               <td>{m.role === "gerant" ? "Gérant" : "Vendeur"}</td>
               <td>{m.active ? "Actif" : "Désactivé"}</td>
               <td className="num">
+                <Link className="btn" href={`/app/parametres/societe/utilisateur?id=${m.id}`} style={{ marginRight: ".4rem" }}>Modifier</Link>
                 {m.id !== user.id && (
-                  <form action={toggleMember}>
+                  <form action={toggleMember} style={{ display: "inline" }}>
                     <input type="hidden" name="id" value={m.id} />
                     <button className="btn">{m.active ? "Désactiver" : "Réactiver"}</button>
                   </form>
@@ -69,19 +50,8 @@ export default async function EquipePage() {
           ))}
         </tbody>
       </table>
-      <form action={addMember} className="card">
-        <h2 style={{ marginTop: 0 }}>Ajouter un membre</h2>
-        <div className="grid2">
-          <div className="field"><label>Nom</label><input name="name" required /></div>
-          <div className="field"><label>E-mail</label><input name="email" type="email" required /></div>
-          <div className="field"><label>Mot de passe (8 caractères min.)</label><input name="password" type="password" minLength={8} required /></div>
-          <div className="field">
-            <label>Rôle</label>
-            <select name="role"><option value="vendeur">Vendeur (caisse uniquement)</option><option value="gerant">Gérant (accès complet)</option></select>
-          </div>
-        </div>
-        <button className="btn btn-primary">Ajouter</button>
-      </form>
+      <Link className="btn btn-primary" href="/app/parametres/societe/utilisateur">+ Ajouter un membre</Link>
+      <p className="muted" style={{ marginTop: ".8rem" }}>Les droits des vendeurs se règlent dans <Link href="/app/parametres/societe/utilisateurs">Paramètres › Administration › Utilisateurs et droits</Link>.</p>
     </>
   );
 }

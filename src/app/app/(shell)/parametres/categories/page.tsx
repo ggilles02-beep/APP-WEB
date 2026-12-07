@@ -2,7 +2,8 @@ import { asc, count, eq } from "drizzle-orm";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
-import { createCategorie, deleteCategorie, moveCategorie, updateCategorie } from "../actions";
+import Link from "next/link";
+import { deleteCategorie, moveCategorie } from "../actions";
 
 export default async function Categories({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { tenant } = await requireManager();
@@ -27,10 +28,9 @@ export default async function Categories({ searchParams }: { searchParams: Promi
       {err === "nom" && <p className="error">Donne un nom à la catégorie.</p>}
 
       <table className="list" style={{ marginBottom: "1.4rem" }}>
-        <thead><tr><th>Ordre</th><th>Catégorie</th><th>Couleur</th><th>Active</th><th className="num">Articles</th><th /><th /></tr></thead>
+        <thead><tr><th>Ordre</th><th>Catégorie</th><th>Statut</th><th className="num">Articles</th><th /><th /></tr></thead>
         <tbody>
           {cats.map((c, i) => {
-            const fid = `cat-${c.id}`;
             return (
               <tr key={c.id} style={c.active ? undefined : { opacity: .6 }}>
                 <td style={{ whiteSpace: "nowrap" }}>
@@ -43,16 +43,10 @@ export default async function Categories({ searchParams }: { searchParams: Promi
                     <button className="icon-btn" disabled={i === cats.length - 1} aria-label="Descendre"><ArrowDown size={18} /></button>
                   </form>
                 </td>
-                <td><input form={fid} name="name" defaultValue={c.name} maxLength={40} aria-label="Nom" /></td>
-                <td style={{ width: 80 }}><input form={fid} name="color" type="color" defaultValue={c.color} style={{ padding: 2, height: 44 }} aria-label="Couleur" /></td>
-                <td><input form={fid} name="active" type="checkbox" defaultChecked={c.active} aria-label="Active" /></td>
+                <td><span className="cat-dot" style={{ background: c.color }} /> <b>{c.name}</b></td>
+                <td>{c.active ? "Active" : <span className="muted">Désactivée</span>}</td>
                 <td className="num">{nb(c.id)}</td>
-                <td>
-                  <form id={fid} action={updateCategorie}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <button className="btn">Enregistrer</button>
-                  </form>
-                </td>
+                <td><Link className="btn" href={`/app/parametres/categories/fiche?id=${c.id}`}>Modifier</Link></td>
                 <td className="num">
                   <form action={deleteCategorie}>
                     <input type="hidden" name="id" value={c.id} />
@@ -62,21 +56,11 @@ export default async function Categories({ searchParams }: { searchParams: Promi
               </tr>
             );
           })}
-          {!cats.length && <tr><td colSpan={7} className="muted">Aucune catégorie.</td></tr>}
+          {!cats.length && <tr><td colSpan={6} className="muted">Aucune catégorie.</td></tr>}
         </tbody>
       </table>
 
-      <form action={createCategorie} className="card row" style={{ maxWidth: 640, alignItems: "flex-end" }}>
-        <div className="field" style={{ flex: 1, margin: 0 }}>
-          <label htmlFor="name">Nouvelle catégorie</label>
-          <input id="name" name="name" placeholder="ex. Boissons chaudes" maxLength={40} required />
-        </div>
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor="color">Couleur</label>
-          <input id="color" name="color" type="color" defaultValue="#0891b2" style={{ width: 64, padding: 2, height: 44 }} />
-        </div>
-        <button className="btn btn-primary">+ Créer</button>
-      </form>
+      <Link className="btn btn-primary" href="/app/parametres/categories/fiche">+ Nouvelle catégorie</Link>
     </>
   );
 }

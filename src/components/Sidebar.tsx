@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import { flatItems, moduleForPath, type NavItem, type NavModule } from "@/lib/navigation";
 import { Icon } from "./Icon";
+import { FicheWindow, useFicheLinks } from "./FicheWindow";
 
 type Props = {
   modules: NavModule[];
@@ -70,6 +71,10 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
     );
   };
   const [drawer, setDrawer] = useState(false);
+  // Fiches et formulaires : ouverts dans une fenêtre au-dessus de la page en cours.
+  const router = useRouter();
+  const [win, setWin] = useState<{ href: string; title: string } | null>(null);
+  useFicheLinks(setWin);
   useEffect(() => setDrawer(false), [fullPath]);
   const initials = userName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
@@ -160,6 +165,16 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
         </header>
         <main className="main">{children}</main>
       </div>
+      {win && (
+        <FicheWindow
+          key={win.href}
+          win={win}
+          onClose={(changed) => {
+            setWin(null);
+            if (changed) router.refresh();
+          }}
+        />
+      )}
 
       <nav className="tabbar">
         <Link href="/app" className={isHome ? "active" : ""}><Icon name="home" size={22} /><span>Accueil</span></Link>
