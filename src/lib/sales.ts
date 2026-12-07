@@ -1,3 +1,4 @@
+import { flag } from "@/lib/articles";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -55,23 +56,32 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       if (qty <= 0) throw new Error("Quantité invalide");
       const gross = Math.round(p.priceCents * qty);
       const discount = Math.min(l.discountCents, gross);
+      if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
       return { p, qty, gross, discount, total: gross - discount, note: l.note?.trim() || null };
     });
 
-    // 2. Remise globale répartie au prorata (pour un calcul de TVA juste)
-    const subtotal = lines.reduce((s, l) => s + l.total, 0);
+    // 2. Remise globale répartie au prorata (pour un calcul de TVA juste),
+    //    seulement sur les articles « remisables en pied de ticket ».
+    const eligible = lines.filter((l) => flag(l.p.profile, "remisablePied"));
+    const subtotal = eligible.reduce((s, l) => s + l.total, 0);
+    if (input.discountCents > 0 && !eligible.length) throw new Error("Aucun article de ce ticket n'accepte de remise sur le total");
     const globalDiscount = Math.min(input.discountCents, subtotal);
     let remaining = globalDiscount;
-    lines.forEach((l, i) => {
-      const share = i === lines.length - 1 ? remaining : Math.round((globalDiscount * l.total) / (subtotal || 1));
+    eligible.forEach((l, i) => {
+      const share = i === eligible.length - 1 ? remaining : Math.round((globalDiscount * l.total) / (subtotal || 1));
       const applied = Math.min(share, l.total, remaining);
       l.discount += applied;
       l.total -= applied;
       remaining -= applied;
+    });
+    for (const l of lines) {
       if (maxDiscountPct < 100 && l.discount * 100 > l.gross * maxDiscountPct + 1) {
         throw new Error(maxDiscountPct <= 0 ? "Tu n'as pas le droit de faire des remises" : `Remise supérieure au maximum autorisé (${maxDiscountPct} %)`);
       }
-    });
+      // Remise maximale fixée dans la fiche article (onglet Tarification).
+      const max = typeof l.p.profile.remiseMax === "number" ? l.p.profile.remiseMax : null;
+      if (max != null && l.discount * 100 > l.gross * max + 1) throw new Error(`Remise sur « ${l.p.name} » supérieure à son maximum (${max} %)`);
+    }
 
     const total = lines.reduce((s, l) => s + l.total, 0);
     const vat = lines.reduce((s, l) => s + vatPart(l.total, l.p.vatRate), 0);
@@ -104,7 +114,9 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
 
     // Fidélité : points gagnés si un client est associé
     const loyalty = settings.loyalty;
-    const points = customerId && loyalty?.enabled ? Math.floor((total / 100) * loyalty.pointsPerEuro) : 0;
+    // Seuls les articles « utilisables pour la fidélité » rapportent des points.
+    const loyaltyBase = lines.filter((l) => flag(l.p.profile, "fidelite")).reduce((s, l) => s + l.total, 0);
+    const points = customerId && loyalty?.enabled ? Math.floor((loyaltyBase / 100) * loyalty.pointsPerEuro) : 0;
     if (points > 0) {
       input.extra = { ...input.extra, points: String(points) };
       await tx

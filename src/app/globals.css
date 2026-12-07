@@ -750,3 +750,32 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .qty-in{width:90px;text-align:right}
 .lines-ed{overflow-x:auto}
 .lines-ed table{width:100%}
+
+/* ---- Fiche article ---- */
+.af-head { display: grid; grid-template-columns: 220px 1fr; gap: .8rem 1rem; margin-bottom: .6rem; }
+.af-head .field { margin-bottom: .5rem; }
+.af-code input:placeholder-shown { background: #f2f4f7; }
+.af-names { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+.af-names label.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.af-names .field:nth-child(2) { align-self: end; }
+.af-top { grid-template-columns: repeat(4, 1fr); }
+.af-dims { margin-bottom: 1rem !important; }
+.af-cases { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; padding: .3rem 0; }
+.af .chk small.soon-txt, .soon-txt { color: #b45309; font-size: .75rem; }
+.af-soon { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .85rem; margin: .2rem 0 .6rem; }
+.soon-badge { display: inline-block; background: #fef3c7; color: #92400e; border-radius: 999px; padding: .1rem .55rem; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.af .hint { color: var(--muted); font-size: .8rem; margin: .2rem 0 .4rem; }
+.af-inline { display: flex; gap: .4rem; }
+.af-inline input { flex: 1; min-width: 0; }
+.btn-sm { min-height: 36px; padding: 0 .7rem; font-size: .85rem; }
+.err-txt { color: #b91c1c; font-size: .82rem; }
+.af input[aria-invalid="true"] { border-color: #dc2626; }
+.af-calc { display: flex; align-items: flex-end; }
+.af-marge { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: .2rem 0 .6rem; }
+.af-marge > div { background: #eef6fc; border-radius: 10px; padding: .55rem .7rem; display: flex; flex-direction: column; }
+.af-marge small { color: var(--muted); font-size: .75rem; }
+.af-marge b { font-size: 1.1rem; color: #0c3558; }
+.af-stats { grid-template-columns: repeat(5, 1fr); }
+.af fieldset.af-alert { border-color: #fca5a5; background: #fff7f7; }
+@media (max-width: 1000px) { .af-top { grid-template-columns: 1fr 1fr; } .af-stats { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .af-head, .af-names, .af-cases, .af-top { grid-template-columns: 1fr; } .af-marge { grid-template-columns: 1fr 1fr; } }

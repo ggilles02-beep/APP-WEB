@@ -111,7 +111,8 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "prixAchatObligatoire", label: "Prix d'achat obligatoire", type: "bool", def: false, applied: true },
         ],
       },
-      soon("dimensions", "Dimensions (tailles, couleurs)", "liste"),
+      { slug: "listes-articles", label: "Listes de choix (articles)", icon: "liste", kind: "page" },
+      soon("dimensions", "Grilles de dimensions (stock par taille et couleur)", "liste"),
       soon("prestation", "Prestations", "vendeur"),
       {
         slug: "stock",
@@ -353,4 +354,24 @@ export const LISTES: Record<ListeKey, { label: string; def: string[] }> = {
 export function listesFor(s: TenantSettings): Record<ListeKey, string[]> {
   const saved = (s.company?.listes ?? {}) as Partial<Record<ListeKey, string[]>>;
   return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, saved[k] ?? LISTES[k].def])) as Record<ListeKey, string[]>;
+}
+
+// ---- Listes de choix de la fiche article (Paramètres société > Listes de choix (articles)) ----
+// Rayon, famille et marque : « code - libellé » (le code est facultatif).
+export type ListeArticleKey = "rayons" | "familles" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites";
+export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: string[]; hint?: string }> = {
+  rayons: { label: "Rayons", def: [], hint: "Ex. 001 - Femme" },
+  familles: { label: "Familles", def: [], hint: "Ex. 010 - Chaussures" },
+  marques: { label: "Marques", def: [], hint: "Ex. 100 - Marque maison" },
+  collections: { label: "Collections", def: [], hint: "Ex. Été 2027" },
+  divisions: { label: "Divisions commerciales", def: [] },
+  tailles: { label: "Tailles", def: ["XS", "S", "M", "L", "XL", "TU"] },
+  couleurs: { label: "Couleurs", def: ["Noir", "Blanc", "Gris", "Bleu", "Rouge", "Vert", "Beige"] },
+  etiquettes: { label: "Modèles d'étiquettes", def: ["Étiquette standard", "Étiquette rayon"] },
+  tarifs: { label: "Catégories de tarif", def: ["Tarif normal", "Promotion", "Déstockage"] },
+  unites: { label: "Unités de facturation", def: ["Pièce", "Kg", "Litre", "Mètre", "Heure", "Lot"] },
+};
+export function listesArticlesFor(s: TenantSettings): Record<ListeArticleKey, string[]> {
+  const saved = (s.company?.listesArticles ?? {}) as Partial<Record<ListeArticleKey, string[]>>;
+  return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, saved[k] ?? LISTES_ARTICLES[k].def])) as Record<ListeArticleKey, string[]>;
 }

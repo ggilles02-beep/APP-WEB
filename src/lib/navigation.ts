@@ -147,7 +147,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
           icon: "tarifs",
           items: [
             { label: "Articles et prix", href: "/app/articles", icon: "tarifs" },
-            { label: "Nouvel article", href: "/app/articles?edit=new", icon: "nouveau" },
+            { label: "Nouvel article", href: "/app/articles/fiche", icon: "nouveau" },
           ],
         },
       ],

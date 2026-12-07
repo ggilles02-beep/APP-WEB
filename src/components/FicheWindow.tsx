@@ -7,6 +7,7 @@ import { ArrowLeft, ExternalLink, X } from "lucide-react";
 const FICHES: { test: RegExp; title: string }[] = [
   { test: /^\/app\/clients\/fiche(\?|$)/, title: "Fiche client" },
   { test: /^\/app\/articles\?(.*&)?edit=/, title: "Fiche article" },
+  { test: /^\/app\/articles\/fiche(\?|$)/, title: "Fiche article" },
   { test: /^\/app\/stock\/article(\?|$)/, title: "Stock de l'article" },
   { test: /^\/app\/parametres\/caisses\/fiche(\?|$)/, title: "Fiche caisse" },
   { test: /^\/app\/parametres\/categories\/fiche(\?|$)/, title: "Catégorie d'articles" },

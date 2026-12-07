@@ -75,8 +75,13 @@ export const products = pgTable(
     stock: doublePrecision("stock"), // null = pas de suivi de stock
     costCents: integer("cost_cents"), // prix d'achat HT, pour la valorisation du stock
     attributes: jsonb("attributes").$type<Record<string, unknown>>().notNull().default({}),
+    // Fiche article détaillée (nature, classement, cases, tarification…) : voir lib/articles.ts
+    profile: jsonb("profile").$type<Record<string, string | boolean | number | null>>().notNull().default({}),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    updatedBy: text("updated_by"),
   },
   (t) => [index("products_tenant_idx").on(t.tenantId)],
 );

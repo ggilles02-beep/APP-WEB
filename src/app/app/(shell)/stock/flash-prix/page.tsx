@@ -32,7 +32,7 @@ export default async function FlashPrix({ searchParams }: { searchParams: Promis
             const marge = p.costCents != null ? ht - p.costCents : null;
             return (
               <tr key={p.id} style={p.active ? undefined : { opacity: .55 }}>
-                <td><Link href={`/app/articles?edit=${p.id}`}>{p.name}</Link>{p.sku && <small className="muted"> · {p.sku}</small>}</td>
+                <td><Link href={`/app/articles/fiche?id=${p.id}`}>{p.name}</Link>{p.sku && <small className="muted"> · {p.sku}</small>}</td>
                 <td>{category ?? "—"}</td>
                 <td className="num"><b>{euros(p.priceCents)}</b></td>
                 <td className="num">{formatVat(p.vatRate)}</td>

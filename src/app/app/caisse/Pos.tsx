@@ -20,6 +20,7 @@ type Product = {
   categoryId: string | null;
   stock: number | null;
   sku: string | null;
+  keywords?: string;
   barcode: string | null;
 };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string };
@@ -114,7 +115,7 @@ export default function Pos(props: {
   const visible = props.products.filter((p) => {
     if (search) {
       const q = search.toLowerCase();
-      return p.name.toLowerCase().includes(q) || p.sku?.toLowerCase() === q || p.barcode === search;
+      return p.name.toLowerCase().includes(q) || p.sku?.toLowerCase() === q || p.barcode === search || !!p.keywords?.toLowerCase().includes(q);
     }
     return !cat || p.categoryId === cat;
   });

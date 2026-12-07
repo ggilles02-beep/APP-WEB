@@ -8,6 +8,7 @@ import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
 import { parseEuros } from "@/lib/money";
 import { logEvent } from "@/lib/events";
+import { prixCalcule } from "@/lib/articles";
 import type { OrderLine } from "@/db/schema";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -109,9 +110,23 @@ export async function receptionner(f: FormData) {
   const ref = `R${pad(number)}${order ? ` (commande C${pad(order.number)})` : ""}`;
   const deliveryNote = str(f, "deliveryNote").slice(0, 60) || null;
   for (const l of lines) {
+    const prod = await db.query.products.findFirst({ where: and(eq(schema.products.id, l.productId), eq(schema.products.tenantId, tenant.id)) });
     await addMovement({ tenantId: tenant.id, userId: user.id, productId: l.productId, type: "entree", quantity: l.qty, note: `Réception ${ref} — ${supplier}${deliveryNote ? ` — BL ${deliveryNote}` : ""}` });
-    if (l.unitCostCents != null && f.get("majPrixAchat") === "on") {
-      await db.update(schema.products).set({ costCents: l.unitCostCents }).where(and(eq(schema.products.id, l.productId), eq(schema.products.tenantId, tenant.id)));
+    if (prod && l.unitCostCents != null) {
+      // Dernier prix d'achat et prix moyen pondéré (PMP) de la fiche article.
+      const onHand = Math.max(0, prod.stock ?? 0);
+      const oldPmp = typeof prod.profile.pmpCents === "number" ? prod.profile.pmpCents : prod.costCents ?? l.unitCostCents;
+      const pmpCents = Math.round((onHand * oldPmp + l.qty * l.unitCostCents) / (onHand + l.qty || 1));
+      const profile = { ...prod.profile, dernierAchatCents: l.unitCostCents, pmpCents };
+      const set: Partial<typeof schema.products.$inferInsert> = { profile };
+      if (f.get("majPrixAchat") === "on") {
+        set.costCents = l.unitCostCents;
+        const coef = typeof prod.profile.coef === "number" ? prod.profile.coef : 0;
+        if (prod.profile.recalcAuto === true && coef > 0 && prod.profile.coefBase !== "revient") {
+          set.priceCents = prixCalcule(l.unitCostCents, coef, prod.vatRate, String(prod.profile.arrondi ?? ""));
+        }
+      }
+      await db.update(schema.products).set(set).where(eq(schema.products.id, prod.id));
     }
   }
   await db.insert(schema.receptions).values({ tenantId: tenant.id, number, orderId: order?.id ?? null, supplier, deliveryNote, lines, createdBy: user.name });

@@ -67,6 +67,7 @@ export async function stockList(tenantId: string) {
       vatRate: schema.products.vatRate,
       cost: schema.products.costCents,
       active: schema.products.active,
+      profile: schema.products.profile,
       category: schema.categories.name,
       color: schema.categories.color,
     })

@@ -7,10 +7,10 @@ import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  DROITS, LISTES, SOCIETE_BASE, comptesFor, listesFor, type ListeKey, droitsVendeur, etablissementsFor, findRubrique, soc,
+  DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, type ListeKey, type ListeArticleKey, droitsVendeur, etablissementsFor, findRubrique, soc,
   type DroitKey, type SocField, type SocRubrique,
 } from "@/lib/societe";
-import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveListes, saveRubrique } from "../actions";
+import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveListes, saveListesArticles, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -32,6 +32,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else if (slug === "passation") body = <Passation s={s} />;
   else if (slug === "etablissements") body = <Etablissements s={s} />;
   else if (slug === "listes-clients") body = <Listes s={s} />;
+  else if (slug === "listes-articles") body = <ListesArticles s={s} />;
   else if (slug === "import") body = <Import sp={sp} />;
   else if (slug === "export") body = <Export s={s} />;
   else if (slug === "utilisateurs") body = await Utilisateurs({ s, tenantId: tenant.id, me: user.id });
@@ -259,6 +260,24 @@ function Listes({ s }: { s: TenantSettings }) {
           <div key={k} className="field">
             <label htmlFor={k}>{LISTES[k].label}</label>
             <textarea id={k} name={k} rows={6} defaultValue={l[k].join("\n")} />
+          </div>
+        ))}
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+function ListesArticles({ s }: { s: TenantSettings }) {
+  const l = listesArticlesFor(s);
+  return (
+    <form action={saveListesArticles} className="card soc-card">
+      <p className="muted">Valeurs proposées dans la fiche article : une valeur par ligne, dans l&apos;ordre voulu. Pour les rayons, familles et marques, tu peux mettre un code devant : « 001 - Femme ».</p>
+      <div className="grid2">
+        {(Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => (
+          <div key={k} className="field">
+            <label htmlFor={k}>{LISTES_ARTICLES[k].label}</label>
+            <textarea id={k} name={k} rows={6} defaultValue={l[k].join("\n")} placeholder={LISTES_ARTICLES[k].hint} />
           </div>
         ))}
       </div>

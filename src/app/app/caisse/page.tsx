@@ -1,3 +1,4 @@
+import { enVente } from "@/lib/articles";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { maxRemise } from "@/lib/societe";
 import { openDays } from "@/lib/journees";
@@ -45,7 +46,7 @@ export default async function CaissePage() {
       cashier={user.name}
       settings={s}
       categories={cats.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, color: c.color }))}
-      products={prods.map((p) => ({
+      products={prods.filter((p) => enVente(p.profile)).map((p) => ({
         id: p.id,
         name: p.name,
         type: p.type,
@@ -53,7 +54,8 @@ export default async function CaissePage() {
         categoryId: p.categoryId,
         stock: p.stock,
         sku: p.sku,
-        barcode: typeof p.attributes.code_barre === "string" ? p.attributes.code_barre : null,
+        keywords: typeof p.profile.motsCles === "string" ? p.profile.motsCles : undefined,
+        barcode: typeof p.profile.codeBarre === "string" ? p.profile.codeBarre : typeof p.attributes.code_barre === "string" ? p.attributes.code_barre : null,
       }))}
       customers={customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone }))}
       staff={staff.map((u) => u.name)}

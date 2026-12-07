@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { stockList } from "@/lib/stock";
 import { socNum } from "@/lib/societe";
+import { enVente, flag } from "@/lib/articles";
 import { knownSuppliers, onOrder } from "@/lib/achats";
 import { commandeDepuisReassort } from "../achats-actions";
 
@@ -13,13 +14,18 @@ export default async function Reassort({ searchParams }: { searchParams: Promise
   const [rows, ordered, suppliers] = await Promise.all([stockList(tenant.id), onOrder(tenant.id), knownSuppliers(tenant.id)]);
   const target = Math.max(1, seuil * 2);
   const props = rows
-    .filter((r) => r.active && (r.stock ?? 0) + (ordered.get(r.id) ?? 0) <= seuil)
-    .map((r) => ({ ...r, ordered: ordered.get(r.id) ?? 0, proposed: Math.max(1, Math.ceil(target - (r.stock ?? 0) - (ordered.get(r.id) ?? 0))) }));
+    .map((r) => {
+      // Seuil propre à l'article (fiche article > Caractéristiques), sinon celui de la société.
+      const own = typeof r.profile.seuilAlerte === "number" ? r.profile.seuilAlerte : null;
+      return { ...r, seuil: own ?? seuil, target: own != null ? Math.max(1, own * 2) : target };
+    })
+    .filter((r) => r.active && enVente(r.profile) && !flag(r.profile, "exclureReassort") && (r.stock ?? 0) + (ordered.get(r.id) ?? 0) <= r.seuil)
+    .map((r) => ({ ...r, ordered: ordered.get(r.id) ?? 0, proposed: Math.max(1, Math.ceil(r.target - (r.stock ?? 0) - (ordered.get(r.id) ?? 0))) }));
   return (
     <>
       <h1>Propositions de réassort</h1>
       <p className="muted" style={{ marginTop: "-.5rem" }}>
-        Articles dont le stock (plus ce qui est déjà en commande) est au seuil d&apos;alerte ou en dessous ({seuil}). La quantité proposée ramène le stock à {target}. Le seuil se règle dans Paramètres société › Stock.
+        Articles dont le stock (plus ce qui est déjà en commande) est au seuil d&apos;alerte ou en dessous ({seuil}). La quantité proposée ramène le stock à {target}. Le seuil se règle dans Paramètres société › Stock, ou article par article dans sa fiche. Les articles cochés « Exclure du réassort » ne sont jamais proposés.
       </p>
       {err === "vide" && <p className="error">Coche au moins un article avec une quantité.</p>}
       <form action={commandeDepuisReassort}>

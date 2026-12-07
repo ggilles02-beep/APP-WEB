@@ -41,7 +41,7 @@ export default async function FlashArticle({ searchParams }: { searchParams: Pro
       <div className="row">
         <h1>{p.name}</h1>
         <span className="spacer" />
-        {user.role === "gerant" && <Link className="btn" href={`/app/articles?edit=${p.id}`}>Modifier la fiche</Link>}
+        {user.role === "gerant" && <Link className="btn" href={`/app/articles/fiche?id=${p.id}`}>Modifier la fiche</Link>}
         <Link className="btn" href="/app/stock">← Stock</Link>
       </div>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}

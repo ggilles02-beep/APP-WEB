@@ -24,7 +24,7 @@ export default async function Accueil() {
     { href: "/app/caisse", icon: "caisse", label: "Nouvelle vente" },
     { href: "/app/encaissements", icon: "reglements", label: "Encaissements du jour" },
     tenant.settings.modules.clients ? { href: "/app/clients/fiche", icon: "client", label: "Nouveau client" } : null,
-    isManager ? { href: "/app/articles?edit=new", icon: "articles", label: "Nouvel article" } : null,
+    isManager ? { href: "/app/articles/fiche", icon: "articles", label: "Nouvel article" } : null,
     { href: "/app/cloture", icon: "cloture", label: "Clôturer la journée" },
   ].filter((q): q is { href: string; icon: string; label: string } => q !== null);
 
