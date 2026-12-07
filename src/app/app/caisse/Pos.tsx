@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
 import { useRouter } from "next/navigation";
 import { FicheWindow } from "@/components/FicheWindow";
+import { ArticleSearch } from "@/components/ArticleSearch";
+import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { euros, parseEuros } from "@/lib/money";
 import { PAYMENT_LABELS, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
@@ -27,6 +29,7 @@ type Product = {
   values?: string[];
   hasVariants?: boolean;
 };
+type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string };
 type Payment = { method: string; amountCents: number };
 type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
@@ -56,7 +59,9 @@ export default function Pos(props: {
   settings: TenantSettings;
   categories: { id: string; name: string; color: string }[];
   products: Product[];
-  customers: { id: string; name: string; phone: string | null }[];
+  customers: Cust[];
+  searchRows: ArticleRow[];
+  searchConf: SearchConf;
   staff: string[];
 }) {
   const { settings } = props;
@@ -73,6 +78,8 @@ export default function Pos(props: {
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [picker, setPicker] = useState<Product | null>(null);
+  const [searchWin, setSearchWin] = useState<"article" | "client" | null>(null);
+  const [cq, setCq] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [buffer, setBuffer] = useState("");
@@ -372,6 +379,10 @@ export default function Pos(props: {
             }}
           />
         </div>
+        <div className="pos-search-btns">
+          <button type="button" className="btn btn-sm" onClick={() => setSearchWin("article")}><Search size={16} /> Recherche article</button>
+          {settings.modules.clients && <button type="button" className="btn btn-sm" onClick={() => setSearchWin("client")}><UserRound size={16} /> Sélectionner un client</button>}
+        </div>
         <div
           className={`pos-grid size-${layout.tileSize}`}
           style={layout.columns ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` } : undefined}
@@ -564,6 +575,61 @@ export default function Pos(props: {
         </div>
       </aside>
 
+      {searchWin === "article" && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setSearchWin(null)}>
+          <div className="modal pos-search-win" role="dialog" aria-modal="true" aria-label="Recherche article">
+            <div className="modal-head"><h2>Recherche article</h2><button className="icon-btn" onClick={() => setSearchWin(null)} aria-label="Fermer"><X size={22} /></button></div>
+            <ArticleSearch rows={props.searchRows} conf={props.searchConf} mode="caisse" showStock={settings.modules.stock} autoFocus
+              onPick={(r) => {
+                const p = props.products.find((x) => x.id === r.id);
+                if (!p) return;
+                setSearchWin(null);
+                choose(p);
+              }} />
+          </div>
+        </div>
+      )}
+      {searchWin === "client" && (() => {
+        const q = (k: string) => (cq[k] ?? "").trim().toLowerCase();
+        const res = props.customers.filter((c) =>
+          (!q("code") || (c.code ?? "").toLowerCase().includes(q("code"))) &&
+          (!q("nom") || (c.last ?? c.name).toLowerCase().includes(q("nom"))) &&
+          (!q("prenom") || (c.first ?? "").toLowerCase().includes(q("prenom"))) &&
+          (!q("tel") || `${c.phone ?? ""} ${c.mobile ?? ""}`.replace(/\s/g, "").includes(q("tel").replace(/\s/g, ""))) &&
+          (!q("email") || (c.email ?? "").toLowerCase().includes(q("email"))) &&
+          (!q("carte") || (c.card ?? "").toLowerCase().includes(q("carte"))) &&
+          (!q("ville") || (c.city ?? "").toLowerCase().includes(q("ville"))),
+        );
+        const f = (k: string, l: string, type = "text") => (
+          <div className="field"><label htmlFor={`cq-${k}`}>{l}</label><input id={`cq-${k}`} type={type} value={cq[k] ?? ""} onChange={(e) => setCq({ ...cq, [k]: e.target.value })} autoFocus={k === "nom"} /></div>
+        );
+        return (
+          <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setSearchWin(null)}>
+            <div className="modal pos-search-win" role="dialog" aria-modal="true" aria-label="Sélectionner un client">
+              <div className="modal-head"><h2>Sélectionner un client</h2><button className="icon-btn" onClick={() => setSearchWin(null)} aria-label="Fermer"><X size={22} /></button></div>
+              <div className="rs-grid">
+                {f("code", "Code client")}{f("nom", "Nom")}{f("prenom", "Prénom")}{f("tel", "Téléphone", "tel")}{f("email", "E-mail")}{f("carte", "Carte de fidélité")}{f("ville", "Ville")}
+              </div>
+              <div className="rs-count">{res.length} client{res.length > 1 ? "s" : ""}{Object.values(cq).some(Boolean) && <button type="button" className="btn btn-sm" style={{ marginLeft: ".6rem" }} onClick={() => setCq({})}>Effacer</button>}</div>
+              <div className="rs-table">
+                <table className="list">
+                  <thead><tr><th>Code</th><th>Client</th><th>Téléphone</th><th>Ville</th><th>Carte</th><th /></tr></thead>
+                  <tbody>
+                    {res.slice(0, 200).map((c) => (
+                      <tr key={c.id} className="rs-pick" onClick={() => { setCustomerId(c.id); setSearchWin(null); setFlash(`Client : ${c.name}`); }}>
+                        <td className="muted">{c.code ?? "—"}</td><td><b>{c.name}</b>{c.email ? <small className="muted"> · {c.email}</small> : null}</td>
+                        <td>{c.phone ?? c.mobile ?? ""}</td><td>{c.city ?? ""}</td><td>{c.card ?? ""}</td>
+                        <td className="num"><button type="button" className="btn btn-sm btn-primary">Choisir</button></td>
+                      </tr>
+                    ))}
+                    {!res.length && <tr><td colSpan={6} className="muted">Aucun client ne correspond.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {picker && (
         <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setPicker(null)}>
           <div className="modal pos-picker" role="dialog" aria-modal="true" aria-label={`Choisir : ${picker.name}`}>

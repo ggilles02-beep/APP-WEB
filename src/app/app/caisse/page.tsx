@@ -1,5 +1,6 @@
 import { enVente } from "@/lib/articles";
 import { lireAxes } from "@/lib/declinaisons";
+import { articleRows } from "@/lib/recherche";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { maxRemise } from "@/lib/societe";
 import { openDays } from "@/lib/journees";
@@ -42,6 +43,8 @@ export default async function CaissePage() {
     ...kept.filter((p) => !p.parentId),
     ...kept.filter((p) => p.parentId).sort((a, b) => a.parentId!.localeCompare(b.parentId!) || rank(a) - rank(b)),
   ];
+  const sellableIds = new Set(sellable.map((p) => p.id));
+  const search = await articleRows(tenant.id, s, tenant.metier);
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
     .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c) }));
@@ -78,7 +81,12 @@ export default async function CaissePage() {
         hasVariants: withKids.has(p.id),
         barcode: typeof p.profile.codeBarre === "string" ? p.profile.codeBarre : typeof p.attributes.code_barre === "string" ? p.attributes.code_barre : null,
       }))}
-      customers={customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone }))}
+      customers={customers.map((c) => {
+        const pr = (c.profile ?? {}) as Record<string, string>;
+        return { id: c.id, name: c.name, phone: c.phone, code: c.code, email: c.email, card: c.loyaltyCard, first: pr.firstName, last: pr.lastName, city: pr.city, mobile: pr.mobile };
+      })}
+      searchRows={search.rows.filter((r) => sellableIds.has(r.id))}
+      searchConf={search.conf}
       staff={staff.map((u) => u.name)}
     />
   );
