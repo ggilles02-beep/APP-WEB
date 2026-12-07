@@ -148,6 +148,9 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
           items: [
             { label: "Articles et prix", href: "/app/articles", icon: "tarifs" },
             { label: "Nouvel article", href: "/app/articles/fiche", icon: "nouveau" },
+            { label: "Dimensions et grilles", href: `${SOCIETE_BASE}/dimensions`, icon: "liste" },
+            { label: "Listes de choix (rayons, marques…)", href: `${SOCIETE_BASE}/listes-articles`, icon: "liste" },
+            { label: "Fournisseurs", href: `${SOCIETE_BASE}/fournisseurs`, icon: "clients" },
           ],
         },
       ],
@@ -225,12 +228,17 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
         {
           title: "Administration",
           icon: "general",
-          items: SOCIETE_TREE.map((g) => ({
+          items: [
+            // Accès directs aux réglages les plus utilisés, en plus de l'arbre complet.
+            { label: "Dimensions et grilles", icon: "liste", href: `${SOCIETE_BASE}/dimensions` },
+            { label: "Listes de choix (articles)", icon: "liste", href: `${SOCIETE_BASE}/listes-articles` },
+            ...SOCIETE_TREE.map((g) => ({
             label: g.label,
             icon: g.icon,
             href: `#dossier-${g.key}`,
             children: g.items.map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
           })),
+          ],
         },
         { title: "Documents", icon: "document", items: [soon("Modèles de documents", "document")] },
         { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee")] },

@@ -355,8 +355,9 @@ export function ArticleForm({
             {grilles.length ? (
               <Declinaisons dims={dims} grilles={grilles} initial={axesInit} hasVariants={variants.length > 0} />
             ) : (
-              <p className="muted">Aucune grille : crée-les dans Paramètres &gt; Administration &gt; Dimensions et grilles.</p>
+              <p className="muted">Aucune grille pour l&apos;instant.</p>
             )}
+            <p className="hint"><a href="/app/parametres/societe/dimensions" target="_top">Gérer les dimensions et les grilles →</a></p>
             {metier === "services" && (
               <div className="cf-grid"><div className="field"><label htmlFor="a-duree">Durée de la prestation (minutes)</label><input id="a-duree" name="duree" inputMode="numeric" defaultValue={String(a?.attributes.duree ?? str(p, "duree"))} /></div></div>
             )}
@@ -367,7 +368,7 @@ export function ArticleForm({
           {metier === "restauration" ? (
             <div className="cf-grid">
               <T p={p} n="variantes" l="Variantes proposées (séparées par des virgules)" wide ph="Ex. Saignant, À point, Bien cuit" />
-              <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour choisir l&apos;option à la vente, active les dimensions dans Paramètres &gt; Administration &gt; Dimensions et grilles.</p>
+              <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour choisir l&apos;option à la vente, active les dimensions : <a href="/app/parametres/societe/dimensions" target="_top">Dimensions et grilles →</a></p>
             </div>
           ) : metier === "services" ? (
             <div className="cf-grid">
@@ -378,7 +379,7 @@ export function ArticleForm({
             <div className="cf-grid">
               <S p={p} n="taille" l="Taille" opts={listes.tailles} v={str(p, "taille") || String(a?.attributes.taille ?? "")} />
               <S p={p} n="couleur" l="Couleur" opts={listes.couleurs} v={str(p, "couleur") || String(a?.attributes.couleur ?? "")} />
-              <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour un stock par taille et couleur, active les dimensions dans Paramètres &gt; Administration &gt; Dimensions et grilles.</p>
+              <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour un stock par taille et couleur, active les dimensions : <a href="/app/parametres/societe/dimensions" target="_top">Dimensions et grilles →</a></p>
             </div>
           )}
         </fieldset>
