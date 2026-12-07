@@ -26,6 +26,10 @@ export type ArticleData = {
   updatedAt: string;
   updatedBy: string;
 };
+export type Variante = { id: string; values: string[]; sku: string; ean: string; autres: string; prix: string; stock: number | null; active: boolean };
+export type DimConf = { actif: boolean; nb: number; noms: string[] };
+export type GrilleConf = { code: string; label: string; dim: number; values: string[] };
+type AxeSel = { dim: number; grille: string; values: string[] };
 export type ArticleStats = { qty: number; totalCents: number; last: string; tickets: number } | null;
 
 const eur = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
@@ -121,6 +125,103 @@ function QuickAdd({ q, onClose, onCreated }: { q: Quick; onClose: () => void; on
   );
 }
 
+/** Choix des grilles et des valeurs, dimension par dimension, avec le nombre de combinaisons. */
+function Declinaisons({ dims, grilles, initial, hasVariants }: { dims: DimConf; grilles: GrilleConf[]; initial: AxeSel[]; hasVariants: boolean }) {
+  const [axes, setAxes] = useState<Record<number, AxeSel>>(() => Object.fromEntries(initial.map((a) => [a.dim, a])));
+  const [shown, setShown] = useState(() => Math.max(1, ...initial.map((a) => a.dim)));
+  const used = Object.values(axes).filter((a) => a.grille && a.values.length);
+  const count = used.length ? used.reduce((n, a) => n * a.values.length, 1) : 0;
+  const choose = (dim: number, code: string) => {
+    const g = grilles.find((x) => x.code === code);
+    setAxes((x) => ({ ...x, [dim]: { dim, grille: code, values: g ? [...g.values] : [] } }));
+  };
+  const toggle = (dim: number, v: string) =>
+    setAxes((x) => {
+      const a = x[dim];
+      const g = grilles.find((y) => y.code === a.grille)!;
+      const vals = a.values.includes(v) ? a.values.filter((y) => y !== v) : g.values.filter((y) => y === v || a.values.includes(y));
+      return { ...x, [dim]: { ...a, values: vals } };
+    });
+  return (
+    <div className="decl">
+      {Array.from({ length: shown }, (_, i) => i + 1).map((dim) => {
+        const a = axes[dim];
+        const g = grilles.find((x) => x.code === a?.grille);
+        const offer = grilles.filter((x) => x.dim === dim);
+        return (
+          <div key={dim} className="decl-row">
+            <div className="field">
+              <label htmlFor={`dim-${dim}`}>{dims.noms[dim - 1]}</label>
+              <select id={`dim-${dim}`} name={`dim_grille_${dim}`} value={a?.grille ?? ""} onChange={(e) => choose(dim, e.target.value)}>
+                <option value="">— Pas de {dims.noms[dim - 1].toLowerCase()} —</option>
+                {(offer.length ? offer : grilles).map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+              </select>
+            </div>
+            {g && (
+              <div className="decl-vals" role="group" aria-label={`Valeurs de ${dims.noms[dim - 1]}`}>
+                {g.values.map((v) => (
+                  <label key={v} className={`chip ${a.values.includes(v) ? "on" : ""}`}>
+                    <input type="checkbox" name={`dim_val_${dim}`} value={v} checked={a.values.includes(v)} onChange={() => toggle(dim, v)} />{v}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="decl-foot">
+        {shown < dims.nb && <button type="button" className="btn btn-sm" onClick={() => setShown(shown + 1)}>+ {dims.noms[shown]}</button>}
+        <span className={`decl-count ${count > 500 ? "bad" : count > 100 ? "warn" : ""}`}>
+          {count ? `${count} combinaison${count > 1 ? "s" : ""}` : "Aucune combinaison"}
+          {count > 500 ? " : trop pour un article (500 au maximum)" : count > 100 ? " : c'est beaucoup, vérifie les valeurs cochées" : ""}
+        </span>
+        <button className="btn btn-primary btn-sm" name="action" value="generer" disabled={!count || count > 500}>
+          {hasVariants ? "Mettre à jour les déclinaisons" : "Générer les déclinaisons"}
+        </button>
+      </div>
+      <p className="hint">Chaque combinaison devient une déclinaison avec son propre code-barres (EAN 13 créé automatiquement), son stock et, si besoin, son prix. Une valeur décochée désactive la déclinaison sans effacer son historique.</p>
+    </div>
+  );
+}
+
+/** Tableau des déclinaisons : codes-barres (plusieurs possibles), prix propre, stock, actif. */
+function TableDeclinaisons({ variants, noms, nbAxes, parentPrice, nextEan, stockModule }: { variants: Variante[]; noms: string[]; nbAxes: number; parentPrice: string; nextEan: number; stockModule: boolean }) {
+  const [eans, setEans] = useState(() => variants.map((v) => v.ean));
+  const fill = () => { let n = nextEan; setEans((e) => e.map((x) => x || eanInterne(n++))); };
+  return (
+    <>
+      <div className="row" style={{ marginBottom: ".6rem" }}>
+        <p className="muted" style={{ margin: 0, flex: 1 }}>{variants.length} déclinaison(s). Prix vide = prix de la référence ({parentPrice} €). Autres codes : ancien code, code fournisseur… séparés par des espaces ; tous sont reconnus au scan en caisse.</p>
+        <button type="button" className="btn btn-sm" onClick={fill}>Créer les codes-barres manquants</button>
+      </div>
+      <div className="lines-ed">
+        <table className="list decl-table">
+          <thead>
+            <tr>
+              {noms.slice(0, nbAxes).map((n) => <th key={n}>{n}</th>)}
+              <th>Code article</th><th>Code-barres</th><th>Autres codes</th><th className="num">Prix TTC (€)</th>{stockModule && <th className="num">Stock</th>}<th>Actif</th>
+            </tr>
+          </thead>
+          <tbody>
+            {variants.map((v, i) => (
+              <tr key={v.id} style={{ opacity: v.active ? 1 : 0.55 }}>
+                {v.values.map((x, j) => <td key={j}><b>{x}</b></td>)}
+                <td className="muted"><input type="hidden" name="v_id" value={v.id} />{v.sku}</td>
+                <td><input name="v_ean" value={eans[i]} onChange={(e) => setEans((a) => a.map((x, j) => (j === i ? e.target.value.trim() : x)))} aria-label={`Code-barres ${v.values.join(" ")}`} aria-invalid={/^\d{13}$/.test(eans[i]) && !eanValide(eans[i], "EAN 13")} /></td>
+                <td><input name="v_autres" defaultValue={v.autres} aria-label={`Autres codes ${v.values.join(" ")}`} /></td>
+                <td className="num"><input name="v_prix" inputMode="decimal" defaultValue={v.prix} placeholder={parentPrice} className="qty-in" aria-label={`Prix ${v.values.join(" ")}`} /></td>
+                {stockModule && <td className="num"><a href={`/app/stock/article?id=${v.id}`}>{v.stock ?? "—"}</a></td>}
+                <td><input type="checkbox" name="v_actif" value={v.id} defaultChecked={v.active} aria-label={`Actif ${v.values.join(" ")}`} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">Le stock se modifie par les réceptions, mouvements et inventaires de chaque déclinaison (clic sur le stock).</p>
+    </>
+  );
+}
+
 function Soon({ children }: { children: React.ReactNode }) {
   return <p className="af-soon"><span className="soon-badge">à venir</span>{children}</p>;
 }
@@ -128,7 +229,7 @@ function Soon({ children }: { children: React.ReactNode }) {
 /** Fiche article : onglets Général, Tarification, Caractéristiques, Informations (tous les champs sont envoyés). */
 export function ArticleForm({
   a, metier, listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
-  autoCode, refRequired, costRequired, nextEan, stats, action, canCreate = true,
+  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, variants = [], initialTab = "general",
 }: {
   a: ArticleData | null;
   metier: string;
@@ -142,15 +243,24 @@ export function ArticleForm({
   customFields: CustomField[];
   stockModule: boolean;
   autoCode: boolean;
+  nextCode?: string;
   refRequired: boolean;
   costRequired: boolean;
   nextEan: number;
   stats: ArticleStats;
-  action: (f: FormData) => Promise<void>;
+  action: (f: FormData) => Promise<{ error: string } | void>;
   canCreate?: boolean;
+  dims: DimConf;
+  grilles: GrilleConf[];
+  variants?: Variante[];
+  initialTab?: string;
 }) {
   const p = a?.profile ?? {};
-  const [tab, setTab] = useState<"general" | "tarif" | "carac" | "infos">("general");
+  const [formErr, setFormErr] = useState("");
+  const [tab, setTab] = useState<"general" | "tarif" | "carac" | "decl" | "infos">(
+    (["general", "tarif", "carac", "decl", "infos"] as const).find((t) => t === (initialTab === "declinaisons" ? "decl" : initialTab)) ?? "general",
+  );
+  const axesInit: AxeSel[] = (() => { try { const x = JSON.parse(String(p.declinaisons ?? "[]")); return Array.isArray(x) ? x : []; } catch { return []; } })();
   // Classement et fournisseur : valeurs suivies pour pouvoir choisir une valeur créée à la volée.
   const [opts, setOpts] = useState({ rayons: listes.rayons, familles: listes.familles, marques: listes.marques, collections: listes.collections });
   const [cls, setCls] = useState({
@@ -195,7 +305,7 @@ export function ArticleForm({
 
   return (
     <form
-      action={action}
+      action={async (f) => { setFormErr(""); const r = await action(f); if (r?.error) setFormErr(r.error); }}
       className="card cf af"
       onInvalidCapture={(e) => {
         // Champ obligatoire dans un onglet caché : on ouvre cet onglet.
@@ -207,7 +317,7 @@ export function ArticleForm({
       <div className="af-head">
         <div className="field af-code">
           <label htmlFor="a-sku">Code article</label>
-          <input id="a-sku" name="sku" defaultValue={a?.sku ?? ""} required={refRequired && !autoCode} placeholder={autoCode && !a ? "Attribué à l'enregistrement" : "Ex. AR00012"} />
+          <input id="a-sku" name="sku" defaultValue={a?.sku ?? ""} required={refRequired && !autoCode} readOnly={autoCode && !!(a?.sku || !a)} placeholder={autoCode ? `Automatique : ${nextCode}` : "Saisi à la main, unique"} title={autoCode ? "Code automatique (Paramètres société > Articles)" : undefined} />
         </div>
         <div className="af-names">
           <div className="field"><label htmlFor="a-name">Libellé</label><input id="a-name" name="name" required defaultValue={a?.name ?? ""} placeholder="Nom affiché en caisse et sur le ticket" /></div>
@@ -216,7 +326,7 @@ export function ArticleForm({
       </div>
 
       <div className="tabs" style={{ marginBottom: "1rem" }} role="tablist">
-        {([["general", "Général"], ["tarif", "Tarification"], ["carac", "Caractéristiques"], ["infos", "Informations"]] as const).map(([k, l]) => (
+        {([["general", "Général"], ["tarif", "Tarification"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Déclinaisons (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -239,12 +349,25 @@ export function ArticleForm({
           </div>
         </div>
 
+        {dims.actif ? (
+          <fieldset className="af-dims">
+            <legend>{metier === "restauration" ? "Options (déclinaisons)" : metier === "services" ? "Durées (déclinaisons)" : "Dimensions et déclinaisons"}</legend>
+            {grilles.length ? (
+              <Declinaisons dims={dims} grilles={grilles} initial={axesInit} hasVariants={variants.length > 0} />
+            ) : (
+              <p className="muted">Aucune grille : crée-les dans Paramètres &gt; Administration &gt; Dimensions et grilles.</p>
+            )}
+            {metier === "services" && (
+              <div className="cf-grid"><div className="field"><label htmlFor="a-duree">Durée de la prestation (minutes)</label><input id="a-duree" name="duree" inputMode="numeric" defaultValue={String(a?.attributes.duree ?? str(p, "duree"))} /></div></div>
+            )}
+          </fieldset>
+        ) : (
         <fieldset className="af-dims">
           <legend>{metier === "restauration" ? "Options et variantes" : metier === "services" ? "Durée" : "Dimensions"}</legend>
           {metier === "restauration" ? (
             <div className="cf-grid">
               <T p={p} n="variantes" l="Variantes proposées (séparées par des virgules)" wide ph="Ex. Saignant, À point, Bien cuit" />
-              <Soon>Choix de la variante au moment de la vente.</Soon>
+              <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour choisir l&apos;option à la vente, active les dimensions dans Paramètres &gt; Administration &gt; Dimensions et grilles.</p>
             </div>
           ) : metier === "services" ? (
             <div className="cf-grid">
@@ -255,10 +378,11 @@ export function ArticleForm({
             <div className="cf-grid">
               <S p={p} n="taille" l="Taille" opts={listes.tailles} v={str(p, "taille") || String(a?.attributes.taille ?? "")} />
               <S p={p} n="couleur" l="Couleur" opts={listes.couleurs} v={str(p, "couleur") || String(a?.attributes.couleur ?? "")} />
-              <Soon>Grilles de tailles et couleurs avec un stock par déclinaison.</Soon>
+              <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour un stock par taille et couleur, active les dimensions dans Paramètres &gt; Administration &gt; Dimensions et grilles.</p>
             </div>
           )}
         </fieldset>
+        )}
 
         <div className="field"><label htmlFor="a-comment">Commentaire</label><textarea id="a-comment" name="commentaire" rows={2} defaultValue={str(p, "commentaire")} /></div>
 
@@ -430,7 +554,10 @@ export function ArticleForm({
           <fieldset>
             <legend>Caractéristiques</legend>
             <div className="cf-grid">
-              {tenuStock && stockModule && (
+              {tenuStock && stockModule && variants.length > 0 && (
+                <p className="hint" style={{ gridColumn: "1 / -1" }}>Stock suivi par déclinaison : voir l&apos;onglet Déclinaisons.</p>
+              )}
+              {tenuStock && stockModule && !variants.length && !axesInit.length && (
                 <div className="field"><label htmlFor="a-stock">Stock actuel</label><input id="a-stock" name="stock" inputMode="decimal" defaultValue={a?.stock ?? 0} /><small className="muted">Une modification crée un mouvement « ajustement »</small></div>
               )}
               <T p={p} n="poids" l="Poids net (kg)" />
@@ -451,6 +578,13 @@ export function ArticleForm({
         </div>
       </div>
 
+      {/* ---------------- Déclinaisons ---------------- */}
+      {variants.length > 0 && (
+        <div hidden={tab !== "decl"} data-tab="decl">
+          <TableDeclinaisons variants={variants} noms={dims.noms.filter((_, i) => axesInit.some((x) => x.dim === i + 1))} nbAxes={Math.max(...variants.map((v) => v.values.length))} parentPrice={eur(a?.priceCents)} nextEan={nextEan} stockModule={stockModule} />
+        </div>
+      )}
+
       {/* ---------------- Informations ---------------- */}
       <div hidden={tab !== "infos"} data-tab="infos">
         {a ? (
@@ -470,6 +604,7 @@ export function ArticleForm({
         <Soon>Historique des prix et des modifications.</Soon>
       </div>
 
+      {formErr && <p className="err-box" role="alert">⚠ {formErr}</p>}
       <div className="row" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>
       {quick && (
         <QuickAdd

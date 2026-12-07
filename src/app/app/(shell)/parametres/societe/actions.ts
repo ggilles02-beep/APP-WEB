@@ -8,7 +8,9 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { parseEuros } from "@/lib/money";
-import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey } from "@/lib/societe";
+import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey, MAX_DIMENSIONS, grillesFor } from "@/lib/societe";
+import { exemplePretAPorter } from "@/lib/declinaisons";
+import { confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
 import type { TenantSettings } from "@/lib/metiers";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -133,6 +135,40 @@ export async function saveFournisseurs(f: FormData) {
   });
 }
 
+export async function saveDimensions(f: FormData) {
+  await saveSettings("dimensions", "Dimensions et grilles", (s) => {
+    const nb = Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.get("nb")) || MAX_DIMENSIONS));
+    s.company!.dimensions = { actif: f.get("actif") === "on", nb, noms: Array.from({ length: MAX_DIMENSIONS }, (_, i) => str(f, `nom${i}`).slice(0, 30)) };
+    const codes = f.getAll("g_code").map(String);
+    const seen = new Set<string>();
+    s.company!.grilles = codes
+      .map((c, i) => ({
+        code: c.trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16),
+        label: String(f.getAll("g_label")[i] ?? "").trim().slice(0, 60),
+        dim: Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.getAll("g_dim")[i]) || 1)),
+        values: [...new Set(String(f.getAll("g_values")[i] ?? "").split(/\r?\n|;/).map((v) => v.trim().slice(0, 30)).filter(Boolean))].slice(0, 100),
+      }))
+      .filter((g) => g.code && g.values.length && !seen.has(g.code) && seen.add(g.code))
+      .map((g) => ({ ...g, label: g.label || g.code }));
+  });
+}
+
+export async function creerExemplePAP() {
+  const { user, tenant } = await requireManager();
+  // Les grilles du jeu d'exemple doivent exister et les dimensions être actives.
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const grilles = grillesFor(s, "detail");
+  for (const g of grillesFor({ company: {} } as TenantSettings, "detail")) if (!grilles.some((x) => x.code === g.code)) grilles.push(g);
+  s.company.grilles = grilles;
+  s.company.dimensions = { ...(s.company.dimensions ?? {}), actif: true };
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  const n = await exemplePretAPorter(tenant.id, user.id, user.name);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Jeu d'exemple prêt-à-porter : ${n} déclinaisons créées` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/dimensions?ok=1&exemple=${n}`);
+}
+
 export async function saveDroits(f: FormData) {
   await saveSettings("utilisateurs", "Droits des vendeurs", (s) => {
     s.company!.droits = Object.fromEntries((Object.keys(DROITS) as DroitKey[]).map((k) => [k, f.get(k) === "on"]));
@@ -221,10 +257,13 @@ export async function importData(f: FormData) {
     const byName = new Map(cats.map((c) => [c.name.toLowerCase(), c.id]));
     const existing = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { sku: true } });
     const skus = new Set(existing.map((p) => p.sku).filter(Boolean));
+    // Code article : en mode automatique, les lignes sans référence reçoivent le code suivant.
+    const autoArt = confArticle(tenant.settings).auto;
+    const codesAuto = autoArt ? await prochainsCodesArticles(tenant.id, tenant.settings, rows.length) : [];
     for (const r of rows) {
       const name = (r.nom || r.libelle || r.designation || "").slice(0, 120);
       const price = parseEuros(r.prix_ttc || r.prix || "");
-      const sku = (r.reference || r.code || "").slice(0, 40) || null;
+      const sku = (r.reference || r.code || "").slice(0, 40) || (autoArt ? codesAuto.shift() ?? null : null);
       if (!name || !price || (sku && skus.has(sku))) { skipped++; continue; }
       const vatRaw = Number((r.tva || "").replace("%", "").replace(",", "."));
       const vat = Number.isFinite(vatRaw) && r.tva ? Math.round(vatRaw * 100) : tenant.settings.vatRates[0];
@@ -250,11 +289,16 @@ export async function importData(f: FormData) {
       created++;
     }
   } else if (kind === "clients") {
+    const codesCli = confClient(tenant.settings).auto ? await prochainsCodesClients(tenant.id, tenant.settings, rows.length) : null;
+    const usedCli = new Set((await db.select({ c: schema.customers.code }).from(schema.customers).where(eq(schema.customers.tenantId, tenant.id))).map((x) => x.c).filter(Boolean) as string[]);
     for (const r of rows) {
       const raw = { name: (r.nom || r.name || "").slice(0, 120), email: (r.email || r.e_mail || "").slice(0, 120) || null, phone: (r.telephone || r.tel || "").slice(0, 30) || null };
       if (!raw.name) { skipped++; continue; }
       const v = formatClient(tenant.settings, raw);
-      await db.insert(schema.customers).values({ tenantId: tenant.id, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null });
+      const code = (r.code || "").slice(0, 20) || (codesCli ? codesCli.shift() ?? null : null);
+      if (code && usedCli.has(code)) { skipped++; continue; }
+      if (code) usedCli.add(code);
+      await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null });
       created++;
     }
   } else redirect(`${SOCIETE_BASE}/import`);

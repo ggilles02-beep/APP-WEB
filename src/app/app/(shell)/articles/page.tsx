@@ -27,6 +27,10 @@ export default async function ArticlesPage({
     where: eq(schema.products.tenantId, tenant.id),
     orderBy: asc(schema.products.name),
   });
+  // Les déclinaisons sont regroupées sous leur référence (nombre et stock total).
+  const kids = new Map<string, typeof prods>();
+  for (const k of prods) if (k.parentId) kids.set(k.parentId, [...(kids.get(k.parentId) ?? []), k]);
+  const refs = prods.filter((x) => !x.parentId);
   const catName = (id: string | null) => cats.find((c) => c.id === id)?.name ?? "—";
 
   return (
@@ -53,19 +57,19 @@ export default async function ArticlesPage({
           </tr>
         </thead>
         <tbody>
-          {prods.map((p) => (
+          {refs.map((p) => { const ks = (kids.get(p.id) ?? []).filter((k) => k.active); const st = ks.length ? ks.reduce((n, k) => n + (k.stock ?? 0), 0) : p.stock; return (
             <tr key={p.id} style={{ opacity: p.active && enVente(p.profile) ? 1 : 0.5 }}>
               <td className="muted">{p.sku ?? "—"}</td>
-              <td>{isManager ? <Link href={`/app/articles/fiche?id=${p.id}`}>{p.name}</Link> : p.name}{!enVente(p.profile) && <small className="muted"> · hors vente</small>}</td>
+              <td>{isManager ? <Link href={`/app/articles/fiche?id=${p.id}`}>{p.name}</Link> : p.name}{ks.length > 0 && <span className="badge" style={{ marginLeft: ".4rem" }}>{ks.length} déclinaisons</span>}{!enVente(p.profile) && <small className="muted"> · hors vente</small>}</td>
               <td>{catName(p.categoryId)}</td>
               <td><span className="badge">{PRODUCT_TYPES[p.type as keyof typeof PRODUCT_TYPES] ?? p.type}</span></td>
               {settings.productFields.slice(0, 2).map((f) => <td key={f.key}>{String(p.attributes[f.key] ?? "")}</td>)}
               <td className="num">{formatVat(p.vatRate)}</td>
               <td className="num">{euros(p.priceCents)}{p.type === "poids" ? " /kg" : ""}</td>
-              {settings.modules.stock && <td className="num">{p.stock ?? "—"}</td>}
+              {settings.modules.stock && <td className="num">{st ?? "—"}</td>}
             </tr>
-          ))}
-          {!prods.length && <tr><td colSpan={9} className="muted">Aucun article pour l&apos;instant.</td></tr>}
+          ); })}
+          {!refs.length && <tr><td colSpan={9} className="muted">Aucun article pour l&apos;instant.</td></tr>}
         </tbody>
       </table>
 

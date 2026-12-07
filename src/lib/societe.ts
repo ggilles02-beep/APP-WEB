@@ -104,16 +104,17 @@ export const SOCIETE_TREE: SocGroup[] = [
         icon: "articles",
         kind: "form",
         fields: [
-          { key: "codeAuto", label: "Numéroter automatiquement les nouveaux articles", type: "bool", def: false, applied: true },
-          { key: "prefixe", label: "Préfixe du code article", type: "text", def: "ART", applied: true },
+          { key: "codeAuto", label: "Code article automatique (sinon saisi à la main, unique)", type: "bool", def: false, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
+          { key: "prefixe", label: "Préfixe du code article (mode automatique)", type: "text", def: "ART", applied: true },
           { key: "longueur", label: "Nombre de chiffres du compteur", type: "number", def: 5, applied: true },
-          { key: "referenceObligatoire", label: "Référence obligatoire (si pas de numérotation auto)", type: "bool", def: false, applied: true },
+          { key: "prochain", label: "Prochain numéro (0 = suite du plus grand code existant)", type: "number", def: 0, applied: true },
+          { key: "referenceObligatoire", label: "En mode manuel, code article obligatoire", type: "bool", def: true, applied: true },
           { key: "prixAchatObligatoire", label: "Prix d'achat obligatoire", type: "bool", def: false, applied: true },
         ],
       },
       { slug: "listes-articles", label: "Listes de choix (articles)", icon: "liste", kind: "page" },
       { slug: "fournisseurs", label: "Fichier fournisseurs", icon: "clients", kind: "page" },
-      soon("dimensions", "Grilles de dimensions (stock par taille et couleur)", "liste"),
+      { slug: "dimensions", label: "Dimensions et grilles", icon: "liste", kind: "page" },
       soon("prestation", "Prestations", "vendeur"),
       {
         slug: "stock",
@@ -132,8 +133,10 @@ export const SOCIETE_TREE: SocGroup[] = [
         icon: "clients",
         kind: "form",
         fields: [
-          { key: "numerotation", label: "Code client automatique (sinon saisi à la main)", type: "bool", def: true, applied: true },
-          { key: "prefixe", label: "Préfixe du code client", type: "text", def: "CLI", applied: true },
+          { key: "numerotation", label: "Code client automatique (sinon saisi à la main, unique)", type: "bool", def: true, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
+          { key: "prefixe", label: "Préfixe du code client (mode automatique)", type: "text", def: "CLI", applied: true },
+          { key: "longueur", label: "Nombre de chiffres du code client", type: "number", def: 6, applied: true },
+          { key: "prochain", label: "Prochain numéro client (0 = suite du plus grand code existant)", type: "number", def: 0, applied: true },
           { key: "rgpdMois", label: "Anonymiser un client inactif après", type: "number", def: 36, suffix: "mois", hint: "Durée de conservation conseillée par la CNIL : 3 ans après le dernier achat." },
           { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours" },
         ],
@@ -384,3 +387,38 @@ export function fournisseursFor(s: TenantSettings): Fournisseur[] {
 }
 /** Valeur d'une liste : « code - libellé », ou le libellé seul. */
 export const valeurListe = (code: string, libelle: string) => (code ? `${code} - ${libelle}` : libelle);
+
+// ---- Dimensions et grilles (tailles, couleurs… jusqu'à 6 dimensions par article) ----
+export const MAX_DIMENSIONS = 6;
+export const MAX_COMBINAISONS = 500;
+export type Grille = { code: string; label: string; dim: number; values: string[] };
+const NOMS_DIM: Record<string, string[]> = {
+  detail: ["Taille", "Couleur", "Longueur", "Matière", "Pointure", "Finition"],
+  restauration: ["Option", "Cuisson", "Accompagnement", "Sauce", "Format", "Supplément"],
+  services: ["Durée", "Niveau", "Option", "Format", "Lieu", "Supplément"],
+};
+const GRILLES_DEFAUT: Record<string, Grille[]> = {
+  detail: [
+    { code: "TAILLES", label: "Tailles XS à XXL", dim: 1, values: ["XS", "S", "M", "L", "XL", "XXL"] },
+    { code: "POINTURES", label: "Pointures 36 à 46", dim: 5, values: ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"] },
+    { code: "COLORIS", label: "Coloris de base", dim: 2, values: ["Noir", "Blanc", "Gris", "Bleu", "Rouge", "Beige"] },
+  ],
+  restauration: [
+    { code: "CUISSON", label: "Cuissons", dim: 2, values: ["Bleu", "Saignant", "À point", "Bien cuit"] },
+    { code: "FORMAT", label: "Formats", dim: 5, values: ["Petit", "Moyen", "Grand"] },
+  ],
+  services: [{ code: "DUREES", label: "Durées", dim: 1, values: ["30 min", "45 min", "1 h", "1 h 30"] }],
+};
+export function dimensionsFor(s: TenantSettings, metier: string) {
+  const d = (s.company?.dimensions ?? {}) as { nb?: number; noms?: string[]; actif?: boolean };
+  const defNoms = NOMS_DIM[metier] ?? NOMS_DIM.detail;
+  // Activées d'office en commerce de détail ; au choix du gérant en restauration (options) et en services (durées).
+  const actif = d.actif ?? metier === "detail";
+  const nb = Math.min(MAX_DIMENSIONS, Math.max(1, d.nb ?? MAX_DIMENSIONS));
+  const noms = Array.from({ length: MAX_DIMENSIONS }, (_, i) => d.noms?.[i]?.trim() || defNoms[i]);
+  return { actif, nb, noms };
+}
+export function grillesFor(s: TenantSettings, metier: string): Grille[] {
+  const g = s.company?.grilles as Grille[] | undefined;
+  return (g ?? GRILLES_DEFAUT[metier] ?? []).filter((x) => x && x.code && x.values?.length);
+}

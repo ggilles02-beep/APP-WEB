@@ -18,12 +18,15 @@ export const INV_STATUS: Record<string, { label: string; color: string; bg: stri
 export const ref = (prefix: string, n: number) => `${prefix}${String(n).padStart(5, "0")}`;
 
 /** Articles proposés dans les lignes de commande / réception. */
-export function productsForLines(tenantId: string) {
-  return db.query.products.findMany({
+export async function productsForLines(tenantId: string) {
+  const rows = await db.query.products.findMany({
     where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
-    columns: { id: true, name: true, sku: true, costCents: true, stock: true },
+    columns: { id: true, name: true, sku: true, costCents: true, stock: true, parentId: true },
     orderBy: asc(schema.products.name),
   });
+  // Une référence déclinée se commande et se reçoit par déclinaison (taille, couleur…).
+  const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
+  return rows.filter((r) => !parents.has(r.id)).map(({ parentId: _p, ...r }) => r);
 }
 
 /** Fournisseurs déjà utilisés (pour la saisie). */

@@ -1,14 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
 import { parseEuros } from "@/lib/money";
 import { readCustomFields } from "@/lib/custom-fields";
-import { socBool, socNum, socStr } from "@/lib/societe";
+import { dimensionsFor, grillesFor, socBool } from "@/lib/societe";
+import { confArticle, prochainsCodesArticles } from "@/lib/codes";
+import { genererDeclinaisons, lireAxes, propager, type Axe } from "@/lib/declinaisons";
 import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
 
 // Champs texte de la fiche article enregistrés dans products.profile.
@@ -49,10 +51,8 @@ export async function saveProduct(form: FormData) {
   const typeCB = BARCODE_TYPES.includes(txt("typeCodeBarre")) ? txt("typeCodeBarre") : "EAN 13";
   if (codeBarre) {
     if (!eanValide(codeBarre, typeCB)) throw new Error(`Code à barres incorrect pour le type ${typeCB}`);
-    const dup = await db.query.products.findFirst({
-      where: and(eq(schema.products.tenantId, tenant.id), sql`${schema.products.profile}->>'codeBarre' = ${codeBarre}`, id ? ne(schema.products.id, id) : undefined),
-    });
-    if (dup) throw new Error(`Ce code à barres est déjà utilisé par « ${dup.name} »`);
+    const dup = (await codesUtilises(tenant.id, id ? [id] : [])).get(codeBarre);
+    if (dup) throw new Error(`Ce code à barres est déjà utilisé par « ${dup} »`);
     profile.codeBarre = codeBarre;
     profile.typeCodeBarre = typeCB;
   }
@@ -68,6 +68,22 @@ export async function saveProduct(form: FormData) {
   for (const k of Object.keys(attributes)) if (attributes[k] === undefined) delete attributes[k];
 
   const tenu = form.has("tenuStock") ? form.get("tenuStock") === "on" : stockRaw !== "";
+  // Déclinaisons : grille et valeurs choisies pour chaque dimension utilisée.
+  const dims = dimensionsFor(tenant.settings, tenant.metier);
+  const grilles = grillesFor(tenant.settings, tenant.metier);
+  const axes: Axe[] = [];
+  if (dims.actif && !before?.parentId) {
+    for (let i = 1; i <= dims.nb; i++) {
+      const g = grilles.find((x) => x.code === txt(`dim_grille_${i}`));
+      if (!g) continue;
+      const vals = form.getAll(`dim_val_${i}`).map(String).filter((v) => g.values.includes(v));
+      if (vals.length) axes.push({ dim: i, grille: g.code, values: g.values.filter((v) => vals.includes(v)) });
+    }
+  }
+  if (axes.length) profile.declinaisons = JSON.stringify(axes);
+  else if (before && lireAxes(before.profile).length && !dims.actif) profile.declinaisons = String(before.profile.declinaisons);
+  if (tenu) profile.tenuStock = true;
+  const decline = axes.length > 0 || (await hasChildren(id));
   const values = {
     name: txt("name").slice(0, 120) || "Sans nom",
     sku: txt("sku") || null,
@@ -76,21 +92,18 @@ export async function saveProduct(form: FormData) {
     priceCents: parseEuros(String(form.get("price") ?? "")),
     costCents: txt("cost") ? parseEuros(txt("cost")) : null,
     vatRate: tenant.settings.vatRates.includes(Number(form.get("vatRate"))) ? Number(form.get("vatRate")) : tenant.settings.vatRates[0],
-    stock: tenant.settings.modules.stock && tenu ? (stockRaw !== "" ? Number(stockRaw.replace(",", ".")) || 0 : before?.stock ?? 0) : null,
+    // Une référence déclinée n'a pas de stock propre : il est suivi par déclinaison.
+    stock: tenant.settings.modules.stock && tenu && !decline ? (stockRaw !== "" ? Number(stockRaw.replace(",", ".")) || 0 : before?.stock ?? 0) : null,
     active: form.get("active") === "on",
     attributes,
     profile,
   };
   const S = tenant.settings;
-  if (!id && !values.sku && socBool(S, "articles", "codeAuto")) {
-    // Numérotation automatique (Paramètres société > Articles) : préfixe + compteur.
-    const prefix = socStr(S, "articles", "prefixe");
-    const width = Math.min(10, Math.max(1, socNum(S, "articles", "longueur") || 5));
-    const all = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { sku: true } });
-    const max = Math.max(0, ...all.map((p) => (p.sku?.startsWith(prefix) ? Number(p.sku.slice(prefix.length)) || 0 : 0)));
-    values.sku = prefix + String(max + 1).padStart(width, "0");
-  }
-  if (socBool(S, "articles", "referenceObligatoire") && !values.sku) throw new Error("La référence de l'article est obligatoire");
+  const cc = confArticle(S);
+  if (cc.auto) {
+    // Mode automatique : un nouvel article reçoit le code suivant ; un code existant n'est jamais changé.
+    values.sku = before ? before.sku ?? (await prochainsCodesArticles(tenant.id, S))[0] : (await prochainsCodesArticles(tenant.id, S))[0];
+  } else if (socBool(S, "articles", "referenceObligatoire") && !values.sku) throw new Error("Le code article est obligatoire (mode manuel)");
   if (socBool(S, "articles", "prixAchatObligatoire") && values.costCents === null) throw new Error("Le prix d'achat est obligatoire");
   // Le stock passe par un mouvement « ajustement » pour garder l'historique.
   const { stock, ...rest } = values;
@@ -109,8 +122,68 @@ export async function saveProduct(form: FormData) {
   if (stock !== null && stock !== previous) {
     await addMovement({ tenantId: tenant.id, userId: user.id, productId, type: "ajustement", quantity: stock, note: "Saisie dans la fiche article" });
   }
+
+  // Déclinaisons : recopie des données communes, saisie du tableau, puis création des combinaisons manquantes.
+  const parent = await db.query.products.findFirst({ where: eq(schema.products.id, productId) });
+  let gen = { created: 0, total: 0 };
+  if (parent && !parent.parentId) {
+    await propager(parent, user.name);
+    await saveVariantRows(form, tenant.id, parent, user.name);
+    if (axes.length) gen = await genererDeclinaisons(parent, axes, tenu && tenant.settings.modules.stock, user.name);
+  }
   revalidatePath("/app/articles");
+  if (form.get("action") === "generer") redirect(`/app/articles/fiche?id=${productId}&tab=declinaisons&gen=${gen.created}`);
   redirect("/app/articles");
+}
+
+async function hasChildren(id: string) {
+  if (!id) return false;
+  const c = await db.query.products.findFirst({ where: eq(schema.products.parentId, id), columns: { id: true } });
+  return !!c;
+}
+
+/** Tous les codes-barres du commerce (principal et autres codes), avec le nom de l'article. */
+async function codesUtilises(tenantId: string, exceptIds: string[]) {
+  const all = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenantId), columns: { id: true, name: true, profile: true } });
+  const m = new Map<string, string>();
+  for (const x of all) {
+    if (exceptIds.includes(x.id)) continue;
+    for (const c of codesOf(x.profile)) m.set(c, x.name);
+  }
+  return m;
+}
+const codesOf = (p: Record<string, unknown>) =>
+  [p.codeBarre, ...String(p.autresCodes ?? "").split(/[\s,;]+/)].map((c) => String(c ?? "").trim()).filter(Boolean);
+
+/** Tableau des déclinaisons de la fiche : codes-barres, autres codes, prix propre, actif. */
+async function saveVariantRows(form: FormData, tenantId: string, parent: typeof schema.products.$inferSelect, by: string) {
+  const ids = form.getAll("v_id").map(String);
+  if (!ids.length) return;
+  const kids = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.parentId, parent.id)) });
+  const byId = new Map(kids.map((k) => [k.id, k]));
+  const taken = await codesUtilises(tenantId, [parent.id, ...kids.map((k) => k.id)]);
+  const mine = new Map<string, string>();
+  for (const c of codesOf(parent.profile)) mine.set(c, parent.name);
+  const actifs = new Set(form.getAll("v_actif").map(String));
+  const g = (k: string, i: number) => String(form.getAll(k)[i] ?? "").trim();
+  for (let i = 0; i < ids.length; i++) {
+    const k = byId.get(ids[i]);
+    if (!k) continue;
+    const ean = g("v_ean", i).replace(/\s/g, "").slice(0, 40);
+    const autres = g("v_autres", i).split(/[\s,;]+/).filter(Boolean).slice(0, 10);
+    if (/^\d{13}$/.test(ean) && !eanValide(ean, "EAN 13")) throw new Error(`Code à barres ${ean} incorrect (clé de contrôle) pour « ${k.name} »`);
+    for (const c of [ean, ...autres].filter(Boolean)) {
+      const who = taken.get(c) ?? mine.get(c);
+      if (who) throw new Error(`Le code à barres ${c} est déjà utilisé par « ${who} »`);
+      mine.set(c, k.name);
+    }
+    const prix = g("v_prix", i);
+    const profile = { ...k.profile, codeBarre: ean || null, typeCodeBarre: /^\d{13}$/.test(ean) ? "EAN 13" : ean ? "Code interne" : null, autresCodes: autres.join(" ") || null, prixPropre: prix !== "" };
+    await db
+      .update(schema.products)
+      .set({ profile, priceCents: prix !== "" ? parseEuros(prix) : parent.priceCents, active: parent.active && actifs.has(k.id), updatedAt: new Date(), updatedBy: by })
+      .where(eq(schema.products.id, k.id));
+  }
 }
 
 async function checkSku(tenantId: string, sku: string, exceptId: string | null) {
@@ -118,4 +191,14 @@ async function checkSku(tenantId: string, sku: string, exceptId: string | null) 
     where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.sku, sku), exceptId ? ne(schema.products.id, exceptId) : undefined),
   });
   if (dup) throw new Error(`Le code article ${sku} est déjà utilisé par « ${dup.name} »`);
+}
+
+/** Pour la fiche : renvoie le message d'erreur (code en double…) au lieu d'une page d'erreur. */
+export async function saveProductForm(form: FormData): Promise<{ error: string } | void> {
+  try {
+    await saveProduct(form);
+  } catch (e) {
+    unstable_rethrow(e);
+    return { error: e instanceof Error ? e.message : "Enregistrement impossible" };
+  }
 }

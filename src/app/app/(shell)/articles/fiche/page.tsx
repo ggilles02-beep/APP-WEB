@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { PRODUCT_TYPES, formatVat } from "@/lib/metiers";
 import { knownSuppliers } from "@/lib/achats";
-import { listesArticlesFor, soc, socBool } from "@/lib/societe";
+import { dimensionsFor, grillesFor, listesArticlesFor, soc, socBool } from "@/lib/societe";
+import { prochainEan } from "@/lib/declinaisons";
+import { prochainsCodesArticles } from "@/lib/codes";
 import { enVente } from "@/lib/articles";
-import { saveProduct } from "../actions";
+import { saveProductForm } from "../actions";
 import { ArticleForm, type ArticleData } from "./ArticleForm";
 
 // Champs personnalisés déjà repris par la fiche (dimensions, marque, code-barres, durée).
@@ -19,12 +21,14 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
   const id = sp.id && /^[0-9a-f-]{36}$/i.test(sp.id) ? sp.id : undefined;
   const p = id ? await db.query.products.findFirst({ where: and(eq(schema.products.id, id), eq(schema.products.tenantId, tenant.id)) }) : undefined;
   if (id && !p) notFound();
+  // Une déclinaison s'ouvre dans la fiche de sa référence, onglet Déclinaisons.
+  if (p?.parentId) redirect(`/app/articles/fiche?id=${p.parentId}&tab=declinaisons`);
   const s = tenant.settings;
   const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const [cats, all, suppliers] = await Promise.all([
     db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), orderBy: asc(schema.categories.position) }),
-    db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, name: true, sku: true, profile: true }, orderBy: asc(schema.products.name) }),
+    db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, name: true, sku: true, profile: true, parentId: true, variant: true, stock: true, active: true, priceCents: true }, orderBy: asc(schema.products.name) }),
     knownSuppliers(tenant.id),
   ]);
   const fourn = new Set(suppliers);
@@ -66,6 +70,13 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         updatedBy: p.updatedBy ?? "",
       }
     : null;
+  // Déclinaisons dans l'ordre des grilles (taille, puis couleur…).
+  const kids = p ? all.filter((x) => x.parentId === p.id) : [];
+  const order = (k: (typeof all)[number]) => {
+    const axes = (() => { try { return JSON.parse(String(p?.profile.declinaisons ?? "[]")) as { values: string[] }[]; } catch { return []; } })();
+    return (k.variant?.values ?? []).reduce((acc, v, i) => acc * 1000 + Math.max(0, axes[i]?.values.indexOf(v) ?? 999), 0);
+  };
+  kids.sort((x, y) => (x.active === y.active ? order(x) - order(y) : x.active ? -1 : 1));
   const inSale = p ? p.active && enVente(p.profile) : true;
 
   return (
@@ -75,7 +86,8 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         {p && typeof p.profile.nature === "string" && p.profile.nature && <span className="badge">{p.profile.nature}</span>}
         {p && !inSale && <span className="badge" style={{ background: "#fee2e2", color: "#991b1b" }}>Hors vente</span>}
         <span className="spacer" />
-        {p && <Link className="btn" href={`/app/stock/article?id=${p.id}`}>Stock et mouvements</Link>}
+        {p && !kids.length && <Link className="btn" href={`/app/stock/article?id=${p.id}`}>Stock et mouvements</Link>}
+        {sp.gen && <span className="badge" style={{ background: "#d1fae5", color: "#047857" }}>{sp.gen === "0" ? "Déclinaisons à jour" : `${sp.gen} déclinaison(s) créée(s)`}</span>}
         <Link className="btn hors-fenetre" href="/app/articles">← Articles</Link>
       </div>
       <ArticleForm
@@ -87,15 +99,29 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         vatRates={s.vatRates.map((r) => ({ rate: r, label: formatVat(r) }))}
         defaultVat={Number(soc(s, "defaut", "tva")) || s.vatRates[0]}
         suppliers={[...fourn].sort()}
-        others={all.filter((x) => x.id !== p?.id).map((x) => ({ id: x.id, label: (x.sku ? `${x.sku} · ` : "") + x.name }))}
+        others={all.filter((x) => x.id !== p?.id && x.parentId !== p?.id).map((x) => ({ id: x.id, label: (x.sku ? `${x.sku} · ` : "") + x.name }))}
         customFields={s.productFields.filter((f) => !REPRIS.has(f.key))}
         stockModule={s.modules.stock}
         autoCode={socBool(s, "articles", "codeAuto")}
+        nextCode={socBool(s, "articles", "codeAuto") ? (await prochainsCodesArticles(tenant.id, s))[0] : ""}
         refRequired={socBool(s, "articles", "referenceObligatoire")}
         costRequired={socBool(s, "articles", "prixAchatObligatoire")}
-        nextEan={1 + Math.max(0, ...all.map((x) => (typeof x.profile.codeBarre === "string" && /^2\d{12}$/.test(x.profile.codeBarre) ? Number(x.profile.codeBarre.slice(1, 12)) : 0)))}
+        nextEan={await prochainEan(tenant.id)}
+        dims={dimensionsFor(s, tenant.metier)}
+        grilles={grillesFor(s, tenant.metier)}
+        initialTab={sp.tab}
+        variants={kids.map((k) => ({
+          id: k.id,
+          values: k.variant?.values ?? [],
+          sku: k.sku ?? "",
+          ean: typeof k.profile.codeBarre === "string" ? k.profile.codeBarre : "",
+          autres: typeof k.profile.autresCodes === "string" ? k.profile.autresCodes : "",
+          prix: k.profile.prixPropre === true ? (k.priceCents / 100).toFixed(2).replace(".", ",") : "",
+          stock: k.stock,
+          active: k.active,
+        }))}
         stats={stats}
-        action={saveProduct}
+        action={saveProductForm}
       />
     </div>
   );

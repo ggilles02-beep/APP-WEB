@@ -784,3 +784,28 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .af-inline select { flex: 1; min-width: 0; }
 .af-quick { max-width: 560px; }
 .af-q2 { grid-template-columns: 140px 1fr; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 .8rem; }
+.dim-grilles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.dim-grille { border: 1px solid var(--border); border-radius: 12px; padding: .7rem .8rem .2rem; }
+.dim-grille .field { margin-bottom: .6rem; }
+@media (max-width: 640px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+.pos-picker { max-width: 640px; }
+.pos-variants { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .6rem; }
+.pos-variant { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; min-height: 72px; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; font: inherit; cursor: pointer; text-align: left; }
+.pos-variant:hover { background: #d3eaf8; border-color: #0c3558; }
+.pos-variant b { color: #0c3558; }
+.pos-variant small { color: var(--muted); }
+.pos-variant.out small { color: #dc2626; }
+.decl-row { display: grid; grid-template-columns: 240px 1fr; gap: .8rem; align-items: start; border-bottom: 1px dashed var(--border); padding: .4rem 0; }
+.decl-row .field { margin-bottom: .3rem; }
+.decl-vals { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: 1.6rem; }
+.decl-vals .chip { cursor: pointer; user-select: none; }
+.decl-vals .chip input { position: absolute; opacity: 0; pointer-events: none; }
+.decl-foot { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .6rem 0 .2rem; }
+.decl-count { font-weight: 600; color: #0c3558; flex: 1; }
+.decl-count.warn { color: #b45309; }
+.decl-count.bad { color: #b91c1c; }
+.decl-table input { min-width: 0; width: 100%; }
+.decl-table td:nth-last-child(4) input, .decl-table td:nth-last-child(5) input { min-width: 140px; }
+@media (max-width: 640px) { .decl-row { grid-template-columns: 1fr; } .decl-vals { padding-top: 0; } }
+.err-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: .6rem .8rem; margin: 1rem 0 0; font-weight: 600; }

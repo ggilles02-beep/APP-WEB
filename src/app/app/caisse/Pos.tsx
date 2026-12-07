@@ -22,6 +22,10 @@ type Product = {
   sku: string | null;
   keywords?: string;
   barcode: string | null;
+  codes?: string[];
+  parentId?: string | null;
+  values?: string[];
+  hasVariants?: boolean;
 };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string };
 type Payment = { method: string; amountCents: number };
@@ -68,6 +72,7 @@ export default function Pos(props: {
   const [flash, setFlash] = useState("");
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [picker, setPicker] = useState<Product | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [buffer, setBuffer] = useState("");
@@ -112,13 +117,18 @@ export default function Pos(props: {
   const saveParked = (list: Parked[]) => { setParked(list); window.localStorage.setItem("caisse_attente", JSON.stringify(list)); };
   const catColor = (id: string | null) => props.categories.find((c) => c.id === id)?.color ?? "#64748b";
 
-  const visible = props.products.filter((p) => {
+  // Un code-barres scanné (principal ou autre code) désigne directement la bonne déclinaison.
+  const scanned = search ? props.products.find((p) => p.barcode === search.trim() || p.codes?.includes(search.trim())) : undefined;
+  const visible = scanned ? [scanned] : props.products.filter((p) => {
     if (search) {
       const q = search.toLowerCase();
-      return p.name.toLowerCase().includes(q) || p.sku?.toLowerCase() === q || p.barcode === search || !!p.keywords?.toLowerCase().includes(q);
+      if (p.parentId) return false;
+      return p.name.toLowerCase().includes(q) || p.sku?.toLowerCase() === q || !!p.keywords?.toLowerCase().includes(q);
     }
-    return !cat || p.categoryId === cat;
+    return !p.parentId && (!cat || p.categoryId === cat);
   });
+  const variantsOf = (id: string) => props.products.filter((p) => p.parentId === id);
+  const choose = (p: Product) => (p.hasVariants ? setPicker(p) : add(p));
 
   const lineGross = (l: Line) => Math.round(l.product.priceCents * l.quantity);
   const subtotal = lines.reduce((s, l) => s + lineGross(l) - Math.min(l.discountCents, lineGross(l)), 0);
@@ -127,7 +137,7 @@ export default function Pos(props: {
   const due = Math.max(0, total - paid);
   const change = Math.max(0, paid - total);
   const itemCount = lines.reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
-  const qtyInCart = (id: string) => lines.filter((l) => l.product.id === id).reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
+  const qtyInCart = (id: string) => lines.filter((l) => l.product.id === id || l.product.parentId === id).reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
   const sel = lines.find((l) => l.key === selected) ?? null;
 
   /** Le pavé sert de quantité (avant de toucher un article) ou de montant (avant un moyen de paiement). */
@@ -356,7 +366,7 @@ export default function Pos(props: {
             onChange={(e) => setSearch(SALE.forceUppercase ? e.target.value.toUpperCase() : e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && visible.length === 1) {
-                add(visible[0]);
+                choose(visible[0]);
                 setSearch("");
               }
             }}
@@ -369,7 +379,7 @@ export default function Pos(props: {
           {visible.map((p) => {
             const n = qtyInCart(p.id);
             return (
-              <button key={p.id} className="pos-product" style={{ "--cat": catColor(p.categoryId) } as React.CSSProperties} onClick={() => add(p)}>
+              <button key={p.id} className="pos-product" style={{ "--cat": catColor(p.categoryId) } as React.CSSProperties} onClick={() => choose(p)}>
                 {n > 0 && <span className="qty-badge">{n}</span>}
                 {layout.showThumb && <span className="thumb">{p.name.charAt(0).toUpperCase()}</span>}
                 <span className="name">{p.name}</span>
@@ -553,6 +563,26 @@ export default function Pos(props: {
           </div>
         </div>
       </aside>
+
+      {picker && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setPicker(null)}>
+          <div className="modal pos-picker" role="dialog" aria-modal="true" aria-label={`Choisir : ${picker.name}`}>
+            <div className="modal-head">
+              <h2>{picker.name}</h2>
+              <button className="icon-btn" onClick={() => setPicker(null)} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            <div className="pos-variants">
+              {variantsOf(picker.id).map((v) => (
+                <button key={v.id} className={`pos-variant ${v.stock !== null && v.stock <= 0 ? "out" : ""}`} onClick={() => { add(v); setPicker(null); }}>
+                  <b>{(v.values ?? []).join(" · ")}</b>
+                  <span>{euros(v.priceCents)}</span>
+                  {v.stock !== null && settings.modules.stock && <small>Stock {v.stock}</small>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {paying && (
         <div className="modal-bg">

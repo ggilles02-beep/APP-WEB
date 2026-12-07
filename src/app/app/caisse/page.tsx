@@ -1,4 +1,5 @@
 import { enVente } from "@/lib/articles";
+import { lireAxes } from "@/lib/declinaisons";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { maxRemise } from "@/lib/societe";
 import { openDays } from "@/lib/journees";
@@ -25,6 +26,22 @@ export default async function CaissePage() {
       : Promise.resolve([]),
   ]);
 
+  // Références déclinées : la tuile ouvre le choix taille / couleur… ; une référence sans déclinaison active disparaît.
+  const live = prods.filter((p) => enVente(p.profile));
+  const liveIds = new Set(live.map((p) => p.id));
+  const withKids = new Set(live.filter((p) => p.parentId && liveIds.has(p.parentId)).map((p) => p.parentId!));
+  const declined = new Set(prods.filter((p) => p.parentId).map((p) => p.parentId!));
+  const byId = new Map(prods.map((p) => [p.id, p]));
+  // Déclinaisons dans l'ordre des grilles (XS, S, M… puis les coloris), pas dans l'ordre alphabétique.
+  const rank = (p: (typeof prods)[number]) => {
+    const axes = lireAxes(byId.get(p.parentId ?? "")?.profile ?? {});
+    return (p.variant?.values ?? []).reduce((acc, v, i) => acc * 1000 + Math.max(0, axes[i]?.values.indexOf(v) ?? 999), 0);
+  };
+  const kept = live.filter((p) => (p.parentId ? liveIds.has(p.parentId) : !declined.has(p.id) || withKids.has(p.id)));
+  const sellable = [
+    ...kept.filter((p) => !p.parentId),
+    ...kept.filter((p) => p.parentId).sort((a, b) => a.parentId!.localeCompare(b.parentId!) || rank(a) - rank(b)),
+  ];
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
     .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c) }));
@@ -46,7 +63,7 @@ export default async function CaissePage() {
       cashier={user.name}
       settings={s}
       categories={cats.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, color: c.color }))}
-      products={prods.filter((p) => enVente(p.profile)).map((p) => ({
+      products={sellable.map((p) => ({
         id: p.id,
         name: p.name,
         type: p.type,
@@ -55,6 +72,10 @@ export default async function CaissePage() {
         stock: p.stock,
         sku: p.sku,
         keywords: typeof p.profile.motsCles === "string" ? p.profile.motsCles : undefined,
+        codes: typeof p.profile.autresCodes === "string" ? p.profile.autresCodes.split(/\s+/).filter(Boolean) : undefined,
+        parentId: p.parentId,
+        values: p.variant?.values,
+        hasVariants: withKids.has(p.id),
         barcode: typeof p.profile.codeBarre === "string" ? p.profile.codeBarre : typeof p.attributes.code_barre === "string" ? p.attributes.code_barre : null,
       }))}
       customers={customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone }))}

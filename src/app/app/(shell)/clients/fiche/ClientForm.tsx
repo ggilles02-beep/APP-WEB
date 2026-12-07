@@ -50,7 +50,7 @@ function S({ p, n, l, opts, v }: { p: Record<string, string>; n: string; l: stri
 
 /** Fiche client : particulier ou entreprise, onglets Général / Informations (tous les champs sont envoyés). */
 export function ClientForm({
-  c, listes, commerciaux, etablissements, customFields, autoCode, action,
+  c, listes, commerciaux, etablissements, customFields, autoCode, nextCode, action,
 }: {
   c: ClientData | null;
   listes: Listes;
@@ -58,20 +58,22 @@ export function ClientForm({
   etablissements: { code: string; name: string }[];
   customFields: CustomField[];
   autoCode: boolean;
-  action: (f: FormData) => Promise<void>;
+  nextCode?: string;
+  action: (f: FormData) => Promise<{ error: string } | void>;
 }) {
   const [kind, setKind] = useState(c?.kind ?? "particulier");
+  const [formErr, setFormErr] = useState("");
   const [tab, setTab] = useState<"general" | "infos">("general");
   const p = c?.profile ?? {};
   const pro = kind === "entreprise";
 
   return (
-    <form action={action} className="card cf">
+    <form action={async (f) => { setFormErr(""); const r = await action(f); if (r?.error) setFormErr(r.error); }} className="card cf">
       <input type="hidden" name="id" value={c?.id ?? ""} />
       <div className="cf-top">
         <div className="field cf-code">
           <label htmlFor="f-code">Code client</label>
-          <input id="f-code" name="code" defaultValue={c?.code ?? ""} readOnly={autoCode} placeholder={autoCode ? "Attribué à l'enregistrement" : "Ex. DUPONT01"} />
+          <input id="f-code" name="code" defaultValue={c?.code ?? ""} readOnly={autoCode} required={!autoCode && !c} placeholder={autoCode ? `Automatique : ${nextCode ?? ""}` : "Saisi à la main, unique"} />
         </div>
         <div className="cf-kind" role="radiogroup" aria-label="Type de client">
           <label className={!pro ? "on" : ""}><input type="radio" name="kind" value="particulier" checked={!pro} onChange={() => setKind("particulier")} />Client particulier</label>
@@ -177,6 +179,7 @@ export function ClientForm({
       {c && (
         <p className="audit">Créé le {c.createdAt}{c.createdBy ? ` par ${c.createdBy}` : ""}{c.updatedAt ? ` · Modifié le ${c.updatedAt}${c.updatedBy ? ` par ${c.updatedBy}` : ""}` : ""}</p>
       )}
+      {formErr && <p className="err-box" role="alert">⚠ {formErr}</p>}
       <div className="row" style={{ marginTop: ".6rem" }}><button className="btn btn-primary">Enregistrer</button></div>
     </form>
   );

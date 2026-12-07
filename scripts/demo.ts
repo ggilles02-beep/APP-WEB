@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "../src/db";
 import { createTenant } from "../src/lib/onboarding";
 import { recordSale } from "../src/lib/sales";
+import { exemplePretAPorter } from "../src/lib/declinaisons";
 
 const DEMOS = [
   { metier: "detail", shopName: "Boutique Lumière", email: "demo-detail@caisse.test" },
@@ -36,6 +37,7 @@ async function main() {
         extra: tenant.settings.modules.tables ? { service: "Sur place", table: String(i + 1) } : {},
       });
     }
+    if (d.metier === "detail") await exemplePretAPorter(tenant.id, user.id, user.name);
     console.log(`Créé : ${d.shopName} — ${d.email} / demo1234`);
   }
   process.exit(0);

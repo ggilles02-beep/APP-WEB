@@ -1,7 +1,8 @@
 "use server";
 
+import { codeClientPris, confClient, prochainsCodesClients } from "@/lib/codes";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
@@ -52,28 +53,29 @@ export async function saveCustomer(form: FormData) {
     updatedBy: user.name,
   };
   // Code client : automatique (préfixe + compteur) ou saisi, selon Paramètres société > Clients.
-  const auto = soc(s, "clients", "numerotation") !== false;
-  const nextCode = async () => {
-    const prefix = socStr(s, "clients", "prefixe") || "CLI";
-    const rows = await db.select({ code: schema.customers.code }).from(schema.customers).where(eq(schema.customers.tenantId, tenant.id));
-    const max = Math.max(0, ...rows.map((r) => (r.code?.startsWith(prefix) ? Number(r.code.slice(prefix.length)) || 0 : 0)));
-    return prefix + String(max + 1).padStart(6, "0");
-  };
+  const auto = confClient(s).auto;
+  const nextCode = async () => (await prochainsCodesClients(tenant.id, s))[0];
+  const typed = get("code").slice(0, 20);
+  if (!auto) {
+    if (!typed && !id) throw new Error("Le code client est obligatoire (mode manuel)");
+    const who = typed ? await codeClientPris(tenant.id, typed, id || undefined) : null;
+    if (who) throw new Error(`Le code client ${typed} est déjà utilisé par « ${who} »`);
+  }
   let customerId = id;
   if (id) {
     const before = await db.query.customers.findFirst({
       where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id)),
     });
     if (!before) throw new Error("Client introuvable");
-    const code = before.code || (auto ? await nextCode() : get("code").slice(0, 20) || null);
+    const code = before.code || (auto ? await nextCode() : typed || null);
     await db
       .update(schema.customers)
-      .set({ ...values, code: auto ? code : get("code").slice(0, 20) || before.code, marketingConsentAt: consent && !before.marketingConsent ? new Date() : consent ? before.marketingConsentAt : null })
+      .set({ ...values, code: auto ? code : typed || before.code, marketingConsentAt: consent && !before.marketingConsent ? new Date() : consent ? before.marketingConsentAt : null })
       .where(eq(schema.customers.id, id));
   } else {
     const [c] = await db
       .insert(schema.customers)
-      .values({ ...values, tenantId: tenant.id, code: auto ? await nextCode() : get("code").slice(0, 20) || null, createdBy: user.name, updatedAt: null, updatedBy: null, marketingConsentAt: consent ? new Date() : null })
+      .values({ ...values, tenantId: tenant.id, code: auto ? await nextCode() : typed || null, createdBy: user.name, updatedAt: null, updatedBy: null, marketingConsentAt: consent ? new Date() : null })
       .returning();
     customerId = c.id;
   }
@@ -138,4 +140,14 @@ export async function saveLoyalty(form: FormData) {
   await db.update(schema.tenants).set({ settings: { ...tenant.settings, loyalty } }).where(eq(schema.tenants.id, tenant.id));
   revalidatePath("/app", "layout");
   redirect("/app/clients/fidelite?ok=1");
+}
+
+/** Pour la fiche client : renvoie le message d'erreur (code en double…) au lieu d'une page d'erreur. */
+export async function saveCustomerForm(form: FormData): Promise<{ error: string } | void> {
+  try {
+    await saveCustomer(form);
+  } catch (e) {
+    unstable_rethrow(e);
+    return { error: e instanceof Error ? e.message : "Enregistrement impossible" };
+  }
 }

@@ -7,10 +7,10 @@ import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, fournisseursFor, type ListeKey, type ListeArticleKey, droitsVendeur, etablissementsFor, findRubrique, soc,
+  DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, fournisseursFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, droitsVendeur, etablissementsFor, findRubrique, soc,
   type DroitKey, type SocField, type SocRubrique,
 } from "@/lib/societe";
-import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveFournisseurs, saveListes, saveListesArticles, saveRubrique } from "../actions";
+import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, creerExemplePAP, saveDimensions, saveFournisseurs, saveListes, saveListesArticles, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -34,6 +34,20 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else if (slug === "listes-clients") body = <Listes s={s} />;
   else if (slug === "listes-articles") body = <ListesArticles s={s} />;
   else if (slug === "fournisseurs") body = <Fournisseurs s={s} />;
+  else if (slug === "dimensions")
+    body = (
+      <>
+        {sp.exemple && <p className="ok">✅ Jeu d&apos;exemple : {sp.exemple === "0" ? "déjà présent" : `${sp.exemple} déclinaisons créées`}. Va dans Gestion &gt; Catalogue &gt; Articles et prix.</p>}
+        <Dimensions s={s} metier={tenant.metier} />
+        {tenant.metier === "detail" && (
+          <form action={creerExemplePAP} className="card soc-card" style={{ marginTop: "1rem" }}>
+            <h3 style={{ marginTop: 0 }}>Jeu d&apos;exemple prêt-à-porter</h3>
+            <p className="muted">Crée 3 articles déclinés pour essayer tout de suite : un t-shirt (6 tailles × 3 coloris), un jean (4 tailles × 2 coloris) et des baskets (7 pointures × 2 coloris), chacun avec ses codes-barres et un peu de stock.</p>
+            <button className="btn">Créer le jeu d&apos;exemple</button>
+          </form>
+        )}
+      </>
+    );
   else if (slug === "import") body = <Import sp={sp} />;
   else if (slug === "export") body = <Export s={s} />;
   else if (slug === "utilisateurs") body = await Utilisateurs({ s, tenantId: tenant.id, me: user.id });
@@ -310,6 +324,46 @@ function Fournisseurs({ s }: { s: TenantSettings }) {
         </table>
       </div>
       <button className="btn btn-primary" style={{ marginTop: "1rem" }}>Enregistrer</button>
+    </form>
+  );
+}
+
+function Dimensions({ s, metier }: { s: TenantSettings; metier: string }) {
+  const { actif, nb, noms } = dimensionsFor(s, metier);
+  const grilles = [...grillesFor(s, metier), ...Array.from({ length: 2 }, () => ({ code: "", label: "", dim: 1, values: [] as string[] }))];
+  return (
+    <form action={saveDimensions} className="card soc-card">
+      <p className="muted">Un article « référence » peut être décliné selon plusieurs dimensions (taille, couleur…). Chaque combinaison devient une déclinaison avec son code-barres, son stock et éventuellement son prix. Les grilles regroupent les valeurs possibles d&apos;une dimension.</p>
+      <label className="chk" style={{ margin: ".4rem 0 1rem" }}>
+        <input type="checkbox" name="actif" defaultChecked={actif} />
+        <span>Utiliser les dimensions et les déclinaisons<small>{metier === "detail" ? "Activé par défaut en commerce de détail (tailles, couleurs…)." : metier === "restauration" ? "En restauration : options d'un plat (cuisson, format…)." : "En services : durées ou niveaux d'une prestation."} Désactivé, rien n&apos;apparaît dans la fiche article ni en caisse.</small></span>
+      </label>
+      <h3>Dimensions</h3>
+      <div className="field" style={{ maxWidth: 260 }}>
+        <label htmlFor="nb">Nombre de dimensions utilisables</label>
+        <select id="nb" name="nb" defaultValue={nb}>{Array.from({ length: MAX_DIMENSIONS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
+      </div>
+      <div className="grid3">
+        {noms.map((n, i) => (
+          <div key={i} className="field"><label htmlFor={`nom${i}`}>Dimension {i + 1}</label><input id={`nom${i}`} name={`nom${i}`} defaultValue={n} /></div>
+        ))}
+      </div>
+      <h3>Grilles</h3>
+      <p className="muted">Une valeur par ligne, dans l&apos;ordre d&apos;affichage. Pour supprimer une grille, efface son code.</p>
+      <div className="dim-grilles">
+        {grilles.map((g, i) => (
+          <div key={i} className="dim-grille">
+            <div className="field"><label htmlFor={`gc${i}`}>Code</label><input id={`gc${i}`} name="g_code" defaultValue={g.code} placeholder={i >= grilles.length - 2 ? "Nouvelle grille" : ""} /></div>
+            <div className="field"><label htmlFor={`gl${i}`}>Libellé</label><input id={`gl${i}`} name="g_label" defaultValue={g.label} /></div>
+            <div className="field">
+              <label htmlFor={`gd${i}`}>Dimension</label>
+              <select id={`gd${i}`} name="g_dim" defaultValue={g.dim}>{noms.map((n, j) => <option key={j} value={j + 1}>{j + 1} · {n}</option>)}</select>
+            </div>
+            <div className="field"><label htmlFor={`gv${i}`}>Valeurs ({g.values.length})</label><textarea id={`gv${i}`} name="g_values" rows={4} defaultValue={g.values.join("\n")} /></div>
+          </div>
+        ))}
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
     </form>
   );
 }

@@ -6,8 +6,9 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { DEFAULT_LOYALTY } from "@/lib/metiers";
 import { ClientForm } from "./ClientForm";
+import { prochainsCodesClients } from "@/lib/codes";
 import { etablissementsFor, listesFor, soc } from "@/lib/societe";
-import { anonymizeCustomer, saveCustomer, utiliserRecompense } from "../actions";
+import { anonymizeCustomer, saveCustomerForm, utiliserRecompense } from "../actions";
 
 // Vue 360 d'un client : identité, consentements, fidélité, statistiques, historique et articles achetés.
 export default async function FicheClient({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -95,7 +96,8 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
           etablissements={etablissementsFor(tenant.settings).etablissements.map((e) => ({ code: e.code, name: e.name }))}
           customFields={tenant.settings.customerFields.filter((f) => f.key !== "carte_fidelite")}
           autoCode={soc(tenant.settings, "clients", "numerotation") !== false}
-          action={saveCustomer}
+          nextCode={c ? undefined : (await prochainsCodesClients(tenant.id, tenant.settings))[0]}
+          action={saveCustomerForm}
         />
 
         {c && (

@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   customType,
   pgTable,
   uuid,
@@ -67,6 +68,9 @@ export const products = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
     categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    // Déclinaison (taille, couleur…) : renvoie à l'article « référence ». values = une valeur par dimension utilisée.
+    parentId: uuid("parent_id").references((): AnyPgColumn => products.id, { onDelete: "cascade" }),
+    variant: jsonb("variant").$type<{ key: string; values: string[] }>(),
     name: text("name").notNull(),
     sku: text("sku"),
     type: text("type").notNull().default("produit"), // produit | poids | formule | prestation
@@ -83,7 +87,7 @@ export const products = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }),
     updatedBy: text("updated_by"),
   },
-  (t) => [index("products_tenant_idx").on(t.tenantId)],
+  (t) => [index("products_tenant_idx").on(t.tenantId), index("products_parent_idx").on(t.parentId)],
 );
 
 export const customers = pgTable(
