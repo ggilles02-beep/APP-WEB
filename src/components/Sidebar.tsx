@@ -28,7 +28,13 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   const current = modules.find((m) => m.key === moduleForPath(path)) ?? modules[0];
   const isActive = (href: string) => href === fullPath || (href === path && !qs);
   const activeItem = current.sections.flatMap((s) => s.items).find((i) => isActive(i.href));
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Menu en accordéon : une seule section ouverte, celle de la rubrique en cours (sinon la première du module).
+  const activeSection = current.sections.find((sec) => sec.items.some((i) => isActive(i.href)))?.title ?? null;
+  const [openSection, setOpenSection] = useState<string | null>(activeSection ?? current.sections[0]?.title ?? null);
+  useEffect(() => {
+    setOpenSection(activeSection ?? current.sections[0]?.title ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullPath, current.key]);
   const [drawer, setDrawer] = useState(false);
   useEffect(() => setDrawer(false), [fullPath]);
   const initials = userName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -60,10 +66,10 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
               {isCurrent && (
                 <div className="sb-sections">
                   {m.sections.map((s) => {
-                    const isOpen = open[s.title] ?? true;
+                    const isOpen = openSection === s.title;
                     return (
                       <div key={s.title} className="sb-section">
-                        <button className="sb-section-head" onClick={() => setOpen({ ...open, [s.title]: !isOpen })} aria-expanded={isOpen}>
+                        <button className="sb-section-head" onClick={() => setOpenSection(isOpen ? null : s.title)} aria-expanded={isOpen}>
                           <span>{s.title}</span>
                           <ChevronDown size={15} style={{ transform: isOpen ? "none" : "rotate(-90deg)", transition: "transform .15s" }} />
                         </button>
