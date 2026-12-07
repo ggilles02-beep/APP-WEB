@@ -18,6 +18,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           💳 Ouvrir la caisse
         </Link>
         <Link href="/app">📊 Tableau de bord</Link>
+        <Link href="/app/encaissements">💶 Encaissements</Link>
         <Link href="/app/ventes">🧾 Ventes</Link>
         <Link href="/app/articles">📦 Articles</Link>
         {m.clients && <Link href="/app/clients">👤 Clients</Link>}
