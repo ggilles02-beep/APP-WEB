@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
 import { MOVEMENT_LABELS } from "@/lib/stock";
@@ -10,7 +10,7 @@ import { MovementForm } from "@/components/MovementForm";
 import { DEFAULT_MARKDOWN } from "@/lib/metiers";
 
 export default async function MouvementsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant } = await requireRight("gestion");
   const sp = await searchParams;
   const f = readFilters(sp);
   const type = sp.type ?? "";

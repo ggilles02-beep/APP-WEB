@@ -13,12 +13,14 @@ import {
   type ProductType,
   type TenantSettings,
 } from "@/lib/metiers";
+import { logEvent } from "@/lib/events";
 
 async function updateSettings(mutate: (s: TenantSettings, form: FormData) => void, form: FormData) {
-  const { tenant } = await requireManager();
+  const { user, tenant } = await requireManager();
   const s = structuredClone(tenant.settings);
   mutate(s, form);
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: "Paramètres modifiés : paiements, TVA et modules" });
   revalidatePath("/app", "layout");
 }
 

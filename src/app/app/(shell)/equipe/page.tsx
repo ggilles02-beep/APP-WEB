@@ -3,10 +3,11 @@ import { and, asc, eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
+import { logEvent } from "@/lib/events";
 
 async function addMember(form: FormData) {
   "use server";
-  const { tenant } = await requireManager();
+  const { user, tenant } = await requireManager();
   const email = String(form.get("email") ?? "").toLowerCase().trim();
   const password = String(form.get("password") ?? "");
   const name = String(form.get("name") ?? "").trim();
@@ -20,6 +21,7 @@ async function addMember(form: FormData) {
     passwordHash: await bcrypt.hash(password, 10),
     role: form.get("role") === "gerant" ? "gerant" : "vendeur",
   });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur créé : ${name}` });
   revalidatePath("/app/equipe");
 }
 
@@ -33,6 +35,7 @@ async function toggleMember(form: FormData) {
   });
   if (!target) return;
   await db.update(schema.users).set({ active: !target.active }).where(eq(schema.users.id, id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur ${target.active ? "désactivé" : "réactivé"} : ${target.name}` });
   revalidatePath("/app/equipe");
 }
 

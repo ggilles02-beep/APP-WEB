@@ -8,6 +8,7 @@ import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
 import { parseEuros } from "@/lib/money";
 import { readCustomFields } from "@/lib/custom-fields";
+import { socBool, socNum, socStr } from "@/lib/societe";
 
 export async function saveProduct(form: FormData) {
   const { user, tenant } = await requireManager();
@@ -33,6 +34,17 @@ export async function saveProduct(form: FormData) {
     active: form.get("active") === "on",
     attributes: readCustomFields(tenant.settings.productFields, form),
   };
+  const S = tenant.settings;
+  if (!id && !values.sku && socBool(S, "articles", "codeAuto")) {
+    // Numérotation automatique (Paramètres société > Articles) : préfixe + compteur.
+    const prefix = socStr(S, "articles", "prefixe");
+    const width = Math.min(10, Math.max(1, socNum(S, "articles", "longueur") || 5));
+    const all = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { sku: true } });
+    const max = Math.max(0, ...all.map((p) => (p.sku?.startsWith(prefix) ? Number(p.sku.slice(prefix.length)) || 0 : 0)));
+    values.sku = prefix + String(max + 1).padStart(width, "0");
+  }
+  if (socBool(S, "articles", "referenceObligatoire") && !values.sku) throw new Error("La référence de l'article est obligatoire");
+  if (socBool(S, "articles", "prixAchatObligatoire") && values.costCents === null) throw new Error("Le prix d'achat est obligatoire");
   // Le stock passe par un mouvement « ajustement » pour garder l'historique.
   const { stock, ...rest } = values;
   let productId = id;

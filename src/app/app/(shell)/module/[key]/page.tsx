@@ -31,28 +31,33 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
         ))}
       </nav>
       </div>
-      {mod.sections.map((s) => (
-        <section key={s.title} className="rub-section rub-mobile">
-          <p className="section-title">{s.title}</p>
-          <div className="rubriques">
-            {s.items.map((i) =>
-              i.soon ? (
-                <span key={i.href} className="rubrique soon">
-                  <span className="ico"><Icon name={i.icon} size={22} /></span>
-                  <span className="lbl">{i.label}</span>
-                  <em>à venir</em>
-                </span>
-              ) : (
-                <Link key={i.href + i.label} href={i.href} className="rubrique">
-                  <span className="ico"><Icon name={i.icon} size={22} /></span>
-                  <span className="lbl">{i.label}</span>
-                  <ChevronRight size={18} className="go" />
-                </Link>
-              ),
-            )}
-          </div>
-        </section>
-      ))}
+      {mod.sections.flatMap((s) => {
+        // Un dossier (arbre des paramètres société) devient une sous-section sur téléphone.
+        const plain = s.items.filter((i) => !i.children);
+        const groups = [...(plain.length ? [{ title: s.title, items: plain }] : []), ...s.items.filter((i) => i.children).map((g) => ({ title: `${s.title} · ${g.label}`, items: g.children! }))];
+        return groups.map((g) => (
+          <section key={g.title} className="rub-section rub-mobile">
+            <p className="section-title">{g.title}</p>
+            <div className="rubriques">
+              {g.items.map((i) =>
+                i.soon ? (
+                  <span key={i.href} className="rubrique soon">
+                    <span className="ico"><Icon name={i.icon} size={22} /></span>
+                    <span className="lbl">{i.label}</span>
+                    <em>à venir</em>
+                  </span>
+                ) : (
+                  <Link key={i.href + i.label} href={i.href} className="rubrique">
+                    <span className="ico"><Icon name={i.icon} size={22} /></span>
+                    <span className="lbl">{i.label}</span>
+                    <ChevronRight size={18} className="go" />
+                  </Link>
+                ),
+              )}
+            </div>
+          </section>
+        ));
+      })}
     </>
   );
 }

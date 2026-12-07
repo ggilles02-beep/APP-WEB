@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 
 export default async function ClientsTableau() {
-  const { tenant } = await requireUser();
+  const { tenant } = await requireRight("clients");
   const c = schema.customers;
   const s = schema.sales;
   const month = new Date(Date.now() - 30 * 86400_000);

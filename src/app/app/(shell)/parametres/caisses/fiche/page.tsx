@@ -4,6 +4,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { caissesFor } from "@/lib/metiers";
+import { etablissementsFor } from "@/lib/societe";
 import { saveCaisseFiche } from "../../actions";
 
 const TABS = [
@@ -76,7 +77,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
               <div className="field" style={{ alignSelf: "end" }}><Check name="unavailable" label="Caisse indisponible" checked={c.unavailable} /></div>
               <div className="field span2"><label htmlFor="label">Intitulé</label><input id="label" name="label" defaultValue={c.label} maxLength={40} required /></div>
               <div className="field"><label>Établissement</label><input value={tenant.name} disabled /></div>
-              <div className="field"><label htmlFor="depot">Dépôt (stock)</label><input id="depot" name="depot" defaultValue={c.depot} maxLength={40} /></div>
+              <div className="field"><label htmlFor="depot">Dépôt (stock)</label><input id="depot" name="depot" defaultValue={c.depot} maxLength={40} list="depots" /><datalist id="depots">{etablissementsFor(tenant.settings).depots.map((d) => <option key={d.code} value={d.name} />)}</datalist></div>
             </div>
 
             <h2>Ticket de vente</h2>

@@ -1,0 +1,225 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { db, schema } from "@/db";
+import { requireManager } from "@/lib/auth";
+import { logEvent } from "@/lib/events";
+import { parseEuros } from "@/lib/money";
+import { DROITS, SOCIETE_BASE, findRubrique, formatClient, type DroitKey } from "@/lib/societe";
+import type { TenantSettings } from "@/lib/metiers";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+async function saveSettings(slug: string, label: string, mutate: (s: TenantSettings) => void, extra = "") {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  mutate(s);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Paramètres société modifiés : ${label}` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/${slug}?ok=1${extra}`);
+}
+
+/** Enregistre une rubrique décrite dans SOCIETE_TREE (formulaire générique). */
+export async function saveRubrique(f: FormData) {
+  const slug = str(f, "slug");
+  const found = findRubrique(slug);
+  if (!found || found.rub.kind !== "form") redirect(SOCIETE_BASE + "/coordonnees");
+  await saveSettings(slug, found.rub.label, (s) => {
+    const out: Record<string, string | number | boolean> = {};
+    for (const fl of found.rub.fields ?? []) {
+      if (fl.type === "bool") out[fl.key] = f.get(fl.key) === "on";
+      else if (fl.type === "number") out[fl.key] = Number(str(f, fl.key).replace(",", ".")) || 0;
+      else out[fl.key] = str(f, fl.key).slice(0, fl.type === "textarea" ? 2000 : 200);
+    }
+    s.company![slug] = out;
+  });
+}
+
+export async function saveCoordonnees(f: FormData) {
+  const { tenant } = await requireManager();
+  const name = str(f, "name") || tenant.name;
+  if (name !== tenant.name) await db.update(schema.tenants).set({ name }).where(eq(schema.tenants.id, tenant.id));
+  await saveSettings("coordonnees", "Coordonnées", (s) => {
+    s.shop = {
+      legalName: str(f, "legalName"), address: str(f, "address"), zip: str(f, "zip"), city: str(f, "city"),
+      phone: str(f, "phone"), siret: str(f, "siret"), vatNumber: str(f, "vatNumber"),
+    };
+    s.company!.coordonnees = {
+      forme: str(f, "forme"), capital: str(f, "capital"), rcs: str(f, "rcs"), naf: str(f, "naf"),
+      email: str(f, "email"), web: str(f, "web"), pays: str(f, "pays"),
+    };
+  });
+}
+
+export async function saveComptes(f: FormData) {
+  const { tenant } = await requireManager();
+  const s0 = tenant.settings;
+  await saveSettings("comptes", "Comptes comptables", (s) => {
+    const acc = (k: string) => str(f, k).replace(/\s/g, "").slice(0, 12);
+    s.company!.comptes = {
+      journal: acc("journal").toUpperCase() || "VE",
+      clientDivers: acc("clientDivers"),
+      ecartPlus: acc("ecartPlus"),
+      ecartMoins: acc("ecartMoins"),
+      ventes: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`v_${r}`)])),
+      tva: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`t_${r}`)])),
+      reglements: Object.fromEntries(s0.paymentMethods.map((m) => [m, acc(`r_${m}`)])),
+    };
+  });
+}
+
+export async function saveEtablissements(f: FormData) {
+  await saveSettings("etablissements", "Établissements et dépôts", (s) => {
+    const etabs = f.getAll("e_code").map((c, i) => ({
+      code: String(c).trim().toUpperCase().slice(0, 8),
+      name: String(f.getAll("e_name")[i] ?? "").trim().slice(0, 60),
+      address: String(f.getAll("e_address")[i] ?? "").trim().slice(0, 120),
+      zip: String(f.getAll("e_zip")[i] ?? "").trim().slice(0, 10),
+      city: String(f.getAll("e_city")[i] ?? "").trim().slice(0, 60),
+      siret: String(f.getAll("e_siret")[i] ?? "").trim().slice(0, 20),
+    })).filter((e) => e.code && e.name);
+    const codes = new Set(etabs.map((e) => e.code));
+    const depots = f.getAll("d_code").map((c, i) => ({
+      code: String(c).trim().toUpperCase().slice(0, 8),
+      name: String(f.getAll("d_name")[i] ?? "").trim().slice(0, 60),
+      etablissement: String(f.getAll("d_etab")[i] ?? ""),
+    })).filter((d) => d.code && d.name).map((d) => ({ ...d, etablissement: codes.has(d.etablissement) ? d.etablissement : etabs[0]?.code ?? "" }));
+    s.company!.etablissements = etabs;
+    s.company!.depots = depots;
+  });
+}
+
+export async function saveDroits(f: FormData) {
+  await saveSettings("utilisateurs", "Droits des vendeurs", (s) => {
+    s.company!.droits = Object.fromEntries((Object.keys(DROITS) as DroitKey[]).map((k) => [k, f.get(k) === "on"]));
+  });
+}
+
+// ---- Utilisateurs ----
+export async function addUser(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const email = str(f, "email").toLowerCase();
+  const name = str(f, "name");
+  const password = String(f.get("password") ?? "");
+  if (!email || !name || password.length < 8) redirect(`${SOCIETE_BASE}/utilisateurs?err=champs`);
+  const exists = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
+  if (exists) redirect(`${SOCIETE_BASE}/utilisateurs?err=email`);
+  const role = f.get("role") === "gerant" ? "gerant" : "vendeur";
+  await db.insert(schema.users).values({ tenantId: tenant.id, email, name, passwordHash: await bcrypt.hash(password, 10), role });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur créé : ${name} (${role === "gerant" ? "gérant" : "vendeur"})` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1`);
+}
+
+export async function updateUser(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const id = str(f, "id");
+  const target = await db.query.users.findFirst({ where: and(eq(schema.users.id, id), eq(schema.users.tenantId, tenant.id)) });
+  if (!target) redirect(`${SOCIETE_BASE}/utilisateurs`);
+  const self = id === user.id;
+  const role = self ? target.role : f.get("role") === "gerant" ? "gerant" : "vendeur";
+  const active = self ? true : f.get("active") === "on";
+  const password = String(f.get("password") ?? "");
+  if (password && password.length < 8) redirect(`${SOCIETE_BASE}/utilisateurs?err=mdp`);
+  await db
+    .update(schema.users)
+    .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) })
+    .where(eq(schema.users.id, id));
+  const changes = [
+    role !== target.role && `rôle ${role === "gerant" ? "gérant" : "vendeur"}`,
+    active !== target.active && (active ? "réactivé" : "désactivé"),
+    password && "mot de passe changé",
+  ].filter(Boolean);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur modifié : ${target.name}${changes.length ? ` (${changes.join(", ")})` : ""}` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1`);
+}
+
+// ---- Import CSV ----
+function parseCsv(text: string): Record<string, string>[] {
+  const rows = text.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+  if (rows.length < 2) return [];
+  const sep = (rows[0].match(/;/g)?.length ?? 0) >= (rows[0].match(/,/g)?.length ?? 0) ? ";" : ",";
+  const split = (line: string) => {
+    const out: string[] = [];
+    let cur = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (q) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === sep) { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map((x) => x.trim());
+  };
+  const norm = (h: string) => h.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const head = split(rows[0]).map(norm);
+  return rows.slice(1).map((r) => {
+    const cells = split(r);
+    return Object.fromEntries(head.map((h, i) => [h, cells[i] ?? ""]));
+  });
+}
+
+export async function importData(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const kind = str(f, "kind");
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) redirect(`${SOCIETE_BASE}/import?err=fichier`);
+  if (file.size > 2_000_000) redirect(`${SOCIETE_BASE}/import?err=taille`);
+  const rows = parseCsv(await file.text()).slice(0, 5000);
+  let created = 0, skipped = 0;
+  if (kind === "articles") {
+    const cats = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id) });
+    const byName = new Map(cats.map((c) => [c.name.toLowerCase(), c.id]));
+    const existing = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { sku: true } });
+    const skus = new Set(existing.map((p) => p.sku).filter(Boolean));
+    for (const r of rows) {
+      const name = (r.nom || r.libelle || r.designation || "").slice(0, 120);
+      const price = parseEuros(r.prix_ttc || r.prix || "");
+      const sku = (r.reference || r.code || "").slice(0, 40) || null;
+      if (!name || !price || (sku && skus.has(sku))) { skipped++; continue; }
+      const vatRaw = Number((r.tva || "").replace("%", "").replace(",", "."));
+      const vat = Number.isFinite(vatRaw) && r.tva ? Math.round(vatRaw * 100) : tenant.settings.vatRates[0];
+      let categoryId: string | null = null;
+      const cat = (r.categorie || "").trim();
+      if (cat) {
+        categoryId = byName.get(cat.toLowerCase()) ?? null;
+        if (!categoryId) {
+          const [c] = await db.insert(schema.categories).values({ tenantId: tenant.id, name: cat.slice(0, 40), position: byName.size }).returning();
+          byName.set(cat.toLowerCase(), c.id);
+          categoryId = c.id;
+        }
+      }
+      const stockRaw = (r.stock || "").replace(",", ".");
+      await db.insert(schema.products).values({
+        tenantId: tenant.id, name, sku, categoryId, priceCents: price,
+        vatRate: tenant.settings.vatRates.includes(vat) ? vat : tenant.settings.vatRates[0],
+        costCents: r.prix_achat ? parseEuros(r.prix_achat) : null,
+        stock: tenant.settings.modules.stock && stockRaw !== "" && Number.isFinite(Number(stockRaw)) ? Number(stockRaw) : null,
+        type: tenant.settings.productTypes[0],
+      });
+      if (sku) skus.add(sku);
+      created++;
+    }
+  } else if (kind === "clients") {
+    for (const r of rows) {
+      const raw = { name: (r.nom || r.name || "").slice(0, 120), email: (r.email || r.e_mail || "").slice(0, 120) || null, phone: (r.telephone || r.tel || "").slice(0, 30) || null };
+      if (!raw.name) { skipped++; continue; }
+      const v = formatClient(tenant.settings, raw);
+      await db.insert(schema.customers).values({ tenantId: tenant.id, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null });
+      created++;
+    }
+  } else redirect(`${SOCIETE_BASE}/import`);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import ${kind} : ${created} créé(s), ${skipped} ignoré(s) — fichier ${file.name}` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/import?ok=1&crees=${created}&ignores=${skipped}&type=${kind}`);
+}

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { aLeDroit, type DroitKey } from "./societe";
 
 const COOKIE = "caisse_session";
 
@@ -54,5 +55,12 @@ export async function requireUser() {
 export async function requireManager() {
   const ctx = await requireUser();
   if (ctx.user.role !== "gerant") redirect("/app");
+  return ctx;
+}
+
+/** Vendeur : vérifie un droit de Paramètres société > Utilisateurs et droits (le gérant a tous les droits). */
+export async function requireRight(k: DroitKey) {
+  const ctx = await requireUser();
+  if (!aLeDroit(ctx.user.role, ctx.tenant.settings, k)) redirect("/app");
   return ctx;
 }

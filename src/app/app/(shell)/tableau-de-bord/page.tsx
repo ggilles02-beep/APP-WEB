@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 
 export default async function Dashboard() {
-  const { tenant } = await requireUser();
+  const { tenant } = await requireRight("gestion");
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 

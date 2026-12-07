@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { formatVat, PRODUCT_TYPES } from "@/lib/metiers";
 import { MOVEMENT_LABELS } from "@/lib/stock";
@@ -11,7 +11,7 @@ import { DEFAULT_MARKDOWN } from "@/lib/metiers";
 
 // « Flash article » : stock, prix, marge, ventes récentes et mouvements d'un article.
 export default async function FlashArticle({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant } = await requireRight("gestion");
   const sp = await searchParams;
   if (!sp.id || !/^[0-9a-f-]{36}$/i.test(sp.id)) notFound();
   const p = await db.query.products.findFirst({

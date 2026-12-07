@@ -1,9 +1,9 @@
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { stockList } from "@/lib/stock";
 
 export default async function Valorisation() {
-  const { tenant } = await requireUser();
+  const { tenant } = await requireRight("gestion");
   const rows = await stockList(tenant.id);
   const byCat = new Map<string, { qty: number; cost: number; sale: number; missingCost: number; refs: number }>();
   for (const r of rows) {

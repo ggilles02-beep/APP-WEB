@@ -30,6 +30,9 @@ export type TenantSettings = {
   caisses?: Caisse[];
   dailyMessage?: { text: string; active: boolean };
   postes?: Poste[];
+  /** Paramètres société (Paramètres > Administration), rangés par rubrique : voir lib/societe.ts. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  company?: Record<string, any>;
 };
 
 // ---- Écran de vente paramétrable (réservé au gérant) ----

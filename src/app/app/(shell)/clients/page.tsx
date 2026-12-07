@@ -2,11 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; statut?: string; edit?: string }> }) {
-  const { tenant } = await requireUser();
+  const { tenant } = await requireRight("clients");
   const { q = "", statut = "", edit } = await searchParams;
   if (edit === "new") redirect("/app/clients/fiche");
   const c = schema.customers;

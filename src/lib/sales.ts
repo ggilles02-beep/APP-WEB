@@ -28,7 +28,8 @@ export type SaleInput = z.input<typeof saleInput>;
  * le ticket reçoit un numéro séquentiel et une empreinte chaînée à la vente précédente
  * pour rendre toute modification détectable (principe d'inaltérabilité).
  */
-export async function recordSale(tenantId: string, userId: string, settings: TenantSettings, raw: unknown) {
+/** maxDiscountPct : remise maximale autorisée pour l'utilisateur (Paramètres société > Tarifs et droits). */
+export async function recordSale(tenantId: string, userId: string, settings: TenantSettings, raw: unknown, maxDiscountPct = 100) {
   const input = saleInput.parse(raw);
 
   return db.transaction(async (tx) => {
@@ -60,6 +61,9 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       l.discount += applied;
       l.total -= applied;
       remaining -= applied;
+      if (maxDiscountPct < 100 && l.discount * 100 > l.gross * maxDiscountPct + 1) {
+        throw new Error(maxDiscountPct <= 0 ? "Tu n'as pas le droit de faire des remises" : `Remise supérieure au maximum autorisé (${maxDiscountPct} %)`);
+      }
     });
 
     const total = lines.reduce((s, l) => s + l.total, 0);

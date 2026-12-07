@@ -6,10 +6,15 @@ import { euros } from "@/lib/money";
 import { openTotals } from "@/lib/sales";
 import { DEFAULT_DENOMINATIONS, PAYMENT_LABELS, formatVat } from "@/lib/metiers";
 import CashCount from "@/components/CashCount";
+import { redirect } from "next/navigation";
+import { aLeDroit } from "@/lib/societe";
+import { logEvent } from "@/lib/events";
 
 async function closeRegister(form: FormData) {
   "use server";
   const { user, tenant } = await requireUser();
+  if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
+  let closed = 0;
   await db.transaction(async (tx) => {
     // Verrouille le commerce pour éviter deux clôtures simultanées
     const [counter] = await tx
@@ -30,11 +35,13 @@ async function closeRegister(form: FormData) {
         totals: { byPayment: t.byPayment, byVat: t.byVat, counted: form.get("counted") ? Number(form.get("counted")) : null },
       })
       .returning();
+    closed = counter.number;
     await tx
       .update(schema.sales)
       .set({ closureId: closure.id })
       .where(and(eq(schema.sales.tenantId, tenant.id), isNull(schema.sales.closureId), inArray(schema.sales.id, t.ids)));
   });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Clôture de caisse Z N° ${closed}` });
   revalidatePath("/app/cloture");
 }
 
@@ -62,7 +69,8 @@ function Totals({ byPayment, byVat }: { byPayment: Record<string, number>; byVat
 }
 
 export default async function CloturePage() {
-  const { tenant } = await requireUser();
+  const { user, tenant } = await requireUser();
+  if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
   const current = await openTotals(tenant.id);
   const history = await db.query.closures.findMany({
     where: eq(schema.closures.tenantId, tenant.id),

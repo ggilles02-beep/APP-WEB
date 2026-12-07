@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { DEFAULT_LOYALTY } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
@@ -10,7 +10,7 @@ import { anonymizeCustomer, saveCustomer, utiliserRecompense } from "../actions"
 
 // Vue 360 d'un client : identité, consentements, fidélité, statistiques, historique et articles achetés.
 export default async function FicheClient({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant } = await requireRight("clients");
   const sp = await searchParams;
   const id = sp.id && /^[0-9a-f-]{36}$/i.test(sp.id) ? sp.id : undefined;
   const c = id

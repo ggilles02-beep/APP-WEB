@@ -1,7 +1,14 @@
 // Organisation des menus du back-office : 5 modules, chacun avec des sections repliables.
 import type { TenantSettings } from "./metiers";
+import { SOCIETE_BASE, SOCIETE_TREE, droitsVendeur } from "./societe";
 
-export type NavItem = { label: string; href: string; icon: string; soon?: boolean };
+/** Une rubrique du menu ; avec children, c'est un dossier repliable (arbre des paramètres société). */
+export type NavItem = { label: string; href: string; icon: string; soon?: boolean; children?: NavItem[] };
+
+/** Toutes les rubriques d'une liste, dossiers dépliés. */
+export function flatItems(items: NavItem[]): NavItem[] {
+  return items.flatMap((i) => (i.children ? flatItems(i.children) : [i]));
+}
 
 /** Rubrique prévue mais pas encore disponible : affichée dans le menu avec la mention « à venir ». */
 const soon = (label: string, icon: string): NavItem => ({ label, href: `#a-venir-${label}`, icon, soon: true });
@@ -170,14 +177,29 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
           icon: "editions",
           items: [{ label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" }],
         },
-        { title: "Administration", icon: "general", items: [soon("Utilisateurs et droits avancés", "collaborateurs"), soon("Sauvegardes", "export")] },
+        {
+          title: "Administration",
+          icon: "general",
+          items: SOCIETE_TREE.map((g) => ({
+            label: g.label,
+            icon: g.icon,
+            href: `#dossier-${g.key}`,
+            children: g.items.map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
+          })),
+        },
         { title: "Documents", icon: "document", items: [soon("Modèles de documents", "document")] },
         { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee")] },
         { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document")] },
       ],
     },
   ];
-  return modules.filter((mod) => isManager || !mod.managerOnly);
+  const droits = droitsVendeur(settings);
+  if (!isManager) {
+    const enc = modules[0];
+    if (!droits.corrections) enc.sections = enc.sections.filter((s) => s.title !== "Corrections");
+    if (!droits.cloture) enc.sections = enc.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.href !== "/app/cloture") }));
+  }
+  return modules.filter((mod) => isManager || (!mod.managerOnly && (mod.key !== "gestion" || droits.gestion) && (mod.key !== "clients" || droits.clients)));
 }
 
 /** Retrouve le module d'une page à partir de son adresse. */

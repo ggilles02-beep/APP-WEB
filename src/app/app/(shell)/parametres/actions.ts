@@ -7,13 +7,20 @@ import { redirect } from "next/navigation";
 import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
+import { logEvent } from "@/lib/events";
 import { POSTE_COOKIE, caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 
+const PAGES: Record<string, string> = {
+  etablissement: "Établissement", demarque: "Motifs de démarque", especes: "Pièces et billets", ticket: "Modèle de ticket",
+  "ecran-vente": "Écran de vente", messages: "Messages du jour", postes: "Postes de travail", caisses: "Caisses", categories: "Catégories d'articles",
+};
 async function update(path: string, mutate: (s: TenantSettings) => void) {
-  const { tenant } = await requireManager();
+  const { user, tenant } = await requireManager();
   const s = structuredClone(tenant.settings);
   mutate(s);
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  const page = path.match(/^\/app\/parametres\/([a-z-]+)/)?.[1] ?? "";
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Paramètres modifiés : ${PAGES[page] ?? "Paiements, TVA et modules"}` });
   revalidatePath("/app", "layout");
   redirect(`${path}${path.includes("?") ? "&" : "?"}ok=1`);
 }
@@ -104,6 +111,7 @@ export async function saveCaisseFiche(f: FormData) {
   s.caisses = list;
   syncRegisters(s);
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Fiche caisse ${code} modifiée (${tab})` });
   revalidatePath("/app", "layout");
   redirect(`/app/parametres/caisses/fiche?code=${code}&onglet=${tab}&ok=1`);
 }

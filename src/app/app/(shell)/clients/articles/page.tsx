@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { and, desc, eq, ilike, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
@@ -9,7 +9,7 @@ import { PeriodFilter } from "@/components/PeriodFilter";
 
 // Articles achetés par les clients identifiés, sur une période.
 export default async function ArticlesAchetes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { tenant } = await requireUser();
+  const { tenant } = await requireRight("clients");
   const sp = await searchParams;
   const f = readFilters(sp);
   const q = (sp.q ?? "").trim();

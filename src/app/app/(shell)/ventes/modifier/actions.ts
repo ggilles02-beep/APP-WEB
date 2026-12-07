@@ -3,17 +3,27 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
+import type { TenantSettings } from "@/lib/metiers";
 import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
 import { cancelSale } from "@/lib/sales";
 import { freeFields } from "@/lib/navigation";
+import { aLeDroit, socStr } from "@/lib/societe";
+import { logEvent } from "@/lib/events";
 
 // Ces modifications ne touchent ni aux montants ni aux articles (données fiscales inaltérables) :
 // seuls le client, le vendeur, les champs libres et le moyen de paiement (avant clôture) sont modifiables.
 
-async function loadSale(tenantId: string, id: string) {
-  const sale = await db.query.sales.findFirst({ where: and(eq(schema.sales.id, id), eq(schema.sales.tenantId, tenantId)) });
+type Ctx = { user: { role: string }; tenant: { id: string; settings: TenantSettings } };
+async function loadSale({ user, tenant }: Ctx, id: string, action: string) {
+  const sale = await db.query.sales.findFirst({ where: and(eq(schema.sales.id, id), eq(schema.sales.tenantId, tenant.id)) });
   if (!sale) throw new Error("Ticket introuvable");
+  const fail = (msg: string) => redirect(`/app/ventes/modifier?action=${action}&ticket=${sale.number}&err=${encodeURIComponent(msg)}`);
+  if (!aLeDroit(user.role, tenant.settings, "corrections")) fail("Tu n'as pas le droit de corriger un ticket (voir Paramètres société > Utilisateurs et droits)");
+  // Date de verrouillage (Paramètres société > Dates et exercice) : plus aucune correction avant.
+  const lock = socStr(tenant.settings, "dates", "verrouillage");
+  const day = sale.createdAt.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  if (lock && day <= lock) fail(`Période verrouillée jusqu'au ${lock.split("-").reverse().join("/")} : ce ticket ne peut plus être corrigé`);
   return sale;
 }
 
@@ -23,12 +33,14 @@ function back(action: string, number: number, msg: string) {
 }
 
 export async function annulerTicket(form: FormData) {
-  const { user, tenant } = await requireManager();
-  const sale = await loadSale(tenant.id, String(form.get("saleId")));
+  const ctx = await requireManager();
+  const { user, tenant } = ctx;
+  const sale = await loadSale(ctx, String(form.get("saleId")), "annulation");
   let msg: string;
   try {
     const c = await cancelSale(tenant.id, user.id, sale.id, String(form.get("motif") ?? "").trim());
     msg = `Ticket N° ${sale.number} annulé par le ticket N° ${c.number}`;
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "annulation", message: msg });
   } catch (e) {
     redirect(`/app/ventes/modifier?action=annulation&ticket=${sale.number}&err=${encodeURIComponent((e as Error).message)}`);
   }
@@ -36,8 +48,9 @@ export async function annulerTicket(form: FormData) {
 }
 
 export async function rattacherClient(form: FormData) {
-  const { tenant } = await requireUser();
-  const sale = await loadSale(tenant.id, String(form.get("saleId")));
+  const ctx = await requireUser();
+  const { tenant } = ctx;
+  const sale = await loadSale(ctx, String(form.get("saleId")), "client");
   const customerId = String(form.get("customerId") ?? "") || null;
   if (customerId) {
     const c = await db.query.customers.findFirst({
@@ -50,8 +63,9 @@ export async function rattacherClient(form: FormData) {
 }
 
 export async function changerVendeur(form: FormData) {
-  const { tenant } = await requireManager();
-  const sale = await loadSale(tenant.id, String(form.get("saleId")));
+  const ctx = await requireManager();
+  const { tenant } = ctx;
+  const sale = await loadSale(ctx, String(form.get("saleId")), "vendeur");
   const userId = String(form.get("userId"));
   const u = await db.query.users.findFirst({ where: and(eq(schema.users.id, userId), eq(schema.users.tenantId, tenant.id)) });
   if (!u) throw new Error("Vendeur introuvable");
@@ -60,8 +74,9 @@ export async function changerVendeur(form: FormData) {
 }
 
 export async function modifierLibres(form: FormData) {
-  const { tenant } = await requireUser();
-  const sale = await loadSale(tenant.id, String(form.get("saleId")));
+  const ctx = await requireUser();
+  const { tenant } = ctx;
+  const sale = await loadSale(ctx, String(form.get("saleId")), "libres");
   const extra = { ...sale.extra };
   for (const f of freeFields(tenant.metier, tenant.settings)) {
     const v = String(form.get(`f_${f.key}`) ?? "").trim();
@@ -73,8 +88,9 @@ export async function modifierLibres(form: FormData) {
 }
 
 export async function modifierReglement(form: FormData) {
-  const { tenant } = await requireManager();
-  const sale = await loadSale(tenant.id, String(form.get("saleId")));
+  const ctx = await requireManager();
+  const { tenant } = ctx;
+  const sale = await loadSale(ctx, String(form.get("saleId")), "reglement");
   if (sale.closureId) {
     redirect(`/app/ventes/modifier?action=reglement&ticket=${sale.number}&err=${encodeURIComponent("Journée déjà clôturée : règlement non modifiable")}`);
   }

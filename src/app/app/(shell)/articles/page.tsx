@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { PRODUCT_TYPES, formatVat } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 import { saveProduct } from "./actions";
+import { soc, socBool } from "@/lib/societe";
 
 export default async function ArticlesPage({
   searchParams,
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant } = await requireRight("gestion");
   const { edit } = await searchParams;
   const settings = tenant.settings;
   const isManager = user.role === "gerant";
@@ -66,11 +67,11 @@ export default async function ArticlesPage({
             </div>
             <div className="field">
               <label>Prix d&apos;achat HT (€) — pour la marge et la valorisation</label>
-              <input name="cost" inputMode="decimal" defaultValue={editing?.costCents != null ? (editing.costCents / 100).toFixed(2).replace(".", ",") : ""} />
+              <input name="cost" inputMode="decimal" required={socBool(settings, "articles", "prixAchatObligatoire")} defaultValue={editing?.costCents != null ? (editing.costCents / 100).toFixed(2).replace(".", ",") : ""} />
             </div>
             <div className="field">
               <label>TVA</label>
-              <select name="vatRate" defaultValue={editing?.vatRate}>
+              <select name="vatRate" defaultValue={editing?.vatRate ?? (Number(soc(settings, "defaut", "tva")) || undefined)}>
                 {settings.vatRates.map((r) => (
                   <option key={r} value={r}>{formatVat(r)}</option>
                 ))}
@@ -86,8 +87,8 @@ export default async function ArticlesPage({
               </select>
             </div>
             <div className="field">
-              <label>Référence</label>
-              <input name="sku" defaultValue={editing?.sku ?? ""} />
+              <label>Référence{socBool(settings, "articles", "codeAuto") && !editing ? " (vide = numéro automatique)" : ""}</label>
+              <input name="sku" defaultValue={editing?.sku ?? ""} required={socBool(settings, "articles", "referenceObligatoire") && !socBool(settings, "articles", "codeAuto")} />
             </div>
             {settings.modules.stock && (
               <div className="field">

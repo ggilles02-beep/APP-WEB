@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
+import { socNum } from "@/lib/societe";
 import { euros } from "@/lib/money";
-import { LOW_STOCK, stockList } from "@/lib/stock";
+import { stockList } from "@/lib/stock";
 
 export default async function StockDisponible({ searchParams }: { searchParams: Promise<{ q?: string; filtre?: string }> }) {
-  const { tenant } = await requireUser();
+  const { tenant } = await requireRight("gestion");
+  const LOW_STOCK = socNum(tenant.settings, "stock", "seuilAlerte");
   const { q = "", filtre = "" } = await searchParams;
   let rows = await stockList(tenant.id);
   if (q) rows = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) || r.sku?.toLowerCase().includes(q.toLowerCase()));

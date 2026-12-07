@@ -7,15 +7,18 @@ import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
 import { readCustomFields } from "@/lib/custom-fields";
 import { DEFAULT_LOYALTY } from "@/lib/metiers";
+import { formatClient } from "@/lib/societe";
 
 export async function saveCustomer(form: FormData) {
   const { tenant } = await requireUser();
   const id = String(form.get("id") ?? "");
   const consent = form.get("marketingConsent") === "on";
   const values = {
-    name: String(form.get("name") ?? "").trim() || "Client",
-    email: String(form.get("email") ?? "").trim() || null,
-    phone: String(form.get("phone") ?? "").trim() || null,
+    ...formatClient(tenant.settings, {
+      name: String(form.get("name") ?? "").trim() || "Client",
+      email: String(form.get("email") ?? "").trim() || null,
+      phone: String(form.get("phone") ?? "").trim() || null,
+    }),
     notes: String(form.get("notes") ?? "").trim() || null,
     status: form.get("status") === "prospect" ? "prospect" : "client",
     loyaltyCard: String(form.get("loyaltyCard") ?? "").trim() || null,

@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
+import { maxRemise } from "@/lib/societe";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { caissesFor, posLayoutFor } from "@/lib/metiers";
@@ -34,6 +35,7 @@ export default async function CaissePage() {
       caisses={caisses}
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
       canChooseCaisse={user.role === "gerant"}
+      maxDiscountPct={maxRemise(user.role, s)}
       message={message}
       shopName={tenant.name}
       metier={tenant.metier}

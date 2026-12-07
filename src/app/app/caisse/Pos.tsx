@@ -40,6 +40,8 @@ export default function Pos(props: {
   message: string;
   poste: { name: string; caisseCode: string | null } | null;
   canChooseCaisse: boolean;
+  /** Remise maximale autorisée (%), 0 = aucune remise (droits du vendeur). */
+  maxDiscountPct?: number;
   cashier: string;
   settings: TenantSettings;
   categories: { id: string; name: string; color: string }[];
@@ -52,7 +54,9 @@ export default function Pos(props: {
   const [register, setRegister] = useState(props.poste?.caisseCode ?? props.caisses[0]?.code ?? "");
   const caisse = props.caisses.find((c) => c.code === register) ?? props.caisses[0];
   const layout = caisse.layout;
-  const B = layout.blocks;
+  const maxPct = props.maxDiscountPct ?? 100;
+  const B = { ...layout.blocks, discounts: layout.blocks.discounts && maxPct > 0 };
+  const tooMuch = (d: number, base: number) => maxPct < 100 && d * 100 > base * maxPct + 1;
   const SALE = caisse.sale;
   const PREFS = caisse.prefs;
   const [flash, setFlash] = useState("");
@@ -181,11 +185,12 @@ export default function Pos(props: {
         const d = v.trim().endsWith("%")
           ? Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100)
           : parseEuros(v);
+        if (tooMuch(d, gross)) { setFlash(`Remise limitée à ${maxPct} % pour ton profil.`); return l; }
         return { ...l, discountCents: Math.max(0, Math.min(d, gross)) };
       }),
     );
   }
-  const offer = (key: number | null) => { if (key === null) return; setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
+  const offer = (key: number | null) => { if (key === null) return; if (maxPct < 100) { setFlash("Tu n'as pas le droit d'offrir un article."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
 
   function lineNote(key: number) {
     const current = lines.find((l) => l.key === key)?.note ?? "";
@@ -200,6 +205,7 @@ export default function Pos(props: {
     const d = v.trim().endsWith("%")
       ? Math.round((subtotal * Number(v.replace("%", "").replace(",", "."))) / 100)
       : parseEuros(v);
+    if (tooMuch(d, subtotal)) { setFlash(`Remise limitée à ${maxPct} % pour ton profil.`); return; }
     setGlobalDiscount(Math.max(0, Math.min(d, subtotal)));
   }
 

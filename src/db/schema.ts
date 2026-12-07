@@ -194,3 +194,20 @@ export const stockMovements = pgTable(
   },
   (t) => [index("stock_mov_tenant_idx").on(t.tenantId, t.createdAt), index("stock_mov_product_idx").on(t.productId)],
 );
+
+// Journal des évènements : qui a fait quoi et quand (connexions, paramètres, imports, exports…).
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    userName: text("user_name").notNull().default(""),
+    type: text("type").notNull(), // connexion | parametres | equipe | import | export | cloture | annulation
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("events_tenant_idx").on(t.tenantId, t.createdAt)],
+);

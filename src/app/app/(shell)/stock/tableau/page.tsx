@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { requireRight } from "@/lib/auth";
+import { socNum } from "@/lib/societe";
 import { euros } from "@/lib/money";
-import { LOW_STOCK, MOVEMENT_LABELS, stockList } from "@/lib/stock";
+import { MOVEMENT_LABELS, stockList } from "@/lib/stock";
 
 export default async function StockTableau() {
-  const { tenant } = await requireUser();
+  const { tenant } = await requireRight("gestion");
+  const LOW_STOCK = socNum(tenant.settings, "stock", "seuilAlerte");
   const rows = await stockList(tenant.id);
   const rupture = rows.filter((r) => (r.stock ?? 0) <= 0);
   const faible = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= LOW_STOCK);

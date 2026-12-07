@@ -1,0 +1,420 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireManager } from "@/lib/auth";
+import { EVENT_TYPES } from "@/lib/events";
+import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
+import { todayParis } from "@/lib/encaissements";
+import {
+  DROITS, SOCIETE_BASE, comptesFor, droitsVendeur, etablissementsFor, findRubrique, soc,
+  type DroitKey, type SocField, type SocRubrique,
+} from "@/lib/societe";
+import { addUser, importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveRubrique, updateUser } from "../actions";
+
+type SP = Record<string, string | undefined>;
+const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
+const pay = (m: string) => PAYMENT_LABELS[m] ?? m;
+
+export default async function SocietePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<SP> }) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const { user, tenant } = await requireManager();
+  const found = findRubrique(slug);
+  if (!found || found.rub.kind === "soon") notFound();
+  const { group, rub } = found;
+  const s = tenant.settings;
+
+  let body: React.ReactNode;
+  if (rub.kind === "form") body = <GenericForm rub={rub} s={s} />;
+  else if (slug === "coordonnees") body = <Coordonnees s={s} name={tenant.name} />;
+  else if (slug === "comptes") body = <ComptesForm s={s} />;
+  else if (slug === "passation") body = <Passation s={s} />;
+  else if (slug === "etablissements") body = <Etablissements s={s} />;
+  else if (slug === "import") body = <Import sp={sp} />;
+  else if (slug === "export") body = <Export s={s} />;
+  else if (slug === "utilisateurs") body = await Utilisateurs({ s, tenantId: tenant.id, me: user.id });
+  else if (slug === "journal") body = await Journal({ tenantId: tenant.id, sp });
+  else notFound();
+
+  const errors: Record<string, string> = {
+    champs: "Nom, e-mail et mot de passe (8 caractères minimum) sont obligatoires.",
+    email: "Un compte existe déjà avec cette adresse e-mail.",
+    mdp: "Le nouveau mot de passe doit faire au moins 8 caractères.",
+    fichier: "Choisis un fichier CSV.",
+    taille: "Fichier trop volumineux (2 Mo maximum).",
+  };
+  return (
+    <>
+      <p className="muted soc-path">Paramètres société › {group.label}</p>
+      <h1>{rub.label}</h1>
+      {sp.ok && slug !== "import" && <p className="ok">✅ Enregistré</p>}
+      {sp.err && errors[sp.err] && <p className="error">{errors[sp.err]}</p>}
+      {body}
+    </>
+  );
+}
+
+// ---------- Formulaire générique ----------
+function Applied({ f }: { f: SocField }) {
+  if (f.hint) return <small>{f.hint}{!f.applied && " Bientôt pris en compte."}</small>;
+  return f.applied ? null : <small>Bientôt pris en compte</small>;
+}
+function GenericForm({ rub, s }: { rub: SocRubrique; s: TenantSettings }) {
+  const fields = rub.fields ?? [];
+  return (
+    <form action={saveRubrique} className="card soc-card">
+      <input type="hidden" name="slug" value={rub.slug} />
+      {rub.intro && <p className="muted">{rub.intro}</p>}
+      <div className="grid2">
+        {fields.map((f) => {
+          const v = soc(s, rub.slug, f.key);
+          if (f.type === "bool")
+            return (
+              <label key={f.key} className="chk" style={{ gridColumn: "1 / -1" }}>
+                <input type="checkbox" name={f.key} defaultChecked={v === true} />
+                <span>{f.label}<Applied f={f} /></span>
+              </label>
+            );
+          const opts = f.options === "vat" ? s.vatRates.map((r) => [String(r), rate(r)]) : f.options === "payment" ? s.paymentMethods.map((m) => [m, pay(m)]) : (f.options ?? []).map((o) => [o, o]);
+          return (
+            <div key={f.key} className="field" style={f.type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>
+              <label>{f.label}{f.suffix && <span className="muted"> ({f.suffix})</span>}</label>
+              {f.type === "select" ? (
+                <select name={f.key} defaultValue={String(v ?? opts[0]?.[0] ?? "")}>
+                  {opts.map(([val, lab]) => <option key={val} value={val}>{lab}</option>)}
+                </select>
+              ) : f.type === "textarea" ? (
+                <textarea name={f.key} rows={4} defaultValue={String(v ?? "")} />
+              ) : (
+                <input name={f.key} type={f.type === "number" ? "number" : f.type} step="any" defaultValue={v === undefined ? "" : String(v)} />
+              )}
+              <span className="soc-hint"><Applied f={f} /></span>
+            </div>
+          );
+        })}
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+// ---------- Coordonnées ----------
+function Coordonnees({ s, name }: { s: TenantSettings; name: string }) {
+  const sh = s.shop ?? {};
+  const c = (s.company?.coordonnees ?? {}) as Record<string, string>;
+  const F = ({ n, l, v, wide, type }: { n: string; l: string; v?: string; wide?: boolean; type?: string }) => (
+    <div className="field" style={wide ? { gridColumn: "1 / -1" } : undefined}><label>{l}</label><input name={n} type={type} defaultValue={v} /></div>
+  );
+  return (
+    <form action={saveCoordonnees} className="card soc-card">
+      <p className="muted">Identité de la société. L'enseigne, la raison sociale, l'adresse, le SIRET et le n° de TVA sont imprimés sur les tickets.</p>
+      <div className="grid2">
+        <div className="field"><label>Enseigne (nom commercial)</label><input name="name" defaultValue={name} required /></div>
+        <F n="legalName" l="Raison sociale" v={sh.legalName} />
+        <F n="forme" l="Forme juridique (SARL, SAS, EI…)" v={c.forme} />
+        <F n="capital" l="Capital social" v={c.capital} />
+        <F n="address" l="Adresse" v={sh.address} wide />
+        <F n="zip" l="Code postal" v={sh.zip} />
+        <F n="city" l="Ville" v={sh.city} />
+        <F n="pays" l="Pays" v={c.pays || "France"} />
+        <F n="phone" l="Téléphone" v={sh.phone} />
+        <F n="email" l="E-mail" v={c.email} type="email" />
+        <F n="web" l="Site internet" v={c.web} />
+        <F n="siret" l="SIRET" v={sh.siret} />
+        <F n="naf" l="Code NAF / APE" v={c.naf} />
+        <F n="rcs" l="RCS / RM (ville d'immatriculation)" v={c.rcs} />
+        <F n="vatNumber" l="N° de TVA intracommunautaire" v={sh.vatNumber} />
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+// ---------- Comptes comptables ----------
+function ComptesForm({ s }: { s: TenantSettings }) {
+  const c = comptesFor(s);
+  const Acc = ({ n, v }: { n: string; v: string }) => <input name={n} defaultValue={v} className="acc" inputMode="numeric" />;
+  return (
+    <form action={saveComptes} className="card soc-card">
+      <p className="muted">Comptes utilisés pour la passation comptable. Les valeurs proposées suivent le plan comptable général ; ton comptable peut te donner les siens.</p>
+      <div className="grid2">
+        <div className="field"><label>Code du journal des ventes</label><Acc n="journal" v={c.journal} /></div>
+        <div className="field"><label>Compte client divers</label><Acc n="clientDivers" v={c.clientDivers} /></div>
+      </div>
+      <h3>Ventes et TVA, par taux</h3>
+      <table className="list soc-table">
+        <thead><tr><th>Taux</th><th>Compte de ventes (HT)</th><th>Compte de TVA collectée</th></tr></thead>
+        <tbody>
+          {s.vatRates.map((r) => (
+            <tr key={r}><td>{rate(r)}</td><td><Acc n={`v_${r}`} v={c.ventes[r]} /></td><td><Acc n={`t_${r}`} v={c.tva[r]} /></td></tr>
+          ))}
+        </tbody>
+      </table>
+      <h3>Règlements</h3>
+      <table className="list soc-table">
+        <thead><tr><th>Mode de paiement</th><th>Compte de trésorerie</th></tr></thead>
+        <tbody>
+          {s.paymentMethods.map((m) => <tr key={m}><td>{pay(m)}</td><td><Acc n={`r_${m}`} v={c.reglements[m]} /></td></tr>)}
+        </tbody>
+      </table>
+      <h3>Écarts de caisse</h3>
+      <div className="grid2">
+        <div className="field"><label>Excédent de caisse</label><Acc n="ecartPlus" v={c.ecartPlus} /></div>
+        <div className="field"><label>Manque de caisse</label><Acc n="ecartMoins" v={c.ecartMoins} /></div>
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+// ---------- Passation comptable ----------
+function Passation({ s }: { s: TenantSettings }) {
+  const today = todayParis();
+  const first = today.slice(0, 8) + "01";
+  const logiciel = String(soc(s, "comptables", "logiciel") ?? "EBP");
+  return (
+    <div className="card soc-card">
+      <p className="muted">
+        Génère les écritures du journal des ventes (une écriture par jour : règlements au débit, ventes HT et TVA au crédit), à importer dans ton logiciel de comptabilité
+        ({logiciel}, ou tout logiciel qui accepte un fichier CSV). Les comptes se règlent dans <Link href={`${SOCIETE_BASE}/comptes`}>Comptes comptables</Link>.
+      </p>
+      <form action="/app/societe-fichiers" method="get" className="grid2">
+        <input type="hidden" name="type" value="passation" />
+        <div className="field"><label>Du</label><input type="date" name="du" defaultValue={first} required /></div>
+        <div className="field"><label>Au</label><input type="date" name="au" defaultValue={today} required /></div>
+        <div className="field">
+          <label>Format</label>
+          <select name="format" defaultValue="csv">
+            <option value="csv">CSV (Date ; Journal ; Compte ; Pièce ; Libellé ; Débit ; Crédit)</option>
+            <option value="txt">Texte à largeur fixe (import ASCII)</option>
+          </select>
+        </div>
+        <div className="field" style={{ alignSelf: "end" }}><button className="btn btn-primary">Télécharger les écritures</button></div>
+      </form>
+      <p className="muted" style={{ fontSize: ".85rem" }}>Dans {logiciel} : menu d'import des écritures, puis choisis le fichier téléchargé ; colonnes séparées par des points-virgules, dates au format JJ/MM/AAAA.</p>
+    </div>
+  );
+}
+
+// ---------- Établissements et dépôts ----------
+function Etablissements({ s }: { s: TenantSettings }) {
+  const { etablissements, depots } = etablissementsFor(s);
+  const eRows = [...etablissements, { code: "", name: "", address: "", zip: "", city: "", siret: "" }];
+  const dRows = [...depots, { code: "", name: "", etablissement: etablissements[0]?.code ?? "" }];
+  return (
+    <form action={saveEtablissements} className="card soc-card">
+      <p className="muted">Tes points de vente et les dépôts (lieux de stockage) de chacun. La dernière ligne vide sert à en ajouter un ; vide le code d'une ligne pour la supprimer. Le dépôt d'une caisse se choisit dans sa fiche.</p>
+      <h3>Établissements</h3>
+      <div className="table-wrap">
+        <table className="list soc-table">
+          <thead><tr><th>Code</th><th>Nom</th><th>Adresse</th><th>CP</th><th>Ville</th><th>SIRET</th></tr></thead>
+          <tbody>
+            {eRows.map((e, i) => (
+              <tr key={i}>
+                <td><input name="e_code" defaultValue={e.code} className="acc" placeholder={e.code ? "" : "Nouveau"} /></td>
+                <td><input name="e_name" defaultValue={e.name} /></td>
+                <td><input name="e_address" defaultValue={e.address} /></td>
+                <td><input name="e_zip" defaultValue={e.zip} className="acc" /></td>
+                <td><input name="e_city" defaultValue={e.city} /></td>
+                <td><input name="e_siret" defaultValue={e.siret} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>Dépôts</h3>
+      <div className="table-wrap">
+        <table className="list soc-table">
+          <thead><tr><th>Code</th><th>Nom</th><th>Établissement</th></tr></thead>
+          <tbody>
+            {dRows.map((d, i) => (
+              <tr key={i}>
+                <td><input name="d_code" defaultValue={d.code} className="acc" placeholder={d.code ? "" : "Nouveau"} /></td>
+                <td><input name="d_name" defaultValue={d.name} /></td>
+                <td>
+                  <select name="d_etab" defaultValue={d.etablissement}>
+                    {etablissements.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+// ---------- Import ----------
+function Import({ sp }: { sp: SP }) {
+  return (
+    <>
+      {sp.ok && <p className="ok">✅ Import terminé : {sp.crees ?? 0} {sp.type === "clients" ? "client(s)" : "article(s)"} créé(s), {sp.ignores ?? 0} ligne(s) ignorée(s).</p>}
+      <div className="soc-two">
+        <form action={importData} className="card">
+          <h3 style={{ marginTop: 0 }}>Articles</h3>
+          <p className="muted">Fichier CSV (séparateur ; ou ,) avec une ligne d'en-tête. Colonnes reconnues : <b>nom</b>, <b>prix_ttc</b>, reference, tva (ex. 20), categorie, stock, prix_achat. Les catégories inconnues sont créées ; une référence déjà existante est ignorée.</p>
+          <input type="hidden" name="kind" value="articles" />
+          <div className="field"><input type="file" name="file" accept=".csv,text/csv" required /></div>
+          <div className="soc-actions">
+            <button className="btn btn-primary">Importer les articles</button>
+            <a className="btn" href={`/app/societe-fichiers?type=modele-articles`}>Modèle de fichier</a>
+          </div>
+        </form>
+        <form action={importData} className="card">
+          <h3 style={{ marginTop: 0 }}>Clients</h3>
+          <p className="muted">Colonnes reconnues : <b>nom</b>, email, telephone, notes. La mise en forme de « Formatage des zones clients » est appliquée.</p>
+          <input type="hidden" name="kind" value="clients" />
+          <div className="field"><input type="file" name="file" accept=".csv,text/csv" required /></div>
+          <div className="soc-actions">
+            <button className="btn btn-primary">Importer les clients</button>
+            <a className="btn" href={`/app/societe-fichiers?type=modele-clients`}>Modèle de fichier</a>
+          </div>
+        </form>
+      </div>
+    </>
+  );
+}
+
+// ---------- Export ----------
+function Export({ s }: { s: TenantSettings }) {
+  const today = todayParis();
+  const first = today.slice(0, 8) + "01";
+  const items = [
+    { type: "articles", label: "Articles et prix", desc: "Catalogue complet : référence, catégorie, prix, TVA, stock." },
+    ...(s.modules.clients ? [{ type: "clients", label: "Clients", desc: "Fichier clients (sans les clients anonymisés)." }] : []),
+    { type: "categories", label: "Catégories d'articles", desc: "Nom, ordre, couleur, active ou non." },
+  ];
+  return (
+    <>
+      <div className="card soc-card">
+        <h3 style={{ marginTop: 0 }}>Fichiers de base</h3>
+        <ul className="soc-exports">
+          {items.map((i) => (
+            <li key={i.type}>
+              <div><b>{i.label}</b><small className="muted">{i.desc}</small></div>
+              <a className="btn" href={`/app/societe-fichiers?type=${i.type}`}>Télécharger (CSV)</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <form className="card soc-card" action="/app/societe-fichiers" method="get" style={{ marginTop: "1rem" }}>
+        <h3 style={{ marginTop: 0 }}>Ventes sur une période</h3>
+        <div className="grid2">
+          <div className="field"><label>Du</label><input type="date" name="du" defaultValue={first} /></div>
+          <div className="field"><label>Au</label><input type="date" name="au" defaultValue={today} /></div>
+          <div className="field">
+            <label>Contenu</label>
+            <select name="type" defaultValue="tickets">
+              <option value="tickets">Tickets (un ticket par ligne)</option>
+              <option value="lignes">Lignes de tickets (un article par ligne)</option>
+            </select>
+          </div>
+          <div className="field" style={{ alignSelf: "end" }}><button className="btn btn-primary">Télécharger (CSV)</button></div>
+        </div>
+      </form>
+    </>
+  );
+}
+
+// ---------- Utilisateurs et droits ----------
+async function Utilisateurs({ s, tenantId, me }: { s: TenantSettings; tenantId: string; me: string }) {
+  const members = await db.query.users.findMany({ where: eq(schema.users.tenantId, tenantId), orderBy: asc(schema.users.name) });
+  const droits = droitsVendeur(s);
+  return (
+    <>
+      <div className="card soc-card">
+        <h3 style={{ marginTop: 0 }}>Utilisateurs</h3>
+        <div className="soc-users">
+          {members.map((m) => (
+            <form key={m.id} action={updateUser} className="soc-user">
+              <input type="hidden" name="id" value={m.id} />
+              <div className="field"><label>Nom</label><input name="name" defaultValue={m.name} /></div>
+              <div className="field"><label>E-mail</label><input value={m.email} disabled /></div>
+              <div className="field">
+                <label>Rôle</label>
+                <select name="role" defaultValue={m.role} disabled={m.id === me}>
+                  <option value="vendeur">Vendeur</option>
+                  <option value="gerant">Gérant (tous les droits)</option>
+                </select>
+              </div>
+              <div className="field"><label>Nouveau mot de passe</label><input name="password" type="password" minLength={8} placeholder="Inchangé" autoComplete="new-password" /></div>
+              <label className="chk"><input type="checkbox" name="active" defaultChecked={m.active} disabled={m.id === me} /><span>Actif</span></label>
+              <button className="btn">Enregistrer</button>
+            </form>
+          ))}
+        </div>
+      </div>
+      <form action={saveDroits} className="card soc-card" style={{ marginTop: "1rem" }}>
+        <h3 style={{ marginTop: 0 }}>Droits des vendeurs</h3>
+        <p className="muted">Un gérant a toujours tous les droits. Un vendeur n'accède jamais aux modules Collaborateurs et Paramètres.</p>
+        {(Object.keys(DROITS) as DroitKey[]).map((k) => (
+          <label key={k} className="chk"><input type="checkbox" name={k} defaultChecked={droits[k]} /><span>{DROITS[k]}</span></label>
+        ))}
+        <button className="btn btn-primary">Enregistrer les droits</button>
+      </form>
+      <form action={addUser} className="card soc-card" style={{ marginTop: "1rem" }}>
+        <h3 style={{ marginTop: 0 }}>Ajouter un utilisateur</h3>
+        <div className="grid2">
+          <div className="field"><label>Nom</label><input name="name" required /></div>
+          <div className="field"><label>E-mail</label><input name="email" type="email" required /></div>
+          <div className="field"><label>Mot de passe (8 caractères min.)</label><input name="password" type="password" minLength={8} required autoComplete="new-password" /></div>
+          <div className="field">
+            <label>Rôle</label>
+            <select name="role"><option value="vendeur">Vendeur</option><option value="gerant">Gérant</option></select>
+          </div>
+        </div>
+        <button className="btn btn-primary">Ajouter</button>
+      </form>
+    </>
+  );
+}
+
+// ---------- Journal des évènements ----------
+async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
+  const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "");
+  const du = valid(sp.du);
+  const au = valid(sp.au);
+  const type = sp.type && EVENT_TYPES[sp.type] ? sp.type : "";
+  const e = schema.events;
+  const conds: SQL[] = [eq(e.tenantId, tenantId)];
+  if (type) conds.push(eq(e.type, type));
+  if (du) conds.push(sql`${e.createdAt} >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris'`);
+  if (au) conds.push(sql`${e.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`);
+  const rows = await db.select().from(e).where(and(...conds)).orderBy(desc(e.createdAt)).limit(300);
+  return (
+    <>
+      <form className="card soc-card soc-filter" method="get">
+        <div className="field"><label>Du</label><input type="date" name="du" defaultValue={du} /></div>
+        <div className="field"><label>Au</label><input type="date" name="au" defaultValue={au} /></div>
+        <div className="field">
+          <label>Type</label>
+          <select name="type" defaultValue={type}>
+            <option value="">Tous</option>
+            {Object.entries(EVENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        <button className="btn">Filtrer</button>
+      </form>
+      <div className="table-wrap" style={{ marginTop: "1rem" }}>
+        <table className="list">
+          <thead><tr><th>Date</th><th>Type</th><th>Utilisateur</th><th>Évènement</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td style={{ whiteSpace: "nowrap" }}>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                <td><span className="badge">{EVENT_TYPES[r.type] ?? r.type}</span></td>
+                <td>{r.userName || "—"}</td>
+                <td>{r.message}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={4} className="muted">Aucun évènement pour ces critères.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted" style={{ fontSize: ".85rem" }}>Les 300 derniers évènements sont affichés. Le journal ne peut être ni modifié ni effacé.</p>
+    </>
+  );
+}

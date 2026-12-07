@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronDown, LogOut, Menu, X } from "lucide-react";
-import { moduleForPath, type NavModule } from "@/lib/navigation";
+import { flatItems, moduleForPath, type NavItem, type NavModule } from "@/lib/navigation";
 import { Icon } from "./Icon";
 
 type Props = {
@@ -26,15 +26,49 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   const fullPath = path + (qs ? `?${qs}` : "");
   const isHome = path === "/app";
   const current = modules.find((m) => m.key === moduleForPath(path)) ?? modules[0];
-  const isActive = (href: string) => href === fullPath || (href === path && !qs);
-  const activeItem = current.sections.flatMap((s) => s.items).find((i) => isActive(i.href));
+  // Rubrique en cours : adresse exacte, sinon même page (ex. après « ?ok=1 ») si aucune rubrique n'a l'adresse exacte.
+  const allHrefs = modules.flatMap((m) => m.sections.flatMap((s) => flatItems(s.items))).map((i) => i.href);
+  const exact = allHrefs.includes(fullPath);
+  const isActive = (href: string) => href === fullPath || (href === path && (!qs || !exact));
+  const activeItem = current.sections.flatMap((s) => flatItems(s.items)).find((i) => isActive(i.href));
   // Menu en accordéon : une seule section ouverte, celle de la rubrique en cours (sinon la première du module).
-  const activeSection = current.sections.find((sec) => sec.items.some((i) => isActive(i.href)))?.title ?? null;
+  const activeSection = current.sections.find((sec) => flatItems(sec.items).some((i) => isActive(i.href)))?.title ?? null;
   const [openSection, setOpenSection] = useState<string | null>(activeSection ?? current.sections[0]?.title ?? null);
+  // Dans l'arbre des paramètres société : un seul dossier ouvert, celui de la rubrique en cours.
+  const activeFolder = current.sections.flatMap((s) => s.items).find((i) => i.children?.some((c) => isActive(c.href)))?.href ?? null;
+  const [openFolder, setOpenFolder] = useState<string | null>(activeFolder);
   useEffect(() => {
     setOpenSection(activeSection ?? current.sections[0]?.title ?? null);
+    setOpenFolder(activeFolder);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fullPath, current.key]);
+
+  const leaf = (i: NavItem) =>
+    i.soon ? (
+      <span key={i.href} className="sb-item soon" title="Bientôt disponible">
+        <Icon name={i.icon} size={17} />
+        {i.label}
+        <em>à venir</em>
+      </span>
+    ) : (
+      <Link key={i.href + i.label} href={i.href} className={`sb-item ${isActive(i.href) ? "active" : ""}`}>
+        <Icon name={i.icon} size={17} />
+        {i.label}
+      </Link>
+    );
+  const folder = (i: NavItem) => {
+    const isOpen = openFolder === i.href;
+    return (
+      <div key={i.href} className={`sb-folder ${isOpen ? "open" : ""}`}>
+        <button className="sb-item sb-folder-head" onClick={() => setOpenFolder(isOpen ? null : i.href)} aria-expanded={isOpen}>
+          <ChevronDown size={15} className="sb-folder-chev" style={{ transform: isOpen ? "none" : "rotate(-90deg)" }} />
+          <Icon name={i.icon} size={17} />
+          {i.label}
+        </button>
+        {isOpen && <div className="sb-folder-items">{i.children!.map(leaf)}</div>}
+      </div>
+    );
+  };
   const [drawer, setDrawer] = useState(false);
   useEffect(() => setDrawer(false), [fullPath]);
   const initials = userName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -73,21 +107,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
                           <span>{s.title}</span>
                           <ChevronDown size={15} style={{ transform: isOpen ? "none" : "rotate(-90deg)", transition: "transform .15s" }} />
                         </button>
-                        {isOpen &&
-                          s.items.map((i) =>
-                            i.soon ? (
-                              <span key={i.href} className="sb-item soon" title="Bientôt disponible">
-                                <Icon name={i.icon} size={17} />
-                                {i.label}
-                                <em>à venir</em>
-                              </span>
-                            ) : (
-                              <Link key={i.href + i.label} href={i.href} className={`sb-item ${isActive(i.href) ? "active" : ""}`}>
-                                <Icon name={i.icon} size={17} />
-                                {i.label}
-                              </Link>
-                            ),
-                          )}
+                        {isOpen && s.items.map((i) => (i.children ? folder(i) : leaf(i)))}
                       </div>
                     );
                   })}

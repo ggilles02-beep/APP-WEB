@@ -8,6 +8,7 @@ import { db, schema } from "@/db";
 import { createSession, destroySession } from "@/lib/auth";
 import { createTenant } from "@/lib/onboarding";
 import { METIERS } from "@/lib/metiers";
+import { logEvent } from "@/lib/events";
 
 export type FormState = { error?: string } | undefined;
 
@@ -40,6 +41,7 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     return { error: "E-mail ou mot de passe incorrect" };
   }
   await createSession(user.id, user.tenantId);
+  await logEvent({ tenantId: user.tenantId, userId: user.id, userName: user.name, type: "connexion", message: "Connexion" });
   redirect("/app");
 }
 
