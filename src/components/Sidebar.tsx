@@ -48,47 +48,41 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
           <Icon name="home" size={20} />
           <span>Accueil</span>
         </Link>
-        {modules.map((m) => (
-          <Link
-            key={m.key}
-            href={m.home}
-            className={`sb-mod ${!isHome && m.key === current.key ? "active" : ""}`}
-            style={{ "--mod": m.color } as React.CSSProperties}
-            title={m.label}
-          >
-            <Icon name={m.icon} size={20} />
-            <span>{m.label}</span>
-          </Link>
-        ))}
+        {modules.map((m) => {
+          const isCurrent = !isHome && m.key === current.key;
+          return (
+            <div key={m.key} className={`sb-group ${isCurrent ? "current" : ""}`} style={{ "--mod": m.color } as React.CSSProperties}>
+              <Link href={m.home} className={`sb-mod ${isCurrent ? "active" : ""}`} title={m.label}>
+                <Icon name={m.icon} size={20} />
+                <span>{m.label}</span>
+                <ChevronDown size={16} className="sb-chev" style={{ transform: isCurrent ? "none" : "rotate(-90deg)" }} />
+              </Link>
+              {isCurrent && (
+                <div className="sb-sections">
+                  {m.sections.map((s) => {
+                    const isOpen = open[s.title] ?? true;
+                    return (
+                      <div key={s.title} className="sb-section">
+                        <button className="sb-section-head" onClick={() => setOpen({ ...open, [s.title]: !isOpen })} aria-expanded={isOpen}>
+                          <span>{s.title}</span>
+                          <ChevronDown size={15} style={{ transform: isOpen ? "none" : "rotate(-90deg)", transition: "transform .15s" }} />
+                        </button>
+                        {isOpen &&
+                          s.items.map((i) => (
+                            <Link key={i.href + i.label} href={i.href} className={`sb-item ${isActive(i.href) ? "active" : ""}`}>
+                              <Icon name={i.icon} size={17} />
+                              {i.label}
+                            </Link>
+                          ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-
-      {!isHome && (
-        <div className="sb-sections">
-          {current.sections.map((s) => {
-            const isOpen = open[s.title] ?? true;
-            return (
-              <div key={s.title} className="sb-section">
-                <button className="sb-section-head" onClick={() => setOpen({ ...open, [s.title]: !isOpen })} aria-expanded={isOpen}>
-                  <span>{s.title}</span>
-                  <ChevronDown size={16} style={{ transform: isOpen ? "none" : "rotate(-90deg)", transition: "transform .15s" }} />
-                </button>
-                {isOpen &&
-                  s.items.map((i) => (
-                    <Link
-                      key={i.href}
-                      href={i.href}
-                      className={`sb-item ${isActive(i.href) ? "active" : ""}`}
-                      style={{ "--mod": current.color } as React.CSSProperties}
-                    >
-                      <Icon name={i.icon} size={17} />
-                      {i.label}
-                    </Link>
-                  ))}
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       <div className="sb-user">
         <div className="avatar">{initials}</div>

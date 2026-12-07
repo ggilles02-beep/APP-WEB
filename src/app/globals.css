@@ -437,3 +437,29 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .rubriques { grid-template-columns: 1fr; gap: .5rem; }
   .mod-head .sq { width: 52px; height: 52px; border-radius: 16px; }
 }
+
+/* Menu gauche en accordéon : les rubriques s'ouvrent sous leur module */
+.sb-modules { gap: 2px; }
+.sb-mod .sb-chev { margin-left: auto; color: #98a2b3 !important; transition: transform .15s; }
+.sb-group.current { background: color-mix(in srgb, var(--mod) 5%, white); border-radius: 12px; padding-bottom: .4rem; margin: .15rem 0; }
+.sb-group .sb-sections { border-top: none; padding: .1rem 0 0 .5rem; gap: .1rem; }
+.sb-group .sb-section-head { min-height: 32px; font-size: .7rem; }
+.sb-group .sb-item { min-height: 38px; }
+
+/* Accueil d'un module : simple ; les rubriques sont dans le menu gauche */
+.mod-welcome { min-height: 55vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .3rem; }
+.mod-welcome .sq { width: 128px; height: 128px; border-radius: 36px; display: grid; place-items: center; background: #d3eaf8; color: #0c3558; margin-bottom: .8rem; }
+.mod-welcome .sq svg > :last-child { stroke: #f08a3c; }
+.mod-welcome h1 { margin: 0; font-size: 2rem; color: #0c3558; }
+.mod-welcome .shop { margin: .2rem 0 0; font-size: 1.15rem; font-weight: 600; }
+.mod-welcome .date { margin: 0; text-transform: capitalize; }
+.mod-welcome .hint { margin-top: 1.2rem; color: var(--muted); display: inline-flex; gap: .4rem; }
+.rub-mobile { display: none; }
+@media (max-width: 760px) {
+  .mod-welcome { min-height: 0; padding: 1rem 0 1.4rem; }
+  .mod-welcome .sq { width: 88px; height: 88px; border-radius: 26px; }
+  .mod-welcome .sq svg { width: 40px; height: 40px; }
+  .mod-welcome h1 { font-size: 1.6rem; }
+  .mod-welcome .desk { display: none; }
+  .rub-mobile { display: block; }
+}

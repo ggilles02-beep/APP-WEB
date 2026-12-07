@@ -11,18 +11,19 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
   const { user, tenant } = await requireUser();
   const mod = buildModules(tenant.metier, tenant.settings, user.role === "gerant").find((m) => m.key === key);
   if (!mod) notFound();
+  const today = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   return (
     <>
-      <div className="mod-head">
-        <span className="sq"><Icon name={mod.icon} size={30} /></span>
-        <div>
-          <h1>{mod.label}</h1>
-          <p className="muted">{mod.description}</p>
-        </div>
+      <div className="mod-welcome">
+        <span className="sq"><Icon name={mod.icon} size={56} /></span>
+        <h1>{mod.label}</h1>
+        <p className="shop">{tenant.name}</p>
+        <p className="muted date">{today}</p>
+        <p className="hint desk">Choisis une rubrique dans le menu à gauche.</p>
       </div>
       {mod.sections.map((s) => (
-        <section key={s.title} className="rub-section">
+        <section key={s.title} className="rub-section rub-mobile">
           <p className="section-title">{s.title}</p>
           <div className="rubriques">
             {s.items.map((i) => (
