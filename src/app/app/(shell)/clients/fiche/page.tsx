@@ -5,7 +5,8 @@ import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { DEFAULT_LOYALTY } from "@/lib/metiers";
-import { CustomFieldInputs } from "@/components/CustomFieldInputs";
+import { ClientForm } from "./ClientForm";
+import { etablissementsFor, listesFor, soc } from "@/lib/societe";
 import { anonymizeCustomer, saveCustomer, utiliserRecompense } from "../actions";
 
 // Vue 360 d'un client : identité, consentements, fidélité, statistiques, historique et articles achetés.
@@ -18,6 +19,8 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
     : undefined;
   if (id && !c) notFound();
   const loyalty = { ...DEFAULT_LOYALTY, ...tenant.settings.loyalty };
+  const staff = await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), columns: { name: true } });
+  const fmtDate = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const sales = c
     ? await db.query.sales.findMany({
@@ -48,11 +51,13 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
   return (
     <>
       <div className="row">
-        <h1>{c ? c.name : "Nouveau client"}</h1>
+        <h1>{c ? c.name : "Nouveau client"}{c?.code && <small className="muted cf-h-code"> {c.code}</small>}</h1>
+        {c?.kind === "entreprise" && <span className="badge">Entreprise</span>}
+        {c?.closed && <span className="badge" style={{ background: "#fee2e2", color: "#991b1b" }}>Fermé</span>}
         {c?.status === "prospect" && <span className="badge" style={{ background: "#fef3c7", color: "#92400e" }}>Prospect</span>}
         <span className="spacer" />
         {c && <a className="btn" href={`/app/clients/export?id=${c.id}`}>⬇ Exporter ses données (RGPD)</a>}
-        <Link className="btn" href="/app/clients">← Fichier clients</Link>
+        <Link className="btn hors-fenetre" href="/app/clients">← Fichier clients</Link>
       </div>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
@@ -77,31 +82,21 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      <div className="grid2" style={{ gap: "1.5rem", alignItems: "start" }}>
-        <form action={saveCustomer} className="card">
-          <h2 style={{ marginTop: 0 }}>Identité</h2>
-          <input type="hidden" name="id" value={c?.id ?? ""} />
-          <div className="grid2">
-            <div className="field"><label>Nom</label><input name="name" required defaultValue={c?.name} /></div>
-            <div className="field">
-              <label>Type</label>
-              <select name="status" defaultValue={c?.status ?? "client"}><option value="client">Client</option><option value="prospect">Prospect</option></select>
-            </div>
-            <div className="field"><label>Téléphone</label><input name="phone" defaultValue={c?.phone ?? ""} /></div>
-            <div className="field"><label>E-mail</label><input name="email" type="email" defaultValue={c?.email ?? ""} /></div>
-            <div className="field"><label>N° carte fidélité</label><input name="loyaltyCard" defaultValue={c?.loyaltyCard ?? ""} /></div>
-            <div className="field"><label>Notes</label><input name="notes" defaultValue={c?.notes ?? ""} /></div>
-          </div>
-          <CustomFieldInputs fields={tenant.settings.customerFields.filter((f) => f.key !== "carte_fidelite")} values={c?.attributes ?? {}} />
-          <label className="row" style={{ fontWeight: 400, alignItems: "flex-start", flexWrap: "nowrap" }}>
-            <input type="checkbox" name="marketingConsent" defaultChecked={c?.marketingConsent} style={{ marginTop: 4 }} />
-            <span>
-              Le client accepte de recevoir des offres commerciales (e-mail, SMS).
-              {c?.marketingConsentAt && <span className="muted"> Consentement donné le {c.marketingConsentAt.toLocaleDateString("fr-FR")}.</span>}
-            </span>
-          </label>
-          <div className="row" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>
-        </form>
+      <div className="cf-page">
+        <ClientForm
+          c={c ? {
+            id: c.id, code: c.code ?? "", kind: c.kind, name: c.name, email: c.email ?? "", phone: c.phone ?? "", notes: c.notes ?? "",
+            status: c.status, loyaltyCard: c.loyaltyCard ?? "", closed: c.closed, marketingConsent: c.marketingConsent,
+            consentAt: c.marketingConsentAt ? c.marketingConsentAt.toLocaleDateString("fr-FR") : "", profile: c.profile, attributes: c.attributes,
+            createdAt: fmtDate(c.createdAt), createdBy: c.createdBy ?? "", updatedAt: c.updatedAt ? fmtDate(c.updatedAt) : "", updatedBy: c.updatedBy ?? "",
+          } : null}
+          listes={listesFor(tenant.settings)}
+          commerciaux={staff.map((u) => u.name)}
+          etablissements={etablissementsFor(tenant.settings).etablissements.map((e) => ({ code: e.code, name: e.name }))}
+          customFields={tenant.settings.customerFields.filter((f) => f.key !== "carte_fidelite")}
+          autoCode={soc(tenant.settings, "clients", "numerotation") !== false}
+          action={saveCustomer}
+        />
 
         {c && (
           <div>

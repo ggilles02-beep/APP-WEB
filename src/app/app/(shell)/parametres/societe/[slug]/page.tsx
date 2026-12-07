@@ -7,10 +7,10 @@ import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  DROITS, SOCIETE_BASE, comptesFor, droitsVendeur, etablissementsFor, findRubrique, soc,
+  DROITS, LISTES, SOCIETE_BASE, comptesFor, listesFor, type ListeKey, droitsVendeur, etablissementsFor, findRubrique, soc,
   type DroitKey, type SocField, type SocRubrique,
 } from "@/lib/societe";
-import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveRubrique } from "../actions";
+import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, saveListes, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -31,6 +31,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else if (slug === "comptes") body = <ComptesForm s={s} />;
   else if (slug === "passation") body = <Passation s={s} />;
   else if (slug === "etablissements") body = <Etablissements s={s} />;
+  else if (slug === "listes-clients") body = <Listes s={s} />;
   else if (slug === "import") body = <Import sp={sp} />;
   else if (slug === "export") body = <Export s={s} />;
   else if (slug === "utilisateurs") body = await Utilisateurs({ s, tenantId: tenant.id, me: user.id });
@@ -241,6 +242,25 @@ function Etablissements({ s }: { s: TenantSettings }) {
             ))}
           </tbody>
         </table>
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+// ---------- Listes de choix de la fiche client ----------
+function Listes({ s }: { s: TenantSettings }) {
+  const l = listesFor(s);
+  return (
+    <form action={saveListes} className="card soc-card">
+      <p className="muted">Valeurs proposées dans la fiche client : une valeur par ligne, dans l&apos;ordre voulu. Le « Commercial » se choisit parmi les utilisateurs.</p>
+      <div className="grid2">
+        {(Object.keys(LISTES) as ListeKey[]).map((k) => (
+          <div key={k} className="field">
+            <label htmlFor={k}>{LISTES[k].label}</label>
+            <textarea id={k} name={k} rows={6} defaultValue={l[k].join("\n")} />
+          </div>
+        ))}
       </div>
       <button className="btn btn-primary">Enregistrer</button>
     </form>

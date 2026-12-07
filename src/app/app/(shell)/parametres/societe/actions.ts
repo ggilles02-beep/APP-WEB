@@ -8,7 +8,7 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { parseEuros } from "@/lib/money";
-import { DROITS, SOCIETE_BASE, findRubrique, formatClient, type DroitKey } from "@/lib/societe";
+import { DROITS, LISTES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeKey } from "@/lib/societe";
 import type { TenantSettings } from "@/lib/metiers";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -91,6 +91,14 @@ export async function saveEtablissements(f: FormData) {
     })).filter((d) => d.code && d.name).map((d) => ({ ...d, etablissement: codes.has(d.etablissement) ? d.etablissement : etabs[0]?.code ?? "" }));
     s.company!.etablissements = etabs;
     s.company!.depots = depots;
+  });
+}
+
+export async function saveListes(f: FormData) {
+  await saveSettings("listes-clients", "Listes de choix (clients)", (s) => {
+    s.company!.listes = Object.fromEntries(
+      (Object.keys(LISTES) as ListeKey[]).map((k) => [k, [...new Set(String(f.get(k) ?? "").split(/\r?\n/).map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 200)]),
+    );
   });
 }
 

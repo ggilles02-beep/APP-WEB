@@ -130,12 +130,13 @@ export const SOCIETE_TREE: SocGroup[] = [
         icon: "clients",
         kind: "form",
         fields: [
-          { key: "numerotation", label: "Numéroter automatiquement les clients", type: "bool", def: false },
-          { key: "prefixe", label: "Préfixe du code client", type: "text", def: "CLI" },
+          { key: "numerotation", label: "Code client automatique (sinon saisi à la main)", type: "bool", def: true, applied: true },
+          { key: "prefixe", label: "Préfixe du code client", type: "text", def: "CLI", applied: true },
           { key: "rgpdMois", label: "Anonymiser un client inactif après", type: "number", def: 36, suffix: "mois", hint: "Durée de conservation conseillée par la CNIL : 3 ans après le dernier achat." },
           { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours" },
         ],
       },
+      { slug: "listes-clients", label: "Listes de choix (clients)", icon: "liste", kind: "page" },
       {
         slug: "formatage",
         label: "Formatage des zones clients",
@@ -334,4 +335,22 @@ export function formatClient(s: TenantSettings, v: { name: string; email?: strin
     }
   }
   return { name, email, phone };
+}
+
+// ---- Listes de choix de la fiche client (Paramètres société > Listes de choix) ----
+export type ListeKey = "civilites" | "formes" | "pays" | "regions" | "nationalites" | "langues" | "zones" | "origines" | "secteurs";
+export const LISTES: Record<ListeKey, { label: string; def: string[] }> = {
+  civilites: { label: "Civilités", def: ["M.", "Mme"] },
+  formes: { label: "Formes juridiques", def: ["EI", "Micro-entreprise", "EURL", "SARL", "SAS", "SASU", "SA", "SCI", "SNC", "Association"] },
+  pays: { label: "Pays", def: ["France", "Guadeloupe", "Martinique", "Guyane", "La Réunion", "Mayotte", "Belgique", "Suisse", "Luxembourg", "Allemagne", "Espagne", "Italie", "Royaume-Uni", "États-Unis", "Canada"] },
+  regions: { label: "Régions", def: [] },
+  nationalites: { label: "Nationalités", def: ["Française", "Belge", "Suisse", "Allemande", "Espagnole", "Italienne", "Britannique", "Américaine"] },
+  langues: { label: "Langues", def: ["Français", "Anglais", "Espagnol", "Allemand", "Italien", "Créole"] },
+  zones: { label: "Zones", def: ["Centre-ville", "Agglomération", "Département", "Hors département"] },
+  origines: { label: "Origines (comment le client nous a connus)", def: ["Passage", "Bouche-à-oreille", "Recommandation", "Internet", "Réseaux sociaux", "Publicité", "Salon / événement"] },
+  secteurs: { label: "Secteurs d'activité", def: ["Commerce", "Restauration", "Hôtellerie", "Services", "Artisanat", "Industrie", "Santé", "Administration", "Association"] },
+};
+export function listesFor(s: TenantSettings): Record<ListeKey, string[]> {
+  const saved = (s.company?.listes ?? {}) as Partial<Record<ListeKey, string[]>>;
+  return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, saved[k] ?? LISTES[k].def])) as Record<ListeKey, string[]>;
 }

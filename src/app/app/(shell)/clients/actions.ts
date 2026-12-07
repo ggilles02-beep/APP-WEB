@@ -7,23 +7,57 @@ import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
 import { readCustomFields } from "@/lib/custom-fields";
 import { DEFAULT_LOYALTY } from "@/lib/metiers";
-import { formatClient } from "@/lib/societe";
+import { formatClient, soc, socStr } from "@/lib/societe";
+
+const PROFILE_KEYS = [
+  "civilite", "lastName", "firstName", "birthDate", "legalForm", "name2", "address1", "address2", "address3", "zip", "city", "country",
+  "region", "website", "etablissement", "edi", "mobile", "fax", "nationality", "language", "salesRep", "zone", "origin", "sector",
+  "siret", "nif", "openedOn",
+] as const;
 
 export async function saveCustomer(form: FormData) {
-  const { tenant } = await requireUser();
+  const { user, tenant } = await requireUser();
+  const s = tenant.settings;
   const id = String(form.get("id") ?? "");
+  const get = (k: string) => String(form.get(k) ?? "").trim();
   const consent = form.get("marketingConsent") === "on";
+  const kind = get("kind") === "entreprise" ? "entreprise" : "particulier";
+  const profile: Record<string, string> = {};
+  for (const k of PROFILE_KEYS) {
+    const v = get(k).slice(0, 200);
+    if (v) profile[k] = v;
+  }
+  // Nom affiché partout (listes, caisse, tickets) : raison sociale, ou « NOM Prénom ».
+  const fmt = formatClient(s, { name: kind === "entreprise" ? get("companyName") : profile.lastName ?? "", email: get("email") || null, phone: get("phone") || null });
+  if (kind === "particulier") {
+    if (fmt.name) profile.lastName = fmt.name;
+    delete profile.legalForm; delete profile.name2; delete profile.edi; delete profile.fax; delete profile.siret; delete profile.nif;
+  } else {
+    delete profile.civilite; delete profile.lastName; delete profile.firstName; delete profile.birthDate;
+  }
+  const display = kind === "entreprise" ? fmt.name : [fmt.name, profile.firstName].filter(Boolean).join(" ");
   const values = {
-    ...formatClient(tenant.settings, {
-      name: String(form.get("name") ?? "").trim() || "Client",
-      email: String(form.get("email") ?? "").trim() || null,
-      phone: String(form.get("phone") ?? "").trim() || null,
-    }),
-    notes: String(form.get("notes") ?? "").trim() || null,
+    name: display || "Client",
+    email: fmt.email,
+    phone: fmt.phone,
+    kind,
+    profile,
+    closed: form.get("closed") === "on",
+    notes: get("notes") || null,
     status: form.get("status") === "prospect" ? "prospect" : "client",
-    loyaltyCard: String(form.get("loyaltyCard") ?? "").trim() || null,
-    attributes: readCustomFields(tenant.settings.customerFields, form),
+    loyaltyCard: get("loyaltyCard") || null,
+    attributes: readCustomFields(s.customerFields, form),
     marketingConsent: consent,
+    updatedAt: new Date(),
+    updatedBy: user.name,
+  };
+  // Code client : automatique (préfixe + compteur) ou saisi, selon Paramètres société > Clients.
+  const auto = soc(s, "clients", "numerotation") !== false;
+  const nextCode = async () => {
+    const prefix = socStr(s, "clients", "prefixe") || "CLI";
+    const rows = await db.select({ code: schema.customers.code }).from(schema.customers).where(eq(schema.customers.tenantId, tenant.id));
+    const max = Math.max(0, ...rows.map((r) => (r.code?.startsWith(prefix) ? Number(r.code.slice(prefix.length)) || 0 : 0)));
+    return prefix + String(max + 1).padStart(6, "0");
   };
   let customerId = id;
   if (id) {
@@ -31,14 +65,15 @@ export async function saveCustomer(form: FormData) {
       where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id)),
     });
     if (!before) throw new Error("Client introuvable");
+    const code = before.code || (auto ? await nextCode() : get("code").slice(0, 20) || null);
     await db
       .update(schema.customers)
-      .set({ ...values, marketingConsentAt: consent && !before.marketingConsent ? new Date() : consent ? before.marketingConsentAt : null })
+      .set({ ...values, code: auto ? code : get("code").slice(0, 20) || before.code, marketingConsentAt: consent && !before.marketingConsent ? new Date() : consent ? before.marketingConsentAt : null })
       .where(eq(schema.customers.id, id));
   } else {
     const [c] = await db
       .insert(schema.customers)
-      .values({ ...values, tenantId: tenant.id, marketingConsentAt: consent ? new Date() : null })
+      .values({ ...values, tenantId: tenant.id, code: auto ? await nextCode() : get("code").slice(0, 20) || null, createdBy: user.name, updatedAt: null, updatedBy: null, marketingConsentAt: consent ? new Date() : null })
       .returning();
     customerId = c.id;
   }
@@ -78,6 +113,7 @@ export async function anonymizeCustomer(form: FormData) {
       notes: null,
       loyaltyCard: null,
       attributes: {},
+      profile: {},
       marketingConsent: false,
       marketingConsentAt: null,
       anonymizedAt: new Date(),

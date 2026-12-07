@@ -717,3 +717,28 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tk-client select { flex: 1; min-width: 0; }
 .tk-client-btn { flex: none; min-height: 40px; padding: 0 .6rem; border: 1px solid var(--border); background: #fff; border-radius: 10px; font: inherit; font-size: .8rem; font-weight: 600; color: #0c3558; cursor: pointer; white-space: nowrap; }
 .tk-client-btn:hover { background: #d3eaf8; }
+
+/* ---- Fiche client complète ---- */
+.cf-page { display: flex; flex-direction: column; gap: 1.5rem; }
+.cf-h-code { font-size: .95rem; font-weight: 500; margin-left: .4rem; }
+.cf-top { display: flex; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.cf-code { margin: 0; width: 220px; }
+.cf-code input[readonly] { background: #f2f4f7; color: #475467; }
+.cf-kind { display: inline-flex; background: #f2f4f7; border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 2px; }
+.cf-kind label { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1rem; border-radius: 9px; font-weight: 600; cursor: pointer; color: #475467; }
+.cf-kind label.on { background: #0c3558; color: #fff; }
+.cf-kind input { position: absolute; opacity: 0; pointer-events: none; }
+.cf .tabs .tab { background: none; border: 0; font: inherit; cursor: pointer; }
+.cf .tabs .tab.on { color: #0c3558; border-bottom-color: #0c3558; }
+.cf-cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.5rem; }
+.cf fieldset { border: 1px solid var(--border); border-radius: 12px; padding: .4rem 1rem .6rem; margin: 0; min-width: 0; }
+.cf legend { font-weight: 700; color: #0c3558; padding: 0 .4rem; font-size: .9rem; }
+.cf legend.sub { padding: 0; margin: .6rem 0 .3rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+.cf-grid .field { margin-bottom: .7rem; }
+.cf-grid .wide { grid-column: 1 / -1; }
+.cf-foot { display: flex; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap; border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .8rem; }
+.cf-encours { display: flex; flex-direction: column; margin-left: auto; text-align: right; }
+.cf-encours b { font-size: 1.1rem; }
+@media (max-width: 1000px) { .cf-cols { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .cf-grid { grid-template-columns: 1fr; } .cf-code { width: 100%; } .cf-encours { margin-left: 0; text-align: left; } }

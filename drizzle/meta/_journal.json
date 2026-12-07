@@ -50,6 +50,13 @@
       "when": 1796678022541,
       "tag": "0006_journees_logo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796679089271,
+      "tag": "0007_fiche_client",
+      "breakpoints": true
     }
   ]
 }

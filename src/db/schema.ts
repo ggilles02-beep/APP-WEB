@@ -100,6 +100,14 @@ export const customers = pgTable(
     marketingConsent: boolean("marketing_consent").notNull().default(false),
     marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
     anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
+    // Fiche complète (Général / Informations)
+    code: text("code"), // code client automatique (préfixe + compteur)
+    kind: text("kind").notNull().default("particulier"), // particulier | entreprise
+    closed: boolean("closed").notNull().default(false), // client fermé (plus proposé en caisse)
+    profile: jsonb("profile").$type<Record<string, string>>().notNull().default({}),
+    createdBy: text("created_by"),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("customers_tenant_idx").on(t.tenantId)],
