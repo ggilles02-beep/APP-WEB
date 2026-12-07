@@ -28,7 +28,7 @@ export default async function ModeleTicket({ searchParams }: { searchParams: Pro
           <div className="ticket" style={{ margin: 0, boxShadow: "0 2px 10px rgba(0,0,0,.1)" }}>
             <div className="c"><b style={{ fontSize: 15 }}>{s.ticketHeader || tenant.name}</b></div>
             <div className="c" style={{ fontSize: 11 }}>
-              {shop.address && <>{shop.address}<br /></>}
+              {shop.address && <>{shop.address}<br /></>}{[tenant.settings.company?.coordonnees?.address2, tenant.settings.company?.coordonnees?.address3].filter(Boolean).map((a: string) => <span key={a}>{a}<br /></span>)}
               {(shop.zip || shop.city) && <>{shop.zip} {shop.city}<br /></>}
               {shop.siret && <>SIRET {shop.siret}<br /></>}
             </div>

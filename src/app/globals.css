@@ -968,3 +968,51 @@ button.pos-bar-btn { border: 0; font: inherit; font-weight: 600; cursor: pointer
 .pl-modal { max-width: 640px; }
 .pl-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; border-top: 1px solid var(--border); padding-top: .8rem; }
 .pl-actions form { margin: 0; }
+/* ---- Affichage compact (ordinateur) : libellés à gauche, lignes serrées ; sur téléphone, une colonne comme avant ---- */
+.soc-group { border: 1px solid var(--border); border-radius: 10px; padding: .6rem .9rem .3rem; margin: 0 0 1rem; }
+.soc-group legend { padding: 0 .4rem; font-size: .82rem; font-weight: 700; color: #5b7a99; }
+@media (min-width: 761px) {
+  .compact main { font-size: .92rem; }
+  .compact main h1 { font-size: 1.35rem; margin: 0 0 .6rem; }
+  .compact main h2 { font-size: 1.05rem; margin: .8rem 0 .5rem; }
+  .compact main .card { padding: .8rem 1rem; }
+  .compact main .field { margin-bottom: .22rem; }
+  .compact main .card > p.muted:first-child, .compact main form > p.muted:first-child { margin: 0 0 .5rem; font-size: .84rem; }
+  .compact .topbar { min-height: 52px; padding-top: .35rem; padding-bottom: .35rem; }
+  .compact main.main { padding-top: .9rem; padding-bottom: 1rem; }
+  .compact main label { font-size: .84rem; margin-bottom: .15rem; }
+  .compact main input:not([type=checkbox]):not([type=radio]), .compact main select { padding: .2rem .5rem; min-height: 30px; height: 30px; font-size: .88rem; }
+  .compact main textarea { padding: .35rem .5rem; font-size: .88rem; }
+  .compact main .btn { min-height: 34px; padding-top: .3rem; padding-bottom: .3rem; }
+  .compact main .grid2 { gap: 0 1.6rem; }
+  .compact main .grid3 { gap: 0 1rem; }
+  /* Formulaires de saisie : libellé à gauche, aligné, champ à droite */
+  .compact main .grid2 > .field, .compact main .soc-card > .field, .compact main .cf-grid > .field, .compact main .af-grid > .field {
+    display: grid; grid-template-columns: minmax(110px, 38%) 1fr; align-items: center; gap: .5rem;
+  }
+  .compact main .grid2 > .field > label, .compact main .soc-card > .field > label, .compact main .cf-grid > .field > label, .compact main .af-grid > .field > label { margin: 0; color: #344054; font-weight: 500; }
+  .compact main .grid2 > .field:has(textarea), .compact main .cf-grid > .field:has(textarea) { align-items: start; }
+  .compact main .grid2 > .field > :not(label):not(input):not(select):not(textarea) { grid-column: 2; }
+  .compact main .soc-group { padding: .25rem .8rem .1rem; margin-bottom: .5rem; }
+  .compact main table.list th, .compact main table.list td { padding-top: .35rem; padding-bottom: .35rem; }
+  .compact main .soc-card h3 { margin: .9rem 0 .4rem; }
+}
+@media (min-width: 761px) {
+  /* Bouton Enregistrer toujours visible en bas de l'écran */
+  .compact main form > button.btn-primary:last-child,
+  .compact main form > .row:last-child:has(.btn-primary),
+  .compact main form > .soc-actions:last-child,
+  .compact main form > div:last-child:has(> .btn-primary:only-child) {
+    position: sticky; bottom: 0; z-index: 5; background: var(--card, #fff); box-shadow: 0 -6px 14px -8px rgba(12, 53, 88, .25); padding: .45rem .6rem; margin: .4rem -.6rem 0; border-radius: 8px;
+  }
+  .compact main form > button.btn-primary:last-child { margin: .6rem 0 0; background: var(--primary); padding: .3rem 1.1rem; box-shadow: 0 0 0 6px var(--card, #fff), 0 -10px 18px -6px rgba(12, 53, 88, .25); border-radius: 10px; }
+}
+@media (min-width: 761px) {
+  .compact main .af-plus { width: 30px; min-height: 30px; border-radius: 8px; }
+  .compact main .af-cases { gap: .15rem 1rem; padding: 0; }
+  .compact main .af-cases small { display: none; }
+  .compact main textarea[rows="2"] { height: 52px; }
+  .compact main .cf-grid .field { margin-bottom: .22rem; }
+  .compact main .chk { margin-bottom: .1rem; }
+}
+@media (min-width: 1500px) { .compact main .af-cases { grid-template-columns: repeat(3, 1fr); } }

@@ -129,22 +129,41 @@ function Coordonnees({ s, name }: { s: TenantSettings; name: string }) {
     <form action={saveCoordonnees} className="card soc-card">
       <p className="muted">Identité de la société. L'enseigne, la raison sociale, l'adresse, le SIRET et le n° de TVA sont imprimés sur les tickets.</p>
       <div className="grid2">
-        <div className="field"><label>Enseigne (nom commercial)</label><input name="name" defaultValue={name} required /></div>
+        <F n="code" l="Code société" v={c.code} />
+        <F n="forme" l="Forme juridique" v={c.forme} />
+        <div className="field"><label>Enseigne</label><input name="name" defaultValue={name} required /></div>
         <F n="legalName" l="Raison sociale" v={sh.legalName} />
-        <F n="forme" l="Forme juridique (SARL, SAS, EI…)" v={c.forme} />
-        <F n="capital" l="Capital social" v={c.capital} />
-        <F n="address" l="Adresse" v={sh.address} wide />
-        <F n="zip" l="Code postal" v={sh.zip} />
-        <F n="city" l="Ville" v={sh.city} />
-        <F n="pays" l="Pays" v={c.pays || "France"} />
-        <F n="phone" l="Téléphone" v={sh.phone} />
-        <F n="email" l="E-mail" v={c.email} type="email" />
-        <F n="web" l="Site internet" v={c.web} />
-        <F n="siret" l="SIRET" v={sh.siret} />
-        <F n="naf" l="Code NAF / APE" v={c.naf} />
-        <F n="rcs" l="RCS / RM (ville d'immatriculation)" v={c.rcs} />
-        <F n="vatNumber" l="N° de TVA intracommunautaire" v={sh.vatNumber} />
       </div>
+      <fieldset className="soc-group"><legend>Adresse</legend>
+        <div className="grid2">
+          <F n="address" l="Adresse" v={sh.address} />
+          <F n="zip" l="Code postal" v={sh.zip} />
+          <F n="address2" l="Adresse (suite)" v={c.address2} />
+          <F n="city" l="Ville" v={sh.city} />
+          <F n="address3" l="Adresse (suite)" v={c.address3} />
+          <F n="pays" l="Pays" v={c.pays || "France"} />
+          <F n="division" l="Division territoriale" v={c.division} />
+        </div>
+      </fieldset>
+      <fieldset className="soc-group"><legend>Contact</legend>
+        <div className="grid2">
+          <F n="phone" l="Téléphone" v={sh.phone} />
+          <F n="email" l="E-mail" v={c.email} type="email" />
+          <F n="fax" l="Fax" v={c.fax} />
+          <F n="web" l="Site internet" v={c.web} />
+          <F n="contact" l="Contact" v={c.contact} />
+        </div>
+      </fieldset>
+      <fieldset className="soc-group"><legend>Identification</legend>
+        <div className="grid2">
+          <F n="vatNumber" l="N° TVA intracom. (NIF)" v={sh.vatNumber} />
+          <F n="naf" l="Code APE / NAF" v={c.naf} />
+          <F n="siret" l="SIRET" v={sh.siret} />
+          <F n="capital" l="Capital" v={c.capital} />
+          <F n="rcs" l="RCS / RM" v={c.rcs} />
+          <F n="texteJuridique" l="Texte juridique" v={c.texteJuridique} />
+        </div>
+      </fieldset>
       <button className="btn btn-primary">Enregistrer</button>
     </form>
   );

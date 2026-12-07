@@ -55,6 +55,8 @@ export async function saveCoordonnees(f: FormData) {
     s.company!.coordonnees = {
       forme: str(f, "forme"), capital: str(f, "capital"), rcs: str(f, "rcs"), naf: str(f, "naf"),
       email: str(f, "email"), web: str(f, "web"), pays: str(f, "pays"),
+      code: str(f, "code"), address2: str(f, "address2"), address3: str(f, "address3"), division: str(f, "division"),
+      fax: str(f, "fax"), contact: str(f, "contact"), texteJuridique: str(f, "texteJuridique"),
     };
   });
 }

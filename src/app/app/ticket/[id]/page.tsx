@@ -26,7 +26,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           <b style={{ fontSize: 15 }}>{tenant.settings.ticketHeader || tenant.name}</b>
           <div style={{ fontSize: 11 }}>
             {shop.legalName && <>{shop.legalName}<br /></>}
-            {shop.address && <>{shop.address}<br /></>}
+            {shop.address && <>{shop.address}<br /></>}{[tenant.settings.company?.coordonnees?.address2, tenant.settings.company?.coordonnees?.address3].filter(Boolean).map((a: string) => <span key={a}>{a}<br /></span>)}
             {(shop.zip || shop.city) && <>{shop.zip} {shop.city}<br /></>}
             {shop.phone && <>Tél. {shop.phone}<br /></>}
             {shop.siret && <>SIRET {shop.siret}<br /></>}

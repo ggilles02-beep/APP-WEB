@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, LogOut, Rows2, Rows4, Menu, X } from "lucide-react";
 import { flatItems, moduleForPath, type NavItem, type NavModule } from "@/lib/navigation";
 import { Icon } from "./Icon";
 import { FicheWindow, useFicheLinks } from "./FicheWindow";
@@ -16,11 +16,13 @@ type Props = {
   role: string;
   today: string;
   logout: () => Promise<void>;
+  compact?: boolean;
+  setAffichage?: (f: FormData) => Promise<void>;
   children: React.ReactNode;
 };
 
 /** Habillage de l'application : menu latéral (ordinateur, tablette), tiroir + barre d'onglets (téléphone). */
-export default function AppChrome({ modules, shopName, metierLabel, userName, role, today, logout, children }: Props) {
+export default function AppChrome({ modules, shopName, metierLabel, userName, role, today, logout, compact = false, setAffichage, children }: Props) {
   const path = usePathname();
   const search = useSearchParams();
   const qs = search.toString();
@@ -135,6 +137,12 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
           <b>{userName}</b>
           <small>{role === "gerant" ? "Gérant" : "Vendeur"}</small>
         </div>
+        {setAffichage && (
+          <form action={setAffichage}>
+            <input type="hidden" name="mode" value={compact ? "normal" : "compact"} />
+            <button className="icon-btn" title={compact ? "Affichage compact (actif) : passer en affichage aéré" : "Affichage aéré : passer en affichage compact"} aria-label={compact ? "Passer en affichage aéré" : "Passer en affichage compact"} aria-pressed={compact}>{compact ? <Rows4 size={18} /> : <Rows2 size={18} />}</button>
+          </form>
+        )}
         <form action={logout}>
           <button className="icon-btn" title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={18} /></button>
         </form>
@@ -143,7 +151,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   );
 
   return (
-    <div className="shell">
+    <div className={`shell ${compact ? "compact" : ""}`}>
       <aside className={`sidebar ${drawer ? "open" : ""}`}>
         <button className="icon-btn sb-close" onClick={() => setDrawer(false)} aria-label="Fermer le menu"><X size={22} /></button>
         {nav}
