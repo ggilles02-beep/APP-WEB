@@ -121,7 +121,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
     },
     {
       key: "collaborateurs",
-      label: "Équipe",
+      label: "Collaborateurs",
       icon: "collaborateurs",
       color: "#16a34a",
       description: "Vendeurs, rôles et accès",

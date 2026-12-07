@@ -385,3 +385,34 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .topbar-cta { width: var(--tap); padding: 0; }
   .tabbar a, .tabbar button { font-size: .66rem; letter-spacing: -.01em; }
 }
+
+/* ============ Tuiles des modules (accueil) ============ */
+.mod-tiles { display: flex; flex-wrap: wrap; gap: 1.6rem; margin: .4rem 0 2.2rem; }
+.mod-tile { display: flex; flex-direction: column; align-items: center; gap: .6rem; color: #0c3558; width: 132px; }
+.mod-tile:hover { text-decoration: none; }
+.mod-tile .sq {
+  width: 132px; height: 132px; border-radius: 36px; display: grid; place-items: center;
+  background: #d3eaf8; color: #0c3558; transition: background .15s, color .15s, transform .1s, box-shadow .15s;
+}
+/* Touche d'orange : le dernier tracé de chaque icône */
+.mod-tile .sq svg > :last-child { stroke: #f08a3c; }
+.mod-tile:focus-visible .sq, .mod-tile:active .sq {
+  background: #0c3558; color: #d3eaf8; box-shadow: 0 10px 24px rgba(12, 53, 88, .28);
+}
+.mod-tile:focus-visible .sq svg > :last-child, .mod-tile:active .sq svg > :last-child { stroke: #d3eaf8; }
+@media (hover: hover) {
+  .mod-tile:hover .sq { background: #0c3558; color: #d3eaf8; box-shadow: 0 10px 24px rgba(12, 53, 88, .28); }
+  .mod-tile:hover .sq svg > :last-child { stroke: #d3eaf8; }
+}
+.mod-tile:active .sq { transform: scale(.96); }
+.mod-tile b { font-size: 1.02rem; text-align: center; }
+@media (max-width: 760px) {
+  .mod-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem .6rem; }
+  .mod-tile { width: auto; }
+  .mod-tile .sq { width: 100%; max-width: 104px; height: auto; aspect-ratio: 1; border-radius: 30px; }
+  .mod-tile .sq svg { width: 40px; height: 40px; }
+  .mod-tile b { font-size: .86rem; }
+}
+.mod-tile.m-collaborateurs .sq svg > :last-child { stroke: currentColor; }
+.mod-tile.m-collaborateurs .sq svg > circle { stroke: #f08a3c; }
+@media (hover: hover) { .mod-tile.m-collaborateurs:hover .sq svg > circle { stroke: #d3eaf8; } }

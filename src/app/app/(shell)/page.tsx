@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { and, eq, gte, sql } from "drizzle-orm";
-import { ChevronRight } from "lucide-react";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { buildModules } from "@/lib/navigation";
@@ -38,6 +37,17 @@ export default async function Accueil() {
         </div>
       </div>
 
+      <p className="section-title">Modules</p>
+      <nav className="mod-tiles" aria-label="Modules">
+        {modules.map((m) => (
+          <Link key={m.key} href={m.home} className={`mod-tile m-${m.key}`} title={m.description}>
+            <span className="sq"><Icon name={m.icon} size={46} /></span>
+            <b>{m.label}</b>
+          </Link>
+        ))}
+      </nav>
+
+      <p className="section-title">Aujourd&apos;hui</p>
       <div className="kpis">
         <div className="card kpi">
           <span className="bubble" style={{ "--mod": "#4f46e5" } as React.CSSProperties}><Icon name="ventes" size={24} /></span>
@@ -51,18 +61,6 @@ export default async function Accueil() {
           <span className="bubble" style={{ "--mod": "#db2777" } as React.CSSProperties}><Icon name="remise" size={22} /></span>
           <div><small>Panier moyen</small><b>{euros(avg)}</b></div>
         </div>
-      </div>
-
-      <p className="section-title">Modules</p>
-      <div className="tiles">
-        {modules.map((m, i) => (
-          <Link key={m.key} href={m.home} className={`tile ${i === 0 ? "primary" : ""}`} style={{ "--mod": m.color } as React.CSSProperties}>
-            <ChevronRight className="go" size={20} />
-            <span className="bubble"><Icon name={m.icon} size={28} /></span>
-            <b>{m.label}</b>
-            <span className="muted">{m.description}</span>
-          </Link>
-        ))}
       </div>
 
       <p className="section-title">Raccourcis</p>
