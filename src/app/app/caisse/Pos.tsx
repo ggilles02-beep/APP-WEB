@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
 import { euros, parseEuros } from "@/lib/money";
-import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
+import { PAYMENT_LABELS, posLayoutFor, type PosFunctionKey, type TenantSettings } from "@/lib/metiers";
 import {
-  ArrowLeft, Banknote, CheckCircle2, ChevronDown, CreditCard, Delete, Minus, NotebookPen, Percent, Plus, Printer,
-  Search, ShoppingCart, Trash2, Wallet, X,
+  Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
+  LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
+  ShoppingCart, Trash2, UserRound, Wallet, X,
 } from "lucide-react";
-
 type Product = {
   id: string;
   name: string;
@@ -22,9 +22,20 @@ type Product = {
 };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string };
 type Payment = { method: string; amountCents: number };
+type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
+
+const FUNC_ICONS: Record<PosFunctionKey, React.ReactNode> = {
+  reglements: <Wallet size={18} />, cloture: <Lock size={18} />, dernier: <Receipt size={18} />, offrir: <Gift size={18} />,
+  journal: <ClipboardList size={18} />, tableau: <BarChart3 size={18} />, annuler: <RotateCcw size={18} />, attente: <Play size={18} />,
+};
+const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
+  reglements: "/app/encaissements", cloture: "/app/cloture", journal: "/app/ventes", tableau: "/app/tableau-de-bord",
+  annuler: "/app/ventes/modifier?action=annulation",
+};
 
 export default function Pos(props: {
   shopName: string;
+  metier: string;
   cashier: string;
   settings: TenantSettings;
   categories: { id: string; name: string; color: string }[];
@@ -33,29 +44,46 @@ export default function Pos(props: {
   staff: string[];
 }) {
   const { settings } = props;
+  const isResto = !!settings.modules.tables;
+  const layout = posLayoutFor(props.metier, settings);
+  const B = layout.blocks;
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [buffer, setBuffer] = useState("");
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [customerId, setCustomerId] = useState("");
-  const [extra, setExtra] = useState<Record<string, string>>(
-    settings.modules.tables ? { service: "Sur place" } : {},
-  );
+  const [extra, setExtra] = useState<Record<string, string>>(isResto ? { service: "Sur place" } : {});
   const [paying, setPaying] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [showNote, setShowNote] = useState(false);
+  const [showParked, setShowParked] = useState(false);
+  const [parked, setParked] = useState<Parked[]>([]);
+  const [lastTicket, setLastTicket] = useState<string | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [entry, setEntry] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ id: string; number: number; change: number } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [now, setNow] = useState("");
   const registers = settings.registers?.length ? settings.registers : null;
   const [register, setRegister] = useState("");
+  const catsRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const saved = window.localStorage.getItem("caisse_poste");
     setRegister(saved && registers?.includes(saved) ? saved : registers?.[0] ?? "");
+    try { setParked(JSON.parse(window.localStorage.getItem("caisse_attente") ?? "[]")); } catch { /* ignore */ }
+    setLastTicket(window.localStorage.getItem("caisse_dernier"));
+    const tick = () => setNow(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+    tick();
+    const t = window.setInterval(tick, 30000);
+    return () => window.clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const saveParked = (list: Parked[]) => { setParked(list); window.localStorage.setItem("caisse_attente", JSON.stringify(list)); };
   const catColor = (id: string | null) => props.categories.find((c) => c.id === id)?.color ?? "#64748b";
 
   const visible = props.products.filter((p) => {
@@ -72,19 +100,38 @@ export default function Pos(props: {
   const paid = payments.reduce((s, p) => s + p.amountCents, 0);
   const due = Math.max(0, total - paid);
   const change = Math.max(0, paid - total);
+  const itemCount = lines.reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
+  const qtyInCart = (id: string) => lines.filter((l) => l.product.id === id).reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
+  const sel = lines.find((l) => l.key === selected) ?? null;
+
+  /** Le pavé sert de quantité (avant de toucher un article) ou de montant (avant un moyen de paiement). */
+  const takeBuffer = () => {
+    const v = Number(buffer.replace(",", "."));
+    setBuffer("");
+    return v > 0 ? v : null;
+  };
 
   function add(p: Product) {
+    const n = takeBuffer();
     if (p.type === "poids") {
-      const w = window.prompt(`Poids de « ${p.name} » en kg (ex. 0,350)`, "1");
-      const kg = Number(String(w ?? "").replace(",", "."));
+      let kg = n;
+      if (!kg) {
+        const w = window.prompt(`Poids de « ${p.name} » en kg (ex. 0,350)`, "1");
+        kg = Number(String(w ?? "").replace(",", "."));
+      }
       if (!kg || kg <= 0) return;
-      setLines((ls) => [...ls, { key: Date.now(), product: p, quantity: kg, discountCents: 0 }]);
+      const key = Date.now();
+      setLines((ls) => [...ls, { key, product: p, quantity: kg!, discountCents: 0 }]);
+      setSelected(key);
       return;
     }
+    const q = n ? Math.max(1, Math.round(n)) : 1;
     setLines((ls) => {
       const i = ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
-      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + 1 } : l));
-      return [...ls, { key: Date.now(), product: p, quantity: 1, discountCents: 0 }];
+      if (i >= 0) { setSelected(ls[i].key); return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + q } : l)); }
+      const key = Date.now();
+      setSelected(key);
+      return [...ls, { key, product: p, quantity: q, discountCents: 0 }];
     });
   }
 
@@ -97,8 +144,16 @@ export default function Pos(props: {
       }),
     );
   }
+  const removeLine = (key: number | null) => { if (key === null) return; setLines((ls) => ls.filter((l) => l.key !== key)); setSelected(null); };
 
-  function lineDiscount(key: number) {
+  function setQtyFromBuffer() {
+    const n = takeBuffer();
+    if (!sel || !n) return;
+    setLines((ls) => ls.map((l) => (l.key === sel.key ? { ...l, quantity: l.product.type === "poids" ? n : Math.max(1, Math.round(n)) } : l)));
+  }
+
+  function lineDiscount(key: number | null) {
+    if (key === null) return;
     const v = window.prompt("Remise sur la ligne (en € ou en %, ex. 2 ou 10%)", "");
     if (v === null) return;
     setLines((ls) =>
@@ -112,6 +167,7 @@ export default function Pos(props: {
       }),
     );
   }
+  const offer = (key: number | null) => { if (key === null) return; setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
 
   function lineNote(key: number) {
     const current = lines.find((l) => l.key === key)?.note ?? "";
@@ -136,8 +192,19 @@ export default function Pos(props: {
     setEntry("");
   }
 
+  /** Moyen de paiement touché directement sur l'écran de vente : montant du pavé, sinon le reste dû. */
+  function quickPay(method: string) {
+    if (!lines.length) return;
+    const n = takeBuffer();
+    const amount = n ? Math.round(n * 100) : total;
+    setPayments([{ method, amountCents: amount }]);
+    setPaying(true);
+  }
+
   function reset() {
     setLines([]);
+    setSelected(null);
+    setBuffer("");
     setGlobalDiscount(0);
     setCustomerId("");
     setPayments([]);
@@ -145,7 +212,21 @@ export default function Pos(props: {
     setPaying(false);
     setCartOpen(false);
     setError("");
-    setExtra(settings.modules.tables ? { service: "Sur place" } : {});
+    setExtra(isResto ? { service: "Sur place" } : {});
+  }
+
+  function park() {
+    if (!lines.length) return;
+    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+    saveParked([...parked, { at, lines, globalDiscount, customerId, extra }]);
+    reset();
+  }
+  function resume(i: number) {
+    const t = parked[i];
+    if (lines.length) park();
+    setLines(t.lines); setGlobalDiscount(t.globalDiscount); setCustomerId(t.customerId); setExtra(t.extra);
+    saveParked(parked.filter((_, j) => j !== i).concat(lines.length ? [] : []));
+    setShowParked(false);
   }
 
   function validate() {
@@ -163,57 +244,70 @@ export default function Pos(props: {
         return;
       }
       reset();
+      window.localStorage.setItem("caisse_dernier", r.id);
+      setLastTicket(r.id);
       setDone({ id: r.id, number: r.number, change: r.change });
     });
   }
 
-  const keypad = useMemo(() => ["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"], []);
-  const itemCount = lines.reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
-  const qtyInCart = (id: string) => lines.filter((l) => l.product.id === id).reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
-  const payIcon = (m: string) => (m === "especes" ? <Banknote size={22} /> : m === "cb" ? <CreditCard size={22} /> : <Wallet size={22} />);
+  const funcs = layout.functions.filter((f) => f.visible && (f.key !== "attente" || B.park));
+  const keypad = useMemo(() => ["7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", ","], []);
+  const payIcon = (m: string, size = 20) => (m === "especes" ? <Banknote size={size} /> : m === "cb" ? <CreditCard size={size} /> : <Wallet size={size} />);
+  const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
 
   return (
     <div className="pos">
-      <section className="pos-left">
-        <div className="pos-top">
-          <Link href="/app" className="btn" aria-label="Retour à l'accueil" title="Retour à l'accueil"><ArrowLeft size={18} /></Link>
-          <div className="pos-search">
-            <Search size={19} />
-            <input
-              placeholder="Rechercher ou scanner un code-barres…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && visible.length === 1) {
-                  add(visible[0]);
-                  setSearch("");
-                }
-              }}
-            />
+      <header className="pos-bar">
+        <Link href="/app/module/encaissement" className="pos-bar-btn" title="Menu Encaissement (rubriques)"><LayoutGrid size={20} /><span>Menu</span></Link>
+        <div className="pos-bar-shop"><b>{props.shopName}</b><small>{now}</small></div>
+        <span className="spacer" />
+        {isResto && (
+          <div className="pos-bar-service">
+            {["Sur place", "À emporter", "Livraison"].map((sv) => (
+              <button key={sv} className={extra.service === sv ? "on" : ""} onClick={() => setExtra({ ...extra, service: sv })}>{sv}</button>
+            ))}
+            <input placeholder="N° table" value={extra.table ?? ""} onChange={(e) => setExtra({ ...extra, table: e.target.value })} inputMode="numeric" />
           </div>
+        )}
+        {registers && registers.length > 1 && (
+          <select
+            className="pos-bar-select"
+            value={register}
+            onChange={(e) => { setRegister(e.target.value); window.localStorage.setItem("caisse_poste", e.target.value); }}
+            title="Poste de caisse"
+          >
+            {registers.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        )}
+        <div className="pos-bar-user"><small>Vendeur</small><b>{props.cashier}</b></div>
+        <Link href="/app" className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>
+      </header>
+
+      <section className="pos-left">
+        <div className="pos-search">
+          <Search size={19} />
+          <input
+            placeholder="Rechercher ou scanner un code-barres…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && visible.length === 1) {
+                add(visible[0]);
+                setSearch("");
+              }
+            }}
+          />
         </div>
-        <div className="pos-cats">
-          <button className={!cat ? "active" : ""} style={!cat ? { background: "#172033" } : {}} onClick={() => setCat(null)}>
-            Tout
-          </button>
-          {props.categories.map((c) => (
-            <button
-              key={c.id}
-              className={cat === c.id ? "active" : ""}
-              style={cat === c.id ? { background: c.color } : {}}
-              onClick={() => setCat(c.id)}
-            >
-              <span className="dot" style={{ background: c.color }} />
-              {c.name}
-            </button>
-          ))}
-        </div>
-        <div className="pos-grid">
+        <div
+          className={`pos-grid size-${layout.tileSize}`}
+          style={layout.columns ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` } : undefined}
+        >
           {visible.map((p) => {
             const n = qtyInCart(p.id);
             return (
               <button key={p.id} className="pos-product" style={{ "--cat": catColor(p.categoryId) } as React.CSSProperties} onClick={() => add(p)}>
                 {n > 0 && <span className="qty-badge">{n}</span>}
+                {layout.showThumb && <span className="thumb">{p.name.charAt(0).toUpperCase()}</span>}
                 <span className="name">{p.name}</span>
                 <span className="foot">
                   <span>
@@ -229,125 +323,151 @@ export default function Pos(props: {
           })}
           {!visible.length && <p className="muted">Aucun article. Ajoute-en dans « Articles ».</p>}
         </div>
+
+        <div className="pos-catbar">
+          <button className="arrow" onClick={() => scrollCats(-1)} aria-label="Catégories précédentes"><ChevronLeft size={22} /></button>
+          <div className="pos-cats" ref={catsRef}>
+            <button className={!cat ? "active" : ""} style={!cat ? { background: "#0c3558" } : {}} onClick={() => setCat(null)}>
+              Tout
+            </button>
+            {props.categories.map((c) => (
+              <button
+                key={c.id}
+                className={cat === c.id ? "active" : ""}
+                style={cat === c.id ? { background: c.color } : {}}
+                onClick={() => setCat(c.id)}
+              >
+                <span className="dot" style={{ background: c.color }} />
+                {c.name}
+              </button>
+            ))}
+          </div>
+          <button className="arrow" onClick={() => scrollCats(1)} aria-label="Catégories suivantes"><ChevronRight size={22} /></button>
+        </div>
+
+        {funcs.length > 0 && (
+          <div className="pos-funcs">
+            {funcs.map((f) => {
+              const style = { "--fc": f.color } as React.CSSProperties;
+              const icon = FUNC_ICONS[f.key];
+              const href = FUNC_LINKS[f.key];
+              if (href) return <Link key={f.key} href={href} style={style}>{icon}{f.label}</Link>;
+              if (f.key === "dernier")
+                return <a key={f.key} style={style} href={lastTicket ? `/app/ticket/${lastTicket}` : undefined} target="_blank" rel="noreferrer" className={lastTicket ? "" : "off"}>{icon}{f.label}</a>;
+              if (f.key === "offrir") return <button key={f.key} style={style} onClick={() => offer(selected)} disabled={!sel}>{icon}{f.label}</button>;
+              return <button key={f.key} style={style} onClick={() => setShowParked(true)} disabled={!parked.length}>{icon}{f.label}{parked.length ? ` (${parked.length})` : ""}</button>;
+            })}
+          </div>
+        )}
       </section>
 
-      <button className="pos-cartbar" onClick={() => setCartOpen(true)} aria-label="Voir le panier">
+      <button className="pos-cartbar" onClick={() => setCartOpen(true)} aria-label="Voir le ticket">
         <ShoppingCart size={22} />
         <span className="count">{itemCount}</span>
-        <span>Panier</span>
+        <span>Ticket</span>
         <span className="spacer" />
         <span className="total">{euros(total)}</span>
       </button>
 
       <aside className={`pos-right ${cartOpen ? "open" : ""}`}>
         <div className="pos-sheet-head">
-          <button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Fermer le panier"><ChevronDown size={24} /></button>
-          <b>Panier</b>
-        </div>
-        <div className="pos-head">
-          <div className="title">
-            <ShoppingCart size={20} color="#4f46e5" />
-            <b>Vente en cours</b>
-            <span className="spacer" />
-            {registers && registers.length > 1 && (
-              <select
-                value={register}
-                onChange={(e) => { setRegister(e.target.value); window.localStorage.setItem("caisse_poste", e.target.value); }}
-                style={{ width: "auto", minHeight: 36, padding: ".2rem .5rem" }}
-                title="Poste de caisse"
-              >
-                {registers.map((r) => <option key={r}>{r}</option>)}
-              </select>
-            )}
-            <small className="muted">{props.cashier}</small>
-          </div>
-          {settings.modules.tables && (
-            <div className="row" style={{ flexWrap: "nowrap" }}>
-              <select value={extra.service ?? ""} onChange={(e) => setExtra({ ...extra, service: e.target.value })} style={{ flex: 1 }}>
-                <option>Sur place</option>
-                <option>À emporter</option>
-                <option>Livraison</option>
-              </select>
-              <input
-                placeholder="N° table"
-                value={extra.table ?? ""}
-                onChange={(e) => setExtra({ ...extra, table: e.target.value })}
-                style={{ width: 110 }}
-                inputMode="numeric"
-              />
-            </div>
-          )}
-          {settings.modules.clients && (
-            <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              <option value="">— Client de passage —</option>
-              {props.customers.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ""}</option>
-              ))}
-            </select>
-          )}
-          {settings.modules.prestataire && (
-            <select value={extra.prestataire ?? ""} onChange={(e) => setExtra({ ...extra, prestataire: e.target.value })}>
-              <option value="">— Prestataire —</option>
-              {props.staff.map((n) => <option key={n}>{n}</option>)}
-            </select>
-          )}
+          <button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Fermer le ticket"><ChevronDown size={24} /></button>
+          <b>Ticket en cours</b>
         </div>
 
-        <div className="pos-cart">
-          {!lines.length && (
-            <div className="cart-empty">
-              <ShoppingCart size={44} />
-              <div>Le panier est vide.</div>
-              <small>Touchez un article pour l&apos;ajouter.</small>
-            </div>
-          )}
-          {lines.map((l) => {
-            const gross = lineGross(l);
-            return (
-              <div key={l.key} className="cart-line">
-                <div className="top">
-                  <b>{l.product.name}</b>
-                  <b className="amount">{euros(gross - l.discountCents)}</b>
-                </div>
-                <div className="sub">
-                  {l.product.type === "poids"
-                    ? `${l.quantity.toLocaleString("fr-FR")} kg × ${euros(l.product.priceCents)}/kg`
-                    : `${euros(l.product.priceCents)} l'unité`}
-                  {l.discountCents > 0 && <span className="disc"> · remise {euros(l.discountCents)}</span>}
-                </div>
-                {l.note && <div className="note"><NotebookPen size={14} /> {l.note}</div>}
-                <div className="actions">
-                  {l.product.type !== "poids" && (
-                    <span className="stepper">
-                      <button onClick={() => changeQty(l.key, -1)} aria-label="Diminuer"><Minus size={16} /></button>
-                      <span>{l.quantity}</span>
-                      <button onClick={() => changeQty(l.key, 1)} aria-label="Augmenter"><Plus size={16} /></button>
+        <div className="tk">
+          <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
+          <div className="pos-cart">
+            {!lines.length && (
+              <div className="cart-empty">
+                <ShoppingCart size={40} />
+                <div>Le ticket est vide.</div>
+                <small>Touchez un article pour l&apos;ajouter.</small>
+              </div>
+            )}
+            {lines.map((l) => {
+              const gross = lineGross(l);
+              return (
+                <div key={l.key} className={`cart-line ${selected === l.key ? "sel" : ""}`} onClick={() => setSelected(l.key)}>
+                  <span className="q">{l.product.type === "poids" ? `${l.quantity.toLocaleString("fr-FR")} kg` : l.quantity}</span>
+                  <span className="a">
+                    <b>{l.product.name}</b>
+                    <small>
+                      {euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}
+                      {l.discountCents > 0 && <span className="disc"> · {l.discountCents >= gross ? "offert" : `remise ${euros(l.discountCents)}`}</span>}
+                    </small>
+                    {l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}
+                  </span>
+                  <b className="r">{euros(gross - l.discountCents)}</b>
+                  {selected === l.key && (
+                    <span className="line-tools" onClick={(e) => e.stopPropagation()}>
+                      {l.product.type !== "poids" && (
+                        <span className="stepper">
+                          <button onClick={() => changeQty(l.key, -1)} aria-label="Diminuer"><Minus size={16} /></button>
+                          <span>{l.quantity}</span>
+                          <button onClick={() => changeQty(l.key, 1)} aria-label="Augmenter"><Plus size={16} /></button>
+                        </span>
+                      )}
+                      <span className="spacer" />
+                      {isResto && (
+                        <button className={`line-btn ${l.note ? "on" : ""}`} onClick={() => lineNote(l.key)} title="Instructions spéciales"><NotebookPen size={16} /></button>
+                      )}
+                      {B.discounts && <button className="line-btn" onClick={() => lineDiscount(l.key)} title="Remise sur la ligne"><Percent size={16} /></button>}
+                      <button className="line-btn" onClick={() => offer(l.key)} title="Offrir"><Gift size={16} /></button>
+                      <button className="line-btn danger" onClick={() => removeLine(l.key)} title="Supprimer"><Trash2 size={16} /></button>
                     </span>
                   )}
-                  <span className="spacer" />
-                  {settings.modules.tables && (
-                    <button className={`line-btn ${l.note ? "on" : ""}`} onClick={() => lineNote(l.key)} title="Instructions spéciales"><NotebookPen size={16} /></button>
-                  )}
-                  <button className="line-btn" onClick={() => lineDiscount(l.key)} title="Remise"><Percent size={16} /></button>
-                  <button className="line-btn danger" onClick={() => changeQty(l.key, -l.quantity)} title="Supprimer"><Trash2 size={16} /></button>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
 
-        <div className="pos-total">
-          {globalDiscount > 0 && (
-            <div className="line"><span>Remise ticket</span><span>−{euros(globalDiscount)}</span></div>
-          )}
-          <div className="grand">
-            <span className="muted">Total TTC · {itemCount} article{itemCount > 1 ? "s" : ""}</span>
-            <span className="big">{euros(total)}</span>
+        <div className="tk-totals">
+          <div className="box"><small>Total{globalDiscount > 0 ? ` (remise −${euros(globalDiscount)})` : ""}</small><b>{euros(total)}</b></div>
+          <div className="box due"><small>À payer · {itemCount} art.</small><b>{euros(total)}</b></div>
+          {B.note && <button className="note-btn" onClick={() => setShowNote(true)} disabled={!lines.length}><Printer size={20} />{isResto ? "Note" : "Devis / note"}</button>}
+        </div>
+
+        <div className="tk-pad">
+          <div className="tk-actions">
+            {B.park && <button onClick={park} disabled={!lines.length}><Pause size={17} />Attente</button>}
+            <button onClick={() => removeLine(selected)} disabled={!sel}><Ban size={17} />Annuler ligne</button>
+            {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}>× Quantité</button>}
+            {B.discounts && <button onClick={() => lineDiscount(selected)} disabled={!sel}><Percent size={17} />Remise ligne</button>}
+            {B.discounts && <button onClick={askGlobalDiscount} disabled={!lines.length}><Percent size={17} />Remise ticket</button>}
+            <button className="danger" onClick={reset} disabled={!lines.length}><Trash2 size={17} />Vider</button>
           </div>
-          <div className="acts">
-            <button className="btn" onClick={askGlobalDiscount} disabled={!lines.length} title="Remise sur le ticket"><Percent size={18} /> Remise</button>
-            <button className="btn btn-danger" onClick={reset} disabled={!lines.length} title="Vider le panier"><Trash2 size={18} /></button>
-            <button className="btn btn-primary btn-lg" disabled={!lines.length} onClick={() => setPaying(true)}>
+          {B.keypad && <div className="tk-keys">
+            <div className="buffer">{buffer || <span className="muted">Quantité ou montant</span>}</div>
+            {keypad.map((k) => (
+              <button key={k} className={k === "C" ? "clear" : ""} onClick={() => setBuffer(k === "C" ? "" : buffer + k)}>{k === "C" ? <Delete size={20} /> : k}</button>
+            ))}
+          </div>}
+          <div className="tk-side">
+            {B.client && settings.modules.clients && (
+              <label className="tk-client">
+                <UserRound size={17} />
+                <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+                  <option value="">— Client de passage —</option>
+                  {props.customers.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ""}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {B.client && settings.modules.prestataire && (
+              <select value={extra.prestataire ?? ""} onChange={(e) => setExtra({ ...extra, prestataire: e.target.value })}>
+                <option value="">— Prestataire —</option>
+                {props.staff.map((n) => <option key={n}>{n}</option>)}
+              </select>
+            )}
+            {B.quickPay && <div className="tk-pay">
+              {settings.paymentMethods.slice(0, 3).map((m) => (
+                <button key={m} onClick={() => quickPay(m)} disabled={!lines.length}>{payIcon(m, 18)}{PAYMENT_LABELS[m] ?? m}</button>
+              ))}
+            </div>}
+            <button className="btn btn-primary btn-lg tk-go" disabled={!lines.length} onClick={() => setPaying(true)}>
               Encaisser
             </button>
           </div>
@@ -388,7 +508,7 @@ export default function Pos(props: {
                   inputMode="decimal"
                 />
                 <div className="keypad">
-                  {keypad.map((k) => (
+                  {["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"].map((k) => (
                     <button key={k} className="btn" onClick={() => setEntry(k === "⌫" ? entry.slice(0, -1) : entry + k)} aria-label={k === "⌫" ? "Effacer" : k}>
                       {k === "⌫" ? <Delete size={22} /> : k}
                     </button>
@@ -396,7 +516,7 @@ export default function Pos(props: {
                 </div>
                 <div className="pay-methods">
                   {settings.paymentMethods.map((m) => (
-                    <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{payIcon(m)}{PAYMENT_LABELS[m] ?? m}</button>
+                    <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{payIcon(m, 22)}{PAYMENT_LABELS[m] ?? m}</button>
                   ))}
                 </div>
               </>
@@ -405,6 +525,56 @@ export default function Pos(props: {
             <button className="btn btn-primary btn-lg" style={{ width: "100%" }} disabled={due > 0 || pending} onClick={validate}>
               {pending ? "Enregistrement…" : "Valider la vente"}
             </button>
+          </div>
+        </div>
+      )}
+
+      {showNote && (
+        <div className="modal-bg">
+          <div className="modal">
+            <div className="modal-head no-print">
+              <h2>{isResto ? "Note" : "Devis / note"}</h2>
+              <button className="icon-btn" onClick={() => setShowNote(false)} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            <div className="ticket note-print">
+              <div className="c"><b>{props.shopName}</b><br />{now}{extra.table ? ` · Table ${extra.table}` : ""}</div>
+              <hr />
+              <table><tbody>
+                {lines.map((l) => (
+                  <tr key={l.key}><td>{l.product.type === "poids" ? `${l.quantity} kg` : `${l.quantity} ×`} {l.product.name}</td><td style={{ textAlign: "right" }}>{euros(lineGross(l) - l.discountCents)}</td></tr>
+                ))}
+              </tbody></table>
+              <hr />
+              <div style={{ display: "flex", justifyContent: "space-between" }}><b>TOTAL TTC</b><b>{euros(total)}</b></div>
+              <hr />
+              <div className="c">Note provisoire — ce document n&apos;est pas un ticket de caisse</div>
+            </div>
+            <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".8rem" }} onClick={() => window.print()}><Printer size={18} /> Imprimer</button>
+          </div>
+        </div>
+      )}
+
+      {showParked && (
+        <div className="modal-bg">
+          <div className="modal">
+            <div className="modal-head">
+              <h2>Tickets en attente</h2>
+              <button className="icon-btn" onClick={() => setShowParked(false)} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            {!parked.length && <p className="muted">Aucun ticket en attente.</p>}
+            <div className="pay-list">
+              {parked.map((t, i) => {
+                const tot = t.lines.reduce((s, l) => s + Math.round(l.product.priceCents * l.quantity) - l.discountCents, 0) - t.globalDiscount;
+                return (
+                  <div key={i} className="row">
+                    <span>{t.at}{t.extra.table ? ` · Table ${t.extra.table}` : ""} · {t.lines.length} ligne(s)</span>
+                    <span className="spacer" />
+                    <b>{euros(Math.max(0, tot))}</b>
+                    <button className="btn" onClick={() => resume(i)}><Play size={16} /> Reprendre</button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

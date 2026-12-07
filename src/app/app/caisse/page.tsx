@@ -23,6 +23,7 @@ export default async function CaissePage() {
   return (
     <Pos
       shopName={tenant.name}
+      metier={tenant.metier}
       cashier={user.name}
       settings={s}
       categories={cats.map((c) => ({ id: c.id, name: c.name, color: c.color }))}

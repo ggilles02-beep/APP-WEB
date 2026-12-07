@@ -26,7 +26,67 @@ export type TenantSettings = {
   markdownReasons?: string[];
   cashDenominations?: number[];
   ticketOptions?: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean };
+  posLayout?: PosLayout;
 };
+
+// ---- Écran de vente paramétrable (réservé au gérant) ----
+export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "journal" | "tableau" | "annuler" | "attente";
+export type PosFunction = { key: PosFunctionKey; label: string; color: string; visible: boolean };
+export type PosBlockKey = "keypad" | "client" | "quickPay" | "note" | "park" | "discounts";
+export type PosLayout = {
+  functions: PosFunction[];
+  tileSize: "s" | "m" | "l";
+  columns: number; // 0 = automatique
+  showThumb: boolean;
+  blocks: Record<PosBlockKey, boolean>;
+};
+export const POS_FUNCTIONS: Record<PosFunctionKey, string> = {
+  reglements: "Règlements",
+  cloture: "Clôture",
+  dernier: "Dernier ticket",
+  offrir: "Offrir la ligne",
+  journal: "Journal des ventes",
+  tableau: "Tableau de bord",
+  annuler: "Annuler un ticket",
+  attente: "Tickets en attente",
+};
+export const POS_BLOCKS: Record<PosBlockKey, string> = {
+  keypad: "Pavé numérique",
+  client: "Choix du client / prestataire",
+  quickPay: "Boutons de paiement rapide",
+  note: "Bouton Note (addition provisoire)",
+  park: "Mise en attente de ticket",
+  discounts: "Remises (ligne et ticket)",
+};
+export const DEFAULT_FUNC_COLOR = "#0c3558";
+export function defaultPosLayout(metier: string): PosLayout {
+  const order: PosFunctionKey[] = ["reglements", "cloture", "dernier", "offrir", "journal", "tableau", "annuler", "attente"];
+  return {
+    functions: order.map((key) => ({
+      key,
+      label: POS_FUNCTIONS[key],
+      color: DEFAULT_FUNC_COLOR,
+      visible: metier === "restauration" ? true : key !== "offrir" || metier === "detail",
+    })),
+    tileSize: metier === "restauration" ? "l" : "m",
+    columns: 0,
+    showThumb: true,
+    blocks: { keypad: true, client: true, quickPay: true, note: metier !== "detail", park: true, discounts: true },
+  };
+}
+/** Disposition enregistrée par le gérant, complétée par la disposition par défaut du métier. */
+export function posLayoutFor(metier: string, settings: TenantSettings): PosLayout {
+  const d = defaultPosLayout(metier);
+  const saved = settings.posLayout;
+  if (!saved) return d;
+  const known = new Set(saved.functions.map((f) => f.key));
+  return {
+    ...d,
+    ...saved,
+    blocks: { ...d.blocks, ...saved.blocks },
+    functions: [...saved.functions.filter((f) => f.key in POS_FUNCTIONS), ...d.functions.filter((f) => !known.has(f.key)).map((f) => ({ ...f, visible: false }))],
+  };
+}
 
 export const DEFAULT_LOYALTY = { enabled: false, pointsPerEuro: 1, threshold: 100, rewardCents: 500 };
 export const DEFAULT_MARKDOWN = ["Casse", "Périmé", "Vol / démarque inconnue", "Usage interne", "Erreur de réception"];

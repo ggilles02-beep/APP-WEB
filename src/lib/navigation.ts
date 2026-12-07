@@ -153,6 +153,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             { label: "Modules, paiements et TVA", href: "/app/parametres", icon: "general" },
             { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
             { label: "Motifs de démarque", href: "/app/parametres/demarque", icon: "demarque" },
+            { label: "Écran de vente", href: "/app/parametres/ecran-vente", icon: "postes" },
           ],
         },
         {
