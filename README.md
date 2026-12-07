@@ -44,8 +44,7 @@ Comptes de démo : `demo-detail@caisse.test`, `demo-resto@caisse.test`, `demo-se
 
 ## Mettre en ligne (Vercel + Neon, gratuit)
 
-1. Créer une base sur [neon.tech](https://neon.tech) et copier son adresse de connexion (`postgres://…?sslmode=require`).
-2. Sur [vercel.com](https://vercel.com), se connecter avec GitHub, **Add New → Project** et importer `app-web`.
-3. Dans **Environment Variables**, ajouter `DATABASE_URL` (adresse Neon) et `SESSION_SECRET` (longue chaîne aléatoire).
-4. Créer les tables une fois : en local, `DATABASE_URL=<adresse Neon> npm run db:migrate`.
-5. Déployer : Vercel fournit l'adresse du site.
+1. Sur [vercel.com](https://vercel.com), se connecter avec GitHub, **Add New → Project** et importer `app-web`.
+2. Dans le projet Vercel, onglet **Storage → Neon (Postgres)** : créer une base et la relier au projet (Vercel ajoute `DATABASE_URL` tout seul).
+3. Dans **Settings → Environment Variables**, ajouter `SESSION_SECRET` (longue chaîne aléatoire, 32 caractères minimum).
+4. Redéployer : les tables sont créées automatiquement à chaque build (`drizzle-kit migrate` si `DATABASE_URL` est présent).
