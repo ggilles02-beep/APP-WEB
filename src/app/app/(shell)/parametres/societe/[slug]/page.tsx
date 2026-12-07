@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, fournisseursFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, droitsVendeur, etablissementsFor, findRubrique, soc,
+  DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, fournisseursFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, droitsVendeur, etablissementsFor, findRubrique, soc,
   type DroitKey, type SocField, type SocRubrique,
 } from "@/lib/societe";
+import { ValuesTable } from "@/components/ValuesTable";
+import { MasquesTable } from "@/components/MasquesTable";
 import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, creerExemplePAP, saveDimensions, saveFournisseurs, saveListes, saveListesArticles, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
@@ -31,14 +33,14 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else if (slug === "comptes") body = <ComptesForm s={s} />;
   else if (slug === "passation") body = <Passation s={s} />;
   else if (slug === "etablissements") body = <Etablissements s={s} />;
-  else if (slug === "listes-clients") body = <Listes s={s} />;
-  else if (slug === "listes-articles") body = <ListesArticles s={s} />;
+  else if (slug === "listes-clients") body = await Listes({ s, tenantId: tenant.id });
+  else if (slug === "listes-articles") body = await ListesArticles({ s, tenantId: tenant.id });
   else if (slug === "fournisseurs") body = <Fournisseurs s={s} />;
   else if (slug === "dimensions")
     body = (
       <>
         {sp.exemple && <p className="ok">✅ Jeu d&apos;exemple : {sp.exemple === "0" ? "déjà présent" : `${sp.exemple} déclinaisons créées`}. Va dans Gestion &gt; Catalogue &gt; Articles et prix.</p>}
-        <Dimensions s={s} metier={tenant.metier} />
+        {await Dimensions({ s, metier: tenant.metier, tenantId: tenant.id })}
         {tenant.metier === "detail" && (
           <form action={creerExemplePAP} className="card soc-card" style={{ marginTop: "1rem" }}>
             <h3 style={{ marginTop: 0 }}>Jeu d&apos;exemple prêt-à-porter</h3>
@@ -265,17 +267,17 @@ function Etablissements({ s }: { s: TenantSettings }) {
 }
 
 // ---------- Listes de choix de la fiche client ----------
-function Listes({ s }: { s: TenantSettings }) {
-  const l = listesFor(s);
+async function Listes({ s, tenantId }: { s: TenantSettings; tenantId: string }) {
+  const l = listesItems(s);
+  const custs = await db.query.customers.findMany({ where: eq(schema.customers.tenantId, tenantId), columns: { profile: true } });
+  const champ: Record<ListeKey, string> = { civilites: "civilite", formes: "legalForm", pays: "country", regions: "region", nationalites: "nationality", langues: "language", zones: "zone", origines: "origin", secteurs: "sector" };
+  const used = (k: ListeKey) => [...new Set(custs.map((c) => (c.profile as Record<string, unknown>)?.[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveListes} className="card soc-card">
-      <p className="muted">Valeurs proposées dans la fiche client : une valeur par ligne, dans l&apos;ordre voulu. Le « Commercial » se choisit parmi les utilisateurs.</p>
-      <div className="grid2">
+      <p className="muted">Valeurs proposées dans la fiche client. Le « Commercial » se choisit parmi les utilisateurs. Une valeur utilisée ne peut pas être supprimée : décoche « Actif ».</p>
+      <div className="vt-grid">
         {(Object.keys(LISTES) as ListeKey[]).map((k) => (
-          <div key={k} className="field">
-            <label htmlFor={k}>{LISTES[k].label}</label>
-            <textarea id={k} name={k} rows={6} defaultValue={l[k].join("\n")} />
-          </div>
+          <ValuesTable key={k} name={k} title={LISTES[k].label} initial={l[k]} used={used(k)} withCode={false} />
         ))}
       </div>
       <button className="btn btn-primary">Enregistrer</button>
@@ -283,17 +285,17 @@ function Listes({ s }: { s: TenantSettings }) {
   );
 }
 
-function ListesArticles({ s }: { s: TenantSettings }) {
-  const l = listesArticlesFor(s);
+async function ListesArticles({ s, tenantId }: { s: TenantSettings; tenantId: string }) {
+  const l = listesArticlesItems(s);
+  const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenantId), columns: { profile: true } });
+  const champ: Record<ListeArticleKey, string> = { rayons: "rayon", familles: "famille", marques: "marque", collections: "collection", divisions: "division", tailles: "taille", couleurs: "couleur", etiquettes: "etiquette", tarifs: "categorieTarif", unites: "unite" };
+  const used = (k: ListeArticleKey) => [...new Set(prods.map((p) => p.profile[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveListesArticles} className="card soc-card">
-      <p className="muted">Valeurs proposées dans la fiche article : une valeur par ligne, dans l&apos;ordre voulu. Pour les rayons, familles et marques, tu peux mettre un code devant : « 001 - Femme ».</p>
-      <div className="grid2">
+      <p className="muted">Valeurs proposées dans la fiche article et dans la recherche. Code facultatif. Une valeur utilisée par des articles ne peut pas être supprimée : décoche « Actif » pour ne plus la proposer.</p>
+      <div className="vt-grid">
         {(Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => (
-          <div key={k} className="field">
-            <label htmlFor={k}>{LISTES_ARTICLES[k].label}</label>
-            <textarea id={k} name={k} rows={6} defaultValue={l[k].join("\n")} placeholder={LISTES_ARTICLES[k].hint} />
-          </div>
+          <ValuesTable key={k} name={k} title={LISTES_ARTICLES[k].label} initial={l[k]} used={used(k)} hint={LISTES_ARTICLES[k].hint} />
         ))}
       </div>
       <button className="btn btn-primary">Enregistrer</button>
@@ -328,9 +330,13 @@ function Fournisseurs({ s }: { s: TenantSettings }) {
   );
 }
 
-function Dimensions({ s, metier }: { s: TenantSettings; metier: string }) {
+async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: string; tenantId: string }) {
   const { actif, nb, noms } = dimensionsFor(s, metier);
-  const grilles = [...grillesFor(s, metier), ...Array.from({ length: 2 }, () => ({ code: "", label: "", dim: 1, values: [] as string[] }))];
+  const grilles = [...grillesFor(s, metier), { code: "", label: "", dim: 1, values: [] as string[], items: [] }];
+  const kids = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), isNotNull(schema.products.parentId)), columns: { variant: true } });
+  const used = [...new Set(kids.flatMap((k) => k.variant?.values ?? []))];
+  const parents = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenantId), columns: { profile: true } });
+  const usedMasques = [...new Set(parents.map((p) => p.profile.masque).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveDimensions} className="card soc-card">
       <p className="muted">Un article « référence » peut être décliné selon plusieurs dimensions (taille, couleur…). Chaque combinaison devient une déclinaison avec son code-barres, son stock et éventuellement son prix. Les grilles regroupent les valeurs possibles d&apos;une dimension.</p>
@@ -349,20 +355,27 @@ function Dimensions({ s, metier }: { s: TenantSettings; metier: string }) {
         ))}
       </div>
       <h3>Grilles</h3>
-      <p className="muted">Une valeur par ligne, dans l&apos;ordre d&apos;affichage. Pour supprimer une grille, efface son code.</p>
+      <p className="muted">Une grille par tableau. « Ajouter une valeur » ajoute une ligne ; « Coller une liste » en ajoute plusieurs d&apos;un coup. Une valeur déjà utilisée par des articles ne peut pas être supprimée : décoche « Actif » pour ne plus la proposer. Pour supprimer une grille, efface son code.</p>
       <div className="dim-grilles">
         {grilles.map((g, i) => (
-          <div key={i} className="dim-grille">
-            <div className="field"><label htmlFor={`gc${i}`}>Code</label><input id={`gc${i}`} name="g_code" defaultValue={g.code} placeholder={i >= grilles.length - 2 ? "Nouvelle grille" : ""} /></div>
-            <div className="field"><label htmlFor={`gl${i}`}>Libellé</label><input id={`gl${i}`} name="g_label" defaultValue={g.label} /></div>
-            <div className="field">
-              <label htmlFor={`gd${i}`}>Dimension</label>
-              <select id={`gd${i}`} name="g_dim" defaultValue={g.dim}>{noms.map((n, j) => <option key={j} value={j + 1}>{j + 1} · {n}</option>)}</select>
+          <div key={i} className={`dim-grille ${g.code ? "" : "new"}`}>
+            <input type="hidden" name="g_idx" value={i} />
+            {!g.code && <p className="dim-new">Nouvelle grille</p>}
+            <div className="dim-grille-head">
+              <div className="field"><label htmlFor={`gc${i}`}>Code</label><input id={`gc${i}`} name="g_code" defaultValue={g.code} placeholder={g.code ? "" : "Ex. LONGUEURS"} /></div>
+              <div className="field"><label htmlFor={`gl${i}`}>Libellé</label><input id={`gl${i}`} name="g_label" defaultValue={g.label} /></div>
+              <div className="field">
+                <label htmlFor={`gd${i}`}>Dimension</label>
+                <select id={`gd${i}`} name="g_dim" defaultValue={g.dim}>{noms.map((n, j) => <option key={j} value={j + 1}>{j + 1} · {n}</option>)}</select>
+              </div>
             </div>
-            <div className="field"><label htmlFor={`gv${i}`}>Valeurs ({g.values.length})</label><textarea id={`gv${i}`} name="g_values" rows={4} defaultValue={g.values.join("\n")} /></div>
+            <ValuesTable name={`gv${i}`} initial={g.items ?? []} used={used} />
           </div>
         ))}
       </div>
+      <h3>Masques de dimensions</h3>
+      <p className="muted">Un masque est le croisement de plusieurs grilles (ex. « Vêtement » = Tailles × Coloris). À la création d&apos;un article avec dimensions, on choisit un masque : les grilles sont préremplies. Une grille créée ci-dessus est disponible dans les masques après « Enregistrer ».</p>
+      <MasquesTable initial={masquesFor(s, metier)} grilles={grillesFor(s, metier).map((g) => ({ code: g.code, label: g.label, dim: g.dim, n: g.values.length }))} noms={noms} max={nb} used={usedMasques} />
       <button className="btn btn-primary">Enregistrer</button>
     </form>
   );

@@ -8,8 +8,9 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { parseEuros } from "@/lib/money";
-import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey, MAX_DIMENSIONS, grillesFor } from "@/lib/societe";
+import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey, MAX_DIMENSIONS, grillesFor, masquesFor } from "@/lib/societe";
 import { exemplePretAPorter } from "@/lib/declinaisons";
+import { readValues, type ValueItem } from "@/lib/valeurs";
 import { confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
 import type { TenantSettings } from "@/lib/metiers";
 
@@ -98,17 +99,17 @@ export async function saveEtablissements(f: FormData) {
 
 export async function saveListes(f: FormData) {
   await saveSettings("listes-clients", "Listes de choix (clients)", (s) => {
-    s.company!.listes = Object.fromEntries(
-      (Object.keys(LISTES) as ListeKey[]).map((k) => [k, [...new Set(String(f.get(k) ?? "").split(/\r?\n/).map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 200)]),
-    );
+    const items = { ...(s.company!.listesItems ?? {}) } as Record<string, ValueItem[]>;
+    for (const k of Object.keys(LISTES) as ListeKey[]) if (f.has(`${k}__label`) || f.get(`present_${k}`)) items[`c_${k}`] = readValues(f, k, 200);
+    s.company!.listesItems = items;
   });
 }
 
 export async function saveListesArticles(f: FormData) {
   await saveSettings("listes-articles", "Listes de choix (articles)", (s) => {
-    s.company!.listesArticles = Object.fromEntries(
-      (Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, [...new Set(String(f.get(k) ?? "").split(/\r?\n/).map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 300)]),
-    );
+    const items = { ...(s.company!.listesItems ?? {}) } as Record<string, ValueItem[]>;
+    for (const k of Object.keys(LISTES_ARTICLES) as ListeArticleKey[]) if (f.has(`${k}__label`) || f.get(`present_${k}`)) items[`a_${k}`] = readValues(f, k);
+    s.company!.listesItems = items;
   });
 }
 
@@ -140,16 +141,32 @@ export async function saveDimensions(f: FormData) {
     const nb = Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.get("nb")) || MAX_DIMENSIONS));
     s.company!.dimensions = { actif: f.get("actif") === "on", nb, noms: Array.from({ length: MAX_DIMENSIONS }, (_, i) => str(f, `nom${i}`).slice(0, 30)) };
     const codes = f.getAll("g_code").map(String);
+    const idx = f.getAll("g_idx").map(String);
     const seen = new Set<string>();
     s.company!.grilles = codes
-      .map((c, i) => ({
-        code: c.trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16),
-        label: String(f.getAll("g_label")[i] ?? "").trim().slice(0, 60),
-        dim: Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.getAll("g_dim")[i]) || 1)),
-        values: [...new Set(String(f.getAll("g_values")[i] ?? "").split(/\r?\n|;/).map((v) => v.trim().slice(0, 30)).filter(Boolean))].slice(0, 100),
-      }))
-      .filter((g) => g.code && g.values.length && !seen.has(g.code) && seen.add(g.code))
+      .map((c, i) => {
+        const items = readValues(f, `gv${idx[i]}`, 100).map((x) => ({ ...x, label: x.label.slice(0, 30) }));
+        return {
+          code: c.trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16),
+          label: String(f.getAll("g_label")[i] ?? "").trim().slice(0, 60),
+          dim: Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.getAll("g_dim")[i]) || 1)),
+          items,
+          values: items.filter((x) => x.active).map((x) => x.label),
+        };
+      })
+      .filter((g) => g.code && g.items.length && !seen.has(g.code) && seen.add(g.code))
       .map((g) => ({ ...g, label: g.label || g.code }));
+    if (f.get("present_masques")) {
+      const valid = new Map((s.company!.grilles as { code: string; dim: number }[]).map((g) => [g.code, g.dim]));
+      const idx = f.getAll("m_idx").map(String);
+      const mseen = new Set<string>();
+      s.company!.masques = f.getAll("m_code").map((c, i) => {
+        const dims = new Set<number>();
+        const grilles = f.getAll(`m${idx[i]}_g`).map(String).filter((g) => valid.has(g) && !dims.has(valid.get(g)!) && dims.add(valid.get(g)!)).slice(0, MAX_DIMENSIONS);
+        const code = String(c).trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16);
+        return { code, label: String(f.getAll("m_label")[i] ?? "").trim().slice(0, 60) || code, grilles };
+      }).filter((m) => m.code && m.grilles.length && !mseen.has(m.code) && mseen.add(m.code));
+    }
   });
 }
 
@@ -161,6 +178,9 @@ export async function creerExemplePAP() {
   const grilles = grillesFor(s, "detail");
   for (const g of grillesFor({ company: {} } as TenantSettings, "detail")) if (!grilles.some((x) => x.code === g.code)) grilles.push(g);
   s.company.grilles = grilles;
+  const masques = masquesFor(s, "detail");
+  for (const m of masquesFor({ company: {} } as TenantSettings, "detail")) if (!masques.some((x) => x.code === m.code)) masques.push(m);
+  s.company.masques = masques;
   s.company.dimensions = { ...(s.company.dimensions ?? {}), actif: true };
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   const n = await exemplePretAPorter(tenant.id, user.id, user.name);

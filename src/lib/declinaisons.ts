@@ -112,9 +112,9 @@ export async function exemplePretAPorter(tenantId: string, userId: string, by: s
   let cat = await db.query.categories.findFirst({ where: and(eq(schema.categories.tenantId, tenantId), eq(schema.categories.name, "Prêt-à-porter")) });
   if (!cat) [cat] = await db.insert(schema.categories).values({ tenantId, name: "Prêt-à-porter", color: "#0c3558", position: 99 }).returning();
   const refs = [
-    { sku: "PAP-TSHIRT", name: "T-shirt col rond", price: 1990, cost: 650, famille: "Textile", axes: [{ dim: 1, grille: "TAILLES", values: ["XS", "S", "M", "L", "XL", "XXL"] }, { dim: 2, grille: "COLORIS", values: ["Noir", "Blanc", "Bleu"] }] },
-    { sku: "PAP-JEAN", name: "Jean coupe droite", price: 5990, cost: 2100, famille: "Textile", axes: [{ dim: 1, grille: "TAILLES", values: ["S", "M", "L", "XL"] }, { dim: 2, grille: "COLORIS", values: ["Bleu", "Noir"] }] },
-    { sku: "PAP-BASKET", name: "Baskets cuir", price: 8900, cost: 3400, famille: "Chaussures", axes: [{ dim: 5, grille: "POINTURES", values: ["38", "39", "40", "41", "42", "43", "44"] }, { dim: 2, grille: "COLORIS", values: ["Blanc", "Noir"] }] },
+    { sku: "PAP-TSHIRT", name: "T-shirt col rond", price: 1990, cost: 650, famille: "Textile", masque: "VETEMENT", axes: [{ dim: 1, grille: "TAILLES", values: ["XS", "S", "M", "L", "XL", "XXL"] }, { dim: 2, grille: "COLORIS", values: ["Noir", "Blanc", "Bleu"] }] },
+    { sku: "PAP-JEAN", name: "Jean coupe droite", price: 5990, cost: 2100, famille: "Textile", masque: "VETEMENT", axes: [{ dim: 1, grille: "TAILLES", values: ["S", "M", "L", "XL"] }, { dim: 2, grille: "COLORIS", values: ["Bleu", "Noir"] }] },
+    { sku: "PAP-BASKET", name: "Baskets cuir", price: 8900, cost: 3400, famille: "Chaussures", masque: "CHAUSSURE", axes: [{ dim: 5, grille: "POINTURES", values: ["38", "39", "40", "41", "42", "43", "44"] }, { dim: 2, grille: "COLORIS", values: ["Blanc", "Noir"] }] },
   ];
   let n = 0;
   for (const r of refs) {
@@ -123,7 +123,7 @@ export async function exemplePretAPorter(tenantId: string, userId: string, by: s
       .values({
         tenantId, categoryId: cat.id, name: r.name, sku: r.sku, type: "produit", priceCents: r.price, costCents: r.cost, vatRate: 2000, stock: null,
         attributes: {}, createdBy: by,
-        profile: { nature: "Marchandise", rayon: "Prêt-à-porter", famille: r.famille, collection: "Été 2027", tenuStock: true, declinaisons: JSON.stringify(r.axes), remisableLigne: true, remisablePied: true, fidelite: true },
+        profile: { nature: "Marchandise", rayon: "Prêt-à-porter", famille: r.famille, collection: "Été 2027", tenuStock: true, declinaisons: JSON.stringify(r.axes), masque: r.masque, remisableLigne: true, remisablePied: true, fidelite: true },
       })
       .returning();
     await genererDeclinaisons(parent, r.axes, true, by);

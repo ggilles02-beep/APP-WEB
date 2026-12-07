@@ -1,6 +1,7 @@
 // Paramètres société (Paramètres > Administration) : arbre des rubriques et leurs réglages.
 // Les rubriques « form » sont des formulaires génériques décrits ici ; « page » ont un écran dédié ;
 // « soon » sont affichées dans le menu avec la mention « à venir ».
+import { activeStrings, itemsFromStrings, joinValue, type ValueItem } from "@/lib/valeurs";
 import type { TenantSettings } from "./metiers";
 
 export type SocField = {
@@ -356,8 +357,13 @@ export const LISTES: Record<ListeKey, { label: string; def: string[] }> = {
   secteurs: { label: "Secteurs d'activité", def: ["Commerce", "Restauration", "Hôtellerie", "Services", "Artisanat", "Industrie", "Santé", "Administration", "Association"] },
 };
 export function listesFor(s: TenantSettings): Record<ListeKey, string[]> {
+  const items = listesItems(s);
+  return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, items[k].filter((x) => x.active).map((x) => x.label)])) as Record<ListeKey, string[]>;
+}
+export function listesItems(s: TenantSettings): Record<ListeKey, ValueItem[]> {
+  const items = (s.company?.listesItems ?? {}) as Record<string, ValueItem[]>;
   const saved = (s.company?.listes ?? {}) as Partial<Record<ListeKey, string[]>>;
-  return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, saved[k] ?? LISTES[k].def])) as Record<ListeKey, string[]>;
+  return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, items[`c_${k}`] ?? (saved[k] ?? LISTES[k].def).map((v) => ({ code: "", label: v, active: true }))])) as Record<ListeKey, ValueItem[]>;
 }
 
 // ---- Listes de choix de la fiche article (Paramètres société > Listes de choix (articles)) ----
@@ -376,8 +382,14 @@ export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: stri
   unites: { label: "Unités de facturation", def: ["Pièce", "Kg", "Litre", "Mètre", "Heure", "Lot"] },
 };
 export function listesArticlesFor(s: TenantSettings): Record<ListeArticleKey, string[]> {
+  const items = listesArticlesItems(s);
+  return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, activeStrings(items[k])])) as Record<ListeArticleKey, string[]>;
+}
+/** Toutes les valeurs (actives ou non) avec code et libellé, dans l'ordre. */
+export function listesArticlesItems(s: TenantSettings): Record<ListeArticleKey, ValueItem[]> {
+  const items = (s.company?.listesItems ?? {}) as Record<string, ValueItem[]>;
   const saved = (s.company?.listesArticles ?? {}) as Partial<Record<ListeArticleKey, string[]>>;
-  return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, saved[k] ?? LISTES_ARTICLES[k].def])) as Record<ListeArticleKey, string[]>;
+  return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, items[`a_${k}`] ?? itemsFromStrings(saved[k] ?? LISTES_ARTICLES[k].def)])) as Record<ListeArticleKey, ValueItem[]>;
 }
 
 // ---- Fichier fournisseurs (Paramètres société > Fichier fournisseurs, ou création rapide depuis la fiche article) ----
@@ -391,7 +403,7 @@ export const valeurListe = (code: string, libelle: string) => (code ? `${code} -
 // ---- Dimensions et grilles (tailles, couleurs… jusqu'à 6 dimensions par article) ----
 export const MAX_DIMENSIONS = 6;
 export const MAX_COMBINAISONS = 500;
-export type Grille = { code: string; label: string; dim: number; values: string[] };
+export type Grille = { code: string; label: string; dim: number; values: string[]; items?: ValueItem[] };
 const NOMS_DIM: Record<string, string[]> = {
   detail: ["Taille", "Couleur", "Longueur", "Matière", "Pointure", "Finition"],
   restauration: ["Option", "Cuisson", "Accompagnement", "Sauce", "Format", "Supplément"],
@@ -420,5 +432,26 @@ export function dimensionsFor(s: TenantSettings, metier: string) {
 }
 export function grillesFor(s: TenantSettings, metier: string): Grille[] {
   const g = s.company?.grilles as Grille[] | undefined;
-  return (g ?? GRILLES_DEFAUT[metier] ?? []).filter((x) => x && x.code && x.values?.length);
+  // values = valeurs actives (proposées) ; items = toutes les valeurs avec code et état.
+  return (g ?? GRILLES_DEFAUT[metier] ?? [])
+    .filter((x) => x && x.code)
+    .map((x) => {
+      const items = x.items ?? itemsFromStrings(x.values ?? []).map((i) => ({ ...i, code: "", label: joinValue(i) }));
+      return { ...x, items, values: items.filter((i) => i.active).map((i) => i.label) };
+    });
+}
+
+// ---- Masques de dimensions : croisement ordonné de grilles (ex. « Vêtement » = Tailles × Coloris) ----
+export type Masque = { code: string; label: string; grilles: string[] };
+const MASQUES_DEFAUT: Record<string, Masque[]> = {
+  detail: [
+    { code: "VETEMENT", label: "Vêtement", grilles: ["TAILLES", "COLORIS"] },
+    { code: "CHAUSSURE", label: "Chaussure", grilles: ["POINTURES", "COLORIS"] },
+  ],
+  restauration: [{ code: "VIANDE", label: "Plat avec cuisson", grilles: ["CUISSON", "FORMAT"] }],
+  services: [{ code: "PRESTATION", label: "Prestation selon durée", grilles: ["DUREES"] }],
+};
+export function masquesFor(s: TenantSettings, metier = "detail"): Masque[] {
+  const m = (s.company?.masques as Masque[] | undefined) ?? MASQUES_DEFAUT[metier] ?? [];
+  return m.filter((x) => x && x.code && x.grilles?.length);
 }

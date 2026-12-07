@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { PRODUCT_TYPES, formatVat } from "@/lib/metiers";
 import { knownSuppliers } from "@/lib/achats";
-import { dimensionsFor, grillesFor, listesArticlesFor, soc, socBool } from "@/lib/societe";
+import { dimensionsFor, grillesFor, masquesFor, listesArticlesFor, soc, socBool } from "@/lib/societe";
 import { prochainEan } from "@/lib/declinaisons";
 import { prochainsCodesArticles } from "@/lib/codes";
 import { enVente } from "@/lib/articles";
@@ -109,6 +109,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         nextEan={await prochainEan(tenant.id)}
         dims={dimensionsFor(s, tenant.metier)}
         grilles={grillesFor(s, tenant.metier)}
+        masques={masquesFor(s, tenant.metier)}
         initialTab={sp.tab}
         variants={kids.map((k) => ({
           id: k.id,

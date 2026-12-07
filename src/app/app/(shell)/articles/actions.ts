@@ -8,7 +8,7 @@ import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
 import { parseEuros } from "@/lib/money";
 import { readCustomFields } from "@/lib/custom-fields";
-import { dimensionsFor, grillesFor, socBool } from "@/lib/societe";
+import { dimensionsFor, grillesFor, masquesFor, socBool } from "@/lib/societe";
 import { confArticle, prochainsCodesArticles } from "@/lib/codes";
 import { genererDeclinaisons, lireAxes, propager, type Axe } from "@/lib/declinaisons";
 import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
@@ -72,7 +72,7 @@ export async function saveProduct(form: FormData) {
   const dims = dimensionsFor(tenant.settings, tenant.metier);
   const grilles = grillesFor(tenant.settings, tenant.metier);
   const axes: Axe[] = [];
-  if (dims.actif && !before?.parentId) {
+  if (dims.actif && !before?.parentId && (form.get("avecDim") === "1" || !form.has("avecDim"))) {
     for (let i = 1; i <= dims.nb; i++) {
       const g = grilles.find((x) => x.code === txt(`dim_grille_${i}`));
       if (!g) continue;
@@ -81,6 +81,10 @@ export async function saveProduct(form: FormData) {
     }
   }
   if (axes.length) profile.declinaisons = JSON.stringify(axes);
+  // Masque de dimensions : verrouillé dès que des déclinaisons existent.
+  const lockedMasque = before && (await hasChildren(before.id)) ? String(before.profile.masque ?? "") : null;
+  const masque = lockedMasque ?? (form.get("avecDim") === "1" ? txt("masque") : "");
+  if (masque && masquesFor(tenant.settings, tenant.metier).some((m) => m.code === masque)) profile.masque = masque;
   else if (before && lireAxes(before.profile).length && !dims.actif) profile.declinaisons = String(before.profile.declinaisons);
   if (tenu) profile.tenuStock = true;
   const decline = axes.length > 0 || (await hasChildren(id));

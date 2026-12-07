@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { Plus, X } from "lucide-react";
-import { creerFournisseur, creerValeurListe } from "../listes-actions";
+import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerValeurListe } from "../listes-actions";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 import { ARRONDIS, BARCODE_TYPES, CASES, NATURES, eanInterne, eanValide, htFromTtc, marge, prixCalcule, type ArticleProfile } from "@/lib/articles";
@@ -125,15 +125,66 @@ function QuickAdd({ q, onClose, onCreated }: { q: Quick; onClose: () => void; on
   );
 }
 
-/** Choix des grilles et des valeurs, dimension par dimension, avec le nombre de combinaisons. */
-function Declinaisons({ dims, grilles, initial, hasVariants }: { dims: DimConf; grilles: GrilleConf[]; initial: AxeSel[]; hasVariants: boolean }) {
+export type MasqueConf = { code: string; label: string; grilles: string[] };
+
+/**
+ * Article sans dimension ou avec dimensions : choix d'un masque (croisement de grilles), puis des valeurs à générer.
+ * Le masque est verrouillé tant que des déclinaisons existent.
+ */
+type DimPanel = { kind: "valeurs"; dim: number; grille: string } | { kind: "grille"; dim: number } | { kind: "masque" } | null;
+
+/** Petit panneau en ligne de la fiche : ajout de valeurs à une grille, nouvelle grille, enregistrement d'un masque (gérant). */
+function DimInline({ panel, onClose, onDone, dims, grilles, codes }: { panel: NonNullable<DimPanel>; onClose: () => void; onDone: (r: { grille?: GrilleConf; masque?: MasqueConf }) => void; dims: DimConf; grilles: GrilleConf[]; codes: string[] }) {
+  const [nom, setNom] = useState("");
+  const [vals, setVals] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const g = panel.kind === "valeurs" ? grilles.find((x) => x.code === panel.grille) : undefined;
+  const titre = panel.kind === "valeurs" ? `Ajouter des valeurs à « ${g?.label} »` : panel.kind === "grille" ? `Nouvelle grille de ${dims.noms[panel.dim - 1].toLowerCase()}` : "Enregistrer ces grilles comme masque";
+  const go = async () => {
+    setBusy(true); setErr("");
+    try {
+      if (panel.kind === "valeurs") { const r = await ajouterValeursGrille(panel.grille, vals); if (r.ok) onDone({ grille: r.grille }); else setErr(r.error); }
+      else if (panel.kind === "grille") { const r = await creerGrille(panel.dim, nom, vals); if (r.ok) onDone({ grille: r.grille }); else setErr(r.error); }
+      else { const r = await creerMasque(nom, codes); if (r.ok) onDone({ masque: r.masque }); else setErr(r.error); }
+    } catch { setErr("Enregistrement impossible"); }
+    setBusy(false);
+  };
+  return (
+    <div className="dim-inline" role="group" aria-label={titre}>
+      <b>{titre}</b>
+      {panel.kind !== "valeurs" && <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder={panel.kind === "grille" ? "Nom de la grille, ex. Tailles enfant" : "Nom du masque, ex. Pantalon"} aria-label="Nom" autoFocus />}
+      {panel.kind === "masque" ? <p className="hint" style={{ margin: 0 }}>{codes.map((c) => grilles.find((x) => x.code === c)?.label ?? c).join(" × ")}</p>
+        : <input value={vals} onChange={(e) => setVals(e.target.value)} placeholder="Valeurs séparées par des virgules, ex. 2 ans, 4 ans, 6 ans" aria-label="Valeurs" autoFocus={panel.kind === "valeurs"} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} />}
+      {err && <p className="err-box" style={{ margin: 0 }}>{err}</p>}
+      <div className="row"><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={go}>Enregistrer</button><button type="button" className="btn btn-sm" onClick={onClose}>Annuler</button></div>
+    </div>
+  );
+}
+
+function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, initialMasque, hasVariants, canManage }: { dims: DimConf; grilles: GrilleConf[]; masques: MasqueConf[]; initial: AxeSel[]; initialMasque: string; hasVariants: boolean; canManage: boolean }) {
+  const [grilles, setGrilles] = useState(grilles0);
+  const [masques, setMasques] = useState(masques0);
+  const [panel, setPanel] = useState<DimPanel>(null);
+  const [avec, setAvec] = useState(initial.length > 0 || hasVariants);
+  const [masque, setMasque] = useState(initialMasque);
   const [axes, setAxes] = useState<Record<number, AxeSel>>(() => Object.fromEntries(initial.map((a) => [a.dim, a])));
-  const [shown, setShown] = useState(() => Math.max(1, ...initial.map((a) => a.dim)));
-  const used = Object.values(axes).filter((a) => a.grille && a.values.length);
+  const [shown, setShown] = useState<number[]>(() => (initial.length ? initial.map((a) => a.dim) : [1]));
+  const m = masques.find((x) => x.code === masque);
+  const lockGrids = !!m || hasVariants;
+  const used = Object.values(axes).filter((a) => shown.includes(a.dim) && a.grille && a.values.length);
   const count = used.length ? used.reduce((n, a) => n * a.values.length, 1) : 0;
   const choose = (dim: number, code: string) => {
     const g = grilles.find((x) => x.code === code);
     setAxes((x) => ({ ...x, [dim]: { dim, grille: code, values: g ? [...g.values] : [] } }));
+  };
+  const pickMasque = (code: string) => {
+    setMasque(code);
+    const mm = masques.find((x) => x.code === code);
+    if (!mm) return;
+    const gs = mm.grilles.map((c) => grilles.find((g) => g.code === c)).filter((g): g is GrilleConf => !!g);
+    setAxes(Object.fromEntries(gs.map((g) => [g.dim, { dim: g.dim, grille: g.code, values: [...g.values] }])));
+    setShown(gs.map((g) => g.dim));
   };
   const toggle = (dim: number, v: string) =>
     setAxes((x) => {
@@ -142,44 +193,84 @@ function Declinaisons({ dims, grilles, initial, hasVariants }: { dims: DimConf; 
       const vals = a.values.includes(v) ? a.values.filter((y) => y !== v) : g.values.filter((y) => y === v || a.values.includes(y));
       return { ...x, [dim]: { ...a, values: vals } };
     });
+  const done = (r: { grille?: GrilleConf; masque?: MasqueConf }) => {
+    const p = panel;
+    setPanel(null);
+    if (r.masque) { setMasques((m) => [...m, r.masque!]); setMasque(r.masque.code); return; }
+    const g = r.grille!;
+    setGrilles((gs) => (gs.some((x) => x.code === g.code) ? gs.map((x) => (x.code === g.code ? g : x)) : [...gs, g]));
+    if (p?.kind === "grille") setAxes((x) => ({ ...x, [g.dim]: { dim: g.dim, grille: g.code, values: [...g.values] } }));
+    else setAxes((x) => { const a = x[g.dim]; const old = grilles.find((y) => y.code === g.code)?.values ?? []; return { ...x, [g.dim]: { ...a, values: g.values.filter((v) => a.values.includes(v) || !old.includes(v)) } }; });
+  };
+  const nextDim = Array.from({ length: dims.nb }, (_, i) => i + 1).find((d) => !shown.includes(d));
+
   return (
     <div className="decl">
-      {Array.from({ length: shown }, (_, i) => i + 1).map((dim) => {
-        const a = axes[dim];
-        const g = grilles.find((x) => x.code === a?.grille);
-        const offer = grilles.filter((x) => x.dim === dim);
-        return (
-          <div key={dim} className="decl-row">
-            <div className="field">
-              <label htmlFor={`dim-${dim}`}>{dims.noms[dim - 1]}</label>
-              <select id={`dim-${dim}`} name={`dim_grille_${dim}`} value={a?.grille ?? ""} onChange={(e) => choose(dim, e.target.value)}>
-                <option value="">— Pas de {dims.noms[dim - 1].toLowerCase()} —</option>
-                {(offer.length ? offer : grilles).map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
-              </select>
-            </div>
-            {g && (
-              <div className="decl-vals" role="group" aria-label={`Valeurs de ${dims.noms[dim - 1]}`}>
-                {g.values.map((v) => (
-                  <label key={v} className={`chip ${a.values.includes(v) ? "on" : ""}`}>
-                    <input type="checkbox" name={`dim_val_${dim}`} value={v} checked={a.values.includes(v)} onChange={() => toggle(dim, v)} />{v}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <div className="decl-foot">
-        {shown < dims.nb && <button type="button" className="btn btn-sm" onClick={() => setShown(shown + 1)}>+ {dims.noms[shown]}</button>}
-        <span className={`decl-count ${count > 500 ? "bad" : count > 100 ? "warn" : ""}`}>
-          {count ? `${count} combinaison${count > 1 ? "s" : ""}` : "Aucune combinaison"}
-          {count > 500 ? " : trop pour un article (500 au maximum)" : count > 100 ? " : c'est beaucoup, vérifie les valeurs cochées" : ""}
-        </span>
-        <button className="btn btn-primary btn-sm" name="action" value="generer" disabled={!count || count > 500}>
-          {hasVariants ? "Mettre à jour les déclinaisons" : "Générer les déclinaisons"}
-        </button>
+      <div className="decl-mode" role="radiogroup" aria-label="Dimensions de l'article">
+        <label className={!avec ? "on" : ""}><input type="radio" name="avecDim" value="" checked={!avec} disabled={hasVariants} onChange={() => setAvec(false)} />Article sans dimension</label>
+        <label className={avec ? "on" : ""}><input type="radio" name="avecDim" value="1" checked={avec} onChange={() => setAvec(true)} />Article avec dimensions</label>
       </div>
-      <p className="hint">Chaque combinaison devient une déclinaison avec son propre code-barres (EAN 13 créé automatiquement), son stock et, si besoin, son prix. Une valeur décochée désactive la déclinaison sans effacer son historique.</p>
+      {avec && (
+        <>
+          <div className="decl-row">
+            <div className="field">
+              <label htmlFor="a-masque">Masque de dimensions</label>
+              <select id="a-masque" name={hasVariants ? undefined : "masque"} value={masque} disabled={hasVariants} onChange={(e) => pickMasque(e.target.value)}>
+                <option value="">— Grilles au choix —</option>
+                {masques.map((x) => <option key={x.code} value={x.code}>{x.label} ({x.grilles.map((c) => grilles.find((g) => g.code === c)?.label ?? c).join(" × ")})</option>)}
+              </select>
+              {hasVariants && <input type="hidden" name="masque" value={masque} />}
+            </div>
+            <p className="hint" style={{ paddingTop: "1.6rem", margin: 0 }}>{hasVariants ? "Masque verrouillé : des déclinaisons existent. Tu peux encore cocher ou décocher des valeurs." : "Le masque préremplit les grilles à croiser ; il reste verrouillé une fois les déclinaisons créées."}</p>
+          </div>
+          {shown.map((dim) => {
+            const a = axes[dim];
+            const g = grilles.find((x) => x.code === a?.grille);
+            const offer = grilles.filter((x) => x.dim === dim);
+            return (
+              <div key={dim} className="decl-row">
+                <div className="field">
+                  <label htmlFor={`dim-${dim}`}>{dims.noms[dim - 1]}</label>
+                  <select id={`dim-${dim}`} name={lockGrids ? undefined : `dim_grille_${dim}`} value={a?.grille ?? ""} disabled={lockGrids} onChange={(e) => choose(dim, e.target.value)}>
+                    <option value="">— Pas de {dims.noms[dim - 1].toLowerCase()} —</option>
+                    {(offer.length ? offer : grilles).map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+                  </select>
+                  {lockGrids && a?.grille && <input type="hidden" name={`dim_grille_${dim}`} value={a.grille} />}
+                  {canManage && (
+                    <div className="dim-acts">
+                      {g && <button type="button" className="linkish" onClick={() => setPanel({ kind: "valeurs", dim, grille: g.code })}>+ valeur</button>}
+                      {!lockGrids && <button type="button" className="linkish" onClick={() => setPanel({ kind: "grille", dim })}>+ grille</button>}
+                    </div>
+                  )}
+                </div>
+                {g && (
+                  <div className="decl-vals" role="group" aria-label={`Valeurs de ${dims.noms[dim - 1]}`}>
+                    {g.values.map((v) => (
+                      <label key={v} className={`chip ${a.values.includes(v) ? "on" : ""}`}>
+                        <input type="checkbox" name={`dim_val_${dim}`} value={v} checked={a.values.includes(v)} onChange={() => toggle(dim, v)} />{v}
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {panel && panel.kind !== "masque" && panel.dim === dim && <DimInline panel={panel} onClose={() => setPanel(null)} onDone={done} dims={dims} grilles={grilles} codes={[]} />}
+              </div>
+            );
+          })}
+          {panel?.kind === "masque" && <DimInline panel={panel} onClose={() => setPanel(null)} onDone={done} dims={dims} grilles={grilles} codes={used.map((a) => a.grille)} />}
+          <div className="decl-foot">
+            {canManage && !masque && !hasVariants && used.length > 0 && <button type="button" className="btn btn-sm" onClick={() => setPanel({ kind: "masque" })}>Enregistrer comme masque</button>}
+            {!lockGrids && nextDim && <button type="button" className="btn btn-sm" onClick={() => setShown([...shown, nextDim])}>+ {dims.noms[nextDim - 1]}</button>}
+            <span className={`decl-count ${count > 500 ? "bad" : count > 100 ? "warn" : ""}`}>
+              {count ? `${count} combinaison${count > 1 ? "s" : ""}` : "Aucune combinaison"}
+              {count > 500 ? " : trop pour un article (500 au maximum)" : count > 100 ? " : c'est beaucoup, vérifie les valeurs cochées" : ""}
+            </span>
+            <button className="btn btn-primary btn-sm" name="action" value="generer" disabled={!count || count > 500}>
+              {hasVariants ? "Mettre à jour les déclinaisons" : "Générer les déclinaisons"}
+            </button>
+          </div>
+          <p className="hint">Chaque combinaison devient une déclinaison avec son propre code-barres (EAN 13 créé automatiquement), son stock et, si besoin, son prix. Une valeur décochée désactive la déclinaison sans effacer son historique.</p>
+        </>
+      )}
     </div>
   );
 }
@@ -229,7 +320,7 @@ function Soon({ children }: { children: React.ReactNode }) {
 /** Fiche article : onglets Général, Tarification, Caractéristiques, Informations (tous les champs sont envoyés). */
 export function ArticleForm({
   a, metier, listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
-  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, variants = [], initialTab = "general",
+  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general",
 }: {
   a: ArticleData | null;
   metier: string;
@@ -252,6 +343,7 @@ export function ArticleForm({
   canCreate?: boolean;
   dims: DimConf;
   grilles: GrilleConf[];
+  masques?: MasqueConf[];
   variants?: Variante[];
   initialTab?: string;
 }) {
@@ -352,12 +444,12 @@ export function ArticleForm({
         {dims.actif ? (
           <fieldset className="af-dims">
             <legend>{metier === "restauration" ? "Options (déclinaisons)" : metier === "services" ? "Durées (déclinaisons)" : "Dimensions et déclinaisons"}</legend>
+            <a className="af-dimlink" href="/app/parametres/societe/dimensions" target="_top">⚙ Gérer les dimensions, grilles et masques</a>
             {grilles.length ? (
-              <Declinaisons dims={dims} grilles={grilles} initial={axesInit} hasVariants={variants.length > 0} />
+              <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} hasVariants={variants.length > 0} canManage={canCreate} />
             ) : (
               <p className="muted">Aucune grille pour l&apos;instant.</p>
             )}
-            <p className="hint"><a href="/app/parametres/societe/dimensions" target="_top">Gérer les dimensions et les grilles →</a></p>
             {metier === "services" && (
               <div className="cf-grid"><div className="field"><label htmlFor="a-duree">Durée de la prestation (minutes)</label><input id="a-duree" name="duree" inputMode="numeric" defaultValue={String(a?.attributes.duree ?? str(p, "duree"))} /></div></div>
             )}
@@ -365,6 +457,7 @@ export function ArticleForm({
         ) : (
         <fieldset className="af-dims">
           <legend>{metier === "restauration" ? "Options et variantes" : metier === "services" ? "Durée" : "Dimensions"}</legend>
+          <a className="af-dimlink" href="/app/parametres/societe/dimensions" target="_top">⚙ Activer les dimensions (tailles, couleurs, options…)</a>
           {metier === "restauration" ? (
             <div className="cf-grid">
               <T p={p} n="variantes" l="Variantes proposées (séparées par des virgules)" wide ph="Ex. Saignant, À point, Bien cuit" />
