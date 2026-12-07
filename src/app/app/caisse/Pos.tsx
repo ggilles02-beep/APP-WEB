@@ -381,7 +381,19 @@ export default function Pos(props: {
         </div>
         <div className="pos-search-btns">
           <button type="button" className="btn btn-sm" onClick={() => setSearchWin("article")}><Search size={16} /> Recherche article</button>
-          {settings.modules.clients && <button type="button" className="btn btn-sm" onClick={() => setSearchWin("client")}><UserRound size={16} /> Sélectionner un client</button>}
+          {settings.modules.clients && (
+            <>
+              <button type="button" className="btn btn-sm" onClick={() => setSearchWin("client")}><UserRound size={16} /> Sélectionner un client</button>
+              <button type="button" className="btn btn-sm" disabled={!customerId} title={customerId ? "Ouvrir la fiche du client" : "Choisis d'abord un client"} onClick={() => setClientWin({ href: `/app/clients/fiche?id=${customerId}`, title: "Fiche client" })}>Client</button>
+              <button type="button" className="btn btn-sm" onClick={() => setClientWin({ href: "/app/clients/fiche", title: "Nouveau client" })}>+ Nouveau client</button>
+              {customerId && (
+                <span className="pos-client-chip">
+                  <UserRound size={15} /><b>{props.customers.find((c) => c.id === customerId)?.name ?? "Client"}</b>
+                  <button type="button" className="icon-btn" aria-label="Retirer le client" onClick={() => setCustomerId("")}><X size={15} /></button>
+                </span>
+              )}
+            </>
+          )}
         </div>
         <div
           className={`pos-grid size-${layout.tileSize}`}
@@ -532,18 +544,18 @@ export default function Pos(props: {
           </div>}
           <div className="tk-side">
             {B.client && SALE.customerEntry && settings.modules.clients && (
-              <label className="tk-client">
+              <div className={`tk-client ${customerId ? "on" : ""}`}>
                 <UserRound size={17} />
-                <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-                  <option value="">— Client de passage —</option>
-                  {props.customers.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ""}</option>
-                  ))}
-                </select>
-                <button type="button" className="tk-client-btn" title={customerId ? "Ouvrir la fiche du client" : "Nouveau client"} onClick={() => setClientWin({ href: customerId ? `/app/clients/fiche?id=${customerId}` : "/app/clients/fiche", title: "Fiche client" })}>
-                  {customerId ? "Fiche" : "+ Nouveau"}
-                </button>
-              </label>
+                {(() => {
+                  const cu = props.customers.find((c) => c.id === customerId);
+                  return cu ? (
+                    <>
+                      <span className="tk-client-name">{cu.name}{cu.phone ? <small> {cu.phone}</small> : null}</span>
+                      <button type="button" className="icon-btn" aria-label="Retirer le client du ticket" title="Retirer le client du ticket" onClick={() => setCustomerId("")}><X size={16} /></button>
+                    </>
+                  ) : <span className="tk-client-name muted">Client de passage</span>;
+                })()}
+              </div>
             )}
             {clientWin && (
               <FicheWindow
