@@ -43,6 +43,13 @@
       "when": 1796677301888,
       "tag": "0005_journal_evenements",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796678022541,
+      "tag": "0006_journees_logo",
+      "breakpoints": true
     }
   ]
 }

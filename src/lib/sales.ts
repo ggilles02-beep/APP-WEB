@@ -3,7 +3,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
-import type { TenantSettings } from "./metiers";
+import { caissesFor, type TenantSettings } from "./metiers";
 
 export const saleInput = z.object({
   lines: z
@@ -20,6 +20,7 @@ export const saleInput = z.object({
   payments: z.array(z.object({ method: z.string(), amountCents: z.number().int().positive() })).min(1),
   customerId: z.uuid().nullable().optional(),
   extra: z.record(z.string(), z.string()).default({}),
+  caisseCode: z.string().max(10).optional(),
 });
 export type SaleInput = z.input<typeof saleInput>;
 
@@ -33,6 +34,12 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
   const input = saleInput.parse(raw);
 
   return db.transaction(async (tx) => {
+    // Pas de vente sans journée ouverte sur la caisse (Encaissement > Journée > Ouverture).
+    const caisse = caissesFor(settings).find((c) => c.code === input.caisseCode) ?? caissesFor(settings).find((c) => !c.unavailable);
+    const day = caisse
+      ? await tx.query.days.findFirst({ where: and(eq(schema.days.tenantId, tenantId), eq(schema.days.caisseCode, caisse.code), eq(schema.days.status, "open")) })
+      : undefined;
+    if (!day) throw new Error(`La journée n'est pas ouverte sur la caisse « ${caisse?.label ?? "?"} ». Ouvre-la dans Encaissement > Journée.`);
     const ids = [...new Set(input.lines.map((l) => l.productId))];
     const prods = await tx
       .select()
@@ -139,6 +146,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         vatCents: vat,
         extra: input.extra,
         hash,
+        dayId: day.id,
         createdAt,
       })
       .returning();
@@ -179,11 +187,12 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
 }
 
 /** Totaux des ventes non clôturées (pour le Z de caisse). */
-export async function openTotals(tenantId: string) {
+/** Avec dayId : totaux des ventes d'une journée de caisse (fermeture de journée). */
+export async function openTotals(tenantId: string, dayId?: string) {
   const open = await db
     .select({ id: schema.sales.id, total: schema.sales.totalCents })
     .from(schema.sales)
-    .where(and(eq(schema.sales.tenantId, tenantId), isNull(schema.sales.closureId)));
+    .where(and(eq(schema.sales.tenantId, tenantId), dayId ? eq(schema.sales.dayId, dayId) : isNull(schema.sales.closureId)));
   const ids = open.map((s) => s.id);
   const byPayment: Record<string, number> = {};
   const byVat: Record<string, { ht: number; tva: number; ttc: number }> = {};

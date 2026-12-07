@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { maxRemise } from "@/lib/societe";
+import { openDays } from "@/lib/journees";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { caissesFor, posLayoutFor } from "@/lib/metiers";
@@ -36,6 +37,8 @@ export default async function CaissePage() {
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
       canChooseCaisse={user.role === "gerant"}
       maxDiscountPct={maxRemise(user.role, s)}
+      openCaisses={(await openDays(tenant.id)).map((d) => d.caisseCode)}
+      logo={s.posLogo ? { url: `/app/fichier/logo?v=${s.posLogo.version}`, opacity: s.posLogo.opacity, size: s.posLogo.size, position: s.posLogo.position, where: s.posLogo.where } : null}
       message={message}
       shopName={tenant.name}
       metier={tenant.metier}

@@ -1,0 +1,73 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireUser } from "@/lib/auth";
+import { caissesFor } from "@/lib/metiers";
+import { parseEuros } from "@/lib/money";
+import { aLeDroit } from "@/lib/societe";
+import { currentPoste } from "@/lib/poste";
+import { logEvent } from "@/lib/events";
+import { openTotals } from "@/lib/sales";
+import { countedSinceLastZ, makeZ, openDays } from "@/lib/journees";
+import { todayParis } from "@/lib/encaissements";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const fr = (c: number) => (c / 100).toFixed(2).replace(".", ",") + " €";
+
+export async function ouvrirJournee(f: FormData) {
+  const { user, tenant } = await requireUser();
+  const s = tenant.settings;
+  const poste = await currentPoste(s);
+  // Un vendeur sur un poste déclaré ne peut ouvrir que la caisse de ce poste.
+  const code = user.role !== "gerant" && poste ? poste.caisseCode : str(f, "caisse");
+  const caisse = caissesFor(s).find((c) => c.code === code && !c.unavailable);
+  if (!caisse) redirect("/app/journee/ouverture?err=caisse");
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : todayParis();
+  const counted = str(f, "fundCounted");
+  const fund = counted ? Number(counted) : parseEuros(str(f, "fund"));
+  const seller = str(f, "seller").slice(0, 60) || user.name;
+  try {
+    await db.insert(schema.days).values({
+      tenantId: tenant.id, caisseCode: caisse.code, caisseLabel: caisse.label, workDate: date,
+      openingFundCents: Math.max(0, fund || 0), sellerName: seller, openedBy: user.name,
+    });
+  } catch {
+    redirect(`/app/journee/ouverture?err=deja&caisse=${caisse.code}`);
+  }
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Ouverture de journée : ${caisse.label} (${date.split("-").reverse().join("/")}), fonds ${fr(fund || 0)}` });
+  revalidatePath("/app", "layout");
+  redirect(f.get("thenSell") ? "/app/caisse" : `/app/journee/ouverture?ok=${caisse.code}`);
+}
+
+export async function fermerJournee(f: FormData) {
+  const { user, tenant } = await requireUser();
+  if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
+  const id = str(f, "id");
+  const day = await db.query.days.findFirst({ where: and(eq(schema.days.id, id), eq(schema.days.tenantId, tenant.id), eq(schema.days.status, "open")) });
+  if (!day) redirect("/app/journee/fermeture");
+  const t = await openTotals(tenant.id, day.id);
+  const expected = day.openingFundCents + (t.byPayment.especes ?? 0);
+  const counted = str(f, "counted") ? Number(str(f, "counted")) : null;
+  await db
+    .update(schema.days)
+    .set({
+      status: "closed", closedAt: new Date(), closedBy: user.name, salesCount: t.salesCount, totalCents: t.totalCents,
+      expectedCashCents: expected, countedCashCents: counted, note: str(f, "note").slice(0, 500) || null,
+    })
+    .where(eq(schema.days.id, day.id));
+  const ecart = counted === null ? "non compté" : `écart ${counted - expected >= 0 ? "+" : ""}${fr(counted - expected)}`;
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Fermeture de journée : ${day.caisseLabel}, ${t.salesCount} vente(s), ${fr(t.totalCents)}, ${ecart}` });
+  let z = 0;
+  if (f.get("z") === "on" && !(await openDays(tenant.id)).length) {
+    try {
+      z = await makeZ(tenant.id, user, await countedSinceLastZ(tenant.id));
+    } catch {
+      z = 0; // aucune vente à clôturer
+    }
+  }
+  revalidatePath("/app", "layout");
+  redirect(`/app/journee/historique?ferme=${day.id}${z ? `&z=${z}` : ""}`);
+}

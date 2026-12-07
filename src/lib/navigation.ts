@@ -54,12 +54,19 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
           ],
         },
         {
-          title: "Règlements et journées",
-          icon: "reglements",
+          title: "Journée",
+          icon: "journee",
           items: [
-            { label: "Liste des règlements", href: "/app/encaissements", icon: "reglements" },
-            { label: "Clôture de caisse (Z)", href: "/app/cloture", icon: "cloture" },
+            { label: "Ouverture de journée", href: "/app/journee/ouverture", icon: "journee" },
+            { label: "Fermeture de journée", href: "/app/journee/fermeture", icon: "cloture" },
+            { label: "Historique des journées", href: "/app/journee/historique", icon: "liste" },
+            { label: "Clôtures Z", href: "/app/cloture", icon: "cloture" },
           ],
+        },
+        {
+          title: "Règlements",
+          icon: "reglements",
+          items: [{ label: "Liste des règlements", href: "/app/encaissements", icon: "reglements" }],
         },
         {
           title: "Éditions",
@@ -197,7 +204,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
   if (!isManager) {
     const enc = modules[0];
     if (!droits.corrections) enc.sections = enc.sections.filter((s) => s.title !== "Corrections");
-    if (!droits.cloture) enc.sections = enc.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.href !== "/app/cloture") }));
+    if (!droits.cloture) enc.sections = enc.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.href !== "/app/cloture" && i.href !== "/app/journee/fermeture") }));
   }
   return modules.filter((mod) => isManager || (!mod.managerOnly && (mod.key !== "gestion" || droits.gestion) && (mod.key !== "clients" || droits.clients)));
 }

@@ -1,77 +1,32 @@
 import { revalidatePath } from "next/cache";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { openTotals } from "@/lib/sales";
-import { DEFAULT_DENOMINATIONS, PAYMENT_LABELS, formatVat } from "@/lib/metiers";
+import { DEFAULT_DENOMINATIONS } from "@/lib/metiers";
+import { Totals } from "@/components/Totals";
 import CashCount from "@/components/CashCount";
 import { redirect } from "next/navigation";
 import { aLeDroit } from "@/lib/societe";
-import { logEvent } from "@/lib/events";
+import Link from "next/link";
+import { countedSinceLastZ, makeZ, openDays } from "@/lib/journees";
 
 async function closeRegister(form: FormData) {
   "use server";
   const { user, tenant } = await requireUser();
   if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
-  let closed = 0;
-  await db.transaction(async (tx) => {
-    // Verrouille le commerce pour éviter deux clôtures simultanées
-    const [counter] = await tx
-      .update(schema.tenants)
-      .set({ lastClosureNumber: sql`${schema.tenants.lastClosureNumber} + 1` })
-      .where(eq(schema.tenants.id, tenant.id))
-      .returning({ number: schema.tenants.lastClosureNumber });
-    const t = await openTotals(tenant.id);
-    if (!t.salesCount) throw new Error("Aucune vente à clôturer");
-    const [closure] = await tx
-      .insert(schema.closures)
-      .values({
-        tenantId: tenant.id,
-        number: counter.number,
-        userId: user.id,
-        salesCount: t.salesCount,
-        totalCents: t.totalCents,
-        totals: { byPayment: t.byPayment, byVat: t.byVat, counted: form.get("counted") ? Number(form.get("counted")) : null },
-      })
-      .returning();
-    closed = counter.number;
-    await tx
-      .update(schema.sales)
-      .set({ closureId: closure.id })
-      .where(and(eq(schema.sales.tenantId, tenant.id), isNull(schema.sales.closureId), inArray(schema.sales.id, t.ids)));
-  });
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Clôture de caisse Z N° ${closed}` });
+  if ((await openDays(tenant.id)).length) redirect("/app/cloture");
+  const counted = form.get("counted") ? Number(form.get("counted")) : await countedSinceLastZ(tenant.id);
+  await makeZ(tenant.id, user, counted);
   revalidatePath("/app/cloture");
-}
-
-function Totals({ byPayment, byVat }: { byPayment: Record<string, number>; byVat: Record<string, { ht: number; tva: number; ttc: number }> }) {
-  return (
-    <div className="grid2" style={{ gap: "1rem" }}>
-      <table className="list">
-        <thead><tr><th>Moyen de paiement</th><th className="num">Montant</th></tr></thead>
-        <tbody>
-          {Object.entries(byPayment).map(([m, v]) => (
-            <tr key={m}><td>{PAYMENT_LABELS[m] ?? m}</td><td className="num">{euros(v)}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <table className="list">
-        <thead><tr><th>TVA</th><th className="num">HT</th><th className="num">TVA</th><th className="num">TTC</th></tr></thead>
-        <tbody>
-          {Object.entries(byVat).map(([r, v]) => (
-            <tr key={r}><td>{formatVat(Number(r))}</td><td className="num">{euros(v.ht)}</td><td className="num">{euros(v.tva)}</td><td className="num">{euros(v.ttc)}</td></tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 export default async function CloturePage() {
   const { user, tenant } = await requireUser();
   if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
   const current = await openTotals(tenant.id);
+  const days = await openDays(tenant.id);
   const history = await db.query.closures.findMany({
     where: eq(schema.closures.tenantId, tenant.id),
     orderBy: desc(schema.closures.number),
@@ -80,7 +35,13 @@ export default async function CloturePage() {
 
   return (
     <>
-      <h1>Clôture de caisse</h1>
+      <h1>Clôtures Z</h1>
+      {days.length > 0 && (
+        <p className="error">
+          Journée encore ouverte sur : {days.map((d) => d.caisseLabel).join(", ")}. Ferme-la dans{" "}
+          <Link href="/app/journee/fermeture">Fermeture de journée</Link> (le Z peut s&apos;y faire en même temps).
+        </p>
+      )}
       <div className="card" style={{ marginBottom: "1.5rem" }}>
         <div className="row">
           <div>
@@ -93,7 +54,7 @@ export default async function CloturePage() {
           {current.salesCount > 0 && (
             <CashCount denominations={tenant.settings.cashDenominations ?? DEFAULT_DENOMINATIONS} expected={current.byPayment.especes ?? 0} />
           )}
-          <button className="btn btn-primary btn-lg" style={{ marginTop: "1rem" }} disabled={!current.salesCount}>🔒 Clôturer la caisse (Z)</button>
+          <button className="btn btn-primary btn-lg" style={{ marginTop: "1rem" }} disabled={!current.salesCount || days.length > 0}>🔒 Clôturer la caisse (Z)</button>
         </form>
         {current.salesCount > 0 && (
           <div style={{ marginTop: "1rem" }}>

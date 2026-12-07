@@ -30,9 +30,19 @@ export type TenantSettings = {
   caisses?: Caisse[];
   dailyMessage?: { text: string; active: boolean };
   postes?: Poste[];
+  /** Logo de l'entreprise en filigrane sur l'écran de vente (fichier dans la table assets). */
+  posLogo?: PosLogo;
   /** Paramètres société (Paramètres > Administration), rangés par rubrique : voir lib/societe.ts. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   company?: Record<string, any>;
+};
+
+export type PosLogo = {
+  version: number; // change à chaque nouveau fichier (cache du navigateur)
+  opacity: number; // en %, 5 à 60
+  size: "s" | "m" | "l";
+  position: "center" | "top" | "bottom";
+  where: "ticket" | "articles" | "both";
 };
 
 // ---- Écran de vente paramétrable (réservé au gérant) ----

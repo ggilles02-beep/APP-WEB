@@ -1,4 +1,5 @@
 import {
+  customType,
   pgTable,
   uuid,
   text,
@@ -10,6 +11,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { TenantSettings } from "@/lib/metiers";
 
 // Un "tenant" = un commerçant client du logiciel. Toutes les données lui sont rattachées.
@@ -141,6 +143,8 @@ export const sales = pgTable(
     vatCents: integer("vat_cents").notNull(),
     extra: jsonb("extra").$type<Record<string, string>>().notNull().default({}),
     hash: text("hash").notNull(),
+    // Journée de caisse pendant laquelle la vente a été faite
+    dayId: uuid("day_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -210,4 +214,52 @@ export const events = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("events_tenant_idx").on(t.tenantId, t.createdAt)],
+);
+
+// Journées de caisse : ouverture (fonds de départ) puis fermeture (comptage, écart, Z).
+export const days = pgTable(
+  "days",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    caisseCode: text("caisse_code").notNull(),
+    caisseLabel: text("caisse_label").notNull(),
+    workDate: text("work_date").notNull(), // AAAA-MM-JJ
+    status: text("status").notNull().default("open"), // open | closed
+    openingFundCents: integer("opening_fund_cents").notNull().default(0),
+    sellerName: text("seller_name").notNull().default(""),
+    openedBy: text("opened_by").notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    closedBy: text("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    salesCount: integer("sales_count"),
+    totalCents: integer("total_cents"),
+    expectedCashCents: integer("expected_cash_cents"),
+    countedCashCents: integer("counted_cash_cents"),
+    note: text("note"),
+    closureId: uuid("closure_id").references(() => closures.id),
+  },
+  (t) => [
+    index("days_tenant_idx").on(t.tenantId, t.openedAt),
+    uniqueIndex("days_one_open_idx").on(t.tenantId, t.caisseCode).where(sql`status = 'open'`),
+  ],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+// Fichiers du commerce (logo…), servis par /app/fichier/[kind].
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // logo
+    mime: text("mime").notNull(),
+    data: bytea("data").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assets_tenant_kind_idx").on(t.tenantId, t.kind)],
 );

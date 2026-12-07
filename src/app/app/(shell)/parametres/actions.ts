@@ -293,3 +293,46 @@ export async function deleteCategorie(f: FormData) {
   await db.delete(schema.categories).where(and(eq(schema.categories.id, id), eq(schema.categories.tenantId, tenant.id)));
   return backToCategories();
 }
+
+// ---- Logo en fond d'écran de caisse ----
+function imageMime(b: Buffer): string | null {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+export async function saveLogo(f: FormData) {
+  const { tenant } = await requireManager();
+  const file = f.get("logo");
+  let newVersion = 0;
+  if (file instanceof File && file.size > 0) {
+    if (file.size > 500_000) redirect("/app/parametres/ecran-vente?logo=taille");
+    const buf = Buffer.from(await file.arrayBuffer());
+    const mime = imageMime(buf);
+    if (!mime) redirect("/app/parametres/ecran-vente?logo=format");
+    await db
+      .insert(schema.assets)
+      .values({ tenantId: tenant.id, kind: "logo", mime, data: buf })
+      .onConflictDoUpdate({ target: [schema.assets.tenantId, schema.assets.kind], set: { mime, data: buf, updatedAt: new Date() } });
+    newVersion = Date.now();
+  }
+  const has = newVersion || tenant.settings.posLogo;
+  if (!has) redirect("/app/parametres/ecran-vente?logo=fichier");
+  const pick = <T extends string>(v: string, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d);
+  await update("/app/parametres/ecran-vente", (s) => {
+    s.posLogo = {
+      version: newVersion || s.posLogo!.version,
+      opacity: Math.min(60, Math.max(5, Number(str(f, "opacity")) || 12)),
+      size: pick(str(f, "size"), ["s", "m", "l"] as const, "m"),
+      position: pick(str(f, "position"), ["center", "top", "bottom"] as const, "center"),
+      where: pick(str(f, "where"), ["ticket", "articles", "both"] as const, "both"),
+    };
+  });
+}
+export async function removeLogo() {
+  const { tenant } = await requireManager();
+  await db.delete(schema.assets).where(and(eq(schema.assets.tenantId, tenant.id), eq(schema.assets.kind, "logo")));
+  await update("/app/parametres/ecran-vente", (s) => {
+    delete s.posLogo;
+  });
+}

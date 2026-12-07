@@ -1,11 +1,12 @@
 import { requireManager } from "@/lib/auth";
 import Link from "next/link";
 import { caissesFor, POS_BLOCKS, posLayoutFor, type PosBlockKey } from "@/lib/metiers";
-import { resetEcranVente, saveEcranVente } from "../actions";
+import { removeLogo, resetEcranVente, saveEcranVente, saveLogo } from "../actions";
 
-export default async function EcranVente({ searchParams }: { searchParams: Promise<{ ok?: string; caisse?: string }> }) {
+export default async function EcranVente({ searchParams }: { searchParams: Promise<{ ok?: string; caisse?: string; logo?: string }> }) {
   const { tenant } = await requireManager();
-  const { ok, caisse: code } = await searchParams;
+  const { ok, caisse: code, logo: logoErr } = await searchParams;
+  const logo = tenant.settings.posLogo;
   const caisses = caissesFor(tenant.settings);
   const caisse = caisses.find((c) => c.code === code);
   const layout = posLayoutFor(tenant.metier, tenant.settings, caisse ? { ...caisse, prefs: { ...caisse.prefs, ownLayout: !!caisse.layout } } : undefined);
@@ -89,6 +90,61 @@ export default async function EcranVente({ searchParams }: { searchParams: Promi
         <input type="hidden" name="caisse" value={caisse?.code ?? ""} />
         <button className="btn btn-danger">{caisse ? "Revenir à la disposition commune" : "Revenir à la disposition par défaut du métier"}</button>
       </form>
+
+      <div className="card" id="logo" style={{ marginTop: "1.5rem" }}>
+        <h2 style={{ marginTop: 0 }}>Logo de l&apos;entreprise en fond d&apos;écran</h2>
+        <p className="muted">Affiché en filigrane sur toutes les caisses : derrière les articles et/ou dans le ticket quand il est vide. PNG, JPG ou WebP, 500 Ko maximum (un PNG à fond transparent rend le mieux).</p>
+        {logoErr === "taille" && <p className="error">Fichier trop lourd : 500 Ko maximum.</p>}
+        {logoErr === "format" && <p className="error">Format non reconnu : choisis une image PNG, JPG ou WebP.</p>}
+        {logoErr === "fichier" && <p className="error">Choisis d&apos;abord un fichier image.</p>}
+        <form action={saveLogo} className="logo-form">
+          <div className="form-cols">
+            <div>
+              <div className="logo-preview">
+                {logo ? <img src={`/app/fichier/logo?v=${logo.version}`} alt="Logo actuel" /> : <span className="muted">Aucun logo</span>}
+              </div>
+              <div className="field" style={{ marginTop: ".8rem" }}>
+                <label>{logo ? "Remplacer le logo" : "Choisir le logo"}</label>
+                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" />
+              </div>
+            </div>
+            <div>
+              <div className="field">
+                <label>Où l&apos;afficher</label>
+                <select name="where" defaultValue={logo?.where ?? "both"}>
+                  <option value="both">Derrière les articles et dans le ticket vide</option>
+                  <option value="articles">Derrière les articles seulement</option>
+                  <option value="ticket">Dans le ticket vide seulement</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Place</label>
+                <select name="position" defaultValue={logo?.position ?? "center"}>
+                  <option value="center">Centré</option>
+                  <option value="top">En haut</option>
+                  <option value="bottom">En bas</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Taille</label>
+                <select name="size" defaultValue={logo?.size ?? "m"}>
+                  <option value="s">Petite</option>
+                  <option value="m">Moyenne</option>
+                  <option value="l">Grande</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Opacité : de 5 % (très discret) à 60 %</label>
+                <input type="number" name="opacity" min={5} max={60} step={1} defaultValue={logo?.opacity ?? 12} />
+              </div>
+            </div>
+          </div>
+          <div className="soc-actions">
+            <button className="btn btn-primary">Enregistrer le logo</button>
+            {logo && <button className="btn btn-danger" formAction={removeLogo}>Retirer le logo</button>}
+          </div>
+        </form>
+      </div>
     </>
   );
 }

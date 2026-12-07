@@ -659,3 +659,28 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 1100px) { .soc-user { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .soc-two { grid-template-columns: 1fr; } .soc-user { grid-template-columns: 1fr; } }
 .table-wrap { overflow-x: auto; }
+
+/* ---- Journées de caisse ---- */
+.day-open-list { display: flex; flex-direction: column; gap: .6rem; }
+.day-open-list .row { gap: .8rem; flex-wrap: wrap; }
+.day-head { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.day-head > div { display: flex; flex-direction: column; gap: .1rem; }
+.day-head b { font-size: 1.1rem; }
+@media (max-width: 760px) { .day-head { grid-template-columns: 1fr 1fr; } }
+.pos-closed { position: absolute; inset: 0; z-index: 30; background: rgba(12, 53, 88, .55); display: grid; place-items: center; padding: 1rem; }
+.pos-closed .card { max-width: 420px; text-align: center; }
+.pos-bar { position: relative; z-index: 40; }
+.pos-closed { position: fixed; }
+
+/* ---- Logo en filigrane sur l'écran de vente ---- */
+.pos-left { position: relative; isolation: isolate; }
+.pos-left > :not(.pos-watermark) { position: relative; z-index: 1; }
+.pos-watermark { position: absolute; inset: 0; z-index: 0; display: flex; justify-content: center; align-items: center; pointer-events: none; padding: 2rem; }
+.pos-watermark.pos-top { align-items: flex-start; padding-top: 7rem; }
+.pos-watermark.pos-bottom { align-items: flex-end; padding-bottom: 5rem; }
+.pos-watermark img { max-width: 70%; max-height: 70%; object-fit: contain; }
+.pos-watermark img.size-s { width: 22%; } .pos-watermark img.size-m { width: 38%; } .pos-watermark img.size-l { width: 58%; }
+.cart-empty .tk-logo { object-fit: contain; max-height: 160px; margin-bottom: .4rem; }
+.tk-logo.size-s { width: 90px; } .tk-logo.size-m { width: 150px; } .tk-logo.size-l { width: 220px; }
+.logo-preview { width: 220px; height: 140px; border: 1px dashed var(--border); border-radius: 12px; display: grid; place-items: center; background: #fff; }
+.logo-preview img { max-width: 90%; max-height: 90%; object-fit: contain; }

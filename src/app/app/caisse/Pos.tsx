@@ -29,7 +29,7 @@ const FUNC_ICONS: Record<PosFunctionKey, React.ReactNode> = {
   journal: <ClipboardList size={18} />, tableau: <BarChart3 size={18} />, annuler: <RotateCcw size={18} />, attente: <Play size={18} />,
 };
 const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
-  reglements: "/app/encaissements", cloture: "/app/cloture", journal: "/app/ventes", tableau: "/app/tableau-de-bord",
+  reglements: "/app/encaissements", cloture: "/app/journee/fermeture", journal: "/app/ventes", tableau: "/app/tableau-de-bord",
   annuler: "/app/ventes/modifier?action=annulation",
 };
 
@@ -39,6 +39,9 @@ export default function Pos(props: {
   caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout }[];
   message: string;
   poste: { name: string; caisseCode: string | null } | null;
+  /** Codes des caisses dont la journée est ouverte (pas de vente sinon). */
+  openCaisses: string[];
+  logo?: Logo | null;
   canChooseCaisse: boolean;
   /** Remise maximale autorisée (%), 0 = aucune remise (droits du vendeur). */
   maxDiscountPct?: number;
@@ -268,6 +271,7 @@ export default function Pos(props: {
         discountCents: globalDiscount,
         payments,
         customerId: customerId || null,
+        caisseCode: caisse.code,
         extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
       });
       if (!r.ok) {
@@ -290,6 +294,15 @@ export default function Pos(props: {
 
   return (
     <div className="pos">
+      {!props.openCaisses.includes(caisse.code) && (
+        <div className="pos-closed" role="dialog" aria-label="Journée non ouverte">
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Journée non ouverte</h2>
+            <p className="muted">Avant de vendre sur « {caisse.label} », il faut ouvrir la journée (date, vendeur, fonds de caisse).</p>
+            <Link className="btn btn-primary btn-lg" href={`/app/journee/ouverture?caisse=${caisse.code}`}>Ouvrir la journée</Link>
+          </div>
+        </div>
+      )}
       <header className="pos-bar">
         <Link href="/app/module/encaissement" className="pos-bar-btn" title="Menu Encaissement (rubriques)"><LayoutGrid size={20} /><span>Menu</span></Link>
         <div className="pos-bar-shop"><b>{props.shopName}</b><small>{now}</small></div>
@@ -328,6 +341,7 @@ export default function Pos(props: {
       {props.message && <div className="pos-message">📣 {props.message}</div>}
 
       <section className="pos-left">
+        {props.logo && props.logo.where !== "ticket" && <Watermark logo={props.logo} />}
         <div className="pos-search">
           <Search size={19} />
           <input
@@ -425,7 +439,7 @@ export default function Pos(props: {
             {flash && <p className="error" style={{ margin: ".6rem" }}>{flash}</p>}
             {!lines.length && (
               <div className="cart-empty">
-                <ShoppingCart size={40} />
+                {props.logo && props.logo.where !== "articles" ? <img src={props.logo.url} alt="" className={`tk-logo size-${props.logo.size}`} style={{ opacity: Math.min(1, props.logo.opacity / 100 + 0.25) }} /> : <ShoppingCart size={40} />}
                 <div>Le ticket est vide.</div>
                 <small>Touchez un article pour l&apos;ajouter.</small>
               </div>
@@ -637,6 +651,17 @@ export default function Pos(props: {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+type Logo = { url: string; opacity: number; size: "s" | "m" | "l"; position: "center" | "top" | "bottom"; where: "ticket" | "articles" | "both" };
+/** Logo de l'entreprise en filigrane derrière la zone des articles (ne gêne pas les clics). */
+function Watermark({ logo }: { logo: Logo }) {
+  return (
+    <div className={`pos-watermark pos-${logo.position}`} aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logo.url} alt="" className={`size-${logo.size}`} style={{ opacity: logo.opacity / 100 }} />
     </div>
   );
 }
