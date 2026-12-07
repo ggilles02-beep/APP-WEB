@@ -6,12 +6,15 @@ export function MovementForm({
   productId,
   back,
   reasons = [],
+  types = ["entree", "sortie", "inventaire"],
 }: {
   products: { id: string; name: string; stock: number | null }[];
   productId?: string;
   back: string;
   reasons?: string[];
+  types?: ("entree" | "sortie" | "inventaire")[];
 }) {
+  const TYPES = { entree: "Entrée (réception, retour…)", sortie: "Sortie (casse, perte, usage interne)", inventaire: "Inventaire (quantité comptée)" };
   return (
     <form action={saisirMouvement} className="card">
       <h2 style={{ marginTop: 0 }}>Saisir un mouvement</h2>
@@ -31,10 +34,8 @@ export function MovementForm({
         </div>
         <div className="field">
           <label>Type</label>
-          <select name="type" defaultValue="entree">
-            <option value="entree">Entrée (réception fournisseur)</option>
-            <option value="sortie">Sortie (casse, perte, usage interne)</option>
-            <option value="inventaire">Inventaire (quantité comptée)</option>
+          <select name="type" defaultValue={types[0]}>
+            {types.map((k) => <option key={k} value={k}>{TYPES[k]}</option>)}
           </select>
         </div>
         <div className="field">

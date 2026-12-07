@@ -119,7 +119,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .sb-sections { border-top: 1px solid var(--border); padding-top: .8rem; display: flex; flex-direction: column; gap: .3rem; }
 .sb-section-head {
   width: 100%; display: flex; justify-content: space-between; align-items: center; min-height: 36px;
-  background: none; border: none; cursor: pointer; font: inherit; padding: .3rem .7rem;
+  background: none; border: none; cursor: pointer; font: inherit; padding: .3rem .7rem; text-align: left; gap: .5rem;
   color: var(--muted); font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
 }
 .sb-item {
@@ -742,3 +742,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .cf-encours b { font-size: 1.1rem; }
 @media (max-width: 1000px) { .cf-cols { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .cf-grid { grid-template-columns: 1fr; } .cf-code { width: 100%; } .cf-encours { margin-left: 0; text-align: left; } }
+
+/* Gestion : filtres, saisie de lignes */
+.chips{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem}
+.chip{padding:.35rem .8rem;border-radius:999px;border:1px solid var(--border,#d6dde6);background:#fff;color:inherit;text-decoration:none;font-size:.9rem}
+.chip.on{background:#0c3558;border-color:#0c3558;color:#fff}
+.qty-in{width:90px;text-align:right}
+.lines-ed{overflow-x:auto}
+.lines-ed table{width:100%}

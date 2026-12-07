@@ -271,3 +271,64 @@ export const assets = pgTable(
   },
   (t) => [uniqueIndex("assets_tenant_kind_idx").on(t.tenantId, t.kind)],
 );
+
+// ---- Achats et inventaires (module Gestion) ----
+export type OrderLine = { productId: string; name: string; qty: number; received: number; unitCostCents: number | null };
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    supplier: text("supplier").notNull(),
+    status: text("status").notNull().default("brouillon"), // brouillon | envoyee | partielle | recue | annulee
+    expectedDate: text("expected_date"),
+    note: text("note"),
+    lines: jsonb("lines").$type<OrderLine[]>().notNull().default([]),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("po_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null };
+export const receptions = pgTable(
+  "receptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    orderId: uuid("order_id").references(() => purchaseOrders.id, { onDelete: "set null" }),
+    supplier: text("supplier").notNull(),
+    deliveryNote: text("delivery_note"),
+    lines: jsonb("lines").$type<ReceptionLine[]>().notNull().default([]),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("rec_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+export type InventoryLine = { productId: string; name: string; sku: string | null; category: string | null; expected: number; counted: number | null };
+export const inventories = pgTable(
+  "inventories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    label: text("label").notNull(),
+    status: text("status").notNull().default("en_cours"), // en_cours | valide | abandonne
+    lines: jsonb("lines").$type<InventoryLine[]>().notNull().default([]),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    validatedBy: text("validated_by"),
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("inv_tenant_number_idx").on(t.tenantId, t.number)],
+);

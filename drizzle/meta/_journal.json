@@ -57,6 +57,13 @@
       "when": 1796679089271,
       "tag": "0007_fiche_client",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796679739337,
+      "tag": "0008_achats_inventaires",
+      "breakpoints": true
     }
   ]
 }

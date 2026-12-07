@@ -1,0 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import { Trash2 } from "lucide-react";
+
+type P = { id: string; name: string; sku: string | null; costCents: number | null; stock: number | null };
+type L = { key: number; productId: string; qty: string; cost: string; info?: string };
+const money = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
+
+/** Lignes d'articles d'une commande ou d'une réception : article, quantité, prix d'achat HT. */
+export function LinesEditor({
+  products, initial, readOnly = false, qtyLabel = "Quantité", infoLabel,
+}: {
+  products: P[];
+  initial: { productId: string; qty: number; costCents: number | null; info?: string }[];
+  readOnly?: boolean;
+  qtyLabel?: string;
+  infoLabel?: string;
+}) {
+  const [lines, setLines] = useState<L[]>(() => {
+    const l = initial.map((x, i) => ({ key: i, productId: x.productId, qty: x.qty ? String(x.qty).replace(".", ",") : "", cost: money(x.costCents), info: x.info }));
+    return readOnly || l.length ? l : [{ key: 0, productId: "", qty: "", cost: "" }];
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const set = (key: number, patch: Partial<L>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const total = lines.reduce((s, l) => s + (Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0), 0);
+
+  return (
+    <div className="lines-ed">
+      <table className="list">
+        <thead>
+          <tr><th>Article</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">Prix d&apos;achat HT (€)</th><th className="num">Montant HT</th>{!readOnly && <th />}</tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => {
+            const p = byId.get(l.productId);
+            const amount = (Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0);
+            return (
+              <tr key={l.key}>
+                <td>
+                  {readOnly ? (
+                    <><input type="hidden" name="line_product" value={l.productId} />{p?.name ?? "Article supprimé"}</>
+                  ) : (
+                    <select
+                      name="line_product"
+                      value={l.productId}
+                      onChange={(e) => set(l.key, { productId: e.target.value, cost: l.cost || money(byId.get(e.target.value)?.costCents ?? null) })}
+                    >
+                      <option value="">— Choisir un article —</option>
+                      {products.map((x) => <option key={x.id} value={x.id}>{x.sku ? `${x.sku} · ` : ""}{x.name}{x.stock != null ? ` (stock ${x.stock})` : ""}</option>)}
+                    </select>
+                  )}
+                </td>
+                {infoLabel && <td className="num muted">{l.info}</td>}
+                <td className="num"><input name="line_qty" inputMode="decimal" value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} className="qty-in" /></td>
+                <td className="num"><input name="line_cost" inputMode="decimal" value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} className="qty-in" /></td>
+                <td className="num">{amount ? amount.toFixed(2).replace(".", ",") + " €" : "—"}</td>
+                {!readOnly && (
+                  <td className="num">
+                    <button type="button" className="icon-btn" aria-label="Retirer la ligne" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Trash2 size={17} /></button>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot><tr><td colSpan={infoLabel ? 4 : 3} className="num"><b>Total HT</b></td><td className="num"><b>{total.toFixed(2).replace(".", ",")} €</b></td>{!readOnly && <td />}</tr></tfoot>
+      </table>
+      {!readOnly && (
+        <button type="button" className="btn" onClick={() => setLines((ls) => [...ls, { key: Math.max(0, ...ls.map((x) => x.key)) + 1, productId: "", qty: "", cost: "" }])}>
+          + Ajouter une ligne
+        </button>
+      )}
+    </div>
+  );
+}

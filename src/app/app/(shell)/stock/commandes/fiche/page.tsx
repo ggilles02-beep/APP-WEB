@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { and, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireManager } from "@/lib/auth";
+import { ORDER_STATUS, knownSuppliers, productsForLines, ref } from "@/lib/achats";
+import { LinesEditor } from "@/components/LinesEditor";
+import { saveCommande, statutCommande } from "../../achats-actions";
+
+export default async function FicheCommande({ searchParams }: { searchParams: Promise<{ id?: string; ok?: string; err?: string }> }) {
+  const { tenant } = await requireManager();
+  const sp = await searchParams;
+  const o = sp.id ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.id), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
+  const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
+  const editable = !o || o.status === "brouillon" || o.status === "envoyee";
+  const st = o ? ORDER_STATUS[o.status] : null;
+  const canReceive = o && (o.status === "envoyee" || o.status === "partielle" || o.status === "brouillon") && o.lines.length > 0;
+  return (
+    <>
+      <div className="row">
+        <h1>{o ? `Commande ${ref("C", o.number)}` : "Nouvelle commande fournisseur"}</h1>
+        {st && <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>}
+      </div>
+      {sp.ok && <p className="ok">✅ Enregistré</p>}
+      {sp.err === "fournisseur" && <p className="error">Indique le fournisseur.</p>}
+      {sp.err === "statut" && <p className="error">Cette commande ne peut plus être modifiée.</p>}
+      <form action={saveCommande} className="card">
+        <input type="hidden" name="id" value={o?.id ?? ""} />
+        <div className="grid2">
+          <div className="field">
+            <label htmlFor="supplier">Fournisseur</label>
+            <input id="supplier" name="supplier" defaultValue={o?.supplier === "À préciser" ? "" : o?.supplier} list="suppliers" required disabled={!editable} />
+            <datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
+          </div>
+          <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" defaultValue={o?.expectedDate ?? ""} disabled={!editable} /></div>
+          <div className="field" style={{ gridColumn: "1 / -1" }}><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={o?.note ?? ""} disabled={!editable} /></div>
+        </div>
+        <h3>Articles commandés</h3>
+        <LinesEditor
+          products={products}
+          initial={(o?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, info: l.received ? `${l.received}` : "" }))}
+          readOnly={!editable}
+          infoLabel={o && o.lines.some((l) => l.received) ? "Déjà reçu" : undefined}
+        />
+        {editable && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer la commande</button></div>}
+      </form>
+      {o && (
+        <div className="soc-actions" style={{ marginTop: "1rem" }}>
+          {canReceive && <Link className="btn btn-primary" href={`/app/stock/receptions/fiche?commande=${o.id}`}>Réceptionner</Link>}
+          {o.status === "brouillon" && (
+            <form action={statutCommande}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="statut" value="envoyee" /><button className="btn">Marquer comme envoyée</button></form>
+          )}
+          {(o.status === "brouillon" || o.status === "envoyee") && (
+            <form action={statutCommande}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="statut" value="annulee" /><button className="btn btn-danger">Annuler la commande</button></form>
+          )}
+          <span className="muted" style={{ alignSelf: "center" }}>Créée le {o.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} par {o.createdBy}</span>
+        </div>
+      )}
+    </>
+  );
+}

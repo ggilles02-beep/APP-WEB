@@ -13,6 +13,9 @@ const FICHES: { test: RegExp; title: string }[] = [
   { test: /^\/app\/parametres\/societe\/utilisateur(\?|$)/, title: "Fiche utilisateur" },
   { test: /^\/app\/ventes\/[0-9a-f-]{36}(\?|$)/, title: "Ticket" },
   { test: /^\/app\/ventes\/modifier(\?|$)/, title: "Correction de ticket" },
+  { test: /^\/app\/stock\/commandes\/fiche(\?|$)/, title: "Commande fournisseur" },
+  { test: /^\/app\/stock\/receptions\/fiche(\?|$)/, title: "Réception" },
+  { test: /^\/app\/stock\/inventaires\/fiche(\?|$)/, title: "Inventaire" },
 ];
 export function ficheTitle(href: string) {
   return FICHES.find((f) => f.test.test(href))?.title ?? null;

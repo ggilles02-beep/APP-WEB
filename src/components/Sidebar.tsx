@@ -33,7 +33,13 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   const isActive = (href: string) => href === fullPath || (href === path && (!qs || !exact));
   const activeItem = current.sections.flatMap((s) => flatItems(s.items)).find((i) => isActive(i.href));
   // Menu en accordéon : une seule section ouverte, celle de la rubrique en cours (sinon la première du module).
-  const activeSection = current.sections.find((sec) => flatItems(sec.items).some((i) => isActive(i.href)))?.title ?? null;
+  const parentOf = (href: string) => { const h = href.split("?")[0]; return h !== current.home && path.startsWith(h + "/"); };
+  const activeSection =
+    current.sections.find((sec) => flatItems(sec.items).some((i) => isActive(i.href)))?.title ??
+    current.sections
+      .flatMap((sec) => flatItems(sec.items).filter((i) => parentOf(i.href)).map((i) => ({ t: sec.title, l: i.href.split("?")[0].length })))
+      .sort((a, b) => b.l - a.l)[0]?.t ??
+    null;
   const [openSection, setOpenSection] = useState<string | null>(activeSection ?? current.sections[0]?.title ?? null);
   // Dans l'arbre des paramètres société : un seul dossier ouvert, celui de la rubrique en cours.
   const activeFolder = current.sections.flatMap((s) => s.items).find((i) => i.children?.some((c) => isActive(c.href)))?.href ?? null;
