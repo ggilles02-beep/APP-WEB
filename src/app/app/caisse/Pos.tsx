@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
 import { euros, parseEuros } from "@/lib/money";
-import { PAYMENT_LABELS, posLayoutFor, type PosFunctionKey, type TenantSettings } from "@/lib/metiers";
+import { PAYMENT_LABELS, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
@@ -36,6 +36,8 @@ const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
 export default function Pos(props: {
   shopName: string;
   metier: string;
+  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout }[];
+  message: string;
   cashier: string;
   settings: TenantSettings;
   categories: { id: string; name: string; color: string }[];
@@ -45,16 +47,21 @@ export default function Pos(props: {
 }) {
   const { settings } = props;
   const isResto = !!settings.modules.tables;
-  const layout = posLayoutFor(props.metier, settings);
+  const [register, setRegister] = useState(props.caisses[0]?.code ?? "");
+  const caisse = props.caisses.find((c) => c.code === register) ?? props.caisses[0];
+  const layout = caisse.layout;
   const B = layout.blocks;
+  const SALE = caisse.sale;
+  const PREFS = caisse.prefs;
+  const [flash, setFlash] = useState("");
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [buffer, setBuffer] = useState("");
   const [globalDiscount, setGlobalDiscount] = useState(0);
-  const [customerId, setCustomerId] = useState("");
-  const [extra, setExtra] = useState<Record<string, string>>(isResto ? { service: "Sur place" } : {});
+  const [customerId, setCustomerId] = useState(SALE.defaultCustomerId);
+  const [extra, setExtra] = useState<Record<string, string>>(isResto ? { service: PREFS.defaultService } : {});
   const [paying, setPaying] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [showNote, setShowNote] = useState(false);
@@ -67,13 +74,16 @@ export default function Pos(props: {
   const [done, setDone] = useState<{ id: string; number: number; change: number } | null>(null);
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState("");
-  const registers = settings.registers?.length ? settings.registers : null;
-  const [register, setRegister] = useState("");
   const catsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("caisse_poste");
-    setRegister(saved && registers?.includes(saved) ? saved : registers?.[0] ?? "");
+    const found = props.caisses.find((c) => c.code === saved || c.label === saved);
+    if (found) {
+      setRegister(found.code);
+      setCustomerId(found.sale.defaultCustomerId);
+      if (isResto) setExtra({ service: found.prefs.defaultService });
+    }
     try { setParked(JSON.parse(window.localStorage.getItem("caisse_attente") ?? "[]")); } catch { /* ignore */ }
     setLastTicket(window.localStorage.getItem("caisse_dernier"));
     const tick = () => setNow(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
@@ -112,6 +122,11 @@ export default function Pos(props: {
   };
 
   function add(p: Product) {
+    if (p.priceCents === 0 && SALE.zeroPriceControl !== "aucun") {
+      if (SALE.zeroPriceControl === "bloquer") { setFlash(`« ${p.name} » a un prix à zéro : vente bloquée sur cette caisse.`); return; }
+      if (!window.confirm(`« ${p.name} » a un prix à zéro. L'ajouter quand même ?`)) return;
+    }
+    setFlash("");
     const n = takeBuffer();
     if (p.type === "poids") {
       let kg = n;
@@ -127,7 +142,7 @@ export default function Pos(props: {
     }
     const q = n ? Math.max(1, Math.round(n)) : 1;
     setLines((ls) => {
-      const i = ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
+      const i = SALE.autoNewLine ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
       if (i >= 0) { setSelected(ls[i].key); return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + q } : l)); }
       const key = Date.now();
       setSelected(key);
@@ -206,14 +221,17 @@ export default function Pos(props: {
     setSelected(null);
     setBuffer("");
     setGlobalDiscount(0);
-    setCustomerId("");
+    setCustomerId(SALE.defaultCustomerId);
+    if (SALE.gridPreposition) { setCat(null); setSearch(""); }
+    setFlash("");
     setPayments([]);
     setEntry("");
     setPaying(false);
     setCartOpen(false);
     setError("");
-    setExtra(isResto ? { service: "Sur place" } : {});
+    setExtra(isResto ? { service: PREFS.defaultService } : {});
   }
+  const askReset = () => { if (!PREFS.confirmEmpty || window.confirm("Vider le ticket en cours ?")) reset(); };
 
   function park() {
     if (!lines.length) return;
@@ -231,13 +249,17 @@ export default function Pos(props: {
 
   function validate() {
     setError("");
+    if (SALE.customerThresholdCents > 0 && total >= SALE.customerThresholdCents && !customerId) {
+      setError(`Au-delà de ${euros(SALE.customerThresholdCents)}, il faut choisir un client sur cette caisse.`);
+      return;
+    }
     startTransition(async () => {
       const r = await createSale({
         lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note })),
         discountCents: globalDiscount,
         payments,
         customerId: customerId || null,
-        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(registers && register ? { caisse: register } : {}) },
+        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
       });
       if (!r.ok) {
         setError(r.error);
@@ -247,6 +269,8 @@ export default function Pos(props: {
       window.localStorage.setItem("caisse_dernier", r.id);
       setLastTicket(r.id);
       setDone({ id: r.id, number: r.number, change: r.change });
+      if (PREFS.autoPrint) window.open(`/app/ticket/${r.id}`, "_blank");
+      if (!SALE.pauseBeforeNext && !r.change) window.setTimeout(() => setDone(null), 1800);
     });
   }
 
@@ -269,19 +293,28 @@ export default function Pos(props: {
             <input placeholder="N° table" value={extra.table ?? ""} onChange={(e) => setExtra({ ...extra, table: e.target.value })} inputMode="numeric" />
           </div>
         )}
-        {registers && registers.length > 1 && (
+        {props.caisses.length > 1 ? (
           <select
             className="pos-bar-select"
             value={register}
-            onChange={(e) => { setRegister(e.target.value); window.localStorage.setItem("caisse_poste", e.target.value); }}
-            title="Poste de caisse"
+            onChange={(e) => {
+              const c = props.caisses.find((x) => x.code === e.target.value)!;
+              setRegister(c.code);
+              window.localStorage.setItem("caisse_poste", c.code);
+              setCustomerId(c.sale.defaultCustomerId);
+              if (isResto) setExtra({ ...extra, service: c.prefs.defaultService });
+            }}
+            title="Caisse de cet appareil"
           >
-            {registers.map((r) => <option key={r}>{r}</option>)}
+            {props.caisses.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
           </select>
+        ) : (
+          <span className="pos-bar-caisse">{caisse.label}</span>
         )}
         <div className="pos-bar-user"><small>Vendeur</small><b>{props.cashier}</b></div>
         <Link href="/app" className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>
       </header>
+      {props.message && <div className="pos-message">📣 {props.message}</div>}
 
       <section className="pos-left">
         <div className="pos-search">
@@ -289,7 +322,7 @@ export default function Pos(props: {
           <input
             placeholder="Rechercher ou scanner un code-barres…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setSearch(SALE.forceUppercase ? e.target.value.toUpperCase() : e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && visible.length === 1) {
                 add(visible[0]);
@@ -378,6 +411,7 @@ export default function Pos(props: {
         <div className="tk">
           <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
           <div className="pos-cart">
+            {flash && <p className="error" style={{ margin: ".6rem" }}>{flash}</p>}
             {!lines.length && (
               <div className="cart-empty">
                 <ShoppingCart size={40} />
@@ -393,7 +427,7 @@ export default function Pos(props: {
                   <span className="a">
                     <b>{l.product.name}</b>
                     <small>
-                      {euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}
+                      {SALE.showBasePrice && <>{euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}</>}
                       {l.discountCents > 0 && <span className="disc"> · {l.discountCents >= gross ? "offert" : `remise ${euros(l.discountCents)}`}</span>}
                     </small>
                     {l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}
@@ -436,7 +470,7 @@ export default function Pos(props: {
             {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}>× Quantité</button>}
             {B.discounts && <button onClick={() => lineDiscount(selected)} disabled={!sel}><Percent size={17} />Remise ligne</button>}
             {B.discounts && <button onClick={askGlobalDiscount} disabled={!lines.length}><Percent size={17} />Remise ticket</button>}
-            <button className="danger" onClick={reset} disabled={!lines.length}><Trash2 size={17} />Vider</button>
+            <button className="danger" onClick={askReset} disabled={!lines.length}><Trash2 size={17} />Vider</button>
           </div>
           {B.keypad && <div className="tk-keys">
             <div className="buffer">{buffer || <span className="muted">Quantité ou montant</span>}</div>
@@ -445,7 +479,7 @@ export default function Pos(props: {
             ))}
           </div>}
           <div className="tk-side">
-            {B.client && settings.modules.clients && (
+            {B.client && SALE.customerEntry && settings.modules.clients && (
               <label className="tk-client">
                 <UserRound size={17} />
                 <select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>

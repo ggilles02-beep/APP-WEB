@@ -68,12 +68,20 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
                           <ChevronDown size={15} style={{ transform: isOpen ? "none" : "rotate(-90deg)", transition: "transform .15s" }} />
                         </button>
                         {isOpen &&
-                          s.items.map((i) => (
-                            <Link key={i.href + i.label} href={i.href} className={`sb-item ${isActive(i.href) ? "active" : ""}`}>
-                              <Icon name={i.icon} size={17} />
-                              {i.label}
-                            </Link>
-                          ))}
+                          s.items.map((i) =>
+                            i.soon ? (
+                              <span key={i.href} className="sb-item soon" title="Bientôt disponible">
+                                <Icon name={i.icon} size={17} />
+                                {i.label}
+                                <em>à venir</em>
+                              </span>
+                            ) : (
+                              <Link key={i.href + i.label} href={i.href} className={`sb-item ${isActive(i.href) ? "active" : ""}`}>
+                                <Icon name={i.icon} size={17} />
+                                {i.label}
+                              </Link>
+                            ),
+                          )}
                       </div>
                     );
                   })}

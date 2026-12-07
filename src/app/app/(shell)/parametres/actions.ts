@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
-import { DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosFunctionKey, type TenantSettings } from "@/lib/metiers";
+import { caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 
 async function update(path: string, mutate: (s: TenantSettings) => void) {
   const { tenant } = await requireManager();
@@ -13,7 +13,7 @@ async function update(path: string, mutate: (s: TenantSettings) => void) {
   mutate(s);
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   revalidatePath("/app", "layout");
-  redirect(`${path}?ok=1`);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}ok=1`);
 }
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -31,11 +31,79 @@ export async function saveEtablissement(f: FormData) {
   });
 }
 
-export async function saveCaisses(f: FormData) {
-  await update("/app/parametres/caisses", (s) => {
-    const l = lines(str(f, "registers"));
-    s.registers = l.length ? l : ["Caisse 1"];
-  });
+// ---- Caisses ----
+/** Garde l'ancienne liste de noms à jour (tickets, filtres) : caisses disponibles, par rang. */
+function syncRegisters(s: TenantSettings) {
+  const list = (s.caisses ?? []).filter((c) => !c.unavailable).sort((a, b) => a.rank - b.rank);
+  s.registers = list.length ? list.map((c) => c.label) : ["Caisse 1"];
+}
+const on = (f: FormData, k: string) => f.get(k) === "on";
+const cents = (v: string) => Math.max(0, Math.round(Number(v.replace(",", ".").replace(/\s/g, "")) * 100) || 0);
+
+export async function createCaisse() {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  const list = caissesFor(s);
+  const next = Math.max(0, ...list.map((c) => Number(c.code) || 0)) + 1;
+  const code = String(next).padStart(3, "0");
+  list.push(newCaisse(code, list.length + 1, `Caisse ${next}`, user.name));
+  s.caisses = list;
+  syncRegisters(s);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  revalidatePath("/app", "layout");
+  redirect(`/app/parametres/caisses/fiche?code=${code}&new=1`);
+}
+
+export async function saveCaisseFiche(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const code = str(f, "code");
+  const tab = str(f, "onglet") || "generalites";
+  const s = structuredClone(tenant.settings);
+  const list = caissesFor(s);
+  const c = list.find((x) => x.code === code);
+  if (!c) redirect("/app/parametres/caisses");
+  if (tab === "generalites") {
+    c.rank = Math.max(1, Number(str(f, "rank")) || c.rank);
+    c.label = str(f, "label").slice(0, 40) || c.label;
+    c.unavailable = on(f, "unavailable");
+    c.depot = str(f, "depot").slice(0, 40) || "Principal";
+    const z = str(f, "zeroPriceControl");
+    c.sale = {
+      defaultCustomerId: str(f, "defaultCustomerId"),
+      customerEntry: on(f, "customerEntry"),
+      customerByName: on(f, "customerByName"),
+      attachLastTicket: on(f, "attachLastTicket"),
+      customerThresholdCents: cents(str(f, "customerThreshold")),
+      gridPreposition: on(f, "gridPreposition"),
+      autoNewLine: on(f, "autoNewLine"),
+      showBasePrice: on(f, "showBasePrice"),
+      priceMode: str(f, "priceMode") === "ht" ? "ht" : "ttc",
+      zeroPriceControl: z === "aucun" || z === "bloquer" ? z : "avertir",
+      invoiceOverThreshold: on(f, "invoiceOverThreshold"),
+      invoiceIfCompany: on(f, "invoiceIfCompany"),
+      emptyLinesAllowed: on(f, "emptyLinesAllowed"),
+      pauseBeforeNext: on(f, "pauseBeforeNext"),
+      validateChequePrint: on(f, "validateChequePrint"),
+      forceUppercase: on(f, "forceUppercase"),
+    };
+  } else if (tab === "preferences") {
+    c.prefs = {
+      autoPrint: on(f, "autoPrint"),
+      confirmEmpty: on(f, "confirmEmpty"),
+      defaultService: ["Sur place", "À emporter", "Livraison"].includes(str(f, "defaultService")) ? str(f, "defaultService") : "Sur place",
+      ownLayout: on(f, "ownLayout"),
+    };
+  } else if (tab === "fonds") {
+    c.fund = { amountCents: cents(str(f, "fundAmount")), countAtOpening: on(f, "countAtOpening"), keepAtClosure: on(f, "keepAtClosure") };
+  }
+  if (list.every((x) => x.unavailable)) c.unavailable = false; // il faut au moins une caisse disponible
+  c.updatedAt = new Date().toISOString();
+  c.updatedBy = user.name;
+  s.caisses = list;
+  syncRegisters(s);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  revalidatePath("/app", "layout");
+  redirect(`/app/parametres/caisses/fiche?code=${code}&onglet=${tab}&ok=1`);
 }
 
 export async function saveDemarque(f: FormData) {
@@ -64,7 +132,8 @@ export async function saveTicket(f: FormData) {
 }
 
 export async function saveEcranVente(f: FormData) {
-  await update("/app/parametres/ecran-vente", (s) => {
+  const target = str(f, "caisse");
+  await update(`/app/parametres/ecran-vente${target ? `?caisse=${target}&` : ""}`.replace(/&$/, ""), (s) => {
     const keys = Object.keys(POS_FUNCTIONS) as PosFunctionKey[];
     const color = (v: string) => (/^#[0-9a-fA-F]{6}$/.test(v) ? v : "#0c3558");
     const functions = keys
@@ -79,18 +148,36 @@ export async function saveEcranVente(f: FormData) {
       .map(({ order: _o, ...rest }) => rest);
     const size = str(f, "tileSize");
     const columns = Number(str(f, "columns"));
-    s.posLayout = {
+    const layout: PosLayout = {
       functions,
       tileSize: size === "s" || size === "l" ? size : "m",
       columns: [3, 4, 5, 6].includes(columns) ? columns : 0,
       showThumb: f.get("showThumb") === "on",
       blocks: Object.fromEntries((Object.keys(POS_BLOCKS) as PosBlockKey[]).map((k) => [k, f.get(`block_${k}`) === "on"])) as Record<PosBlockKey, boolean>,
     };
+    if (target) {
+      const list = caissesFor(s);
+      const c = list.find((x) => x.code === target);
+      if (c) { c.layout = layout; c.prefs.ownLayout = true; }
+      s.caisses = list;
+    } else s.posLayout = layout;
   });
 }
 
-export async function resetEcranVente() {
-  await update("/app/parametres/ecran-vente", (s) => {
-    delete s.posLayout;
+export async function resetEcranVente(f: FormData) {
+  const target = str(f, "caisse");
+  await update(`/app/parametres/ecran-vente${target ? `?caisse=${target}` : ""}`, (s) => {
+    if (target) {
+      const list = caissesFor(s);
+      const c = list.find((x) => x.code === target);
+      if (c) { delete c.layout; c.prefs.ownLayout = false; }
+      s.caisses = list;
+    } else delete s.posLayout;
+  });
+}
+
+export async function saveMessages(f: FormData) {
+  await update("/app/parametres/messages", (s) => {
+    s.dailyMessage = { text: str(f, "text").slice(0, 300), active: on(f, "active") };
   });
 }

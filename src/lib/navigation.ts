@@ -1,7 +1,10 @@
 // Organisation des menus du back-office : 5 modules, chacun avec des sections repliables.
 import type { TenantSettings } from "./metiers";
 
-export type NavItem = { label: string; href: string; icon: string };
+export type NavItem = { label: string; href: string; icon: string; soon?: boolean };
+
+/** Rubrique prévue mais pas encore disponible : affichée dans le menu avec la mention « à venir ». */
+const soon = (label: string, icon: string): NavItem => ({ label, href: `#a-venir-${label}`, icon, soon: true });
 export type NavSection = { title: string; icon: string; items: NavItem[] };
 export type NavModule = { key: string; label: string; icon: string; color: string; description: string; home: string; sections: NavSection[]; managerOnly?: boolean };
 
@@ -139,28 +142,37 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       managerOnly: true,
       sections: [
         {
-          title: "Commerce",
-          icon: "etablissement",
-          items: [
-            { label: "Établissement", href: "/app/parametres/etablissement", icon: "etablissement" },
-            { label: "Caisses (postes)", href: "/app/parametres/caisses", icon: "postes" },
-          ],
-        },
-        {
-          title: "Caisse",
+          title: "Caisses",
           icon: "caisse",
           items: [
-            { label: "Modules, paiements et TVA", href: "/app/parametres", icon: "general" },
-            { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
+            { label: "Caisses", href: "/app/parametres/caisses", icon: "postes" },
+            { label: "Messages du jour", href: "/app/parametres/messages", icon: "document" },
+            { label: "Écran de vente", href: "/app/parametres/ecran-vente", icon: "caisse" },
+            soon("Modification en série", "editer"),
+            soon("Libération des caisses", "annuler"),
+            soon("Poste de travail", "postes"),
+            soon("Badges", "fiche"),
+            soon("Empreintes digitales", "fiche"),
+            { label: "Vendeurs", href: "/app/equipe", icon: "vendeur" },
+            { label: "Établissement", href: "/app/parametres/etablissement", icon: "etablissement" },
+            { label: "Modes de paiement, TVA et modules", href: "/app/parametres", icon: "reglements" },
             { label: "Motifs de démarque", href: "/app/parametres/demarque", icon: "demarque" },
-            { label: "Écran de vente", href: "/app/parametres/ecran-vente", icon: "postes" },
+            { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
+            soon("Devises", "billet"),
+            soon("Taux de devises", "valorisation"),
+            soon("Table de correspondance", "liste"),
+            soon("Détaxes", "document"),
           ],
         },
         {
-          title: "Impression",
+          title: "Modèles d'impression",
           icon: "editions",
           items: [{ label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" }],
         },
+        { title: "Administration", icon: "general", items: [soon("Utilisateurs et droits avancés", "collaborateurs"), soon("Sauvegardes", "export")] },
+        { title: "Documents", icon: "document", items: [soon("Modèles de documents", "document")] },
+        { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee")] },
+        { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document")] },
       ],
     },
   ];

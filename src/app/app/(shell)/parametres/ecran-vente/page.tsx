@@ -1,18 +1,36 @@
 import { requireManager } from "@/lib/auth";
-import { POS_BLOCKS, posLayoutFor, type PosBlockKey } from "@/lib/metiers";
+import Link from "next/link";
+import { caissesFor, POS_BLOCKS, posLayoutFor, type PosBlockKey } from "@/lib/metiers";
 import { resetEcranVente, saveEcranVente } from "../actions";
 
-export default async function EcranVente({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
+export default async function EcranVente({ searchParams }: { searchParams: Promise<{ ok?: string; caisse?: string }> }) {
   const { tenant } = await requireManager();
-  const { ok } = await searchParams;
-  const layout = posLayoutFor(tenant.metier, tenant.settings);
+  const { ok, caisse: code } = await searchParams;
+  const caisses = caissesFor(tenant.settings);
+  const caisse = caisses.find((c) => c.code === code);
+  const layout = posLayoutFor(tenant.metier, tenant.settings, caisse ? { ...caisse, prefs: { ...caisse.prefs, ownLayout: !!caisse.layout } } : undefined);
 
   return (
     <>
       <h1>Écran de vente</h1>
-      <p className="muted" style={{ marginTop: "-.6rem" }}>Choisis ce qui apparaît sur l&apos;écran « Nouvelle vente » de tous les postes.</p>
+      <nav className="tabs" style={{ marginBottom: "1rem" }}>
+        <Link href="/app/parametres/ecran-vente" className={`tab ${!caisse ? "on" : ""}`}>Disposition commune</Link>
+        {caisses.map((c) => (
+          <Link key={c.code} href={`/app/parametres/ecran-vente?caisse=${c.code}`} className={`tab ${caisse?.code === c.code ? "on" : ""}`}>
+            {c.label}{c.prefs.ownLayout ? " ●" : ""}
+          </Link>
+        ))}
+      </nav>
+      <p className="muted">
+        {caisse
+          ? caisse.prefs.ownLayout
+            ? `La caisse « ${caisse.label} » a sa propre disposition.`
+            : `La caisse « ${caisse.label} » utilise la disposition commune. Enregistre ici pour lui donner sa propre disposition.`
+          : "Disposition utilisée par toutes les caisses qui n'ont pas la leur (● dans les onglets)."}
+      </p>
       {ok && <p className="ok">✅ Enregistré. Les caisses ouvertes prendront la nouvelle disposition au prochain chargement.</p>}
       <form action={saveEcranVente}>
+        <input type="hidden" name="caisse" value={caisse?.code ?? ""} />
         <div className="card" style={{ marginBottom: "1rem" }}>
           <h2 style={{ marginTop: 0 }}>Boutons de fonction</h2>
           <p className="muted">Coche les boutons à afficher sous les articles. Change leur ordre (1 = en premier), leur libellé et leur couleur.</p>
@@ -68,7 +86,8 @@ export default async function EcranVente({ searchParams }: { searchParams: Promi
         </div>
       </form>
       <form action={resetEcranVente} style={{ marginTop: "1rem" }}>
-        <button className="btn btn-danger">Revenir à la disposition par défaut du métier</button>
+        <input type="hidden" name="caisse" value={caisse?.code ?? ""} />
+        <button className="btn btn-danger">{caisse ? "Revenir à la disposition commune" : "Revenir à la disposition par défaut du métier"}</button>
       </form>
     </>
   );

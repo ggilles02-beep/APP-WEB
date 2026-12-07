@@ -27,6 +27,8 @@ export type TenantSettings = {
   cashDenominations?: number[];
   ticketOptions?: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean };
   posLayout?: PosLayout;
+  caisses?: Caisse[];
+  dailyMessage?: { text: string; active: boolean };
 };
 
 // ---- Écran de vente paramétrable (réservé au gérant) ----
@@ -75,9 +77,9 @@ export function defaultPosLayout(metier: string): PosLayout {
   };
 }
 /** Disposition enregistrée par le gérant, complétée par la disposition par défaut du métier. */
-export function posLayoutFor(metier: string, settings: TenantSettings): PosLayout {
+export function posLayoutFor(metier: string, settings: TenantSettings, caisse?: Caisse): PosLayout {
   const d = defaultPosLayout(metier);
-  const saved = settings.posLayout;
+  const saved = caisse?.prefs.ownLayout && caisse.layout ? caisse.layout : settings.posLayout;
   if (!saved) return d;
   const known = new Set(saved.functions.map((f) => f.key));
   return {
@@ -259,4 +261,79 @@ export const METIERS: Record<string, MetierProfile> = {
 
 export function formatVat(rate: number) {
   return `${(rate / 100).toLocaleString("fr-FR")} %`;
+}
+
+
+// ---- Paramétrage des caisses (plusieurs postes par commerce) ----
+export type CaisseSale = {
+  defaultCustomerId: string; // "" = client de passage
+  customerEntry: boolean; // choix du client sur l'écran de vente
+  customerByName: boolean; // recherche du client par son nom
+  attachLastTicket: boolean; // bouton pour rattacher le dernier ticket à un client
+  customerThresholdCents: number; // au-delà, client obligatoire (0 = jamais)
+  gridPreposition: boolean; // revenir sur « Tout » après chaque vente
+  autoNewLine: boolean; // un nouvel article crée toujours une nouvelle ligne
+  showBasePrice: boolean; // afficher le prix unitaire sous chaque ligne
+  priceMode: "ttc" | "ht";
+  zeroPriceControl: "aucun" | "avertir" | "bloquer";
+  invoiceOverThreshold: boolean;
+  invoiceIfCompany: boolean;
+  emptyLinesAllowed: boolean;
+  pauseBeforeNext: boolean; // garder l'écran « vente enregistrée » jusqu'à un appui
+  validateChequePrint: boolean;
+  forceUppercase: boolean;
+};
+export type CaissePrefs = {
+  autoPrint: boolean; // ouvrir le ticket à imprimer après chaque vente
+  confirmEmpty: boolean; // demander confirmation avant de vider le ticket
+  defaultService: string; // restauration : Sur place / À emporter / Livraison
+  ownLayout: boolean; // disposition de l'écran de vente propre à cette caisse
+};
+export type CaisseFund = {
+  amountCents: number; // fonds de caisse habituel
+  countAtOpening: boolean;
+  keepAtClosure: boolean; // le fonds reste dans le tiroir à la clôture
+};
+export type Caisse = {
+  code: string;
+  rank: number;
+  label: string;
+  unavailable: boolean;
+  depot: string;
+  sale: CaisseSale;
+  prefs: CaissePrefs;
+  fund: CaisseFund;
+  layout?: PosLayout;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  updatedBy: string;
+};
+export const DEFAULT_CAISSE_SALE: CaisseSale = {
+  defaultCustomerId: "", customerEntry: true, customerByName: true, attachLastTicket: false, customerThresholdCents: 0,
+  gridPreposition: true, autoNewLine: false, showBasePrice: true, priceMode: "ttc", zeroPriceControl: "avertir",
+  invoiceOverThreshold: false, invoiceIfCompany: false, emptyLinesAllowed: false, pauseBeforeNext: true,
+  validateChequePrint: false, forceUppercase: false,
+};
+export const DEFAULT_CAISSE_PREFS: CaissePrefs = { autoPrint: false, confirmEmpty: true, defaultService: "Sur place", ownLayout: false };
+export const DEFAULT_CAISSE_FUND: CaisseFund = { amountCents: 15000, countAtOpening: false, keepAtClosure: true };
+
+export function newCaisse(code: string, rank: number, label: string, by: string): Caisse {
+  const now = new Date().toISOString();
+  return {
+    code, rank, label, unavailable: false, depot: "Principal",
+    sale: { ...DEFAULT_CAISSE_SALE }, prefs: { ...DEFAULT_CAISSE_PREFS }, fund: { ...DEFAULT_CAISSE_FUND },
+    createdAt: now, createdBy: by, updatedAt: now, updatedBy: by,
+  };
+}
+/** Caisses du commerce, triées par rang (reprend les anciens noms de « registers » s'il n'y a pas encore de fiches). */
+export function caissesFor(settings: TenantSettings): Caisse[] {
+  const list = settings.caisses?.length
+    ? settings.caisses
+    : (settings.registers?.length ? settings.registers : ["Caisse 1"]).map((name, i) =>
+        newCaisse(String(i + 1).padStart(3, "0"), i + 1, name, "—"),
+      );
+  return list
+    .map((c) => ({ ...c, sale: { ...DEFAULT_CAISSE_SALE, ...c.sale }, prefs: { ...DEFAULT_CAISSE_PREFS, ...c.prefs }, fund: { ...DEFAULT_CAISSE_FUND, ...c.fund } }))
+    .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code));
 }

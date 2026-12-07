@@ -35,13 +35,21 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
         <section key={s.title} className="rub-section rub-mobile">
           <p className="section-title">{s.title}</p>
           <div className="rubriques">
-            {s.items.map((i) => (
-              <Link key={i.href + i.label} href={i.href} className="rubrique">
-                <span className="ico"><Icon name={i.icon} size={22} /></span>
-                <span className="lbl">{i.label}</span>
-                <ChevronRight size={18} className="go" />
-              </Link>
-            ))}
+            {s.items.map((i) =>
+              i.soon ? (
+                <span key={i.href} className="rubrique soon">
+                  <span className="ico"><Icon name={i.icon} size={22} /></span>
+                  <span className="lbl">{i.label}</span>
+                  <em>à venir</em>
+                </span>
+              ) : (
+                <Link key={i.href + i.label} href={i.href} className="rubrique">
+                  <span className="ico"><Icon name={i.icon} size={22} /></span>
+                  <span className="lbl">{i.label}</span>
+                  <ChevronRight size={18} className="go" />
+                </Link>
+              ),
+            )}
           </div>
         </section>
       ))}

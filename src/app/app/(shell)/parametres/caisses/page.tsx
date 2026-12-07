@@ -1,22 +1,41 @@
+import Link from "next/link";
 import { requireManager } from "@/lib/auth";
-import { saveCaisses } from "../actions";
+import { caissesFor } from "@/lib/metiers";
+import { euros } from "@/lib/money";
+import { createCaisse } from "../actions";
 
-export default async function Caisses({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
+export default async function Caisses() {
   const { tenant } = await requireManager();
-  const { ok } = await searchParams;
-  const regs = tenant.settings.registers ?? ["Caisse 1"];
+  const caisses = caissesFor(tenant.settings);
   return (
     <>
-      <h1>Caisses</h1>
-      {ok && <p className="ok">✅ Enregistré</p>}
-      <form action={saveCaisses} className="card" style={{ maxWidth: 560 }}>
-        <p className="muted">
-          Un nom par ligne (ex. : Comptoir, Terrasse, Tablette 2). Sur chaque appareil, on choisit sa caisse en haut de l&apos;écran
-          d&apos;encaissement : elle est imprimée sur le ticket et visible dans les ventes.
-        </p>
-        <textarea name="registers" rows={6} defaultValue={regs.join("\n")} />
-        <div style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>
-      </form>
+      <div className="row" style={{ marginBottom: "1rem" }}>
+        <h1 style={{ margin: 0 }}>Caisses</h1>
+        <span className="spacer" />
+        <form action={createCaisse}><button className="btn btn-primary">+ Nouvelle caisse</button></form>
+      </div>
+      <p className="muted" style={{ marginTop: 0 }}>
+        Chaque appareil choisit sa caisse en haut de l&apos;écran de vente. Une caisse indisponible n&apos;y est plus proposée, mais ses ventes restent consultables.
+      </p>
+      <table className="list">
+        <thead>
+          <tr><th>Code</th><th>Rang</th><th>Intitulé</th><th>Dépôt</th><th className="num">Fonds de caisse</th><th>Écran de vente</th><th>État</th><th /></tr>
+        </thead>
+        <tbody>
+          {caisses.map((c) => (
+            <tr key={c.code}>
+              <td><b>{c.code}</b></td>
+              <td>{c.rank}</td>
+              <td>{c.label}</td>
+              <td>{c.depot}</td>
+              <td className="num">{euros(c.fund.amountCents)}</td>
+              <td>{c.prefs.ownLayout ? "Disposition propre" : "Disposition commune"}</td>
+              <td>{c.unavailable ? <span className="badge" style={{ background: "#fef2f2", color: "#dc2626" }}>Indisponible</span> : <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>Disponible</span>}</td>
+              <td className="num"><Link href={`/app/parametres/caisses/fiche?code=${c.code}`}>Modifier</Link></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 }
