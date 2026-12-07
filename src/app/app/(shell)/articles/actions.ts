@@ -54,23 +54,3 @@ export async function saveProduct(form: FormData) {
   revalidatePath("/app/articles");
   redirect("/app/articles");
 }
-
-export async function saveCategory(form: FormData) {
-  const { tenant } = await requireManager();
-  const name = String(form.get("name") ?? "").trim();
-  if (!name) return;
-  await db.insert(schema.categories).values({
-    tenantId: tenant.id,
-    name,
-    color: String(form.get("color") ?? "#64748b"),
-  });
-  revalidatePath("/app/articles");
-}
-
-export async function deleteCategory(form: FormData) {
-  const { tenant } = await requireManager();
-  await db
-    .delete(schema.categories)
-    .where(and(eq(schema.categories.id, String(form.get("id"))), eq(schema.categories.tenantId, tenant.id)));
-  revalidatePath("/app/articles");
-}

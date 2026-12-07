@@ -39,7 +39,7 @@ export default async function CaissePage() {
       metier={tenant.metier}
       cashier={user.name}
       settings={s}
-      categories={cats.map((c) => ({ id: c.id, name: c.name, color: c.color }))}
+      categories={cats.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, color: c.color }))}
       products={prods.map((p) => ({
         id: p.id,
         name: p.name,

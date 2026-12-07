@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { PRODUCT_TYPES, formatVat } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
-import { deleteCategory, saveCategory, saveProduct } from "./actions";
+import { saveProduct } from "./actions";
 
 export default async function ArticlesPage({
   searchParams,
@@ -81,7 +81,7 @@ export default async function ArticlesPage({
               <select name="categoryId" defaultValue={editing?.categoryId ?? ""}>
                 <option value="">— Aucune —</option>
                 {cats.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+                  <option key={c.id} value={c.id}>{c.name}{c.active ? "" : " (désactivée)"}</option>
                 ))}
               </select>
             </div>
@@ -136,23 +136,9 @@ export default async function ArticlesPage({
       </table>
 
       {isManager && (
-        <>
-          <h2>Catégories</h2>
-          <div className="row" style={{ marginBottom: ".8rem" }}>
-            {cats.map((c) => (
-              <form key={c.id} action={deleteCategory} className="badge" style={{ background: c.color, color: "#fff", padding: ".3rem .7rem" }}>
-                {c.name}
-                <input type="hidden" name="id" value={c.id} />
-                <button title="Supprimer" style={{ background: "none", border: "none", color: "#fff", cursor: "pointer", marginLeft: 6 }}>×</button>
-              </form>
-            ))}
-          </div>
-          <form action={saveCategory} className="row">
-            <input name="name" placeholder="Nouvelle catégorie" style={{ maxWidth: 240 }} />
-            <input name="color" type="color" defaultValue="#6366f1" style={{ width: 50, padding: 2 }} />
-            <button className="btn">Ajouter</button>
-          </form>
-        </>
+        <p className="muted" style={{ marginTop: "1.2rem" }}>
+          Les catégories se créent et se modifient dans <a href="/app/parametres/categories">Paramètres &gt; Catégories</a>.
+        </p>
       )}
     </>
   );

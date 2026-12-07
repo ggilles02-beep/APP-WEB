@@ -148,6 +148,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             { label: "Caisses", href: "/app/parametres/caisses", icon: "postes" },
             { label: "Messages du jour", href: "/app/parametres/messages", icon: "document" },
             { label: "Écran de vente", href: "/app/parametres/ecran-vente", icon: "caisse" },
+            { label: "Catégories d'articles", href: "/app/parametres/categories", icon: "tarifs" },
             soon("Modification en série", "editer"),
             soon("Libération des caisses", "annuler"),
             { label: "Poste de travail", href: "/app/parametres/postes", icon: "postes" },

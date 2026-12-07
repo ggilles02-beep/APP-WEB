@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { POSTE_COOKIE, caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
@@ -226,4 +226,62 @@ export async function removePoste(f: FormData) {
     s.postes = (s.postes ?? []).filter((x) => x.id !== id);
     if (jar.get(POSTE_COOKIE)?.value === id) jar.delete(POSTE_COOKIE);
   });
+}
+
+// ---- Catégories d'articles (créées et modifiées uniquement ici) ----
+const HEX = /^#[0-9a-fA-F]{6}$/;
+async function backToCategories(msg = "ok=1") {
+  revalidatePath("/app", "layout");
+  redirect(`/app/parametres/categories?${msg}`);
+}
+
+export async function createCategorie(f: FormData) {
+  const { tenant } = await requireManager();
+  const name = str(f, "name").slice(0, 40);
+  if (!name) return backToCategories("err=nom");
+  const existing = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id) });
+  await db.insert(schema.categories).values({
+    tenantId: tenant.id,
+    name,
+    color: HEX.test(str(f, "color")) ? str(f, "color") : "#64748b",
+    position: Math.max(0, ...existing.map((c) => c.position)) + 1,
+  });
+  return backToCategories();
+}
+
+export async function updateCategorie(f: FormData) {
+  const { tenant } = await requireManager();
+  const name = str(f, "name").slice(0, 40);
+  await db
+    .update(schema.categories)
+    .set({ ...(name ? { name } : {}), ...(HEX.test(str(f, "color")) ? { color: str(f, "color") } : {}), active: on(f, "active") })
+    .where(and(eq(schema.categories.id, str(f, "id")), eq(schema.categories.tenantId, tenant.id)));
+  return backToCategories();
+}
+
+/** Monte ou descend une catégorie d'un cran (ordre des onglets de l'écran de vente). */
+export async function moveCategorie(f: FormData) {
+  const { tenant } = await requireManager();
+  const list = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), orderBy: asc(schema.categories.position) });
+  const i = list.findIndex((c) => c.id === str(f, "id"));
+  const j = i + (str(f, "dir") === "up" ? -1 : 1);
+  if (i >= 0 && j >= 0 && j < list.length) {
+    [list[i], list[j]] = [list[j], list[i]];
+    for (const [k, c] of list.entries()) {
+      await db.update(schema.categories).set({ position: k + 1 }).where(and(eq(schema.categories.id, c.id), eq(schema.categories.tenantId, tenant.id)));
+    }
+  }
+  return backToCategories();
+}
+
+export async function deleteCategorie(f: FormData) {
+  const { tenant } = await requireManager();
+  const id = str(f, "id");
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(schema.products)
+    .where(and(eq(schema.products.tenantId, tenant.id), eq(schema.products.categoryId, id)));
+  if (n > 0) return backToCategories("err=utilisee");
+  await db.delete(schema.categories).where(and(eq(schema.categories.id, id), eq(schema.categories.tenantId, tenant.id)));
+  return backToCategories();
 }

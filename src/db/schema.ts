@@ -52,6 +52,7 @@ export const categories = pgTable(
     name: text("name").notNull(),
     color: text("color").notNull().default("#64748b"),
     position: integer("position").notNull().default(0),
+    active: boolean("active").notNull().default(true),
   },
   (t) => [index("categories_tenant_idx").on(t.tenantId)],
 );
