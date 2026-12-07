@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { Plus, X } from "lucide-react";
+import { creerFournisseur, creerValeurListe } from "../listes-actions";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 import { ARRONDIS, BARCODE_TYPES, CASES, NATURES, eanInterne, eanValide, htFromTtc, marge, prixCalcule, type ArticleProfile } from "@/lib/articles";
@@ -55,6 +57,70 @@ function S({ p, n, l, opts, v, none = "<< Aucun >>" }: { p: ArticleProfile; n: s
     </div>
   );
 }
+/** Liste de choix avec bouton « + » de création rapide. */
+function LS({ n, l, opts, value, onChange, onAdd, canAdd }: { n: string; l: string; opts: string[]; value: string; onChange: (v: string) => void; onAdd: () => void; canAdd: boolean }) {
+  const all = value && !opts.includes(value) ? [value, ...opts] : opts;
+  return (
+    <div className="field">
+      <label htmlFor={`a-${n}`}>{l}</label>
+      <div className="af-inline">
+        <select id={`a-${n}`} name={n} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{"<< Aucun >>"}</option>
+          {all.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+        {canAdd && <button type="button" className="af-plus" onClick={onAdd} aria-label={`Créer : ${l.toLowerCase()}`} title={`Créer : ${l.toLowerCase()}`}><Plus size={18} /></button>}
+      </div>
+    </div>
+  );
+}
+
+type Quick = { kind: "liste"; key: "rayons" | "familles" | "marques" | "collections"; field: string; label: string } | { kind: "fournisseur" };
+
+/** Petite fenêtre de création rapide : n'envoie pas le formulaire de la fiche, la saisie en cours est conservée. */
+function QuickAdd({ q, onClose, onCreated }: { q: Quick; onClose: () => void; onCreated: (v: string) => void }) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState("");
+  const [d, setD] = useState({ code: "", libelle: "", name: "", contact: "", email: "", phone: "", delai: "" });
+  const set = (k: keyof typeof d) => (e: React.ChangeEvent<HTMLInputElement>) => setD({ ...d, [k]: e.target.value });
+  const submit = () => {
+    setErr("");
+    start(async () => {
+      const r = q.kind === "liste" ? await creerValeurListe(q.key, d.code, d.libelle) : await creerFournisseur({ code: d.code, name: d.name, contact: d.contact, email: d.email, phone: d.phone, delai: d.delai });
+      if (r.ok) onCreated(r.value);
+      else setErr(r.error);
+    });
+  };
+  const title = q.kind === "liste" ? `Nouveau : ${q.label.toLowerCase()}` : "Nouveau fournisseur";
+  return (
+    <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter") { e.preventDefault(); submit(); } }}>
+      <div className="modal af-quick" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-head"><h2>{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer"><X size={20} /></button></div>
+        {q.kind === "liste" ? (
+          <div className="cf-grid af-q2">
+            <div className="field"><label htmlFor="q-code">Code (facultatif)</label><input id="q-code" value={d.code} onChange={set("code")} placeholder="Ex. 003" autoFocus /></div>
+            <div className="field"><label htmlFor="q-lib">Libellé</label><input id="q-lib" value={d.libelle} onChange={set("libelle")} /></div>
+          </div>
+        ) : (
+          <div className="cf-grid">
+            <div className="field"><label htmlFor="q-fcode">Code (vide = automatique)</label><input id="q-fcode" value={d.code} onChange={set("code")} autoFocus /></div>
+            <div className="field"><label htmlFor="q-fname">Nom du fournisseur</label><input id="q-fname" value={d.name} onChange={set("name")} /></div>
+            <div className="field"><label htmlFor="q-fcontact">Contact</label><input id="q-fcontact" value={d.contact} onChange={set("contact")} /></div>
+            <div className="field"><label htmlFor="q-fmail">E-mail</label><input id="q-fmail" type="email" value={d.email} onChange={set("email")} /></div>
+            <div className="field"><label htmlFor="q-ftel">Téléphone</label><input id="q-ftel" type="tel" value={d.phone} onChange={set("phone")} /></div>
+            <div className="field"><label htmlFor="q-fdelai">Délai de livraison (jours)</label><input id="q-fdelai" inputMode="numeric" value={d.delai} onChange={set("delai")} /></div>
+          </div>
+        )}
+        {err && <p className="err-txt" role="alert">{err}</p>}
+        <div className="row" style={{ marginTop: ".4rem" }}>
+          <button type="button" className="btn btn-primary" onClick={submit} disabled={pending}>{pending ? "Création…" : "Créer et choisir"}</button>
+          <button type="button" className="btn" onClick={onClose}>Annuler</button>
+        </div>
+        <p className="hint">La liste complète se gère dans Paramètres &gt; Administration.</p>
+      </div>
+    </div>
+  );
+}
+
 function Soon({ children }: { children: React.ReactNode }) {
   return <p className="af-soon"><span className="soon-badge">à venir</span>{children}</p>;
 }
@@ -62,7 +128,7 @@ function Soon({ children }: { children: React.ReactNode }) {
 /** Fiche article : onglets Général, Tarification, Caractéristiques, Informations (tous les champs sont envoyés). */
 export function ArticleForm({
   a, metier, listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
-  autoCode, refRequired, costRequired, nextEan, stats, action,
+  autoCode, refRequired, costRequired, nextEan, stats, action, canCreate = true,
 }: {
   a: ArticleData | null;
   metier: string;
@@ -81,9 +147,18 @@ export function ArticleForm({
   nextEan: number;
   stats: ArticleStats;
   action: (f: FormData) => Promise<void>;
+  canCreate?: boolean;
 }) {
   const p = a?.profile ?? {};
   const [tab, setTab] = useState<"general" | "tarif" | "carac" | "infos">("general");
+  // Classement et fournisseur : valeurs suivies pour pouvoir choisir une valeur créée à la volée.
+  const [opts, setOpts] = useState({ rayons: listes.rayons, familles: listes.familles, marques: listes.marques, collections: listes.collections });
+  const [cls, setCls] = useState({
+    rayon: str(p, "rayon"), famille: str(p, "famille"), marque: str(p, "marque") || String(a?.attributes.marque ?? ""), collection: str(p, "collection"),
+  });
+  const [fourn, setFourn] = useState(str(p, "fournisseur"));
+  const [fournList, setFournList] = useState(suppliers);
+  const [quick, setQuick] = useState<Quick | null>(null);
 
   // ---- Prix : saisie TTC ou HT, l'autre est calculé avec la TVA ----
   const [vat, setVat] = useState(a?.vatRate ?? defaultVat);
@@ -192,12 +267,13 @@ export function ArticleForm({
             <fieldset>
               <legend>Classement</legend>
               <div className="cf-grid">
-                <S p={p} n="rayon" l="Rayon" opts={listes.rayons} />
-                <S p={p} n="famille" l="Famille" opts={listes.familles} />
-                <S p={p} n="marque" l="Marque" opts={listes.marques} v={str(p, "marque") || String(a?.attributes.marque ?? "")} />
-                <S p={p} n="collection" l="Collection" opts={listes.collections} />
+                {([["rayon", "rayons", "Rayon"], ["famille", "familles", "Famille"], ["marque", "marques", "Marque"], ["collection", "collections", "Collection"]] as const).map(([n, key, l]) => (
+                  <LS key={n} n={n} l={l} opts={opts[key]} value={cls[n]} canAdd={canCreate}
+                    onChange={(v) => setCls((c) => ({ ...c, [n]: v }))}
+                    onAdd={() => setQuick({ kind: "liste", key, field: n, label: l })} />
+                ))}
               </div>
-              <p className="hint">Ces listes se remplissent dans Paramètres &gt; Administration &gt; Listes de choix (articles).</p>
+              <p className="hint">Le bouton + crée une valeur sans quitter la fiche. Listes complètes : Paramètres &gt; Administration &gt; Listes de choix (articles).</p>
             </fieldset>
             <fieldset style={{ marginTop: "1rem" }}>
               <legend>Options de l&apos;article</legend>
@@ -247,8 +323,11 @@ export function ArticleForm({
                 <S p={p} n="etiquette" l="Modèle d'étiquettes" opts={listes.etiquettes} />
                 <div className="field">
                   <label htmlFor="a-fourn">Fournisseur principal</label>
-                  <input id="a-fourn" name="fournisseur" list="af-suppliers" defaultValue={str(p, "fournisseur")} />
-                  <datalist id="af-suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
+                  <div className="af-inline">
+                    <input id="a-fourn" name="fournisseur" list="af-suppliers" value={fourn} onChange={(e) => setFourn(e.target.value)} />
+                    {canCreate && <button type="button" className="af-plus" onClick={() => setQuick({ kind: "fournisseur" })} aria-label="Créer un fournisseur" title="Créer un fournisseur"><Plus size={18} /></button>}
+                  </div>
+                  <datalist id="af-suppliers">{fournList.map((x) => <option key={x} value={x} />)}</datalist>
                 </div>
                 <div className="field">
                   <label htmlFor="a-remp">Article de remplacement</label>
@@ -392,6 +471,23 @@ export function ArticleForm({
       </div>
 
       <div className="row" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>
+      {quick && (
+        <QuickAdd
+          q={quick}
+          onClose={() => setQuick(null)}
+          onCreated={(v) => {
+            if (quick.kind === "liste") {
+              const { key, field } = quick;
+              setOpts((o) => ({ ...o, [key]: o[key].includes(v) ? o[key] : [...o[key], v] }));
+              setCls((c) => ({ ...c, [field]: v }));
+            } else {
+              setFournList((l) => (l.includes(v) ? l : [...l, v].sort((x, y) => x.localeCompare(y, "fr"))));
+              setFourn(v);
+            }
+            setQuick(null);
+          }}
+        />
+      )}
     </form>
   );
 }

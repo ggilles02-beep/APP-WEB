@@ -112,6 +112,7 @@ export const SOCIETE_TREE: SocGroup[] = [
         ],
       },
       { slug: "listes-articles", label: "Listes de choix (articles)", icon: "liste", kind: "page" },
+      { slug: "fournisseurs", label: "Fichier fournisseurs", icon: "clients", kind: "page" },
       soon("dimensions", "Grilles de dimensions (stock par taille et couleur)", "liste"),
       soon("prestation", "Prestations", "vendeur"),
       {
@@ -375,3 +376,11 @@ export function listesArticlesFor(s: TenantSettings): Record<ListeArticleKey, st
   const saved = (s.company?.listesArticles ?? {}) as Partial<Record<ListeArticleKey, string[]>>;
   return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, saved[k] ?? LISTES_ARTICLES[k].def])) as Record<ListeArticleKey, string[]>;
 }
+
+// ---- Fichier fournisseurs (Paramètres société > Fichier fournisseurs, ou création rapide depuis la fiche article) ----
+export type Fournisseur = { code: string; name: string; contact: string; email: string; phone: string; delai: number | null };
+export function fournisseursFor(s: TenantSettings): Fournisseur[] {
+  return ((s.company?.fournisseurs ?? []) as Fournisseur[]).filter((f) => f && f.name);
+}
+/** Valeur d'une liste : « code - libellé », ou le libellé seul. */
+export const valeurListe = (code: string, libelle: string) => (code ? `${code} - ${libelle}` : libelle);

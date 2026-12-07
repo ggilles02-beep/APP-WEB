@@ -1,3 +1,4 @@
+import { fournisseursFor } from "@/lib/societe";
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -29,7 +30,9 @@ export function productsForLines(tenantId: string) {
 export async function knownSuppliers(tenantId: string) {
   const rows = await db.selectDistinct({ s: schema.purchaseOrders.supplier }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.tenantId, tenantId));
   const rec = await db.selectDistinct({ s: schema.receptions.supplier }).from(schema.receptions).where(eq(schema.receptions.tenantId, tenantId));
-  return [...new Set([...rows, ...rec].map((r) => r.s).filter((s) => s && s !== "À préciser"))].sort();
+  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId), columns: { settings: true } });
+  const fichier = t ? fournisseursFor(t.settings).map((f) => f.name) : [];
+  return [...new Set([...fichier, ...[...rows, ...rec].map((r) => r.s)].filter((s) => s && s !== "À préciser"))].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
 /** Quantités en commande non encore reçues, par article. */

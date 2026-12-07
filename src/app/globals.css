@@ -779,3 +779,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .af fieldset.af-alert { border-color: #fca5a5; background: #fff7f7; }
 @media (max-width: 1000px) { .af-top { grid-template-columns: 1fr 1fr; } .af-stats { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .af-head, .af-names, .af-cases, .af-top { grid-template-columns: 1fr; } .af-marge { grid-template-columns: 1fr 1fr; } }
+.af-plus { flex: none; width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 10px; background: #d3eaf8; color: #0c3558; cursor: pointer; }
+.af-plus:hover { background: #0c3558; color: #fff; }
+.af-inline select { flex: 1; min-width: 0; }
+.af-quick { max-width: 560px; }
+.af-q2 { grid-template-columns: 140px 1fr; }

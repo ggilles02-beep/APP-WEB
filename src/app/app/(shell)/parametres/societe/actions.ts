@@ -110,6 +110,29 @@ export async function saveListesArticles(f: FormData) {
   });
 }
 
+export async function saveFournisseurs(f: FormData) {
+  await saveSettings("fournisseurs", "Fichier fournisseurs", (s) => {
+    const g = (k: string) => f.getAll(k).map((v) => String(v).trim());
+    const names = g("f_name");
+    const seen = new Set<string>();
+    let max = 0;
+    const rows = names.map((name, i) => ({
+      code: g("f_code")[i]?.toUpperCase().slice(0, 12) ?? "",
+      name: name.slice(0, 80),
+      contact: (g("f_contact")[i] ?? "").slice(0, 80),
+      email: (g("f_email")[i] ?? "").toLowerCase().slice(0, 120),
+      phone: (g("f_phone")[i] ?? "").slice(0, 30),
+      delai: g("f_delai")[i] && Number.isFinite(Number(g("f_delai")[i])) ? Math.max(0, Math.round(Number(g("f_delai")[i]))) : null,
+    })).filter((r) => r.name);
+    for (const r of rows) if (/^F\d+$/.test(r.code)) max = Math.max(max, Number(r.code.slice(1)));
+    s.company!.fournisseurs = rows.map((r) => {
+      if (!r.code || seen.has(r.code)) r.code = "F" + String(++max).padStart(4, "0");
+      seen.add(r.code);
+      return r;
+    }).slice(0, 1000);
+  });
+}
+
 export async function saveDroits(f: FormData) {
   await saveSettings("utilisateurs", "Droits des vendeurs", (s) => {
     s.company!.droits = Object.fromEntries((Object.keys(DROITS) as DroitKey[]).map((k) => [k, f.get(k) === "on"]));
