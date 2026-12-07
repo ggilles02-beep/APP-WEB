@@ -37,6 +37,8 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
           icon: "ticket",
           items: [
             { label: "Nouvelle vente", href: "/app/caisse", icon: "caisse" },
+            ...(m.salle ? [{ label: "Plan de salle (tables)", href: "/app/caisse/salle", icon: "salle" }] : []),
+            ...(m.planning ? [{ label: "Planning des rendez-vous", href: "/app/caisse/planning", icon: "planning" }] : []),
             { label: "Tickets", href: "/app/ventes", icon: "ticket" },
             { label: "Lignes de tickets", href: "/app/ventes/lignes", icon: "lignes" },
             { label: "Articles vendus", href: "/app/ventes/articles", icon: "articles" },
@@ -203,6 +205,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             { label: "Caisses", href: "/app/parametres/caisses", icon: "postes" },
             { label: "Messages du jour", href: "/app/parametres/messages", icon: "document" },
             { label: "Écran de vente", href: "/app/parametres/ecran-vente", icon: "caisse" },
+            ...(m.salle || m.planning ? [{ label: m.salle && m.planning ? "Tables et planning" : m.salle ? "Plan de salle" : "Planning", href: "/app/parametres/salles", icon: m.salle ? "salle" : "planning" }] : []),
             { label: "Catégories d'articles", href: "/app/parametres/categories", icon: "tarifs" },
             soon("Modification en série", "editer"),
             soon("Libération des caisses", "annuler"),

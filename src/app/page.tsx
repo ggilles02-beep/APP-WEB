@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { METIERS } from "@/lib/metiers";
+import { ACTIVITES, METIERS } from "@/lib/metiers";
 
 export default function Home() {
   return (
@@ -11,10 +11,14 @@ export default function Home() {
         </p>
         <div className="metier-grid" style={{ margin: "2rem 0" }}>
           {Object.entries(METIERS).map(([key, m]) => (
-            <div key={key} className="card">
-              <div style={{ fontSize: "2rem" }}>{m.icon}</div>
-              <b>{m.label}</b>
-              <p className="muted" style={{ margin: ".3rem 0 0", fontSize: ".9rem" }}>{m.description}</p>
+            <div key={key} className="card metier-card">
+              <Link href={`/inscription?metier=${key}`} className="metier-card-main" aria-label={`Créer mon espace : ${m.label}`}>
+                <div style={{ fontSize: "2rem" }}>{m.icon}</div>
+                <b>{m.label}</b>
+              </Link>
+              <div className="metier-card-acts">
+                {(ACTIVITES[key] ?? []).map((a) => <Link key={a.key} className="chip" href={`/inscription?metier=${key}&activite=${a.key}`}>{a.label}</Link>)}
+              </div>
             </div>
           ))}
         </div>

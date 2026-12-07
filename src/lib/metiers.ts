@@ -1,7 +1,7 @@
 // Profils métiers : c'est ici que le logiciel s'adapte à chaque activité.
 // Ajouter un métier = ajouter une entrée dans METIERS, sans toucher au reste du code.
 
-export type ModuleKey = "stock" | "clients" | "tables" | "prestataire";
+export type ModuleKey = "stock" | "clients" | "tables" | "prestataire" | "salle" | "planning";
 export type ProductType = "produit" | "poids" | "formule" | "prestation";
 
 export type CustomField = {
@@ -27,6 +27,12 @@ export type TenantSettings = {
   cashDenominations?: number[];
   ticketOptions?: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean };
   posLayout?: PosLayout;
+  /** Activité précise choisie à la création (prêt-à-porter, bar, coiffure…). */
+  activite?: string;
+  /** Plan de salle (module Gestion des tables). */
+  salles?: { code: string; nom: string; tables: { code: string; places: number }[] }[];
+  /** Planning : heures d'ouverture et pas des créneaux. */
+  planning?: { debut: string; fin: string; pas: number };
   caisses?: Caisse[];
   dailyMessage?: { text: string; active: boolean };
   postes?: Poste[];
@@ -114,7 +120,48 @@ export const MODULES: Record<ModuleKey, { label: string; description: string }> 
   clients: { label: "Fichier clients", description: "Associer un client à une vente, historique d'achats." },
   tables: { label: "Tables et service", description: "Numéro de table, sur place ou à emporter." },
   prestataire: { label: "Prestataire", description: "Indiquer quel employé a réalisé la prestation." },
+  salle: { label: "Gestion des tables", description: "Plan de salle sur l'écran de caisse : tables libres ou occupées, ticket par table, transfert, fusion, addition (restaurants, bars)." },
+  planning: { label: "Planning", description: "Agenda des rendez-vous par prestataire sur l'écran de caisse ; un rendez-vous s'encaisse en un clic (services)." },
 };
+
+/** Activités précises : chacune préconfigure les modules à la création (tout reste modifiable dans Paramètres). */
+export type Activite = { key: string; label: string; modules?: Partial<Record<ModuleKey, boolean>>; dimensions?: boolean };
+export const ACTIVITES: Record<string, Activite[]> = {
+  detail: [
+    { key: "pret_a_porter", label: "Prêt-à-porter", dimensions: true },
+    { key: "chaussures", label: "Chaussures", dimensions: true },
+    { key: "boutique", label: "Boutique / cadeaux", dimensions: false },
+    { key: "epicerie", label: "Épicerie", dimensions: false },
+    { key: "cave", label: "Cave", dimensions: false },
+    { key: "autre_detail", label: "Autre commerce", dimensions: false },
+  ],
+  restauration: [
+    { key: "restaurant", label: "Restaurant", modules: { salle: true, tables: true } },
+    { key: "bar", label: "Bar", modules: { salle: true, tables: true } },
+    { key: "cafe", label: "Café / brasserie", modules: { salle: true, tables: true } },
+    { key: "snack", label: "Snack / restauration rapide", modules: { salle: false, tables: true } },
+    { key: "boulangerie", label: "Boulangerie / pâtisserie", modules: { salle: false, tables: false } },
+  ],
+  services: [
+    { key: "coiffure", label: "Coiffure", modules: { planning: true, prestataire: true } },
+    { key: "institut", label: "Institut de beauté", modules: { planning: true, prestataire: true } },
+    { key: "garage", label: "Garage", modules: { planning: true, prestataire: true, stock: true } },
+    { key: "reparation", label: "Réparation", modules: { planning: true, prestataire: true, stock: true } },
+    { key: "autre_service", label: "Autre service", modules: { planning: true } },
+  ],
+};
+export function activiteOf(metier: string, key?: string) {
+  return ACTIVITES[metier]?.find((a) => a.key === key);
+}
+
+/** Modules ajoutés après la création du commerce : valeur par défaut selon le métier tant que le gérant n'a rien choisi. */
+export function withModuleDefaults(s: TenantSettings, metier: string): TenantSettings {
+  const def = METIERS[metier]?.settings.modules;
+  if (!def) return s;
+  const m = { ...s.modules };
+  for (const k of Object.keys(def) as ModuleKey[]) if (m[k] === undefined) m[k] = def[k];
+  return { ...s, modules: m };
+}
 
 export const PRODUCT_TYPES: Record<ProductType, string> = {
   produit: "Produit",
@@ -145,7 +192,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Boutique, prêt-à-porter, épicerie, cave…",
     icon: "🛍️",
     settings: {
-      modules: { stock: true, clients: true, tables: false, prestataire: false },
+      modules: { stock: true, clients: true, tables: false, prestataire: false, salle: false, planning: false },
       productTypes: ["produit", "poids"],
       productFields: [
         { key: "marque", label: "Marque", type: "text" },
@@ -192,7 +239,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Restaurant, bar, café, snack, boulangerie…",
     icon: "🍽️",
     settings: {
-      modules: { stock: false, clients: false, tables: true, prestataire: false },
+      modules: { stock: false, clients: false, tables: true, prestataire: false, salle: true, planning: false },
       productTypes: ["produit", "formule"],
       productFields: [
         { key: "allergenes", label: "Allergènes", type: "text" },
@@ -239,7 +286,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Coiffure, institut, garage, réparation…",
     icon: "✂️",
     settings: {
-      modules: { stock: false, clients: true, tables: false, prestataire: true },
+      modules: { stock: false, clients: true, tables: false, prestataire: true, salle: false, planning: true },
       productTypes: ["prestation", "produit"],
       productFields: [{ key: "duree", label: "Durée (minutes)", type: "number" }],
       customerFields: [

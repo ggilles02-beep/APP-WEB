@@ -78,6 +78,13 @@
       "when": 1796681275686,
       "tag": "0010_declinaisons",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796686011811,
+      "tag": "0011_planning_tables",
+      "breakpoints": true
     }
   ]
 }

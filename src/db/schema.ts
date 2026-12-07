@@ -341,3 +341,51 @@ export const inventories = pgTable(
   },
   (t) => [uniqueIndex("inv_tenant_number_idx").on(t.tenantId, t.number)],
 );
+
+// ---- Gestion des tables (restauration) : ticket en cours d'une table, partagé entre les caisses ----
+export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string };
+export const tableTickets = pgTable(
+  "table_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    tableCode: text("table_code").notNull(),
+    covers: integer("covers"),
+    lines: jsonb("lines").$type<TableLine[]>().notNull().default([]),
+    discountCents: integer("discount_cents").notNull().default(0),
+    customerId: uuid("customer_id"),
+    extra: jsonb("extra").$type<Record<string, string>>().notNull().default({}),
+    totalCents: integer("total_cents").notNull().default(0),
+    openedBy: text("opened_by").notNull().default(""),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("table_tickets_tenant_table_idx").on(t.tenantId, t.tableCode)],
+);
+
+// ---- Planning (services) : rendez-vous par prestataire ----
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    day: text("day").notNull(), // AAAA-MM-JJ
+    start: text("start").notNull(), // HH:MM
+    durationMin: integer("duration_min").notNull().default(30),
+    prestataire: text("prestataire").notNull().default(""),
+    customerId: uuid("customer_id"),
+    customerName: text("customer_name").notNull().default(""),
+    productId: uuid("product_id"),
+    prestation: text("prestation").notNull().default(""),
+    status: text("status").notNull().default("prevu"), // prevu | arrive | termine | absent | annule
+    note: text("note").notNull().default(""),
+    saleId: uuid("sale_id"),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appointments_tenant_day_idx").on(t.tenantId, t.day)],
+);

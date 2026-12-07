@@ -5,6 +5,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { aLeDroit, type DroitKey } from "./societe";
+import { withModuleDefaults } from "./metiers";
 
 const COOKIE = "caisse_session";
 
@@ -49,6 +50,7 @@ export async function requireUser() {
   if (!user || !user.active || user.tenantId !== tid) redirect("/connexion");
   const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tid) });
   if (!tenant) redirect("/connexion");
+  tenant.settings = withModuleDefaults(tenant.settings, tenant.metier);
   return { user, tenant };
 }
 

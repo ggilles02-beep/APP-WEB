@@ -10,8 +10,9 @@ import { caissesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
 
-export default async function CaissePage() {
+export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string }> }) {
   const { user, tenant } = await requireUser();
+  const sp = await searchParams;
   const s = tenant.settings;
   const [cats, prods, customers, staff] = await Promise.all([
     db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), orderBy: asc(schema.categories.position) }),
@@ -22,7 +23,7 @@ export default async function CaissePage() {
     s.modules.clients
       ? db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), isNull(schema.customers.anonymizedAt), eq(schema.customers.closed, false)), orderBy: asc(schema.customers.name) })
       : Promise.resolve([]),
-    s.modules.prestataire
+    s.modules.prestataire || s.modules.planning
       ? db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)) })
       : Promise.resolve([]),
   ]);
@@ -50,10 +51,17 @@ export default async function CaissePage() {
     .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c) }));
   const poste = await currentPoste(s);
   const fixed = poste && caisses.some((c) => c.code === poste.caisseCode) ? poste.caisseCode : null;
+  // Table ouverte depuis le plan de salle, ou rendez-vous du planning à encaisser.
+  const tableCode = s.modules.salle && sp.table ? sp.table.slice(0, 20) : "";
+  const tt = tableCode ? await db.query.tableTickets.findFirst({ where: and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, tableCode)) }) : undefined;
+  const rdv = s.modules.planning && sp.rdv && /^[0-9a-f-]{36}$/.test(sp.rdv) ? await db.query.appointments.findFirst({ where: and(eq(schema.appointments.tenantId, tenant.id), eq(schema.appointments.id, sp.rdv)) }) : undefined;
   const message = s.dailyMessage?.active && s.dailyMessage.text ? s.dailyMessage.text : "";
 
   return (
     <Pos
+      key={tableCode || rdv?.id || "vente"}
+      tableInit={tableCode ? { code: tableCode, covers: tt?.covers ?? null, lines: tt?.lines ?? [], discountCents: tt?.discountCents ?? 0, customerId: tt?.customerId ?? null, extra: tt?.extra ?? {} } : null}
+      rdvInit={rdv && rdv.status !== "termine" ? { id: rdv.id, productId: rdv.productId, customerId: rdv.customerId, prestataire: rdv.prestataire, label: `${rdv.start} · ${rdv.customerName || "client"} · ${rdv.prestation}` } : null}
       caisses={caisses}
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
       canChooseCaisse={user.role === "gerant"}

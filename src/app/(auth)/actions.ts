@@ -15,6 +15,7 @@ export type FormState = { error?: string } | undefined;
 const signupSchema = z.object({
   shopName: z.string().trim().min(2, "Le nom du commerce est trop court"),
   metier: z.enum(Object.keys(METIERS) as [string, ...string[]], { message: "Choisis un métier" }),
+  activite: z.string().optional(),
   name: z.string().trim().min(2, "Ton nom est trop court"),
   email: z.email("Adresse e-mail invalide"),
   password: z.string().min(8, "Le mot de passe doit faire au moins 8 caractères"),

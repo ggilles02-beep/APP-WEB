@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import {
+  ACTIVITES,
   METIERS,
   MODULES,
   PAYMENT_LABELS,
@@ -28,6 +29,7 @@ async function saveGeneral(form: FormData) {
   "use server";
   await updateSettings((s, f) => {
     for (const k of Object.keys(MODULES) as ModuleKey[]) s.modules[k] = f.get(`mod_${k}`) === "on";
+    if (f.has("activite")) s.activite = String(f.get("activite"));
     const types = (Object.keys(PRODUCT_TYPES) as ProductType[]).filter((t) => f.get(`type_${t}`) === "on");
     s.productTypes = types.length ? types : ["produit"];
     const pays = Object.keys(PAYMENT_LABELS).filter((m) => f.get(`pay_${m}`) === "on");
@@ -126,7 +128,16 @@ export default async function ParametresPage() {
       </p>
 
       <form action={saveGeneral} className="card" style={{ marginBottom: "1.5rem" }}>
-        <h2 style={{ marginTop: 0 }}>Modules</h2>
+        <h2 style={{ marginTop: 0 }}>Activité et modules</h2>
+        {(ACTIVITES[tenant.metier] ?? []).length > 0 && (
+          <div className="field" style={{ maxWidth: 320 }}>
+            <label htmlFor="activite">Activité</label>
+            <select id="activite" name="activite" defaultValue={s.activite ?? ""}>
+              <option value="">—</option>
+              {ACTIVITES[tenant.metier].map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
+            </select>
+          </div>
+        )}
         {(Object.keys(MODULES) as ModuleKey[]).map((k) => (
           <label key={k} className="row" style={{ fontWeight: 400, marginBottom: ".4rem" }}>
             <input type="checkbox" name={`mod_${k}`} defaultChecked={s.modules[k]} />

@@ -1,3 +1,4 @@
+import { activiteOf } from "@/lib/metiers";
 import bcrypt from "bcryptjs";
 import { db, schema } from "@/db";
 import { METIERS } from "./metiers";
@@ -6,6 +7,7 @@ import { METIERS } from "./metiers";
 export async function createTenant(input: {
   shopName: string;
   metier: string;
+  activite?: string;
   name: string;
   email: string;
   password: string;
@@ -21,7 +23,16 @@ export async function createTenant(input: {
       .values({
         name: input.shopName,
         metier: input.metier,
-        settings: { ...structuredClone(profile.settings), ticketHeader: input.shopName },
+        settings: (() => {
+          const st = { ...structuredClone(profile.settings), ticketHeader: input.shopName };
+          const a = activiteOf(input.metier, input.activite);
+          if (a) {
+            st.activite = a.key;
+            st.modules = { ...st.modules, ...a.modules };
+            if (a.dimensions !== undefined) st.company = { ...(st.company ?? {}), dimensions: { ...(st.company?.dimensions ?? {}), actif: a.dimensions } };
+          }
+          return st;
+        })(),
       })
       .returning();
     const [user] = await tx
