@@ -3,12 +3,18 @@ import { requireRight } from "@/lib/auth";
 import { socNum } from "@/lib/societe";
 import { euros } from "@/lib/money";
 import { stockList } from "@/lib/stock";
+import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
+import { DimSelects } from "@/components/DimSelects";
 
-export default async function StockDisponible({ searchParams }: { searchParams: Promise<{ q?: string; filtre?: string }> }) {
+export default async function StockDisponible({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant } = await requireRight("gestion");
   const LOW_STOCK = socNum(tenant.settings, "stock", "seuilAlerte");
-  const { q = "", filtre = "" } = await searchParams;
+  const sp = await searchParams;
+  const { q = "", filtre = "" } = sp;
+  const dc = dimCritFrom(sp);
+  const dopts = dimOptions(tenant.settings, tenant.metier);
   let rows = await stockList(tenant.id);
+  if (hasDimCrit(dc)) { const di = await dimInfos(tenant.id); rows = rows.filter((r) => matchDims(di.get(r.id), dc)); }
   if (q) rows = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) || r.sku?.toLowerCase().includes(q.toLowerCase()));
   if (filtre === "rupture") rows = rows.filter((r) => (r.stock ?? 0) <= 0);
   if (filtre === "faible") rows = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= LOW_STOCK);
@@ -19,7 +25,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
       {!tenant.settings.modules.stock && (
         <p className="error">Le module Stock est désactivé. Active-le dans Paramètres pour que les ventes décomptent le stock.</p>
       )}
-      <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end" }}>
+      <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end", flexWrap: "wrap" }}>
         <div style={{ flex: 1 }}><label>Article ou référence</label><input name="q" defaultValue={q} placeholder="Rechercher…" /></div>
         <div>
           <label>Afficher</label>
@@ -29,6 +35,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
             <option value="rupture">En rupture</option>
           </select>
         </div>
+        <DimSelects opts={dopts} values={dc} idPrefix="sd" />
         <button className="btn btn-primary">Afficher</button>
       </form>
       <table className="list">

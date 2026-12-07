@@ -4,6 +4,8 @@ import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { INV_STATUS, ref } from "@/lib/achats";
 import { creerInventaire } from "../achats-actions";
+import { dimOptions } from "@/lib/dimfiltre";
+import { DimSelects } from "@/components/DimSelects";
 
 export default async function Inventaires({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { tenant } = await requireRight("gestion");
@@ -17,7 +19,7 @@ export default async function Inventaires({ searchParams }: { searchParams: Prom
       <h1>Inventaires</h1>
       {sp.ok === "abandon" && <p className="ok">Inventaire abandonné : aucun stock n&apos;a été modifié.</p>}
       {sp.err === "vide" && <p className="error">Aucun article suivi en stock pour cet inventaire.</p>}
-      <form action={creerInventaire} className="card row" style={{ alignItems: "flex-end", marginBottom: "1.5rem" }}>
+      <form action={creerInventaire} className="card row" style={{ alignItems: "flex-end", marginBottom: "1.5rem", flexWrap: "wrap" }}>
         <div className="field" style={{ margin: 0, flex: 1, minWidth: 220 }}><label htmlFor="label">Nouvel inventaire</label><input id="label" name="label" placeholder="Ex. Inventaire annuel" /></div>
         <div className="field" style={{ margin: 0 }}>
           <label htmlFor="categoryId">Articles</label>
@@ -26,6 +28,7 @@ export default async function Inventaires({ searchParams }: { searchParams: Prom
             {cats.map((c) => <option key={c.id} value={c.id}>Catégorie : {c.name}</option>)}
           </select>
         </div>
+        <DimSelects opts={dimOptions(tenant.settings, tenant.metier)} values={{}} idPrefix="inv" />
         <button className="btn btn-primary">Commencer le comptage</button>
       </form>
       <table className="list">

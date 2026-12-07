@@ -87,7 +87,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         {p && !inSale && <span className="badge" style={{ background: "#fee2e2", color: "#991b1b" }}>Hors vente</span>}
         <span className="spacer" />
         {p && !kids.length && <Link className="btn" href={`/app/stock/article?id=${p.id}`}>Stock et mouvements</Link>}
-        {sp.gen && <span className="badge" style={{ background: "#d1fae5", color: "#047857" }}>{sp.gen === "0" ? "Déclinaisons à jour" : `${sp.gen} déclinaison(s) créée(s)`}</span>}
+        {sp.gen && <span className="badge" style={{ background: "#d1fae5", color: "#047857" }}>{sp.gen === "0" ? "Articles dimensionnés à jour" : `${sp.gen} article(s) dimensionné(s) créé(s)`}</span>}
         <Link className="btn hors-fenetre" href="/app/articles">← Articles</Link>
       </div>
       <ArticleForm

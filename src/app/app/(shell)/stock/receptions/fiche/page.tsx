@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { knownSuppliers, productsForLines, ref } from "@/lib/achats";
+import { dimOptions } from "@/lib/dimfiltre";
 import { LinesEditor } from "@/components/LinesEditor";
 import { receptionner } from "../../achats-actions";
 
@@ -26,7 +27,7 @@ export default async function FicheReception({ searchParams }: { searchParams: P
           <div className="field"><label htmlFor="deliveryNote">N° du bon de livraison</label><input id="deliveryNote" name="deliveryNote" /></div>
         </div>
         <h3>{o ? "Quantités reçues (le reste à recevoir est proposé)" : "Articles reçus"}</h3>
-        <LinesEditor products={products} initial={o ? remaining : []} readOnly={Boolean(o)} qtyLabel="Reçu" infoLabel={o ? "Commandé" : undefined} />
+        <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={o ? remaining : []} readOnly={Boolean(o)} qtyLabel="Reçu" infoLabel={o ? "Commandé" : undefined} />
         <label className="chk" style={{ marginTop: ".8rem" }}><input type="checkbox" name="majPrixAchat" defaultChecked /><span>Mettre à jour le prix d&apos;achat des articles<small>Le prix saisi devient le prix d&apos;achat de la fiche article (valorisation du stock).</small></span></label>
         <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Valider la réception</button></div>
         <p className="muted" style={{ fontSize: ".85rem" }}>La validation entre les quantités en stock (mouvements « Entrée ») et ne peut pas être annulée : en cas d&apos;erreur, fais un mouvement exceptionnel.</p>

@@ -1,5 +1,7 @@
 "use server";
 
+import { dimCritFrom, dimInfos, hasDimCrit, matchDims } from "@/lib/dimfiltre";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -146,12 +148,18 @@ export async function receptionner(f: FormData) {
 export async function creerInventaire(f: FormData) {
   const { user, tenant } = await requireManager();
   const cat = str(f, "categoryId");
-  const rows = await db
+  let rows = await db
     .select({ p: schema.products, category: schema.categories.name })
     .from(schema.products)
     .leftJoin(schema.categories, eq(schema.categories.id, schema.products.categoryId))
     .where(and(eq(schema.products.tenantId, tenant.id), isNotNull(schema.products.stock), ...(cat ? [eq(schema.products.categoryId, cat)] : [])))
     .orderBy(schema.categories.name, schema.products.name);
+  // Critère de dimension (ex. toutes les tailles M en noir) : n'inventorier que les articles dimensionnés qui répondent.
+  const dc = dimCritFrom(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
+  if (hasDimCrit(dc)) {
+    const di = await dimInfos(tenant.id);
+    rows = rows.filter(({ p }) => matchDims(di.get(p.id), dc));
+  }
   if (!rows.length) redirect("/app/stock/inventaires?err=vide");
   const number = await nextNumber(schema.inventories, tenant.id);
   const [inv] = await db

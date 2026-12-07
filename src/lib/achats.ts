@@ -1,3 +1,4 @@
+import { dimInfos } from "@/lib/dimfiltre";
 import { fournisseursFor } from "@/lib/societe";
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
@@ -26,7 +27,8 @@ export async function productsForLines(tenantId: string) {
   });
   // Une référence déclinée se commande et se reçoit par déclinaison (taille, couleur…).
   const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
-  return rows.filter((r) => !parents.has(r.id)).map(({ parentId: _p, ...r }) => r);
+  const di = await dimInfos(tenantId);
+  return rows.filter((r) => !parents.has(r.id)).map(({ parentId: _p, ...r }) => ({ ...r, dim: di.get(r.id) }));
 }
 
 /** Fournisseurs déjà utilisés (pour la saisie). */

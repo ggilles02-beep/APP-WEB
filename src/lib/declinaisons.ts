@@ -1,13 +1,20 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { eanInterne } from "@/lib/articles";
-import { MAX_COMBINAISONS } from "@/lib/societe";
+import { MAX_COMBINAISONS, grillesFor } from "@/lib/societe";
 
 export type Axe = { dim: number; grille: string; values: string[] };
 type Product = typeof schema.products.$inferSelect;
 
 /** Clés de la fiche propres à chaque déclinaison (les autres viennent de la référence). */
 const PROPRES = new Set(["codeBarre", "typeCodeBarre", "autresCodes", "prixPropre", "dernierAchatCents", "pmpCents", "declinaisons"]);
+
+/** Code d'une valeur de grille : son code s'il est saisi, sinon son libellé en majuscules sans accents (6 caractères). */
+export function codeValeur(items: { code: string; label: string }[] | undefined, v: string) {
+  const it = items?.find((i) => i.label === v);
+  const base = (it?.code || v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "");
+  return base.slice(0, 6) || "X";
+}
 
 export function combinaisons(axes: Axe[]): string[][] {
   return axes.reduce<string[][]>((acc, a) => acc.flatMap((c) => a.values.map((v) => [...c, v])), [[]]);
@@ -46,7 +53,17 @@ export async function genererDeclinaisons(parent: Product, axes: Axe[], tenuStoc
   const existing = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, parent.tenantId), eq(schema.products.parentId, parent.id)) });
   const byKey = new Map(existing.map((c) => [c.variant?.key ?? "", c]));
   let ean = await prochainEan(parent.tenantId);
-  let n = Math.max(0, ...existing.map((c) => Number(c.sku?.split("-").pop()) || 0));
+  // Code de l'article dimensionné = code du générique + code de chaque valeur (ex. TSH-M-NOIR), unique dans le commerce.
+  const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, parent.tenantId), columns: { settings: true, metier: true } });
+  const grilles = tenant ? grillesFor(tenant.settings, tenant.metier) : [];
+  const skus = new Set((await db.query.products.findMany({ where: eq(schema.products.tenantId, parent.tenantId), columns: { sku: true } })).map((x) => x.sku).filter(Boolean));
+  const skuFor = (values: string[]) => {
+    const base = [parent.sku || "ART", ...values.map((v, i) => codeValeur(grilles.find((g) => g.code === axes[i]?.grille)?.items, v))].join("-").slice(0, 60);
+    let sku = base;
+    for (let k = 2; skus.has(sku); k++) sku = `${base}-${k}`;
+    skus.add(sku);
+    return sku;
+  };
   const keys = new Set<string>();
   const rows: (typeof schema.products.$inferInsert)[] = [];
   for (const values of combos) {
@@ -59,7 +76,7 @@ export async function genererDeclinaisons(parent: Product, axes: Axe[], tenuStoc
       parentId: parent.id,
       variant: { key, values },
       name: `${parent.name} ${values.join(" / ")}`,
-      sku: `${parent.sku ?? "ART"}-${String(++n).padStart(3, "0")}`,
+      sku: skuFor(values),
       type: parent.type,
       categoryId: parent.categoryId,
       priceCents: parent.priceCents,

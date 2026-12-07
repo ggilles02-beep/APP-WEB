@@ -7,6 +7,7 @@ import { dimensionsFor, grillesFor, listesArticlesFor, socNum } from "@/lib/soci
 import { knownSuppliers } from "@/lib/achats";
 import { enVente } from "@/lib/articles";
 import { lireAxes } from "@/lib/declinaisons";
+import { dimOptions, type DimOpts } from "@/lib/dimfiltre";
 
 export type ArticleRow = {
   id: string; parentId: string | null; sku: string; name: string; codes: string[]; type: string; typeLabel: string;
@@ -14,7 +15,7 @@ export type ArticleRow = {
   nature: string; division: string; unite: string; origine: string; tarif: string; motsCles: string;
   priceCents: number; costCents: number | null; stock: number | null; seuil: number;
   active: boolean; enVente: boolean; suspendu: boolean; ferme: boolean; temporaire: boolean;
-  created: string; updated: string; values: string[]; dimVals: Record<number, string>; nbDecl: number;
+  created: string; updated: string; values: string[]; dimVals: Record<number, string>; nbDecl: number; masque: string; nbMatch?: number;
 };
 export type SearchConf = {
   listes: ReturnType<typeof listesArticlesFor>;
@@ -23,6 +24,7 @@ export type SearchConf = {
   types: { key: string; label: string }[];
   dims: { actif: boolean; nb: number; noms: string[] };
   grilles: { code: string; dim: number; values: string[] }[];
+  dimOpts: DimOpts;
 };
 
 const S = (v: unknown) => (typeof v === "string" ? v : "");
@@ -43,6 +45,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
     const axes = p.parentId ? lireAxes(byId.get(p.parentId)?.profile ?? {}) : [];
     const dimVals: Record<number, string> = {};
     (p.variant?.values ?? []).forEach((v, i) => { if (axes[i]) dimVals[axes[i].dim] = v; });
+    const mq = (p.parentId ? byId.get(p.parentId)?.profile.masque : pr.masque);
     const ks = (kids.get(p.id) ?? []).filter((k) => k.active);
     const codes = [S(pr.codeBarre) || S(p.attributes.code_barre), ...S(pr.autresCodes).split(/\s+/)].filter(Boolean);
     return {
@@ -55,7 +58,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
       seuil: typeof pr.seuilAlerte === "number" ? pr.seuilAlerte : seuil,
       active: p.active, enVente: p.active && enVente(pr), suspendu: pr.suspendu === true, ferme: pr.ferme === true, temporaire: pr.temporaire === true,
       created: p.createdAt.toISOString().slice(0, 10), updated: (p.updatedAt ?? p.createdAt).toISOString().slice(0, 10),
-      values: p.variant?.values ?? [], dimVals, nbDecl: ks.length,
+      values: p.variant?.values ?? [], dimVals, nbDecl: ks.length, masque: typeof mq === "string" ? mq : "",
     };
   });
   return {
@@ -67,6 +70,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
       types: s.productTypes.map((t) => ({ key: t, label: PRODUCT_TYPES[t] })),
       dims: dimensionsFor(s, metier),
       grilles: grillesFor(s, metier).map((g) => ({ code: g.code, dim: g.dim, values: g.values })),
+      dimOpts: dimOptions(s, metier),
     },
   };
 }

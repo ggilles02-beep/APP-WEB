@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Save, Search, Trash2, X } from "lucide-react";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
+import { hasDimCrit, matchDims } from "@/lib/dimcrit";
+import { DimSelects } from "@/components/DimSelects";
 
 type C = Record<string, string>;
 const VIDE: C = {};
@@ -14,12 +16,25 @@ const has = (hay: string, needle: string) => hay.toLowerCase().includes(needle.t
 const STORE = "recherches_articles";
 
 /** Filtre multicritère (onglets Standards, Compléments, Caractéristiques, Dimensions, Avancés). */
-export function filtrer(rows: ArticleRow[], c: C) {
-  const dimSet = Object.keys(c).some((k) => k.startsWith("dim") && c[k]);
-  const detail = c.voirDecl === "1" || dimSet || !!c.ean;
-  return rows.filter((r) => {
-    // Niveau : références (et articles simples) ou déclinaisons
+export function filtrer(rows: ArticleRow[], c: C): ArticleRow[] {
+  const dimSet = hasDimCrit(c);
+  const grouper = c.grouper === "1";
+  const detail = !grouper && (c.voirDecl === "1" || dimSet || !!c.ean);
+  // Regroupé par générique avec critère de dimension : le générique remonte s'il a des articles dimensionnés qui répondent,
+  // avec le stock de ces seuls articles (ex. stock du T-shirt en M / Noir).
+  let match: Map<string, { n: number; stock: number | null }> | null = null;
+  if (grouper && dimSet) {
+    match = new Map();
+    for (const r of rows) if (r.parentId && r.active && matchDims(r, c)) {
+      const m = match.get(r.parentId) ?? { n: 0, stock: null };
+      match.set(r.parentId, { n: m.n + 1, stock: r.stock === null ? m.stock : (m.stock ?? 0) + r.stock });
+    }
+  }
+  const src = match ? rows.filter((r) => match!.has(r.id)).map((r) => ({ ...r, stock: match!.get(r.id)!.stock, nbMatch: match!.get(r.id)!.n })) : rows;
+  return src.filter((r) => {
+    // Niveau : génériques (et articles simples) ou articles dimensionnés
     if (detail ? r.nbDecl > 0 : !!r.parentId) return false;
+    if (!match && dimSet && !matchDims(r, c)) return false;
     if (c.code && !has(r.sku, c.code)) return false;
     if (c.libelle && !has(r.name, c.libelle)) return false;
     if (c.ean && !r.codes.some((x) => x.startsWith(c.ean.trim()))) return false;
@@ -39,7 +54,6 @@ export function filtrer(rows: ArticleRow[], c: C) {
     if (c.modifDu && r.updated < c.modifDu) return false;
     if (c.statut === "vente" && !r.enVente) return false;
     if (c.statut === "hors" && r.enVente) return false;
-    for (const [k, v] of Object.entries(c)) if (k.startsWith("dim") && v && r.dimVals[Number(k.slice(3))] !== v) return false;
     if (c.decl === "oui" && !(r.nbDecl > 0 || r.parentId)) return false;
     if (c.decl === "non" && (r.nbDecl > 0 || r.parentId)) return false;
     for (const k of ["suspendu", "ferme", "temporaire"] as const) {
@@ -77,6 +91,13 @@ export function ArticleSearch({
   const [open, setOpen] = useState(true);
   const [sort, setSort] = useState<{ k: keyof ArticleRow; d: 1 | -1 }>({ k: "name", d: 1 });
   const [saved, setSaved] = useState<{ name: string; c: C }[]>([]);
+  const [ouverts, setOuverts] = useState<Set<string>>(new Set());
+  const enfants = useMemo(() => {
+    const m = new Map<string, ArticleRow[]>();
+    for (const r of rows) if (r.parentId) m.set(r.parentId, [...(m.get(r.parentId) ?? []), r]);
+    return m;
+  }, [rows]);
+  const basculer = (id: string) => setOuverts((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   useEffect(() => { try { setSaved(JSON.parse(localStorage.getItem(STORE) ?? "[]")); } catch { /* rien */ } }, []);
   const set = (k: string) => (v: string) => setC((x) => ({ ...x, [k]: v }));
   const inp = (k: string) => ({ id: `rc-${k}`, value: c[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(k)(e.target.value) });
@@ -191,16 +212,20 @@ export function ArticleSearch({
           )}
           {tab === "dim" && conf.dims.actif && (
             <div className="rs-grid">
-              {conf.dims.noms.slice(0, conf.dims.nb).map((n, i) => {
-                const vals = [...new Set(conf.grilles.filter((g) => g.dim === i + 1).flatMap((g) => g.values))];
-                return vals.length ? <Sel key={n} id={`rc-dim${i + 1}`} label={n} value={c[`dim${i + 1}`] ?? ""} onChange={set(`dim${i + 1}`)} opts={vals} all="<< Toutes >>" /> : null;
-              })}
-              <label className="chk"><input type="checkbox" checked={c.voirDecl === "1"} onChange={(e) => set("voirDecl")(e.target.checked ? "1" : "")} /><span>Afficher les déclinaisons<small>Une ligne par taille, couleur… au lieu d&apos;une ligne par référence</small></span></label>
+              <DimSelects opts={conf.dimOpts} values={c} idPrefix="rc" onChange={(k, v) => setC((x) => {
+                const n = { ...x, [k]: v };
+                // Un nouveau masque efface les valeurs des dimensions qu'il ne contient pas.
+                const m = conf.dimOpts.masques.find((y) => y.code === n.masque);
+                if (k === "masque" && m) for (const d of [1, 2, 3, 4, 5, 6]) if (!m.dims.includes(d)) delete n[`dim${d}`];
+                return n;
+              })} />
+              <Sel id="rc-grouper" label="Résultat" value={c.grouper ?? ""} onChange={set("grouper")} all="Un article dimensionné par ligne" opts={[{ v: "1", l: "Regroupé par article générique" }]} />
+              <label className="chk"><input type="checkbox" checked={c.voirDecl === "1"} onChange={(e) => set("voirDecl")(e.target.checked ? "1" : "")} /><span>Toujours afficher les articles dimensionnés<small>Une ligne par taille, couleur… même sans critère de dimension</small></span></label>
             </div>
           )}
           {tab === "adv" && (
             <div className="rs-grid">
-              {conf.dims.actif && <Sel id="rc-decl" label="Avec déclinaisons" value={c.decl ?? ""} onChange={set("decl")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />}
+              {conf.dims.actif && <Sel id="rc-decl" label="Article générique (avec dimensions)" value={c.decl ?? ""} onChange={set("decl")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />}
               <Sel id="rc-suspendu" label="Vente suspendue" value={c.suspendu ?? ""} onChange={set("suspendu")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />
               <Sel id="rc-ferme" label="Fermé" value={c.ferme ?? ""} onChange={set("ferme")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />
               <Sel id="rc-temporaire" label="Article temporaire" value={c.temporaire ?? ""} onChange={set("temporaire")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />
@@ -215,25 +240,36 @@ export function ArticleSearch({
         <table className="list">
           <thead>
             <tr>
-              {head("sku", "Code")}{head("name", "Libellé")}{head("rayon", "Rayon")}{head("famille", "Famille")}{head("marque", "Marque")}
+              {head("sku", "Code")}{head("name", "Libellé")}<th>Code-barres</th>{head("rayon", "Rayon")}{head("famille", "Famille")}{head("marque", "Marque")}
               {head("priceCents", "Prix TTC", "num")}{showStock && head("stock", "Stock", "num")}{mode === "caisse" && <th />}
             </tr>
           </thead>
           <tbody>
             {res.slice(0, 300).map((r) => {
-              const label = <>{r.name}{r.nbDecl > 0 && <span className="badge" style={{ marginLeft: ".35rem" }}>{r.nbDecl} décl.</span>}{!r.enVente && <small className="muted"> · hors vente</small>}</>;
-              return (
-                <tr key={r.id} style={{ opacity: r.enVente ? 1 : 0.55 }} className={mode === "caisse" ? "rs-pick" : ""} onClick={mode === "caisse" && r.enVente ? () => onPick?.(r) : undefined}>
-                  <td className="muted">{r.sku || "—"}</td>
-                  <td>{mode === "gestion" ? <a href={`/app/articles/fiche?id=${r.parentId ?? r.id}${r.parentId ? "&tab=declinaisons" : ""}`}>{label}</a> : label}</td>
-                  <td>{r.rayon}</td><td>{r.famille}</td><td>{r.marque}</td>
-                  <td className="num">{eur(r.priceCents)}</td>
-                  {showStock && <td className={`num ${r.stock !== null && r.stock <= 0 ? "neg" : ""}`}>{r.stock ?? "—"}</td>}
-                  {mode === "caisse" && <td className="num">{r.enVente && <button type="button" className="btn btn-sm btn-primary">{r.nbDecl ? "Choisir" : "Ajouter"}</button>}</td>}
-                </tr>
-              );
+              const ligne = (x: ArticleRow, fils = false) => {
+                const label = <>{x.name}{x.nbDecl > 0 && <span className="badge" style={{ marginLeft: ".35rem" }} title="Article générique : nombre d'articles dimensionnés">{x.nbMatch != null ? `${x.nbMatch}/${x.nbDecl}` : x.nbDecl} art. dim.</span>}{!x.enVente && <small className="muted"> · hors vente</small>}</>;
+                const ouvert = ouverts.has(x.id);
+                return (
+                  <tr key={x.id} style={{ opacity: x.enVente ? 1 : 0.55 }} className={`${mode === "caisse" ? "rs-pick" : ""} ${fils ? "rs-fils" : ""}`} onClick={mode === "caisse" && x.enVente ? () => onPick?.(x) : undefined}>
+                    <td className="muted">
+                      {x.nbDecl > 0 && !fils ? (
+                        <button type="button" className="rs-tree" aria-expanded={ouvert} aria-label={`${ouvert ? "Masquer" : "Voir"} les articles dimensionnés de ${x.name}`} onClick={(e) => { e.stopPropagation(); basculer(x.id); }}>{ouvert ? "▾" : "▸"}</button>
+                      ) : <span className="rs-tree-sp">{fils ? "└" : ""}</span>}
+                      {x.sku || "—"}
+                    </td>
+                    <td>{mode === "gestion" ? <a href={`/app/articles/fiche?id=${x.parentId ?? x.id}${x.parentId ? "&tab=declinaisons" : ""}`}>{label}</a> : label}</td>
+                    <td className="muted">{x.nbDecl > 0 ? "" : x.codes[0] ?? ""}</td>
+                    <td>{x.rayon}</td><td>{x.famille}</td><td>{x.marque}</td>
+                    <td className="num">{eur(x.priceCents)}</td>
+                    {showStock && <td className={`num ${x.stock !== null && x.stock <= 0 ? "neg" : ""}`}>{x.stock ?? "—"}</td>}
+                    {mode === "caisse" && <td className="num">{x.enVente && <button type="button" className="btn btn-sm btn-primary">{x.nbDecl ? "Choisir" : "Ajouter"}</button>}</td>}
+                  </tr>
+                );
+              };
+              const fils = ouverts.has(r.id) && r.nbDecl > 0 ? (enfants.get(r.id) ?? []).filter((k) => k.active && (!hasDimCrit(c) || matchDims(k, c))) : [];
+              return [ligne(r), ...fils.map((k) => ligne(k, true))];
             })}
-            {!res.length && <tr><td colSpan={8} className="muted">Aucun article ne correspond à ces critères.</td></tr>}
+            {!res.length && <tr><td colSpan={9} className="muted">Aucun article ne correspond à ces critères.</td></tr>}
           </tbody>
         </table>
       </div>

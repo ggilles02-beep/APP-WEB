@@ -3,14 +3,18 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
-type P = { id: string; name: string; sku: string | null; costCents: number | null; stock: number | null };
+import { DimSelects } from "@/components/DimSelects";
+import { hasDimCrit, matchDims, type DimCrit, type DimInfo, type DimOpts } from "@/lib/dimcrit";
+
+type P = { id: string; name: string; sku: string | null; costCents: number | null; stock: number | null; dim?: DimInfo };
 type L = { key: number; productId: string; qty: string; cost: string; info?: string };
 const money = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 
 /** Lignes d'articles d'une commande ou d'une réception : article, quantité, prix d'achat HT. */
 export function LinesEditor({
-  products, initial, readOnly = false, qtyLabel = "Quantité", infoLabel,
+  products, initial, readOnly = false, qtyLabel = "Quantité", infoLabel, dimOpts,
 }: {
+  dimOpts?: DimOpts;
   products: P[];
   initial: { productId: string; qty: number; costCents: number | null; info?: string }[];
   readOnly?: boolean;
@@ -22,11 +26,28 @@ export function LinesEditor({
     return readOnly || l.length ? l : [{ key: 0, productId: "", qty: "", cost: "" }];
   });
   const byId = new Map(products.map((p) => [p.id, p]));
+  // Critère de dimension : restreint la liste des articles et permet d'ajouter d'un coup tous ceux qui répondent.
+  const [dc, setDc] = useState<DimCrit>({});
+  const dimOn = hasDimCrit(dc);
+  const offer = dimOn ? products.filter((p) => matchDims(p.dim, dc)) : products;
+  const ajouterTous = () => setLines((ls) => {
+    const kept = ls.filter((l) => l.productId);
+    let k = Math.max(0, ...ls.map((x) => x.key)) + 1;
+    const add = offer.filter((p) => !kept.some((l) => l.productId === p.id)).map((p) => ({ key: k++, productId: p.id, qty: "", cost: money(p.costCents) }));
+    return [...kept, ...add];
+  });
   const set = (key: number, patch: Partial<L>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const total = lines.reduce((s, l) => s + (Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0), 0);
 
   return (
     <div className="lines-ed">
+      {!readOnly && dimOpts?.actif && (
+        <div className="lines-dim">
+          <b>Par dimension</b>
+          <DimSelects opts={dimOpts} values={dc} idPrefix="ld" onChange={(k, v) => setDc((x) => ({ ...x, [k]: v }))} />
+          {dimOn && <button type="button" className="btn btn-sm" onClick={ajouterTous} disabled={!offer.length}>Ajouter les {offer.length} article(s) correspondant(s)</button>}
+        </div>
+      )}
       <table className="list">
         <thead>
           <tr><th>Article</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">Prix d&apos;achat HT (€)</th><th className="num">Montant HT</th>{!readOnly && <th />}</tr>
@@ -47,7 +68,7 @@ export function LinesEditor({
                       onChange={(e) => set(l.key, { productId: e.target.value, cost: l.cost || money(byId.get(e.target.value)?.costCents ?? null) })}
                     >
                       <option value="">— Choisir un article —</option>
-                      {products.map((x) => <option key={x.id} value={x.id}>{x.sku ? `${x.sku} · ` : ""}{x.name}{x.stock != null ? ` (stock ${x.stock})` : ""}</option>)}
+                      {(dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products).map((x) => <option key={x.id} value={x.id}>{x.sku ? `${x.sku} · ` : ""}{x.name}{x.stock != null ? ` (stock ${x.stock})` : ""}</option>)}
                     </select>
                   )}
                 </td>

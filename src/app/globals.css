@@ -873,3 +873,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .linkish { background: none; border: 0; padding: 0; color: var(--primary, #0c3558); font-weight: 600; font-size: .85rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .dim-inline { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .45rem; background: #eef5fc; border: 1px solid #c9dcef; border-radius: 10px; padding: .7rem .8rem; margin: .3rem 0 .5rem; }
 .dim-inline input { width: 100%; }
+.rs-tree { background: none; border: 0; cursor: pointer; font-size: .9rem; width: 1.3rem; padding: 0; color: var(--primary, #0c3558); }
+.rs-tree-sp { display: inline-block; width: 1.3rem; color: #94a3b8; }
+tr.rs-fils td { background: #f6f9fc; }
+tr.rs-fils td:nth-child(2) { padding-left: 1.4rem; }
+.decl-mode label { flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.decl-mode label small { font-weight: 400; font-size: .74rem; opacity: .8; }
+.af-propager { margin: 0; flex: 1; }
+.lines-dim { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; background: #f6f9fc; border: 1px solid #e3ebf3; border-radius: 10px; padding: .6rem .8rem; margin-bottom: .7rem; }
+.lines-dim > b { align-self: center; color: #0c3558; }
+.lines-dim .field { margin: 0; min-width: 140px; }

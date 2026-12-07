@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { ORDER_STATUS, knownSuppliers, productsForLines, ref } from "@/lib/achats";
+import { dimOptions } from "@/lib/dimfiltre";
 import { LinesEditor } from "@/components/LinesEditor";
 import { saveCommande, statutCommande } from "../../achats-actions";
 
@@ -36,6 +37,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
         </div>
         <h3>Articles commandés</h3>
         <LinesEditor
+          dimOpts={dimOptions(tenant.settings, tenant.metier)}
           products={products}
           initial={(o?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, info: l.received ? `${l.received}` : "" }))}
           readOnly={!editable}

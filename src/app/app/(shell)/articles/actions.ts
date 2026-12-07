@@ -131,7 +131,8 @@ export async function saveProduct(form: FormData) {
   const parent = await db.query.products.findFirst({ where: eq(schema.products.id, productId) });
   let gen = { created: 0, total: 0 };
   if (parent && !parent.parentId) {
-    await propager(parent, user.name);
+    // Le générique transmet ses informations à ses articles dimensionnés, sauf si le gérant a décoché le report.
+    if (!before || form.get("propager") === "1" || !(await hasChildren(parent.id)) || form.get("action") === "generer") await propager(parent, user.name);
     await saveVariantRows(form, tenant.id, parent, user.name);
     if (axes.length) gen = await genererDeclinaisons(parent, axes, tenu && tenant.settings.modules.stock, user.name);
   }

@@ -207,8 +207,8 @@ function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, ini
   return (
     <div className="decl">
       <div className="decl-mode" role="radiogroup" aria-label="Dimensions de l'article">
-        <label className={!avec ? "on" : ""}><input type="radio" name="avecDim" value="" checked={!avec} disabled={hasVariants} onChange={() => setAvec(false)} />Article sans dimension</label>
-        <label className={avec ? "on" : ""}><input type="radio" name="avecDim" value="1" checked={avec} onChange={() => setAvec(true)} />Article avec dimensions</label>
+        <label className={!avec ? "on" : ""}><input type="radio" name="avecDim" value="" checked={!avec} disabled={hasVariants} onChange={() => setAvec(false)} />Article simple<small>sans dimension</small></label>
+        <label className={avec ? "on" : ""}><input type="radio" name="avecDim" value="1" checked={avec} onChange={() => setAvec(true)} />Article générique<small>avec dimensions : crée les articles dimensionnés</small></label>
       </div>
       {avec && (
         <>
@@ -221,7 +221,7 @@ function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, ini
               </select>
               {hasVariants && <input type="hidden" name="masque" value={masque} />}
             </div>
-            <p className="hint" style={{ paddingTop: "1.6rem", margin: 0 }}>{hasVariants ? "Masque verrouillé : des déclinaisons existent. Tu peux encore cocher ou décocher des valeurs." : "Le masque préremplit les grilles à croiser ; il reste verrouillé une fois les déclinaisons créées."}</p>
+            <p className="hint" style={{ paddingTop: "1.6rem", margin: 0 }}>{hasVariants ? "Masque verrouillé : des articles dimensionnés existent. Tu peux encore cocher ou décocher des valeurs." : "Le masque préremplit les grilles à croiser ; il reste verrouillé une fois les articles dimensionnés créés."}</p>
           </div>
           {shown.map((dim) => {
             const a = axes[dim];
@@ -265,10 +265,10 @@ function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, ini
               {count > 500 ? " : trop pour un article (500 au maximum)" : count > 100 ? " : c'est beaucoup, vérifie les valeurs cochées" : ""}
             </span>
             <button className="btn btn-primary btn-sm" name="action" value="generer" disabled={!count || count > 500}>
-              {hasVariants ? "Mettre à jour les déclinaisons" : "Générer les déclinaisons"}
+              {hasVariants ? "Mettre à jour les articles dimensionnés" : "Générer les articles dimensionnés"}
             </button>
           </div>
-          <p className="hint">Chaque combinaison devient une déclinaison avec son propre code-barres (EAN 13 créé automatiquement), son stock et, si besoin, son prix. Une valeur décochée désactive la déclinaison sans effacer son historique.</p>
+          <p className="hint">Chaque combinaison devient un article dimensionné rattaché à ce générique : code = code générique + code de chaque valeur (ex. TSH-M-NOIR), code-barres EAN 13 créé automatiquement, son stock et, si besoin, son prix. Il reprend les informations du générique. Une valeur décochée désactive l&apos;article dimensionné sans effacer son historique.</p>
         </>
       )}
     </div>
@@ -282,7 +282,7 @@ function TableDeclinaisons({ variants, noms, nbAxes, parentPrice, nextEan, stock
   return (
     <>
       <div className="row" style={{ marginBottom: ".6rem" }}>
-        <p className="muted" style={{ margin: 0, flex: 1 }}>{variants.length} déclinaison(s). Prix vide = prix de la référence ({parentPrice} €). Autres codes : ancien code, code fournisseur… séparés par des espaces ; tous sont reconnus au scan en caisse.</p>
+        <p className="muted" style={{ margin: 0, flex: 1 }}>{variants.length} article(s) dimensionné(s). Prix vide = prix du générique ({parentPrice} €). Autres codes : ancien code, code fournisseur… séparés par des espaces ; tous sont reconnus au scan en caisse.</p>
         <button type="button" className="btn btn-sm" onClick={fill}>Créer les codes-barres manquants</button>
       </div>
       <div className="lines-ed">
@@ -308,7 +308,7 @@ function TableDeclinaisons({ variants, noms, nbAxes, parentPrice, nextEan, stock
           </tbody>
         </table>
       </div>
-      <p className="hint">Le stock se modifie par les réceptions, mouvements et inventaires de chaque déclinaison (clic sur le stock).</p>
+      <p className="hint">Le stock se modifie par les réceptions, mouvements et inventaires de chaque article dimensionné (clic sur le stock).</p>
     </>
   );
 }
@@ -418,7 +418,7 @@ export function ArticleForm({
       </div>
 
       <div className="tabs" style={{ marginBottom: "1rem" }} role="tablist">
-        {([["general", "Général"], ["tarif", "Tarification"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Déclinaisons (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
+        {([["general", "Général"], ["tarif", "Tarification"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Articles dimensionnés (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -443,7 +443,7 @@ export function ArticleForm({
 
         {dims.actif ? (
           <fieldset className="af-dims">
-            <legend>{metier === "restauration" ? "Options (déclinaisons)" : metier === "services" ? "Durées (déclinaisons)" : "Dimensions et déclinaisons"}</legend>
+            <legend>{metier === "restauration" ? "Options (article générique)" : metier === "services" ? "Durées (article générique)" : "Article simple ou générique (dimensions)"}</legend>
             <a className="af-dimlink" href="/app/parametres/societe/dimensions" target="_top">⚙ Gérer les dimensions, grilles et masques</a>
             {grilles.length ? (
               <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} hasVariants={variants.length > 0} canManage={canCreate} />
@@ -649,7 +649,7 @@ export function ArticleForm({
             <legend>Caractéristiques</legend>
             <div className="cf-grid">
               {tenuStock && stockModule && variants.length > 0 && (
-                <p className="hint" style={{ gridColumn: "1 / -1" }}>Stock suivi par déclinaison : voir l&apos;onglet Déclinaisons.</p>
+                <p className="hint" style={{ gridColumn: "1 / -1" }}>Stock suivi par article dimensionné : voir l&apos;onglet Articles dimensionnés.</p>
               )}
               {tenuStock && stockModule && !variants.length && !axesInit.length && (
                 <div className="field"><label htmlFor="a-stock">Stock actuel</label><input id="a-stock" name="stock" inputMode="decimal" defaultValue={a?.stock ?? 0} /><small className="muted">Une modification crée un mouvement « ajustement »</small></div>
@@ -699,7 +699,12 @@ export function ArticleForm({
       </div>
 
       {formErr && <p className="err-box" role="alert">⚠ {formErr}</p>}
-      <div className="row" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>
+      <div className="row" style={{ marginTop: "1rem" }}>
+        <button className="btn btn-primary">Enregistrer</button>
+        {variants.length > 0 && (
+          <label className="chk af-propager"><input type="checkbox" name="propager" value="1" defaultChecked /><span>Reporter les modifications sur les {variants.length} articles dimensionnés<small>Libellé, classification, TVA, prix (sauf prix propres)… Décoche pour ne modifier que le générique.</small></span></label>
+        )}
+      </div>
       {quick && (
         <QuickAdd
           q={quick}
