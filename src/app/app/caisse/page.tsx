@@ -1,0 +1,43 @@
+import { and, asc, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireUser } from "@/lib/auth";
+import Pos from "./Pos";
+
+export default async function CaissePage() {
+  const { user, tenant } = await requireUser();
+  const s = tenant.settings;
+  const [cats, prods, customers, staff] = await Promise.all([
+    db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), orderBy: asc(schema.categories.position) }),
+    db.query.products.findMany({
+      where: and(eq(schema.products.tenantId, tenant.id), eq(schema.products.active, true)),
+      orderBy: asc(schema.products.name),
+    }),
+    s.modules.clients
+      ? db.query.customers.findMany({ where: eq(schema.customers.tenantId, tenant.id), orderBy: asc(schema.customers.name) })
+      : Promise.resolve([]),
+    s.modules.prestataire
+      ? db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)) })
+      : Promise.resolve([]),
+  ]);
+
+  return (
+    <Pos
+      shopName={tenant.name}
+      cashier={user.name}
+      settings={s}
+      categories={cats.map((c) => ({ id: c.id, name: c.name, color: c.color }))}
+      products={prods.map((p) => ({
+        id: p.id,
+        name: p.name,
+        type: p.type,
+        priceCents: p.priceCents,
+        categoryId: p.categoryId,
+        stock: p.stock,
+        sku: p.sku,
+        barcode: typeof p.attributes.code_barre === "string" ? p.attributes.code_barre : null,
+      }))}
+      customers={customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone }))}
+      staff={staff.map((u) => u.name)}
+    />
+  );
+}
