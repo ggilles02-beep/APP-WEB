@@ -3,12 +3,12 @@ import type { TenantSettings } from "./metiers";
 
 export type NavItem = { label: string; href: string; icon: string };
 export type NavSection = { title: string; icon: string; items: NavItem[] };
-export type NavModule = { key: string; label: string; icon: string; description: string; home: string; sections: NavSection[]; managerOnly?: boolean };
+export type NavModule = { key: string; label: string; icon: string; color: string; description: string; home: string; sections: NavSection[]; managerOnly?: boolean };
 
 export function freeFieldsLabel(metier: string) {
-  if (metier === "restauration") return "Modification table / service";
-  if (metier === "services") return "Modification du prestataire";
-  return "Modification des champs libres";
+  if (metier === "restauration") return "Modifier table / service";
+  if (metier === "services") return "Modifier le prestataire";
+  return "Modifier les infos du ticket";
 }
 
 export function buildModules(metier: string, settings: TenantSettings, isManager: boolean): NavModule[] {
@@ -17,42 +17,46 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
     {
       key: "encaissement",
       label: "Encaissement",
-      icon: "💳",
-      description: "Caisse, tickets, règlements et clôtures",
+      icon: "caisse",
+      color: "#4f46e5",
+      description: "Vendre, consulter les tickets, clôturer la journée",
       home: "/app/caisse",
       sections: [
         {
           title: "Ventes",
-          icon: "🧾",
+          icon: "ticket",
           items: [
-            { label: "Saisie d'un ticket", href: "/app/caisse", icon: "💳" },
-            { label: "Consultation des tickets", href: "/app/ventes", icon: "🔍" },
-            { label: "Consultation lignes de tickets", href: "/app/ventes/lignes", icon: "📄" },
-            { label: "Annulation d'un ticket", href: "/app/ventes/modifier?action=annulation", icon: "↩️" },
-            ...(m.clients ? [{ label: "Rattachement à un client", href: "/app/ventes/modifier?action=client", icon: "👤" }] : []),
-            { label: "Modification du vendeur", href: "/app/ventes/modifier?action=vendeur", icon: "🧑‍💼" },
-            { label: freeFieldsLabel(metier), href: "/app/ventes/modifier?action=libres", icon: "✏️" },
-            { label: "Articles vendus", href: "/app/ventes/articles", icon: "📦" },
-            { label: "Liste des règlements", href: "/app/encaissements", icon: "💶" },
-            { label: "Modification des règlements", href: "/app/ventes/modifier?action=reglement", icon: "🔁" },
+            { label: "Nouvelle vente", href: "/app/caisse", icon: "caisse" },
+            { label: "Tickets", href: "/app/ventes", icon: "ticket" },
+            { label: "Lignes de tickets", href: "/app/ventes/lignes", icon: "lignes" },
+            { label: "Articles vendus", href: "/app/ventes/articles", icon: "articles" },
           ],
         },
         {
-          title: "Journées",
-          icon: "📅",
-          items: [{ label: "Clôture de caisse (Z)", href: "/app/cloture", icon: "🔒" }],
+          title: "Corrections",
+          icon: "editer",
+          items: [
+            { label: "Annuler un ticket", href: "/app/ventes/modifier?action=annulation", icon: "annuler" },
+            ...(m.clients ? [{ label: "Rattacher un client", href: "/app/ventes/modifier?action=client", icon: "client" }] : []),
+            { label: "Changer le vendeur", href: "/app/ventes/modifier?action=vendeur", icon: "vendeur" },
+            { label: freeFieldsLabel(metier), href: "/app/ventes/modifier?action=libres", icon: "editer" },
+            { label: "Corriger un règlement", href: "/app/ventes/modifier?action=reglement", icon: "modifier" },
+          ],
         },
         {
-          title: "Tarifs",
-          icon: "🏷️",
-          items: [{ label: "Articles et prix", href: "/app/articles", icon: "🏷️" }],
+          title: "Règlements et journées",
+          icon: "reglements",
+          items: [
+            { label: "Liste des règlements", href: "/app/encaissements", icon: "reglements" },
+            { label: "Clôture de caisse (Z)", href: "/app/cloture", icon: "cloture" },
+          ],
         },
         {
           title: "Éditions",
-          icon: "🖨️",
+          icon: "editions",
           items: [
-            { label: "Export des règlements (Excel)", href: "/app/encaissements-export", icon: "⬇️" },
-            { label: "Export des articles vendus (Excel)", href: "/app/ventes/articles-export", icon: "⬇️" },
+            { label: "Export des règlements", href: "/app/encaissements-export", icon: "export" },
+            { label: "Export des articles vendus", href: "/app/ventes/articles-export", icon: "export" },
           ],
         },
       ],
@@ -60,34 +64,35 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
     {
       key: "gestion",
       label: "Gestion",
-      icon: "📊",
-      description: "Stocks, articles et statistiques",
+      icon: "gestion",
+      color: "#0891b2",
+      description: "Chiffres, stocks et catalogue d'articles",
       home: "/app/tableau-de-bord",
       sections: [
         {
           title: "Activité",
-          icon: "📊",
+          icon: "dashboard",
           items: [
-            { label: "Tableau de bord des ventes", href: "/app/tableau-de-bord", icon: "📊" },
-            { label: "Articles vendus", href: "/app/ventes/articles", icon: "📈" },
+            { label: "Tableau de bord", href: "/app/tableau-de-bord", icon: "dashboard" },
+            { label: "Articles vendus", href: "/app/ventes/articles", icon: "ventes" },
           ],
         },
         {
           title: "Stocks",
-          icon: "📦",
+          icon: "stock",
           items: [
-            { label: "Stock disponible", href: "/app/stock", icon: "📦" },
-            { label: "Mouvements de stock", href: "/app/stock/mouvements", icon: "🔁" },
-            { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "💰" },
-            { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "📈" },
+            { label: "Stock disponible", href: "/app/stock", icon: "stock" },
+            { label: "Mouvements", href: "/app/stock/mouvements", icon: "mouvements" },
+            { label: "Valorisation", href: "/app/stock/valorisation", icon: "valorisation" },
+            { label: "Tableau de bord stock", href: "/app/stock/tableau", icon: "dashboard" },
           ],
         },
         {
-          title: "Articles",
-          icon: "🏷️",
+          title: "Catalogue",
+          icon: "tarifs",
           items: [
-            { label: "Articles et catégories", href: "/app/articles", icon: "🏷️" },
-            { label: "Nouvel article", href: "/app/articles?edit=new", icon: "➕" },
+            { label: "Articles et prix", href: "/app/articles", icon: "tarifs" },
+            { label: "Nouvel article", href: "/app/articles?edit=new", icon: "nouveau" },
           ],
         },
       ],
@@ -95,65 +100,65 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
     {
       key: "clients",
       label: "Clients",
-      icon: "👥",
-      description: "Fichier clients, prospects, fidélité",
+      icon: "clients",
+      color: "#db2777",
+      description: "Fichier clients, prospects et fidélité",
       home: "/app/clients",
       sections: [
         {
-          title: "Gestion des clients",
-          icon: "👥",
+          title: "Clients",
+          icon: "clients",
           items: [
-            { label: "Fichier clients", href: "/app/clients", icon: "📇" },
-            { label: "Prospects", href: "/app/clients?statut=prospect", icon: "🎯" },
-            { label: "Nouveau client", href: "/app/clients/fiche", icon: "➕" },
-            { label: "Articles achetés", href: "/app/clients/articles", icon: "🛍️" },
-            { label: "Tableau de bord clients", href: "/app/clients/tableau", icon: "📊" },
-            ...(isManager ? [{ label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "🎁" }] : []),
+            { label: "Fichier clients", href: "/app/clients", icon: "clients" },
+            { label: "Prospects", href: "/app/clients?statut=prospect", icon: "prospects" },
+            { label: "Nouveau client", href: "/app/clients/fiche", icon: "nouveau" },
+            { label: "Articles achetés", href: "/app/clients/articles", icon: "achats" },
+            { label: "Tableau de bord", href: "/app/clients/tableau", icon: "dashboard" },
+            ...(isManager ? [{ label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "fidelite" }] : []),
           ],
         },
       ],
     },
     {
       key: "collaborateurs",
-      label: "Collaborateurs",
-      icon: "🧑‍🤝‍🧑",
-      description: "Équipe, rôles et accès",
+      label: "Équipe",
+      icon: "collaborateurs",
+      color: "#16a34a",
+      description: "Vendeurs, rôles et accès",
       home: "/app/equipe",
       managerOnly: true,
-      sections: [
-        { title: "Collaborateurs", icon: "🧑‍🤝‍🧑", items: [{ label: "Équipe", href: "/app/equipe", icon: "👥" }] },
-      ],
+      sections: [{ title: "Équipe", icon: "collaborateurs", items: [{ label: "Vendeurs et droits", href: "/app/equipe", icon: "vendeur" }] }],
     },
     {
       key: "parametres",
       label: "Paramètres",
-      icon: "⚙️",
-      description: "Métier, modules, paiements, TVA, ticket",
+      icon: "parametres",
+      color: "#64748b",
+      description: "Établissement, caisses, paiements, ticket",
       home: "/app/parametres",
       managerOnly: true,
       sections: [
         {
           title: "Commerce",
-          icon: "🏪",
+          icon: "etablissement",
           items: [
-            { label: "Établissement", href: "/app/parametres/etablissement", icon: "🏪" },
-            { label: "Caisses (postes)", href: "/app/parametres/caisses", icon: "🖥️" },
-            { label: "Vendeurs et droits", href: "/app/equipe", icon: "🧑‍💼" },
+            { label: "Établissement", href: "/app/parametres/etablissement", icon: "etablissement" },
+            { label: "Caisses (postes)", href: "/app/parametres/caisses", icon: "postes" },
           ],
         },
         {
           title: "Caisse",
-          icon: "💳",
+          icon: "caisse",
           items: [
-            { label: "Modules, paiements et TVA", href: "/app/parametres", icon: "⚙️" },
-            { label: "Pièces et billets", href: "/app/parametres/especes", icon: "🪙" },
-            { label: "Motifs de démarque", href: "/app/parametres/demarque", icon: "📉" },
+            { label: "Modules, paiements et TVA", href: "/app/parametres", icon: "general" },
+            { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
+            { label: "Motifs de démarque", href: "/app/parametres/demarque", icon: "demarque" },
           ],
         },
         {
-          title: "Modèles d'impression",
-          icon: "🖨️",
-          items: [{ label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "🧾" }],
+          title: "Impression",
+          icon: "editions",
+          items: [{ label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" }],
         },
       ],
     },

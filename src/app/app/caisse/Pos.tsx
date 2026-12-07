@@ -5,6 +5,10 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { createSale } from "./actions";
 import { euros, parseEuros } from "@/lib/money";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
+import {
+  ArrowLeft, Banknote, CheckCircle2, ChevronDown, CreditCard, Delete, Minus, NotebookPen, Percent, Plus, Printer,
+  Search, ShoppingCart, Trash2, Wallet, X,
+} from "lucide-react";
 
 type Product = {
   id: string;
@@ -38,6 +42,7 @@ export default function Pos(props: {
     settings.modules.tables ? { service: "Sur place" } : {},
   );
   const [paying, setPaying] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [entry, setEntry] = useState("");
   const [error, setError] = useState("");
@@ -138,6 +143,7 @@ export default function Pos(props: {
     setPayments([]);
     setEntry("");
     setPaying(false);
+    setCartOpen(false);
     setError("");
     setExtra(settings.modules.tables ? { service: "Sur place" } : {});
   }
@@ -161,29 +167,33 @@ export default function Pos(props: {
     });
   }
 
-  const keypad = useMemo(() => ["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", ",", "⌫"], []);
+  const keypad = useMemo(() => ["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"], []);
+  const itemCount = lines.reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
+  const qtyInCart = (id: string) => lines.filter((l) => l.product.id === id).reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
+  const payIcon = (m: string) => (m === "especes" ? <Banknote size={22} /> : m === "cb" ? <CreditCard size={22} /> : <Wallet size={22} />);
 
   return (
     <div className="pos">
       <section className="pos-left">
-        <div className="row">
-          <Link href="/app" className="btn">← Retour</Link>
-          <input
-            placeholder="Rechercher ou scanner un code-barres…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && visible.length === 1) {
-                add(visible[0]);
-                setSearch("");
-              }
-            }}
-            style={{ flex: 1 }}
-            autoFocus
-          />
+        <div className="pos-top">
+          <Link href="/app" className="btn" aria-label="Retour à l'accueil" title="Retour à l'accueil"><ArrowLeft size={18} /></Link>
+          <div className="pos-search">
+            <Search size={19} />
+            <input
+              placeholder="Rechercher ou scanner un code-barres…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && visible.length === 1) {
+                  add(visible[0]);
+                  setSearch("");
+                }
+              }}
+            />
+          </div>
         </div>
         <div className="pos-cats">
-          <button className={!cat ? "active" : ""} style={!cat ? { background: "#111827" } : {}} onClick={() => setCat(null)}>
+          <button className={!cat ? "active" : ""} style={!cat ? { background: "#172033" } : {}} onClick={() => setCat(null)}>
             Tout
           </button>
           {props.categories.map((c) => (
@@ -193,48 +203,66 @@ export default function Pos(props: {
               style={cat === c.id ? { background: c.color } : {}}
               onClick={() => setCat(c.id)}
             >
+              <span className="dot" style={{ background: c.color }} />
               {c.name}
             </button>
           ))}
         </div>
         <div className="pos-grid">
-          {visible.map((p) => (
-            <button key={p.id} className="pos-product" style={{ borderLeftColor: catColor(p.categoryId) }} onClick={() => add(p)}>
-              <span>{p.name}</span>
-              <span>
-                <span className="price">{euros(p.priceCents)}</span>
-                {p.type === "poids" && <small> /kg</small>}
-                {p.stock !== null && settings.modules.stock && (
-                  <small className="muted" style={{ display: "block", color: p.stock <= 0 ? "#dc2626" : undefined }}>
-                    Stock : {p.stock}
-                  </small>
-                )}
-              </span>
-            </button>
-          ))}
+          {visible.map((p) => {
+            const n = qtyInCart(p.id);
+            return (
+              <button key={p.id} className="pos-product" style={{ "--cat": catColor(p.categoryId) } as React.CSSProperties} onClick={() => add(p)}>
+                {n > 0 && <span className="qty-badge">{n}</span>}
+                <span className="name">{p.name}</span>
+                <span className="foot">
+                  <span>
+                    <span className="price">{euros(p.priceCents)}</span>
+                    {p.type === "poids" && <small> /kg</small>}
+                  </span>
+                  {p.stock !== null && settings.modules.stock && (
+                    <small className={p.stock <= 0 ? "out" : ""}>Stock {p.stock}</small>
+                  )}
+                </span>
+              </button>
+            );
+          })}
           {!visible.length && <p className="muted">Aucun article. Ajoute-en dans « Articles ».</p>}
         </div>
       </section>
 
-      <aside className="pos-right">
+      <button className="pos-cartbar" onClick={() => setCartOpen(true)} aria-label="Voir le panier">
+        <ShoppingCart size={22} />
+        <span className="count">{itemCount}</span>
+        <span>Panier</span>
+        <span className="spacer" />
+        <span className="total">{euros(total)}</span>
+      </button>
+
+      <aside className={`pos-right ${cartOpen ? "open" : ""}`}>
+        <div className="pos-sheet-head">
+          <button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Fermer le panier"><ChevronDown size={24} /></button>
+          <b>Panier</b>
+        </div>
         <div className="pos-head">
-          <div className="row">
-            <b>{props.shopName}</b>
+          <div className="title">
+            <ShoppingCart size={20} color="#4f46e5" />
+            <b>Vente en cours</b>
             <span className="spacer" />
             {registers && registers.length > 1 && (
               <select
                 value={register}
                 onChange={(e) => { setRegister(e.target.value); window.localStorage.setItem("caisse_poste", e.target.value); }}
-                style={{ width: "auto", padding: ".2rem .4rem" }}
+                style={{ width: "auto", minHeight: 36, padding: ".2rem .5rem" }}
                 title="Poste de caisse"
               >
                 {registers.map((r) => <option key={r}>{r}</option>)}
               </select>
             )}
-            <small className="muted">Caissier : {props.cashier}</small>
+            <small className="muted">{props.cashier}</small>
           </div>
           {settings.modules.tables && (
-            <div className="row">
+            <div className="row" style={{ flexWrap: "nowrap" }}>
               <select value={extra.service ?? ""} onChange={(e) => setExtra({ ...extra, service: e.target.value })} style={{ flex: 1 }}>
                 <option>Sur place</option>
                 <option>À emporter</option>
@@ -244,7 +272,8 @@ export default function Pos(props: {
                 placeholder="N° table"
                 value={extra.table ?? ""}
                 onChange={(e) => setExtra({ ...extra, table: e.target.value })}
-                style={{ width: 100 }}
+                style={{ width: 110 }}
+                inputMode="numeric"
               />
             </div>
           )}
@@ -265,37 +294,42 @@ export default function Pos(props: {
         </div>
 
         <div className="pos-cart">
-          {!lines.length && <p className="muted" style={{ textAlign: "center", marginTop: "2rem" }}>Touchez un article pour l&apos;ajouter</p>}
+          {!lines.length && (
+            <div className="cart-empty">
+              <ShoppingCart size={44} />
+              <div>Le panier est vide.</div>
+              <small>Touchez un article pour l&apos;ajouter.</small>
+            </div>
+          )}
           {lines.map((l) => {
             const gross = lineGross(l);
             return (
               <div key={l.key} className="cart-line">
-                <div>
+                <div className="top">
                   <b>{l.product.name}</b>
-                  <div className="muted" style={{ fontSize: ".85rem" }}>
-                    {l.product.type === "poids"
-                      ? `${l.quantity.toLocaleString("fr-FR")} kg × ${euros(l.product.priceCents)}/kg`
-                      : `${euros(l.product.priceCents)} l'unité`}
-                    {l.discountCents > 0 && <span style={{ color: "#059669" }}> — remise {euros(l.discountCents)}</span>}
-                  </div>
-                  {l.note && <div style={{ fontSize: ".85rem", color: "#b45309" }}>📝 {l.note}</div>}
+                  <b className="amount">{euros(gross - l.discountCents)}</b>
                 </div>
-                <div style={{ textAlign: "right" }}>
-                  <b>{euros(gross - l.discountCents)}</b>
+                <div className="sub">
+                  {l.product.type === "poids"
+                    ? `${l.quantity.toLocaleString("fr-FR")} kg × ${euros(l.product.priceCents)}/kg`
+                    : `${euros(l.product.priceCents)} l'unité`}
+                  {l.discountCents > 0 && <span className="disc"> · remise {euros(l.discountCents)}</span>}
                 </div>
-                <div className="qty">
+                {l.note && <div className="note"><NotebookPen size={14} /> {l.note}</div>}
+                <div className="actions">
                   {l.product.type !== "poids" && (
-                    <>
-                      <button onClick={() => changeQty(l.key, -1)}>−</button>
-                      <span style={{ minWidth: 24, textAlign: "center" }}>{l.quantity}</span>
-                      <button onClick={() => changeQty(l.key, 1)}>+</button>
-                    </>
+                    <span className="stepper">
+                      <button onClick={() => changeQty(l.key, -1)} aria-label="Diminuer"><Minus size={16} /></button>
+                      <span>{l.quantity}</span>
+                      <button onClick={() => changeQty(l.key, 1)} aria-label="Augmenter"><Plus size={16} /></button>
+                    </span>
                   )}
+                  <span className="spacer" />
                   {settings.modules.tables && (
-                    <button onClick={() => lineNote(l.key)} title="Instructions spéciales">📝</button>
+                    <button className={`line-btn ${l.note ? "on" : ""}`} onClick={() => lineNote(l.key)} title="Instructions spéciales"><NotebookPen size={16} /></button>
                   )}
-                  <button onClick={() => lineDiscount(l.key)} title="Remise" style={{ width: "auto", padding: "0 .5rem" }}>%</button>
-                  <button onClick={() => changeQty(l.key, -l.quantity)} title="Supprimer">🗑</button>
+                  <button className="line-btn" onClick={() => lineDiscount(l.key)} title="Remise"><Percent size={16} /></button>
+                  <button className="line-btn danger" onClick={() => changeQty(l.key, -l.quantity)} title="Supprimer"><Trash2 size={16} /></button>
                 </div>
               </div>
             );
@@ -304,19 +338,16 @@ export default function Pos(props: {
 
         <div className="pos-total">
           {globalDiscount > 0 && (
-            <div className="row muted">
-              Remise ticket <span className="spacer" /> −{euros(globalDiscount)}
-            </div>
+            <div className="line"><span>Remise ticket</span><span>−{euros(globalDiscount)}</span></div>
           )}
-          <div className="row">
-            <span>Total TTC</span>
-            <span className="spacer" />
+          <div className="grand">
+            <span className="muted">Total TTC · {itemCount} article{itemCount > 1 ? "s" : ""}</span>
             <span className="big">{euros(total)}</span>
           </div>
-          <div className="row" style={{ marginTop: ".6rem" }}>
-            <button className="btn" onClick={askGlobalDiscount} disabled={!lines.length}>Remise</button>
-            <button className="btn btn-danger" onClick={reset} disabled={!lines.length}>Annuler</button>
-            <button className="btn btn-primary btn-lg" style={{ flex: 1 }} disabled={!lines.length} onClick={() => setPaying(true)}>
+          <div className="acts">
+            <button className="btn" onClick={askGlobalDiscount} disabled={!lines.length} title="Remise sur le ticket"><Percent size={18} /> Remise</button>
+            <button className="btn btn-danger" onClick={reset} disabled={!lines.length} title="Vider le panier"><Trash2 size={18} /></button>
+            <button className="btn btn-primary btn-lg" disabled={!lines.length} onClick={() => setPaying(true)}>
               Encaisser
             </button>
           </div>
@@ -326,39 +357,46 @@ export default function Pos(props: {
       {paying && (
         <div className="modal-bg">
           <div className="modal">
-            <div className="row">
-              <h2 style={{ margin: 0 }}>Paiement</h2>
-              <span className="spacer" />
-              <button className="btn" onClick={() => { setPaying(false); setPayments([]); }}>Fermer</button>
+            <div className="modal-head">
+              <h2>Paiement</h2>
+              <button className="icon-btn" onClick={() => { setPaying(false); setPayments([]); }} aria-label="Fermer"><X size={22} /></button>
             </div>
-            <p style={{ fontSize: "1.1rem" }}>
-              Total : <b>{euros(total)}</b> — Reste à payer : <b style={{ color: due ? "#dc2626" : "#059669" }}>{euros(due)}</b>
-            </p>
-            {payments.map((p, i) => (
-              <div key={i} className="row">
-                {PAYMENT_LABELS[p.method] ?? p.method} : {euros(p.amountCents)}
-                <span className="spacer" />
-                <button className="btn" onClick={() => setPayments(payments.filter((_, j) => j !== i))}>×</button>
+            <div className="pay-due">
+              <div><small>Total</small><b>{euros(total)}</b></div>
+              <div className={`rest ${due ? "" : "zero"}`}><small>Reste à payer</small><b>{euros(due)}</b></div>
+            </div>
+            {payments.length > 0 && (
+              <div className="pay-list">
+                {payments.map((p, i) => (
+                  <div key={i} className="row">
+                    {PAYMENT_LABELS[p.method] ?? p.method}
+                    <span className="spacer" />
+                    <b>{euros(p.amountCents)}</b>
+                    <button className="icon-btn" onClick={() => setPayments(payments.filter((_, j) => j !== i))} aria-label="Retirer"><X size={18} /></button>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
             {change > 0 && <p className="ok">Rendu monnaie : <b>{euros(change)}</b></p>}
             {due > 0 && (
               <>
                 <input
+                  className="pay-entry"
                   placeholder={`Montant (par défaut ${euros(due)})`}
                   value={entry}
                   onChange={(e) => setEntry(e.target.value)}
                   inputMode="decimal"
-                  style={{ fontSize: "1.2rem", marginTop: ".5rem" }}
                 />
-                <div className="keypad" style={{ marginTop: ".4rem" }}>
+                <div className="keypad">
                   {keypad.map((k) => (
-                    <button key={k} className="btn" onClick={() => setEntry(k === "⌫" ? entry.slice(0, -1) : entry + k)}>{k}</button>
+                    <button key={k} className="btn" onClick={() => setEntry(k === "⌫" ? entry.slice(0, -1) : entry + k)} aria-label={k === "⌫" ? "Effacer" : k}>
+                      {k === "⌫" ? <Delete size={22} /> : k}
+                    </button>
                   ))}
                 </div>
                 <div className="pay-methods">
                   {settings.paymentMethods.map((m) => (
-                    <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{PAYMENT_LABELS[m] ?? m}</button>
+                    <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{payIcon(m)}{PAYMENT_LABELS[m] ?? m}</button>
                   ))}
                 </div>
               </>
@@ -374,11 +412,11 @@ export default function Pos(props: {
       {done && (
         <div className="modal-bg">
           <div className="modal" style={{ textAlign: "center" }}>
-            <div style={{ fontSize: "3rem" }}>✅</div>
-            <h2>Vente N° {done.number} enregistrée</h2>
+            <div className="done-ico"><CheckCircle2 size={40} /></div>
+            <h2 style={{ marginTop: 0 }}>Vente N° {done.number} enregistrée</h2>
             {done.change > 0 && <p className="ok" style={{ fontSize: "1.3rem" }}>Rendu monnaie : <b>{euros(done.change)}</b></p>}
             <div className="row" style={{ justifyContent: "center", marginTop: "1rem" }}>
-              <a className="btn" href={`/app/ticket/${done.id}`} target="_blank" rel="noreferrer">🖨 Imprimer le ticket</a>
+              <a className="btn" href={`/app/ticket/${done.id}`} target="_blank" rel="noreferrer"><Printer size={18} /> Imprimer le ticket</a>
               <button className="btn btn-primary" onClick={() => setDone(null)}>Nouvelle vente</button>
             </div>
           </div>
