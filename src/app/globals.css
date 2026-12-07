@@ -416,3 +416,24 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .mod-tile.m-collaborateurs .sq svg > :last-child { stroke: currentColor; }
 .mod-tile.m-collaborateurs .sq svg > circle { stroke: #f08a3c; }
 @media (hover: hover) { .mod-tile.m-collaborateurs:hover .sq svg > circle { stroke: #d3eaf8; } }
+
+/* ============ Page d'un module : rubriques ============ */
+.mod-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.6rem; }
+.mod-head h1 { margin: 0; }
+.mod-head p { margin: .15rem 0 0; }
+.mod-head .sq { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: #d3eaf8; color: #0c3558; flex-shrink: 0; }
+.mod-head .sq svg > :last-child { stroke: #f08a3c; }
+.rub-section { margin-bottom: 1.6rem; }
+.rubriques { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .7rem; }
+.rubrique {
+  display: flex; align-items: center; gap: .8rem; min-height: 64px; padding: .7rem 1rem; background: #fff; border: 1px solid var(--border);
+  border-radius: 14px; color: #0c3558; font-weight: 600; box-shadow: var(--shadow-sm); transition: border-color .12s, box-shadow .12s;
+}
+.rubrique:hover { text-decoration: none; border-color: #9cc9e8; box-shadow: var(--shadow-lg); }
+.rubrique .ico { width: 42px; height: 42px; border-radius: 12px; background: #d3eaf8; display: grid; place-items: center; color: #0c3558; flex-shrink: 0; }
+.rubrique .lbl { flex: 1; }
+.rubrique .go { color: #c0c7d1; }
+@media (max-width: 760px) {
+  .rubriques { grid-template-columns: 1fr; gap: .5rem; }
+  .mod-head .sq { width: 52px; height: 52px; border-radius: 16px; }
+}

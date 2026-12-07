@@ -64,9 +64,8 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
 
       {!isHome && (
         <div className="sb-sections">
-          {current.sections.map((s, idx) => {
-            const hasActive = s.items.some((i) => isActive(i.href));
-            const isOpen = open[s.title] ?? (hasActive || idx === 0 || current.sections.length <= 2);
+          {current.sections.map((s) => {
+            const isOpen = open[s.title] ?? true;
             return (
               <div key={s.title} className="sb-section">
                 <button className="sb-section-head" onClick={() => setOpen({ ...open, [s.title]: !isOpen })} aria-expanded={isOpen}>

@@ -20,7 +20,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       icon: "caisse",
       color: "#4f46e5",
       description: "Vendre, consulter les tickets, clôturer la journée",
-      home: "/app/caisse",
+      home: "/app/module/encaissement",
       sections: [
         {
           title: "Ventes",
@@ -67,7 +67,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       icon: "gestion",
       color: "#0891b2",
       description: "Chiffres, stocks et catalogue d'articles",
-      home: "/app/tableau-de-bord",
+      home: "/app/module/gestion",
       sections: [
         {
           title: "Activité",
@@ -103,7 +103,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       icon: "clients",
       color: "#db2777",
       description: "Fichier clients, prospects et fidélité",
-      home: "/app/clients",
+      home: "/app/module/clients",
       sections: [
         {
           title: "Clients",
@@ -125,7 +125,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       icon: "collaborateurs",
       color: "#16a34a",
       description: "Vendeurs, rôles et accès",
-      home: "/app/equipe",
+      home: "/app/module/collaborateurs",
       managerOnly: true,
       sections: [{ title: "Équipe", icon: "collaborateurs", items: [{ label: "Vendeurs et droits", href: "/app/equipe", icon: "vendeur" }] }],
     },
@@ -135,7 +135,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       icon: "parametres",
       color: "#64748b",
       description: "Établissement, caisses, paiements, ticket",
-      home: "/app/parametres",
+      home: "/app/module/parametres",
       managerOnly: true,
       sections: [
         {
@@ -168,6 +168,8 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
 
 /** Retrouve le module d'une page à partir de son adresse. */
 export function moduleForPath(path: string): string {
+  const mm = path.match(/^\/app\/module\/([a-z]+)/);
+  if (mm) return mm[1];
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock")) return "gestion";
   if (path.startsWith("/app/clients")) return "clients";
   if (path.startsWith("/app/equipe")) return "collaborateurs";
