@@ -29,6 +29,7 @@ export type TenantSettings = {
   posLayout?: PosLayout;
   caisses?: Caisse[];
   dailyMessage?: { text: string; active: boolean };
+  postes?: Poste[];
 };
 
 // ---- Écran de vente paramétrable (réservé au gérant) ----
@@ -337,3 +338,7 @@ export function caissesFor(settings: TenantSettings): Caisse[] {
     .map((c) => ({ ...c, sale: { ...DEFAULT_CAISSE_SALE, ...c.sale }, prefs: { ...DEFAULT_CAISSE_PREFS, ...c.prefs }, fund: { ...DEFAULT_CAISSE_FUND, ...c.fund } }))
     .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code));
 }
+
+// ---- Postes de travail : chaque appareil déclaré reçoit une caisse fixée par le gérant ----
+export type Poste = { id: string; name: string; caisseCode: string; createdAt: string; createdBy: string; updatedAt: string; updatedBy: string };
+export const POSTE_COOKIE = "caisse_poste_id";

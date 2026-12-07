@@ -38,6 +38,8 @@ export default function Pos(props: {
   metier: string;
   caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout }[];
   message: string;
+  poste: { name: string; caisseCode: string | null } | null;
+  canChooseCaisse: boolean;
   cashier: string;
   settings: TenantSettings;
   categories: { id: string; name: string; color: string }[];
@@ -47,7 +49,7 @@ export default function Pos(props: {
 }) {
   const { settings } = props;
   const isResto = !!settings.modules.tables;
-  const [register, setRegister] = useState(props.caisses[0]?.code ?? "");
+  const [register, setRegister] = useState(props.poste?.caisseCode ?? props.caisses[0]?.code ?? "");
   const caisse = props.caisses.find((c) => c.code === register) ?? props.caisses[0];
   const layout = caisse.layout;
   const B = layout.blocks;
@@ -77,7 +79,8 @@ export default function Pos(props: {
   const catsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("caisse_poste");
+    // Caisse fixée par le poste de travail ; sinon, seul un gérant peut en choisir une autre sur cet appareil.
+    const saved = props.poste?.caisseCode ?? (props.canChooseCaisse ? window.localStorage.getItem("caisse_poste") : null);
     const found = props.caisses.find((c) => c.code === saved || c.label === saved);
     if (found) {
       setRegister(found.code);
@@ -293,7 +296,7 @@ export default function Pos(props: {
             <input placeholder="N° table" value={extra.table ?? ""} onChange={(e) => setExtra({ ...extra, table: e.target.value })} inputMode="numeric" />
           </div>
         )}
-        {props.caisses.length > 1 ? (
+        {props.caisses.length > 1 && props.canChooseCaisse ? (
           <select
             className="pos-bar-select"
             value={register}
@@ -309,7 +312,9 @@ export default function Pos(props: {
             {props.caisses.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
           </select>
         ) : (
-          <span className="pos-bar-caisse">{caisse.label}</span>
+          <span className="pos-bar-caisse" title={props.poste ? `Poste « ${props.poste.name} » : caisse fixée par le gérant` : "Caisse fixée par le gérant"}>
+            {caisse.label}{props.poste ? ` · ${props.poste.name}` : ""}
+          </span>
         )}
         <div className="pos-bar-user"><small>Vendeur</small><b>{props.cashier}</b></div>
         <Link href="/app" className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>

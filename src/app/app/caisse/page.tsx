@@ -2,6 +2,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { caissesFor, posLayoutFor } from "@/lib/metiers";
+import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
 
 export default async function CaissePage() {
@@ -24,11 +25,15 @@ export default async function CaissePage() {
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
     .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c) }));
+  const poste = await currentPoste(s);
+  const fixed = poste && caisses.some((c) => c.code === poste.caisseCode) ? poste.caisseCode : null;
   const message = s.dailyMessage?.active && s.dailyMessage.text ? s.dailyMessage.text : "";
 
   return (
     <Pos
       caisses={caisses}
+      poste={poste ? { name: poste.name, caisseCode: fixed } : null}
+      canChooseCaisse={user.role === "gerant"}
       message={message}
       shopName={tenant.name}
       metier={tenant.metier}

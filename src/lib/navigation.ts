@@ -150,7 +150,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             { label: "Écran de vente", href: "/app/parametres/ecran-vente", icon: "caisse" },
             soon("Modification en série", "editer"),
             soon("Libération des caisses", "annuler"),
-            soon("Poste de travail", "postes"),
+            { label: "Poste de travail", href: "/app/parametres/postes", icon: "postes" },
             soon("Badges", "fiche"),
             soon("Empreintes digitales", "fiche"),
             { label: "Vendeurs", href: "/app/equipe", icon: "vendeur" },

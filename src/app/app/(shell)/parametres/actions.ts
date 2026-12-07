@@ -1,11 +1,13 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
-import { caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
+import { POSTE_COOKIE, caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 
 async function update(path: string, mutate: (s: TenantSettings) => void) {
   const { tenant } = await requireManager();
@@ -179,5 +181,49 @@ export async function resetEcranVente(f: FormData) {
 export async function saveMessages(f: FormData) {
   await update("/app/parametres/messages", (s) => {
     s.dailyMessage = { text: str(f, "text").slice(0, 300), active: on(f, "active") };
+  });
+}
+
+// ---- Postes de travail ----
+async function savePostes(mutate: (s: TenantSettings, by: string) => void, suffix = "") {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  mutate(s, user.name);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  revalidatePath("/app", "layout");
+  redirect(`/app/parametres/postes?ok=1${suffix}`);
+}
+
+/** Déclare l'appareil utilisé comme poste de travail et lui affecte une caisse. */
+export async function declarePoste(f: FormData) {
+  const id = randomUUID();
+  const jar = await cookies();
+  await savePostes((s, by) => {
+    const now = new Date().toISOString();
+    const caisses = caissesFor(s);
+    const code = caisses.some((c) => c.code === str(f, "caisseCode")) ? str(f, "caisseCode") : caisses[0].code;
+    s.postes = [...(s.postes ?? []), { id, name: str(f, "name").slice(0, 40) || "Poste", caisseCode: code, createdAt: now, createdBy: by, updatedAt: now, updatedBy: by }];
+    jar.set(POSTE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 * 5 });
+  });
+}
+
+export async function updatePoste(f: FormData) {
+  await savePostes((s, by) => {
+    const p = s.postes?.find((x) => x.id === str(f, "id"));
+    if (!p) return;
+    const caisses = caissesFor(s);
+    if (caisses.some((c) => c.code === str(f, "caisseCode"))) p.caisseCode = str(f, "caisseCode");
+    p.name = str(f, "name").slice(0, 40) || p.name;
+    p.updatedAt = new Date().toISOString();
+    p.updatedBy = by;
+  });
+}
+
+export async function removePoste(f: FormData) {
+  const id = str(f, "id");
+  const jar = await cookies();
+  await savePostes((s) => {
+    s.postes = (s.postes ?? []).filter((x) => x.id !== id);
+    if (jar.get(POSTE_COOKIE)?.value === id) jar.delete(POSTE_COOKIE);
   });
 }
