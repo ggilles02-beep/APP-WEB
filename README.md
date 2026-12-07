@@ -40,6 +40,8 @@ npm run db:demo             # (optionnel) 3 commerces de démo, mot de passe dem
 npm run dev                 # http://localhost:3000
 ```
 
+Variables nécessaires : `DATABASE_URL` (ajoutée automatiquement par Neon sur Vercel) et `SESSION_SECRET`.
+
 Comptes de démo : `demo-detail@caisse.test`, `demo-resto@caisse.test`, `demo-services@caisse.test` (mot de passe `demo1234`).
 
 ## Mettre en ligne (Vercel + Neon, gratuit)
