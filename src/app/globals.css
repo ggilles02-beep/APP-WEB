@@ -446,20 +446,28 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .sb-group .sb-section-head { min-height: 32px; font-size: .7rem; }
 .sb-group .sb-item { min-height: 38px; }
 
-/* Accueil d'un module : simple ; les rubriques sont dans le menu gauche */
-.mod-welcome { min-height: 55vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .3rem; }
-.mod-welcome .sq { width: 128px; height: 128px; border-radius: 36px; display: grid; place-items: center; background: #d3eaf8; color: #0c3558; margin-bottom: .8rem; }
-.mod-welcome .sq svg > :last-child { stroke: #f08a3c; }
-.mod-welcome h1 { margin: 0; font-size: 2rem; color: #0c3558; }
-.mod-welcome .shop { margin: .2rem 0 0; font-size: 1.15rem; font-weight: 600; }
-.mod-welcome .date { margin: 0; text-transform: capitalize; }
-.mod-welcome .hint { margin-top: 1.2rem; color: var(--muted); display: inline-flex; gap: .4rem; }
+/* Accueil d'un module : nom du commerce + date, tuiles des modules en bas à droite */
+.mod-welcome { padding: 2.5rem 0 1rem; }
+.mod-welcome .shop { margin: 0; font-size: 2rem; font-weight: 800; color: #0c3558; letter-spacing: -.01em; }
+.mod-welcome .date { margin: .2rem 0 0; font-size: 1.1rem; text-transform: capitalize; }
+.mod-welcome .hint { margin-top: 1.4rem; color: var(--muted); }
+.mod-tiles-corner { position: fixed; right: 2rem; bottom: 2rem; margin: 0; gap: 1rem; }
+.mod-tiles-corner .mod-tile { width: 104px; }
+.mod-tiles-corner .mod-tile .sq { width: 104px; height: 104px; border-radius: 30px; }
+.mod-tiles-corner .mod-tile b { font-size: .9rem; }
+.mod-tile.selected .sq { background: #0c3558; color: #d3eaf8; }
+.mod-tile.selected .sq svg > :last-child, .mod-tile.selected .sq svg > circle { stroke: #d3eaf8; }
 .rub-mobile { display: none; }
+@media (max-width: 1100px) {
+  .mod-tiles-corner { right: 1.4rem; bottom: 1.4rem; gap: .7rem; }
+  .mod-tiles-corner .mod-tile { width: 88px; }
+  .mod-tiles-corner .mod-tile .sq { width: 88px; height: 88px; border-radius: 26px; }
+  .mod-tiles-corner .mod-tile b { font-size: .78rem; }
+}
 @media (max-width: 760px) {
-  .mod-welcome { min-height: 0; padding: 1rem 0 1.4rem; }
-  .mod-welcome .sq { width: 88px; height: 88px; border-radius: 26px; }
-  .mod-welcome .sq svg { width: 40px; height: 40px; }
-  .mod-welcome h1 { font-size: 1.6rem; }
+  .mod-welcome { padding: .5rem 0 1rem; }
+  .mod-welcome .shop { font-size: 1.5rem; }
   .mod-welcome .desk { display: none; }
+  .mod-tiles-corner { display: none; }
   .rub-mobile { display: block; }
 }

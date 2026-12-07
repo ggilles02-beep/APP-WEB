@@ -9,19 +9,26 @@ import { Icon } from "@/components/Icon";
 export default async function ModulePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   const { user, tenant } = await requireUser();
-  const mod = buildModules(tenant.metier, tenant.settings, user.role === "gerant").find((m) => m.key === key);
+  const modules = buildModules(tenant.metier, tenant.settings, user.role === "gerant");
+  const mod = modules.find((m) => m.key === key);
   if (!mod) notFound();
   const today = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   return (
     <>
       <div className="mod-welcome">
-        <span className="sq"><Icon name={mod.icon} size={56} /></span>
-        <h1>{mod.label}</h1>
         <p className="shop">{tenant.name}</p>
         <p className="muted date">{today}</p>
-        <p className="hint desk">Choisis une rubrique dans le menu à gauche.</p>
+        <p className="hint desk">Choisis une rubrique de « {mod.label} » dans le menu à gauche.</p>
       </div>
+      <nav className="mod-tiles mod-tiles-corner" aria-label="Modules">
+        {modules.map((m) => (
+          <Link key={m.key} href={m.home} className={`mod-tile m-${m.key} ${m.key === mod.key ? "selected" : ""}`} title={m.description}>
+            <span className="sq"><Icon name={m.icon} size={40} /></span>
+            <b>{m.label}</b>
+          </Link>
+        ))}
+      </nav>
       {mod.sections.map((s) => (
         <section key={s.title} className="rub-section rub-mobile">
           <p className="section-title">{s.title}</p>
