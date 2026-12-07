@@ -47,4 +47,4 @@ Comptes de démo : `demo-detail@caisse.test`, `demo-resto@caisse.test`, `demo-se
 1. Sur [vercel.com](https://vercel.com), se connecter avec GitHub, **Add New → Project** et importer `app-web`.
 2. Dans le projet Vercel, onglet **Storage → Neon (Postgres)** : créer une base et la relier au projet (Vercel ajoute `DATABASE_URL` tout seul).
 3. Dans **Settings → Environment Variables**, ajouter `SESSION_SECRET` (longue chaîne aléatoire, 32 caractères minimum).
-4. Redéployer : les tables sont créées automatiquement à chaque build (`drizzle-kit migrate` si `DATABASE_URL` est présent).
+4. Redéployer : les tables sont créées automatiquement à chaque build (`scripts/migrate.mjs`, si `DATABASE_URL` est présent).

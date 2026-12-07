@@ -4,11 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "if [ -n \"$DATABASE_URL\" ]; then drizzle-kit migrate; fi && next build",
+    "build": "node scripts/migrate.mjs && next build",
     "start": "next start",
     "lint": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/migrate.mjs",
     "db:demo": "tsx scripts/demo.ts"
   },
   "dependencies": {
