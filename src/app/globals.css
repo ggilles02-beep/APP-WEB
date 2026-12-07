@@ -129,3 +129,35 @@ td.num, th.num { text-align: right; }
   .pos { grid-template-columns: 1fr; height: auto; }
   .metier-grid { grid-template-columns: 1fr; }
 }
+
+/* Navigation par modules */
+.main-wrap { display: flex; flex-direction: column; min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 1rem; padding: .7rem 2rem; background: #fff; border-bottom: 1px solid var(--border); }
+.nav-module { display: flex; flex-direction: column; gap: .15rem; }
+.sidebar a.nav-home { color: #9ca3af; font-size: .85rem; padding: .3rem .7rem; }
+.nav-module-title { color: #fff; font-weight: 700; padding: .6rem .7rem; margin: .2rem 0 .4rem; background: #4f46e5; border-radius: 8px; }
+.nav-section { margin-bottom: .2rem; }
+.nav-section-head {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+  background: #1f2937 !important; color: #e5e7eb !important; text-decoration: none !important;
+  border-radius: 8px !important; padding: .55rem .7rem !important; font-weight: 600 !important; cursor: pointer;
+}
+.nav-section.open .nav-section-head { background: #374151 !important; }
+.nav-items { display: flex; flex-direction: column; padding: .2rem 0 .3rem; }
+.nav-items a { font-size: .9rem; padding: .42rem .7rem !important; }
+.nav-items a.active { background: #312e81; color: #fff; }
+.nav-items .ico { display: inline-block; width: 1.4rem; }
+
+/* Écran d'accueil */
+.home-head { margin-bottom: 2rem; }
+.home-head .shop { font-size: 1.6rem; font-weight: 800; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; }
+.tile {
+  display: flex; flex-direction: column; gap: .4rem; padding: 1.4rem; border-radius: 14px; background: #fff;
+  border: 1px solid var(--border); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.05); transition: transform .1s, box-shadow .1s;
+}
+.tile:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 0 6px 18px rgba(79,70,229,.15); border-color: #c7d2fe; }
+.tile .ico { font-size: 2.2rem; }
+.tile b { font-size: 1.15rem; }
+.tile.primary { background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; border: none; }
+.tile.primary .muted { color: #e0e7ff; }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { createSale } from "./actions";
 import { euros, parseEuros } from "@/lib/money";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
@@ -43,6 +43,13 @@ export default function Pos(props: {
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ id: string; number: number; change: number } | null>(null);
   const [pending, startTransition] = useTransition();
+  const registers = settings.registers?.length ? settings.registers : null;
+  const [register, setRegister] = useState("");
+  useEffect(() => {
+    const saved = window.localStorage.getItem("caisse_poste");
+    setRegister(saved && registers?.includes(saved) ? saved : registers?.[0] ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const catColor = (id: string | null) => props.categories.find((c) => c.id === id)?.color ?? "#64748b";
 
@@ -143,7 +150,7 @@ export default function Pos(props: {
         discountCents: globalDiscount,
         payments,
         customerId: customerId || null,
-        extra: Object.fromEntries(Object.entries(extra).filter(([, v]) => v)),
+        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(registers && register ? { caisse: register } : {}) },
       });
       if (!r.ok) {
         setError(r.error);
@@ -214,6 +221,16 @@ export default function Pos(props: {
           <div className="row">
             <b>{props.shopName}</b>
             <span className="spacer" />
+            {registers && registers.length > 1 && (
+              <select
+                value={register}
+                onChange={(e) => { setRegister(e.target.value); window.localStorage.setItem("caisse_poste", e.target.value); }}
+                style={{ width: "auto", padding: ".2rem .4rem" }}
+                title="Poste de caisse"
+              >
+                {registers.map((r) => <option key={r}>{r}</option>)}
+              </select>
+            )}
             <small className="muted">Caissier : {props.cashier}</small>
           </div>
           {settings.modules.tables && (

@@ -4,9 +4,10 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { openTotals } from "@/lib/sales";
-import { PAYMENT_LABELS, formatVat } from "@/lib/metiers";
+import { DEFAULT_DENOMINATIONS, PAYMENT_LABELS, formatVat } from "@/lib/metiers";
+import CashCount from "@/components/CashCount";
 
-async function closeRegister() {
+async function closeRegister(form: FormData) {
   "use server";
   const { user, tenant } = await requireUser();
   await db.transaction(async (tx) => {
@@ -26,7 +27,7 @@ async function closeRegister() {
         userId: user.id,
         salesCount: t.salesCount,
         totalCents: t.totalCents,
-        totals: { byPayment: t.byPayment, byVat: t.byVat },
+        totals: { byPayment: t.byPayment, byVat: t.byVat, counted: form.get("counted") ? Number(form.get("counted")) : null },
       })
       .returning();
     await tx
@@ -79,11 +80,13 @@ export default async function CloturePage() {
             <div style={{ fontSize: "1.8rem", fontWeight: 700 }}>{euros(current.totalCents)}</div>
             <div className="muted">{current.salesCount} vente(s)</div>
           </div>
-          <span className="spacer" />
-          <form action={closeRegister}>
-            <button className="btn btn-primary btn-lg" disabled={!current.salesCount}>🔒 Clôturer la caisse (Z)</button>
-          </form>
         </div>
+        <form action={closeRegister}>
+          {current.salesCount > 0 && (
+            <CashCount denominations={tenant.settings.cashDenominations ?? DEFAULT_DENOMINATIONS} expected={current.byPayment.especes ?? 0} />
+          )}
+          <button className="btn btn-primary btn-lg" style={{ marginTop: "1rem" }} disabled={!current.salesCount}>🔒 Clôturer la caisse (Z)</button>
+        </form>
         {current.salesCount > 0 && (
           <div style={{ marginTop: "1rem" }}>
             <Totals byPayment={current.byPayment} byVat={current.byVat} />
@@ -101,6 +104,12 @@ export default async function CloturePage() {
             {c.salesCount} vente(s) — <b>{euros(c.totalCents)}</b>
           </summary>
           <div style={{ marginTop: "1rem" }}>
+            {c.totals.counted != null && (
+              <p>
+                Espèces comptées : <b>{euros(c.totals.counted)}</b> — attendues {euros(c.totals.byPayment.especes ?? 0)} — écart{" "}
+                <b style={{ color: c.totals.counted === (c.totals.byPayment.especes ?? 0) ? "#059669" : "#dc2626" }}>{euros(c.totals.counted - (c.totals.byPayment.especes ?? 0))}</b>
+              </p>
+            )}
             <Totals byPayment={c.totals.byPayment} byVat={c.totals.byVat} />
           </div>
         </details>

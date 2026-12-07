@@ -70,6 +70,7 @@ export const products = pgTable(
     priceCents: integer("price_cents").notNull(), // prix TTC en centimes (au kg pour "poids")
     vatRate: integer("vat_rate").notNull(), // en centièmes de % : 2000 = 20 %
     stock: doublePrecision("stock"), // null = pas de suivi de stock
+    costCents: integer("cost_cents"), // prix d'achat HT, pour la valorisation du stock
     attributes: jsonb("attributes").$type<Record<string, unknown>>().notNull().default({}),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -89,6 +90,13 @@ export const customers = pgTable(
     phone: text("phone"),
     notes: text("notes"),
     attributes: jsonb("attributes").$type<Record<string, unknown>>().notNull().default({}),
+    status: text("status").notNull().default("client"), // client | prospect
+    loyaltyCard: text("loyalty_card"),
+    loyaltyPoints: integer("loyalty_points").notNull().default(0),
+    // RGPD : consentement explicite aux communications commerciales
+    marketingConsent: boolean("marketing_consent").notNull().default(false),
+    marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
+    anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("customers_tenant_idx").on(t.tenantId)],
@@ -106,7 +114,7 @@ export const closures = pgTable(
     salesCount: integer("sales_count").notNull(),
     totalCents: integer("total_cents").notNull(),
     totals: jsonb("totals")
-      .$type<{ byPayment: Record<string, number>; byVat: Record<string, { ht: number; tva: number; ttc: number }> }>()
+      .$type<{ byPayment: Record<string, number>; byVat: Record<string, { ht: number; tva: number; ttc: number }>; counted?: number | null }>()
       .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -125,6 +133,8 @@ export const sales = pgTable(
     userId: uuid("user_id").references(() => users.id),
     customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
     closureId: uuid("closure_id").references(() => closures.id),
+    // Ticket d'annulation : référence le ticket annulé (l'original n'est jamais modifié)
+    cancelsSaleId: uuid("cancels_sale_id"),
     totalCents: integer("total_cents").notNull(),
     discountCents: integer("discount_cents").notNull().default(0),
     vatCents: integer("vat_cents").notNull(),
@@ -161,3 +171,25 @@ export const payments = pgTable("payments", {
   method: text("method").notNull(),
   amountCents: integer("amount_cents").notNull(),
 });
+
+// Historique de tous les mouvements de stock (ventes, annulations, entrées, sorties, inventaires).
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // vente | annulation | entree | sortie | inventaire | ajustement
+    quantity: doublePrecision("quantity").notNull(), // positif = entrée, négatif = sortie
+    stockAfter: doublePrecision("stock_after"),
+    saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("stock_mov_tenant_idx").on(t.tenantId, t.createdAt), index("stock_mov_product_idx").on(t.productId)],
+);

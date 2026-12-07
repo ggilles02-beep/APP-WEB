@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getSaleDetail } from "@/lib/sale-detail";
 import { euros } from "@/lib/money";
-import { PAYMENT_LABELS, formatVat } from "@/lib/metiers";
+import { DEFAULT_TICKET_OPTIONS, PAYMENT_LABELS, formatVat } from "@/lib/metiers";
 import PrintButton from "./PrintButton";
 
 // Ticket au format 80 mm, compatible avec les imprimantes thermiques (impression via le navigateur).
@@ -12,6 +12,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const d = await getSaleDetail(tenant.id, id);
   if (!d) notFound();
   const { sale } = d;
+  const o = { ...DEFAULT_TICKET_OPTIONS, ...tenant.settings.ticketOptions };
+  const shop = tenant.settings.shop ?? {};
+  const hidden = new Set(["points"]);
 
   return (
     <>
@@ -21,6 +24,14 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
       <div className="ticket">
         <div className="c">
           <b style={{ fontSize: 15 }}>{tenant.settings.ticketHeader || tenant.name}</b>
+          <div style={{ fontSize: 11 }}>
+            {shop.legalName && <>{shop.legalName}<br /></>}
+            {shop.address && <>{shop.address}<br /></>}
+            {(shop.zip || shop.city) && <>{shop.zip} {shop.city}<br /></>}
+            {shop.phone && <>Tél. {shop.phone}<br /></>}
+            {shop.siret && <>SIRET {shop.siret}<br /></>}
+            {shop.vatNumber && <>TVA {shop.vatNumber}</>}
+          </div>
         </div>
         <hr />
         <div>
@@ -28,9 +39,9 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           <br />
           {sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
           <br />
-          Vendeur : {d.user?.name}
-          {d.customer && <><br />Client : {d.customer.name}</>}
-          {Object.entries(sale.extra).map(([k, v]) => (
+          {o.showSeller && <>Vendeur : {d.user?.name}</>}
+          {o.showCustomer && d.customer && <><br />Client : {d.customer.name}</>}
+          {Object.entries(sale.extra).filter(([k]) => !hidden.has(k)).map(([k, v]) => (
             <span key={k}><br />{k.charAt(0).toUpperCase() + k.slice(1)} : {v}</span>
           ))}
         </div>
@@ -62,6 +73,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             ))}
           </tbody>
         </table>
+        {sale.extra.points && <div>Points fidélité gagnés : {sale.extra.points}</div>}
+        {o.showVatDetail && (<>
         <hr />
         <table>
           <tbody>
@@ -75,9 +88,10 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             ))}
           </tbody>
         </table>
+        </>)}
         <hr />
         <div className="c">{tenant.settings.ticketFooter}</div>
-        <div className="c" style={{ fontSize: 9, marginTop: 6, wordBreak: "break-all" }}>Empreinte : {sale.hash.slice(0, 16)}</div>
+        {o.showHash && <div className="c" style={{ fontSize: 9, marginTop: 6, wordBreak: "break-all" }}>Empreinte : {sale.hash.slice(0, 16)}</div>}
       </div>
     </>
   );

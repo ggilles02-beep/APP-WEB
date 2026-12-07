@@ -1,12 +1,14 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { METIERS } from "@/lib/metiers";
+import { buildModules } from "@/lib/navigation";
+import Sidebar from "@/components/Sidebar";
 import { logout } from "@/app/(auth)/actions";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const { user, tenant } = await requireUser();
-  const m = tenant.settings.modules;
-  const isManager = user.role === "gerant";
+  const modules = buildModules(tenant.metier, tenant.settings, user.role === "gerant");
+  const today = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (
     <div className="shell">
       <nav className="sidebar">
@@ -14,17 +16,9 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           {METIERS[tenant.metier]?.icon} {tenant.name}
           <small>{METIERS[tenant.metier]?.label}</small>
         </div>
-        <Link href="/app/caisse" style={{ background: "#4f46e5", color: "#fff", fontWeight: 600 }}>
-          💳 Ouvrir la caisse
-        </Link>
-        <Link href="/app">📊 Tableau de bord</Link>
-        <Link href="/app/encaissements">💶 Encaissements</Link>
-        <Link href="/app/ventes">🧾 Ventes</Link>
-        <Link href="/app/articles">📦 Articles</Link>
-        {m.clients && <Link href="/app/clients">👤 Clients</Link>}
-        <Link href="/app/cloture">🔒 Clôture de caisse</Link>
-        {isManager && <Link href="/app/equipe">👥 Équipe</Link>}
-        {isManager && <Link href="/app/parametres">⚙️ Paramètres</Link>}
+        <Suspense>
+          <Sidebar modules={modules} />
+        </Suspense>
         <div className="bottom">
           {user.name} ({user.role === "gerant" ? "gérant" : "vendeur"})
           <form action={logout}>
@@ -32,7 +26,15 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           </form>
         </div>
       </nav>
-      <main className="main">{children}</main>
+      <div className="main-wrap">
+        <header className="topbar">
+          <b>{tenant.name}</b>
+          <span className="muted">{METIERS[tenant.metier]?.label}</span>
+          <span className="spacer" />
+          <span className="muted" style={{ textTransform: "capitalize" }}>{today}</span>
+        </header>
+        <main className="main">{children}</main>
+      </div>
     </div>
   );
 }

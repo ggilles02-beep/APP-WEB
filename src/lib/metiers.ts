@@ -20,7 +20,18 @@ export type TenantSettings = {
   paymentMethods: string[];
   ticketHeader: string;
   ticketFooter: string;
+  loyalty?: { enabled: boolean; pointsPerEuro: number; threshold: number; rewardCents: number };
+  shop?: { legalName?: string; address?: string; zip?: string; city?: string; phone?: string; siret?: string; vatNumber?: string };
+  registers?: string[];
+  markdownReasons?: string[];
+  cashDenominations?: number[];
+  ticketOptions?: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean };
 };
+
+export const DEFAULT_LOYALTY = { enabled: false, pointsPerEuro: 1, threshold: 100, rewardCents: 500 };
+export const DEFAULT_MARKDOWN = ["Casse", "Périmé", "Vol / démarque inconnue", "Usage interne", "Erreur de réception"];
+export const DEFAULT_DENOMINATIONS = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+export const DEFAULT_TICKET_OPTIONS = { showVatDetail: true, showSeller: true, showHash: true, showCustomer: true };
 
 export const MODULES: Record<ModuleKey, { label: string; description: string }> = {
   stock: { label: "Gestion du stock", description: "Suivi des quantités, décompte à chaque vente." },
@@ -66,7 +77,7 @@ export const METIERS: Record<string, MetierProfile> = {
         { key: "couleur", label: "Couleur", type: "text" },
         { key: "code_barre", label: "Code-barres", type: "text" },
       ],
-      customerFields: [{ key: "carte_fidelite", label: "N° carte fidélité", type: "text" }],
+      customerFields: [{ key: "taille_habituelle", label: "Taille habituelle", type: "text" }],
       vatRates: [2000, 1000, 550, 210],
       paymentMethods: ["especes", "cb", "cheque", "avoir"],
       ticketHeader: "",

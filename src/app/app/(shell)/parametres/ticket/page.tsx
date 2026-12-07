@@ -1,0 +1,52 @@
+import { requireManager } from "@/lib/auth";
+import { DEFAULT_TICKET_OPTIONS } from "@/lib/metiers";
+import { saveTicket } from "../actions";
+
+export default async function ModeleTicket({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
+  const { tenant } = await requireManager();
+  const { ok } = await searchParams;
+  const s = tenant.settings;
+  const o = { ...DEFAULT_TICKET_OPTIONS, ...s.ticketOptions };
+  const shop = s.shop ?? {};
+  return (
+    <>
+      <h1>Modèle de ticket</h1>
+      {ok && <p className="ok">✅ Enregistré</p>}
+      <div className="grid2" style={{ gap: "1.5rem", alignItems: "start" }}>
+        <form action={saveTicket} className="card">
+          <div className="field"><label>En-tête (nom affiché en haut)</label><input name="ticketHeader" defaultValue={s.ticketHeader} placeholder={tenant.name} /></div>
+          <div className="field"><label>Message de bas de ticket</label><input name="ticketFooter" defaultValue={s.ticketFooter} /></div>
+          <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showSeller" defaultChecked={o.showSeller} /> Afficher le vendeur</label>
+          <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showCustomer" defaultChecked={o.showCustomer} /> Afficher le client</label>
+          <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showVatDetail" defaultChecked={o.showVatDetail} /> Afficher le détail de TVA</label>
+          <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showHash" defaultChecked={o.showHash} /> Afficher l&apos;empreinte de sécurité</label>
+          <p className="muted">Les coordonnées (adresse, SIRET, TVA) se règlent dans « Établissement ».</p>
+          <button className="btn btn-primary">Enregistrer</button>
+        </form>
+        <div>
+          <p className="muted">Aperçu :</p>
+          <div className="ticket" style={{ margin: 0, boxShadow: "0 2px 10px rgba(0,0,0,.1)" }}>
+            <div className="c"><b style={{ fontSize: 15 }}>{s.ticketHeader || tenant.name}</b></div>
+            <div className="c" style={{ fontSize: 11 }}>
+              {shop.address && <>{shop.address}<br /></>}
+              {(shop.zip || shop.city) && <>{shop.zip} {shop.city}<br /></>}
+              {shop.siret && <>SIRET {shop.siret}<br /></>}
+            </div>
+            <hr />
+            Ticket N° 123<br />07/12/2026 19:30
+            {o.showSeller && <><br />Vendeur : Marie</>}
+            {o.showCustomer && <><br />Client : M. Dupont</>}
+            <hr />
+            <table><tbody><tr><td>Article exemple<br /><small>1 × 12,00 €</small></td><td style={{ textAlign: "right" }}>12,00 €</td></tr></tbody></table>
+            <hr />
+            <b>TOTAL TTC 12,00 €</b>
+            {o.showVatDetail && <><hr />TVA 20 % : HT 10,00 € — TVA 2,00 €</>}
+            <hr />
+            <div className="c">{s.ticketFooter}</div>
+            {o.showHash && <div className="c" style={{ fontSize: 9 }}>Empreinte : 79b9c3c704f890e1</div>}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

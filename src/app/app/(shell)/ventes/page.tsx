@@ -13,6 +13,8 @@ export default async function VentesPage() {
       createdAt: schema.sales.createdAt,
       total: schema.sales.totalCents,
       closureId: schema.sales.closureId,
+      cancels: schema.sales.cancelsSaleId,
+      extra: schema.sales.extra,
       seller: schema.users.name,
       customer: schema.customers.name,
     })
@@ -23,9 +25,11 @@ export default async function VentesPage() {
     .orderBy(desc(schema.sales.number))
     .limit(200);
 
+  const cancelled = new Set(list.map((s) => s.cancels).filter(Boolean));
+
   return (
     <>
-      <h1>Ventes</h1>
+      <h1>Consultation des tickets</h1>
       <p className="muted">Une vente validée ne peut plus être modifiée ni supprimée (obligation légale anti-fraude).</p>
       <table className="list">
         <thead>
@@ -38,7 +42,11 @@ export default async function VentesPage() {
               <td>{s.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
               <td>{s.seller}</td>
               {tenant.settings.modules.clients && <td>{s.customer ?? "—"}</td>}
-              <td>{s.closureId ? <span className="badge">Clôturée</span> : <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>En cours</span>}</td>
+              <td>
+                {s.cancels && <span className="badge" style={{ background: "#fef2f2", color: "#dc2626", marginRight: 4 }}>Annulation ({s.extra.annulation})</span>}
+                {cancelled.has(s.id) && <span className="badge" style={{ background: "#fef2f2", color: "#dc2626", marginRight: 4 }}>Annulé</span>}
+                {s.closureId ? <span className="badge">Clôturée</span> : <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>En cours</span>}
+              </td>
               <td className="num">{euros(s.total)}</td>
             </tr>
           ))}

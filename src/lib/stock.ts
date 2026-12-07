@@ -1,0 +1,82 @@
+import { and, eq, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+
+export const MOVEMENT_LABELS: Record<string, string> = {
+  vente: "Vente",
+  annulation: "Annulation de vente",
+  entree: "Entrée (réception)",
+  sortie: "Sortie (casse, perte…)",
+  inventaire: "Inventaire",
+  ajustement: "Ajustement fiche article",
+};
+
+/** Seuil d'alerte « stock faible ». */
+export const LOW_STOCK = 5;
+
+/**
+ * Enregistre un mouvement manuel. Pour un inventaire, `quantity` est le stock compté :
+ * le mouvement enregistre l'écart.
+ */
+export async function addMovement(input: {
+  tenantId: string;
+  userId: string;
+  productId: string;
+  type: "entree" | "sortie" | "inventaire" | "ajustement";
+  quantity: number;
+  note?: string;
+}) {
+  return db.transaction(async (tx) => {
+    const [p] = await tx
+      .select()
+      .from(schema.products)
+      .where(and(eq(schema.products.id, input.productId), eq(schema.products.tenantId, input.tenantId)))
+      .for("update");
+    if (!p) throw new Error("Article introuvable");
+    const current = p.stock ?? 0;
+    let delta: number;
+    if (input.type === "inventaire" || input.type === "ajustement") delta = input.quantity - current;
+    else if (input.type === "sortie") delta = -Math.abs(input.quantity);
+    else delta = Math.abs(input.quantity);
+    const after = Math.round((current + delta) * 1000) / 1000;
+    await tx.update(schema.products).set({ stock: after }).where(eq(schema.products.id, p.id));
+    if (delta !== 0 || input.type === "inventaire") {
+      await tx.insert(schema.stockMovements).values({
+        tenantId: input.tenantId,
+        productId: p.id,
+        type: input.type,
+        quantity: delta,
+        stockAfter: after,
+        userId: input.userId,
+        note: input.note || null,
+      });
+    }
+    return { delta, after };
+  });
+}
+
+/** Articles suivis en stock, avec leur valeur. */
+export async function stockList(tenantId: string) {
+  const rows = await db
+    .select({
+      id: schema.products.id,
+      name: schema.products.name,
+      sku: schema.products.sku,
+      type: schema.products.type,
+      stock: schema.products.stock,
+      price: schema.products.priceCents,
+      vatRate: schema.products.vatRate,
+      cost: schema.products.costCents,
+      active: schema.products.active,
+      category: schema.categories.name,
+      color: schema.categories.color,
+    })
+    .from(schema.products)
+    .leftJoin(schema.categories, eq(schema.categories.id, schema.products.categoryId))
+    .where(and(eq(schema.products.tenantId, tenantId), sql`${schema.products.stock} is not null`))
+    .orderBy(schema.products.name);
+  return rows.map((r) => {
+    const qty = Math.max(0, r.stock ?? 0);
+    const priceHt = Math.round(r.price / (1 + r.vatRate / 10000));
+    return { ...r, valueCost: r.cost != null ? Math.round(qty * r.cost) : null, valueSale: Math.round(qty * priceHt) };
+  });
+}

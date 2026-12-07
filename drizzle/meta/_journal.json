@@ -8,6 +8,27 @@
       "when": 1796667025838,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796670417147,
+      "tag": "0001_annulation",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796670579856,
+      "tag": "0002_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796670711103,
+      "tag": "0003_clients",
+      "breakpoints": true
     }
   ]
 }

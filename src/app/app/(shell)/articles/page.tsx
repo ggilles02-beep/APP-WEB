@@ -65,6 +65,10 @@ export default async function ArticlesPage({
               <input name="price" required inputMode="decimal" defaultValue={editing ? (editing.priceCents / 100).toFixed(2).replace(".", ",") : ""} />
             </div>
             <div className="field">
+              <label>Prix d&apos;achat HT (€) — pour la marge et la valorisation</label>
+              <input name="cost" inputMode="decimal" defaultValue={editing?.costCents != null ? (editing.costCents / 100).toFixed(2).replace(".", ",") : ""} />
+            </div>
+            <div className="field">
               <label>TVA</label>
               <select name="vatRate" defaultValue={editing?.vatRate}>
                 {settings.vatRates.map((r) => (

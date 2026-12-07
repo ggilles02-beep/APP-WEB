@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import Pos from "./Pos";
@@ -13,7 +13,7 @@ export default async function CaissePage() {
       orderBy: asc(schema.products.name),
     }),
     s.modules.clients
-      ? db.query.customers.findMany({ where: eq(schema.customers.tenantId, tenant.id), orderBy: asc(schema.customers.name) })
+      ? db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), isNull(schema.customers.anonymizedAt)), orderBy: asc(schema.customers.name) })
       : Promise.resolve([]),
     s.modules.prestataire
       ? db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)) })

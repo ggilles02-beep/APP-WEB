@@ -1,125 +1,74 @@
 import Link from "next/link";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
-import { readCustomFields } from "@/lib/custom-fields";
-import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 
-async function saveCustomer(form: FormData) {
-  "use server";
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; statut?: string; edit?: string }> }) {
   const { tenant } = await requireUser();
-  const id = String(form.get("id") ?? "");
-  const values = {
-    name: String(form.get("name") ?? "").trim() || "Client",
-    email: String(form.get("email") ?? "").trim() || null,
-    phone: String(form.get("phone") ?? "").trim() || null,
-    notes: String(form.get("notes") ?? "").trim() || null,
-    attributes: readCustomFields(tenant.settings.customerFields, form),
-  };
-  if (id) {
-    await db
-      .update(schema.customers)
-      .set(values)
-      .where(and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id)));
-  } else {
-    await db.insert(schema.customers).values({ ...values, tenantId: tenant.id });
-  }
-  revalidatePath("/app/clients");
-  redirect("/app/clients");
-}
-
-export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
-  const { tenant } = await requireUser();
-  const { edit } = await searchParams;
+  const { q = "", statut = "", edit } = await searchParams;
+  if (edit === "new") redirect("/app/clients/fiche");
+  const c = schema.customers;
+  const conds = [eq(c.tenantId, tenant.id)];
+  if (statut) conds.push(eq(c.status, statut));
+  if (q) conds.push(or(ilike(c.name, `%${q}%`), ilike(c.phone, `%${q}%`), ilike(c.email, `%${q}%`), ilike(c.loyaltyCard, `%${q}%`))!);
 
   const list = await db
     .select({
-      id: schema.customers.id,
-      name: schema.customers.name,
-      email: schema.customers.email,
-      phone: schema.customers.phone,
-      visits: sql<number>`count(${schema.sales.id})::int`,
+      id: c.id, name: c.name, email: c.email, phone: c.phone, status: c.status, points: c.loyaltyPoints,
+      consent: c.marketingConsent, anonymized: c.anonymizedAt,
+      visits: sql<number>`count(${schema.sales.id}) filter (where ${schema.sales.cancelsSaleId} is null)::int`,
       total: sql<number>`coalesce(sum(${schema.sales.totalCents}),0)::int`,
+      last: sql<Date | null>`max(${schema.sales.createdAt})`,
     })
-    .from(schema.customers)
-    .leftJoin(schema.sales, eq(schema.sales.customerId, schema.customers.id))
-    .where(eq(schema.customers.tenantId, tenant.id))
-    .groupBy(schema.customers.id)
-    .orderBy(asc(schema.customers.name));
-
-  const editing =
-    edit && edit !== "new"
-      ? await db.query.customers.findFirst({
-          where: and(eq(schema.customers.id, edit), eq(schema.customers.tenantId, tenant.id)),
-        })
-      : undefined;
-  const history = editing
-    ? await db.query.sales.findMany({
-        where: and(eq(schema.sales.customerId, editing.id), eq(schema.sales.tenantId, tenant.id)),
-        orderBy: desc(schema.sales.createdAt),
-        limit: 20,
-      })
-    : [];
+    .from(c)
+    .leftJoin(schema.sales, eq(schema.sales.customerId, c.id))
+    .where(and(...conds))
+    .groupBy(c.id)
+    .orderBy(asc(c.name));
 
   return (
     <>
       <div className="row">
-        <h1>Clients</h1>
+        <h1>Fichier clients</h1>
         <span className="spacer" />
-        <Link className="btn btn-primary" href="/app/clients?edit=new">+ Nouveau client</Link>
+        <Link className="btn btn-primary" href="/app/clients/fiche">+ Nouveau client</Link>
       </div>
-
-      {edit && (
-        <form action={saveCustomer} className="card" style={{ marginBottom: "1.5rem" }}>
-          <h2 style={{ marginTop: 0 }}>{editing ? editing.name : "Nouveau client"}</h2>
-          <input type="hidden" name="id" value={editing?.id ?? ""} />
-          <div className="grid2">
-            <div className="field"><label>Nom</label><input name="name" required defaultValue={editing?.name} /></div>
-            <div className="field"><label>Téléphone</label><input name="phone" defaultValue={editing?.phone ?? ""} /></div>
-            <div className="field"><label>E-mail</label><input name="email" type="email" defaultValue={editing?.email ?? ""} /></div>
-            <div className="field"><label>Notes</label><input name="notes" defaultValue={editing?.notes ?? ""} /></div>
-          </div>
-          <CustomFieldInputs fields={tenant.settings.customerFields} values={editing?.attributes ?? {}} />
-          <div className="row">
-            <button className="btn btn-primary">Enregistrer</button>
-            <Link className="btn" href="/app/clients">Annuler</Link>
-          </div>
-          {editing && (
-            <>
-              <h2>Historique d&apos;achats</h2>
-              {history.length ? (
-                <ul>
-                  {history.map((h) => (
-                    <li key={h.id}>
-                      <Link href={`/app/ventes/${h.id}`}>Ticket N° {h.number}</Link> —{" "}
-                      {h.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} — {euros(h.totalCents)}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted">Aucun achat.</p>
-              )}
-            </>
-          )}
-        </form>
+      {!tenant.settings.modules.clients && (
+        <p className="muted">Astuce : active le module « Fichier clients » dans Paramètres pour choisir un client directement à la caisse.</p>
       )}
-
+      <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end" }}>
+        <div style={{ flex: 1 }}><label>Nom, téléphone, e-mail ou carte</label><input name="q" defaultValue={q} placeholder="Rechercher…" /></div>
+        <div>
+          <label>Type</label>
+          <select name="statut" defaultValue={statut}>
+            <option value="">Clients et prospects</option>
+            <option value="client">Clients</option>
+            <option value="prospect">Prospects</option>
+          </select>
+        </div>
+        <button className="btn btn-primary">Afficher</button>
+      </form>
       <table className="list">
-        <thead><tr><th>Nom</th><th>Téléphone</th><th>E-mail</th><th className="num">Achats</th><th className="num">Total dépensé</th></tr></thead>
+        <thead>
+          <tr><th>Nom</th><th>Type</th><th>Téléphone</th><th>E-mail</th><th className="num">Visites</th><th className="num">CA total</th><th>Dernier achat</th>{tenant.settings.loyalty?.enabled && <th className="num">Points</th>}<th>Contact OK</th></tr>
+        </thead>
         <tbody>
-          {list.map((c) => (
-            <tr key={c.id}>
-              <td><Link href={`/app/clients?edit=${c.id}`}>{c.name}</Link></td>
-              <td>{c.phone}</td>
-              <td>{c.email}</td>
-              <td className="num">{c.visits}</td>
-              <td className="num">{euros(c.total)}</td>
+          {list.map((r) => (
+            <tr key={r.id} style={r.anonymized ? { opacity: 0.5 } : undefined}>
+              <td><Link href={`/app/clients/fiche?id=${r.id}`}>{r.name}</Link></td>
+              <td>{r.status === "prospect" ? <span className="badge" style={{ background: "#fef3c7", color: "#92400e" }}>Prospect</span> : <span className="badge">Client</span>}</td>
+              <td>{r.phone}</td>
+              <td>{r.email}</td>
+              <td className="num">{r.visits}</td>
+              <td className="num">{euros(r.total)}</td>
+              <td>{r.last ? new Date(r.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—"}</td>
+              {tenant.settings.loyalty?.enabled && <td className="num">{r.points}</td>}
+              <td>{r.consent ? "✅" : "—"}</td>
             </tr>
           ))}
-          {!list.length && <tr><td colSpan={5} className="muted">Aucun client pour l&apos;instant.</td></tr>}
+          {!list.length && <tr><td colSpan={9} className="muted">Aucun client trouvé.</td></tr>}
         </tbody>
       </table>
     </>

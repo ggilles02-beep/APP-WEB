@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { euros } from "@/lib/money";
+import { LOW_STOCK, stockList } from "@/lib/stock";
+
+export default async function StockDisponible({ searchParams }: { searchParams: Promise<{ q?: string; filtre?: string }> }) {
+  const { tenant } = await requireUser();
+  const { q = "", filtre = "" } = await searchParams;
+  let rows = await stockList(tenant.id);
+  if (q) rows = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) || r.sku?.toLowerCase().includes(q.toLowerCase()));
+  if (filtre === "rupture") rows = rows.filter((r) => (r.stock ?? 0) <= 0);
+  if (filtre === "faible") rows = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= LOW_STOCK);
+
+  return (
+    <>
+      <h1>Stock disponible</h1>
+      {!tenant.settings.modules.stock && (
+        <p className="error">Le module Stock est désactivé. Active-le dans Paramètres pour que les ventes décomptent le stock.</p>
+      )}
+      <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end" }}>
+        <div style={{ flex: 1 }}><label>Article ou référence</label><input name="q" defaultValue={q} placeholder="Rechercher…" /></div>
+        <div>
+          <label>Afficher</label>
+          <select name="filtre" defaultValue={filtre}>
+            <option value="">Tous les articles</option>
+            <option value="faible">Stock faible (≤ {LOW_STOCK})</option>
+            <option value="rupture">En rupture</option>
+          </select>
+        </div>
+        <button className="btn btn-primary">Afficher</button>
+      </form>
+      <table className="list">
+        <thead>
+          <tr><th>Article</th><th>Catégorie</th><th>Réf.</th><th className="num">Stock</th><th className="num">Prix vente TTC</th><th className="num">Prix d&apos;achat HT</th><th className="num">Valeur (achat)</th><th></th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const s = r.stock ?? 0;
+            const color = s <= 0 ? "#dc2626" : s <= LOW_STOCK ? "#d97706" : undefined;
+            return (
+              <tr key={r.id}>
+                <td><Link href={`/app/stock/article?id=${r.id}`}>{r.name}</Link></td>
+                <td>{r.category ?? "—"}</td>
+                <td className="muted">{r.sku}</td>
+                <td className="num"><b style={{ color }}>{s.toLocaleString("fr-FR")}</b></td>
+                <td className="num">{euros(r.price)}</td>
+                <td className="num">{r.cost != null ? euros(r.cost) : <span className="muted">—</span>}</td>
+                <td className="num">{r.valueCost != null ? euros(r.valueCost) : <span className="muted">—</span>}</td>
+                <td className="num"><Link href={`/app/stock/article?id=${r.id}`}>Fiche</Link></td>
+              </tr>
+            );
+          })}
+          {!rows.length && (
+            <tr><td colSpan={8} className="muted">Aucun article suivi en stock. Renseigne un stock dans la fiche d&apos;un article pour commencer.</td></tr>
+          )}
+        </tbody>
+      </table>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
@@ -91,6 +91,17 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       if (!c) customerId = null;
     }
 
+    // Fidélité : points gagnés si un client est associé
+    const loyalty = settings.loyalty;
+    const points = customerId && loyalty?.enabled ? Math.floor((total / 100) * loyalty.pointsPerEuro) : 0;
+    if (points > 0) {
+      input.extra = { ...input.extra, points: String(points) };
+      await tx
+        .update(schema.customers)
+        .set({ loyaltyPoints: sql`${schema.customers.loyaltyPoints} + ${points}` })
+        .where(eq(schema.customers.id, customerId!));
+    }
+
     // 4. Numéro séquentiel + empreinte chaînée (verrouille la ligne du commerce)
     const [counter] = await tx
       .update(schema.tenants)
@@ -147,10 +158,15 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     if (settings.modules.stock) {
       for (const l of lines) {
         if (l.p.stock !== null) {
-          await tx
+          const [after] = await tx
             .update(schema.products)
             .set({ stock: sql`${schema.products.stock} - ${l.qty}` })
-            .where(eq(schema.products.id, l.p.id));
+            .where(eq(schema.products.id, l.p.id))
+            .returning({ stock: schema.products.stock });
+          await tx.insert(schema.stockMovements).values({
+            tenantId, productId: l.p.id, type: "vente", quantity: -l.qty, stockAfter: after.stock,
+            saleId: sale.id, userId, note: `Ticket N° ${sale.number}`,
+          });
         }
       }
     }
@@ -194,4 +210,107 @@ export async function openTotals(tenantId: string) {
     byPayment,
     byVat,
   };
+}
+
+/**
+ * Annule un ticket en créant un ticket d'annulation (montants négatifs) chaîné comme les autres.
+ * Le ticket d'origine n'est jamais modifié ni supprimé.
+ */
+export async function cancelSale(tenantId: string, userId: string, saleId: string, reason: string) {
+  return db.transaction(async (tx) => {
+    const original = await tx.query.sales.findFirst({
+      where: and(eq(schema.sales.id, saleId), eq(schema.sales.tenantId, tenantId)),
+    });
+    if (!original) throw new Error("Ticket introuvable");
+    if (original.cancelsSaleId) throw new Error("Ce ticket est déjà un ticket d'annulation");
+    const already = await tx.query.sales.findFirst({
+      where: and(eq(schema.sales.tenantId, tenantId), eq(schema.sales.cancelsSaleId, saleId)),
+    });
+    if (already) throw new Error(`Ce ticket a déjà été annulé (ticket N° ${already.number})`);
+
+    const lines = await tx.query.saleLines.findMany({ where: eq(schema.saleLines.saleId, saleId) });
+    const points = Number(original.extra.points ?? 0);
+    if (points > 0 && original.customerId) {
+      await tx
+        .update(schema.customers)
+        .set({ loyaltyPoints: sql`greatest(0, ${schema.customers.loyaltyPoints} - ${points})` })
+        .where(eq(schema.customers.id, original.customerId));
+    }
+    const pays = await tx.query.payments.findMany({ where: eq(schema.payments.saleId, saleId) });
+
+    const [counter] = await tx
+      .update(schema.tenants)
+      .set({ lastSaleNumber: sql`${schema.tenants.lastSaleNumber} + 1` })
+      .where(eq(schema.tenants.id, tenantId))
+      .returning({ number: schema.tenants.lastSaleNumber, prevHash: schema.tenants.lastSaleHash });
+    const createdAt = new Date();
+    const total = -original.totalCents;
+    const vat = -original.vatCents;
+    const hash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          prev: counter.prevHash,
+          tenantId,
+          number: counter.number,
+          total,
+          vat,
+          at: createdAt.toISOString(),
+          cancels: original.number,
+          lines: lines.map((l) => [l.productId, -l.quantity, -l.totalCents]),
+        }),
+      )
+      .digest("hex");
+
+    const [sale] = await tx
+      .insert(schema.sales)
+      .values({
+        tenantId,
+        number: counter.number,
+        userId,
+        customerId: original.customerId,
+        cancelsSaleId: original.id,
+        totalCents: total,
+        discountCents: -original.discountCents,
+        vatCents: vat,
+        extra: { ...Object.fromEntries(Object.entries(original.extra).filter(([k]) => k !== "points")), annulation: `Ticket N° ${original.number}`, ...(reason ? { motif: reason } : {}) },
+        hash,
+        createdAt,
+      })
+      .returning();
+    await tx.update(schema.tenants).set({ lastSaleHash: hash }).where(eq(schema.tenants.id, tenantId));
+    if (lines.length) {
+      await tx.insert(schema.saleLines).values(
+        lines.map((l) => ({
+          saleId: sale.id,
+          productId: l.productId,
+          label: l.label,
+          quantity: -l.quantity,
+          unitPriceCents: l.unitPriceCents,
+          vatRate: l.vatRate,
+          discountCents: -l.discountCents,
+          totalCents: -l.totalCents,
+          note: l.note,
+        })),
+      );
+    }
+    if (pays.length) {
+      await tx.insert(schema.payments).values(pays.map((p) => ({ saleId: sale.id, method: p.method, amountCents: -p.amountCents })));
+    }
+    // Remise en stock
+    for (const l of lines) {
+      if (!l.productId) continue;
+      const [after] = await tx
+        .update(schema.products)
+        .set({ stock: sql`${schema.products.stock} + ${l.quantity}` })
+        .where(and(eq(schema.products.id, l.productId), isNotNull(schema.products.stock)))
+        .returning({ stock: schema.products.stock });
+      if (after) {
+        await tx.insert(schema.stockMovements).values({
+          tenantId, productId: l.productId, type: "annulation", quantity: l.quantity, stockAfter: after.stock,
+          saleId: sale.id, userId, note: `Annulation du ticket N° ${original.number}`,
+        });
+      }
+    }
+    return sale;
+  });
 }
