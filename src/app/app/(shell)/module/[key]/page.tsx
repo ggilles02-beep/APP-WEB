@@ -1,18 +1,21 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { buildModules } from "@/lib/navigation";
+import { LOCALE, tr, traduireModules } from "@/lib/i18n";
+import { langueRequete } from "@/lib/langue-serveur";
 import { Icon } from "@/components/Icon";
 
 /** Page d'un module : toutes ses rubriques, rangées par section, en grandes cartes. */
 export default async function ModulePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
   const { user, tenant, d } = await requireUser();
-  const modules = buildModules(tenant.metier, tenant.settings, d);
+  const lang = await langueRequete(user.id, tenant.settings);
+  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d), lang);
   const mod = modules.find((m) => m.key === key);
-  if (!mod) notFound();
-  const today = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  if (!mod) { if (["encaissement", "gestion", "clients", "statistiques", "data", "parametres"].includes(key)) redirect("/app?refus=1"); notFound(); }
+  const today = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   return (
     <>
@@ -20,7 +23,7 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
       <div className="mod-welcome">
         <p className="shop">{tenant.name}</p>
         <p className="muted date">{today}</p>
-        <p className="hint desk">Choisis une rubrique de « {mod.label} » dans le menu à gauche.</p>
+        <p className="hint desk">{tr(lang, "Choisis une rubrique de « {m} » dans le menu à gauche.", { m: mod.label })}</p>
       </div>
       <nav className="mod-tiles mod-tiles-corner" aria-label="Modules">
         {modules.map((m) => (

@@ -331,6 +331,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           items: [
             // Accès directs aux réglages les plus utilisés, en plus de l'arbre complet.
             { label: "Droits et autorisations", icon: "collaborateurs", href: `${SOCIETE_BASE}/droits` },
+            { label: "Langue", icon: "document", href: `${SOCIETE_BASE}/langue` },
             { label: "Dimensions et grilles", icon: "liste", href: `${SOCIETE_BASE}/dimensions` },
             { label: "Listes de choix (articles)", icon: "liste", href: `${SOCIETE_BASE}/listes-articles` },
             ...SOCIETE_TREE.map((g) => ({

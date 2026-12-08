@@ -15,6 +15,12 @@ type Props = {
   userName: string;
   role: string;
   lecture?: boolean;
+  lang?: string;
+  dir?: string;
+  tr?: Record<string, string>;
+  langues?: { code: string; label: string }[];
+  choixLangue?: string;
+  setLangue?: (f: FormData) => Promise<void>;
   today: string;
   logout: () => Promise<void>;
   compact?: boolean;
@@ -23,7 +29,10 @@ type Props = {
 };
 
 /** Habillage de l'application : menu latéral (ordinateur, tablette), tiroir + barre d'onglets (téléphone). */
-export default function AppChrome({ modules, shopName, metierLabel, userName, role, lecture = false, today, logout, compact = false, setAffichage, children }: Props) {
+export default function AppChrome({ modules, shopName, metierLabel, userName, role, lecture = false, lang = "fr", dir = "ltr", tr = {}, langues = [], choixLangue = "", setLangue, today, logout, compact = false, setAffichage, children }: Props) {
+  const t = (s: string) => tr[s] ?? s;
+  // Langue et sens d'écriture de la page (l'arabe s'écrit de droite à gauche).
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = dir; }, [lang, dir]);
   const path = usePathname();
   const search = useSearchParams();
   const qs = search.toString();
@@ -64,10 +73,10 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
 
   const leaf = (i: NavItem) =>
     i.soon ? (
-      <span key={i.href} className="sb-item soon" title="Bientôt disponible">
+      <span key={i.href} className="sb-item soon" title={t("Bientôt disponible")}>
         <Icon name={i.icon} size={17} />
         {i.label}
-        <em>à venir</em>
+        <em>{t("à venir")}</em>
       </span>
     ) : (
       <Link key={i.href + i.label} href={i.href} className={`sb-item ${isActive(i.href) ? "active" : ""}`}>
@@ -107,9 +116,9 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
       </div>
 
       <div className="sb-modules">
-        <Link href="/app" className={`sb-mod ${isHome ? "active" : ""}`} title="Accueil">
+        <Link href="/app" className={`sb-mod ${isHome ? "active" : ""}`} title={t("Accueil")}>
           <Icon name="home" size={20} />
-          <span>Accueil</span>
+          <span>{t("Accueil")}</span>
         </Link>
         {modules.map((m) => {
           const isCurrent = !isHome && m.key === current.key;
@@ -151,11 +160,18 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
         {setAffichage && (
           <form action={setAffichage}>
             <input type="hidden" name="mode" value={compact ? "normal" : "compact"} />
-            <button className="icon-btn" title={compact ? "Affichage compact (actif) : passer en affichage aéré" : "Affichage aéré : passer en affichage compact"} aria-label={compact ? "Passer en affichage aéré" : "Passer en affichage compact"} aria-pressed={compact}>{compact ? <Rows4 size={18} /> : <Rows2 size={18} />}</button>
+            <button className="icon-btn" title={t(compact ? "Affichage compact (actif) : passer en affichage aéré" : "Affichage aéré : passer en affichage compact")} aria-label={t(compact ? "Passer en affichage aéré" : "Passer en affichage compact")} aria-pressed={compact}>{compact ? <Rows4 size={18} /> : <Rows2 size={18} />}</button>
           </form>
         )}
-        <form action={logout}>
-          <button className="icon-btn" title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={18} /></button>
+        {setLangue && langues.length > 0 && (
+            <form action={setLangue} className="sb-langue">
+              <select name="langue" defaultValue={choixLangue} aria-label={t("Langue")} title={t("Langue")} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+                {langues.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+              </select>
+            </form>
+          )}
+          <form action={logout}>
+          <button className="icon-btn" title={t("Se déconnecter")} aria-label={t("Se déconnecter")}><LogOut size={18} /></button>
         </form>
       </div>
     </>
@@ -164,17 +180,17 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   return (
     <div className={`shell ${compact ? "compact" : ""}`}>
       <aside className={`sidebar ${drawer ? "open" : ""}`}>
-        <button className="icon-btn sb-close" onClick={() => setDrawer(false)} aria-label="Fermer le menu"><X size={22} /></button>
+        <button className="icon-btn sb-close" onClick={() => setDrawer(false)} aria-label={t("Fermer le menu")}><X size={22} /></button>
         {nav}
       </aside>
       {drawer && <div className="drawer-bg" onClick={() => setDrawer(false)} />}
 
       <div className="main-wrap">
         <header className="topbar">
-          <button className="icon-btn menu-toggle" onClick={() => setDrawer(true)} aria-label="Ouvrir le menu"><Menu size={22} /></button>
+          <button className="icon-btn menu-toggle" onClick={() => setDrawer(true)} aria-label={t("Ouvrir le menu")}><Menu size={22} /></button>
           <div className="crumbs">
             {isHome ? (
-              <b>Accueil</b>
+              <b>{t("Accueil")}</b>
             ) : (
               <>
                 <Link href={current.home} className="crumb-mod" style={{ color: current.color }}>
@@ -186,9 +202,9 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
           </div>
           <span className="spacer" />
           <span className="muted topbar-date">{today}</span>
-          <Link href="/app/caisse" className="btn btn-primary topbar-cta"><Icon name="caisse" size={17} /> <span>Encaisser</span></Link>
+          <Link href="/app/caisse" className="btn btn-primary topbar-cta"><Icon name="caisse" size={17} /> <span>{t("Encaisser")}</span></Link>
         </header>
-        <main className={`main${lecture ? " lecture-seule" : ""}`}>{lecture && <p className="lecture-bandeau">Consultation seule : ton profil ne permet pas de modifier cette rubrique.</p>}{children}</main>
+        <main className={`main${lecture ? " lecture-seule" : ""}`}>{lecture && <p className="lecture-bandeau">{t("Consultation seule : ton profil ne permet pas de modifier cette rubrique.")}</p>}{children}</main>
       </div>
       {win && (
         <FicheWindow
@@ -202,14 +218,14 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
       )}
 
       <nav className="tabbar">
-        <Link href="/app" className={isHome ? "active" : ""}><Icon name="home" size={22} /><span>Accueil</span></Link>
+        <Link href="/app" className={isHome ? "active" : ""}><Icon name="home" size={22} /><span>{t("Accueil")}</span></Link>
         {modules.slice(0, 3).map((m) => (
           <Link key={m.key} href={m.home} className={!isHome && m.key === current.key ? "active" : ""}>
             <Icon name={m.icon} size={22} />
             <span>{m.label}</span>
           </Link>
         ))}
-        <button onClick={() => setDrawer(true)}><Menu size={22} /><span>Plus</span></button>
+        <button onClick={() => setDrawer(true)}><Menu size={22} /><span>{t("Plus")}</span></button>
       </nav>
     </div>
   );

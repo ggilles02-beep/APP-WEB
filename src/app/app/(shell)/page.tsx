@@ -3,6 +3,8 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { buildModules } from "@/lib/navigation";
+import { LOCALE, tr, traduireModules } from "@/lib/i18n";
+import { langueRequete } from "@/lib/langue-serveur";
 import { euros } from "@/lib/money";
 import { todayParis } from "@/lib/encaissements";
 import { Icon } from "@/components/Icon";
@@ -13,7 +15,8 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   const { user, tenant, d } = await requireUser();
   const { refus } = await searchParams;
   const isManager = d.page("/app/articles/fiche") !== "aucun" && d.page("/app/articles/fiche") !== "voir";
-  const modules = buildModules(tenant.metier, tenant.settings, d);
+  const lang = await langueRequete(user.id, tenant.settings);
+  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d), lang);
   const s = schema.sales;
   const [today] = await db
     .select({ count: sql<number>`count(*)::int`, total: sql<number>`coalesce(sum(${s.totalCents}),0)::int` })
@@ -21,7 +24,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
     .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, sql`(${todayParis()}::date)::timestamp AT TIME ZONE 'Europe/Paris'`)));
   const hour = Number(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hour12: false }));
   const firstName = user.name.split(/\s+/)[0];
-  const dateLongue = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const dateLongue = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const avg = today.count ? Math.round(today.total / today.count) : 0;
 
   const quick = [
@@ -34,12 +37,12 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      {refus && <p className="error" role="alert">Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres &gt; Administration &gt; Droits et autorisations).</p>}
+      {refus && <p className="error" role="alert">{tr(lang, "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres > Administration > Droits et autorisations).")}</p>}
       <div className="mod-center">
         <div className="mod-welcome">
           <p className="shop">{tenant.name}</p>
           <p className="muted date">{dateLongue}</p>
-          <p className="hint">{hour >= 18 ? "Bonsoir" : "Bonjour"} {firstName}, choisis un module.</p>
+          <p className="hint">{tr(lang, hour >= 18 ? "Bonsoir {n}, choisis un module." : "Bonjour {n}, choisis un module.", { n: firstName })}</p>
         </div>
         <nav className="mod-tiles mod-tiles-corner" aria-label="Modules">
           {modules.map((m) => (

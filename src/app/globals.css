@@ -1181,3 +1181,5 @@ section h2, h2#mes-modeles { display: flex; align-items: center; gap: .5rem; fon
 .lecture-bandeau { background: #eef4fa; color: #0c3558; border: 1px solid #c6dcef; border-radius: 8px; padding: .35rem .7rem; font-size: .84rem; margin-bottom: .6rem; }
 .lecture-seule form button:not([type=button]), .lecture-seule .btn-primary, .lecture-seule .btn-danger { opacity: .45; pointer-events: none; }
 @media (max-width: 1000px) { .dr-cols { grid-template-columns: 1fr; } }
+.sidebar .sb-user .sb-langue select { min-height: 0; height: 26px; padding: 0 .3rem; font-size: .78rem; width: auto; max-width: 92px; border-radius: 6px; }
+[dir=rtl] .sb-item, [dir=rtl] .sb-mod, [dir=rtl] .crumbs { text-align: right; }
