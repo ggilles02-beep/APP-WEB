@@ -39,12 +39,12 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else if (slug === "dimensions")
     body = (
       <>
-        {sp.exemple && <p className="ok">✅ Jeu d&apos;exemple : {sp.exemple === "0" ? "déjà présent" : `${sp.exemple} déclinaisons créées`}. Va dans Gestion &gt; Catalogue &gt; Articles et prix.</p>}
+        {sp.exemple && <p className="ok">✅ Jeu d&apos;exemple : {sp.exemple === "0" ? "déjà présent" : `${sp.exemple} articles dimensionnés créés`}. Va dans Gestion &gt; Catalogue &gt; Articles et prix.</p>}
         {await Dimensions({ s, metier: tenant.metier, tenantId: tenant.id })}
         {tenant.metier === "detail" && (
           <form action={creerExemplePAP} className="card soc-card" style={{ marginTop: "1rem" }}>
             <h3 style={{ marginTop: 0 }}>Jeu d&apos;exemple prêt-à-porter</h3>
-            <p className="muted">Crée 3 articles déclinés pour essayer tout de suite : un t-shirt (6 tailles × 3 coloris), un jean (4 tailles × 2 coloris) et des baskets (7 pointures × 2 coloris), chacun avec ses codes-barres et un peu de stock.</p>
+            <p className="muted">Crée 3 articles génériques pour essayer tout de suite : un t-shirt (6 tailles × 3 coloris), un jean (4 tailles × 2 coloris) et des baskets (7 pointures × 2 coloris), chacun avec ses codes-barres et un peu de stock.</p>
             <button className="btn">Créer le jeu d&apos;exemple</button>
           </form>
         )}
@@ -358,10 +358,10 @@ async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: 
   const usedMasques = [...new Set(parents.map((p) => p.profile.masque).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveDimensions} className="card soc-card">
-      <p className="muted">Un article « référence » peut être décliné selon plusieurs dimensions (taille, couleur…). Chaque combinaison devient une déclinaison avec son code-barres, son stock et éventuellement son prix. Les grilles regroupent les valeurs possibles d&apos;une dimension.</p>
+      <p className="muted">Un article générique se décline selon plusieurs dimensions (taille, couleur…). Chaque combinaison devient un article dimensionné avec son code, son code-barres, son stock et éventuellement son prix. Les grilles regroupent les valeurs possibles d&apos;une dimension ; un masque croise plusieurs grilles.</p>
       <label className="chk" style={{ margin: ".4rem 0 1rem" }}>
         <input type="checkbox" name="actif" defaultChecked={actif} />
-        <span>Utiliser les dimensions et les déclinaisons<small>{metier === "detail" ? "Activé par défaut en commerce de détail (tailles, couleurs…)." : metier === "restauration" ? "En restauration : options d'un plat (cuisson, format…)." : "En services : durées ou niveaux d'une prestation."} Désactivé, rien n&apos;apparaît dans la fiche article ni en caisse.</small></span>
+        <span>Utiliser les dimensions (articles génériques et dimensionnés)<small>{metier === "detail" ? "Activé par défaut en commerce de détail (tailles, couleurs…)." : metier === "restauration" ? "En restauration : options d'un plat (cuisson, format…)." : "En services : durées ou niveaux d'une prestation."} Désactivé, rien n&apos;apparaît dans la fiche article ni en caisse.</small></span>
       </label>
       <h3>Dimensions</h3>
       <div className="field" style={{ maxWidth: 260 }}>

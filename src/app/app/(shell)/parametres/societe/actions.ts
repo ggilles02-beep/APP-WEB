@@ -186,7 +186,7 @@ export async function creerExemplePAP() {
   s.company.dimensions = { ...(s.company.dimensions ?? {}), actif: true };
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   const n = await exemplePretAPorter(tenant.id, user.id, user.name);
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Jeu d'exemple prêt-à-porter : ${n} déclinaisons créées` });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Jeu d'exemple prêt-à-porter : ${n} articles dimensionnés créés` });
   revalidatePath("/app", "layout");
   redirect(`${SOCIETE_BASE}/dimensions?ok=1&exemple=${n}`);
 }
