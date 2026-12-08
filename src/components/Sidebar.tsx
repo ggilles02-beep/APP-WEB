@@ -123,6 +123,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
                 <div className="sb-sections">
                   {m.sections.map((s) => {
                     const isOpen = openSection === s.title;
+                    if (s.flat) return <div key={s.title} className="sb-section sb-flat">{s.items.map((i) => (i.children ? folder(i) : leaf(i)))}</div>;
                     return (
                       <div key={s.title} className="sb-section">
                         <button className="sb-section-head" onClick={() => setOpenSection(isOpen ? null : s.title)} aria-expanded={isOpen}>

@@ -12,7 +12,7 @@ export function flatItems(items: NavItem[]): NavItem[] {
 
 /** Rubrique prévue mais pas encore disponible : affichée dans le menu avec la mention « à venir ». */
 const soon = (label: string, icon: string): NavItem => ({ label, href: `#a-venir-${label}`, icon, soon: true });
-export type NavSection = { title: string; icon: string; items: NavItem[] };
+export type NavSection = { title: string; icon: string; items: NavItem[]; flat?: boolean /* rubriques affichées sans intitulé de section */ };
 export type NavModule = { key: string; label: string; icon: string; color: string; description: string; home: string; sections: NavSection[]; managerOnly?: boolean };
 
 export function freeFieldsLabel(metier: string) {
@@ -265,6 +265,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             {
               title: "Fichiers de base",
               icon: "document",
+              flat: true,
               items: [
                 { label: "Clients", href: "/app/clients", icon: "clients" },
                 { label: "Fournisseurs", href: `${SOCIETE_BASE}/fournisseurs`, icon: "achats" },
