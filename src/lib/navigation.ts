@@ -182,7 +182,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
     {
       // Remplace l'ancien module Collaborateurs (demande GYL, 8 déc.) : vendeurs et droits sont dans Paramètres.
       key: "statistiques",
-      label: "STATISTICS",
+      label: "Statistics",
       icon: "stats",
       color: "#16a34a",
       description: "Chiffres de ventes, clients et stock",
@@ -237,7 +237,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
     ...(m.data
       ? [{
           key: "data",
-          label: "DATA",
+          label: "Data",
           icon: "data",
           color: "#0891b2",
           description: "Import, export, sauvegarde et statistiques",

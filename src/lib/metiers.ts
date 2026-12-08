@@ -125,7 +125,7 @@ export const MODULES: Record<ModuleKey, { label: string; description: string }> 
   prestataire: { label: "Prestataire", description: "Indiquer quel employé a réalisé la prestation." },
   salle: { label: "Gestion des tables", description: "Plan de salle sur l'écran de caisse : tables libres ou occupées, ticket par table, transfert, fusion, addition (restaurants, bars)." },
   planning: { label: "Planning", description: "Agenda des rendez-vous par prestataire sur l'écran de caisse ; un rendez-vous s'encaisse en un clic (services)." },
-  data: { label: "DATA", description: "Module des données : import, export, sauvegarde et statistiques (réservé au gérant)." },
+  data: { label: "Data", description: "Module des données : import, export, sauvegarde et statistiques (réservé au gérant)." },
 };
 
 /** Activités précises : chacune préconfigure les modules à la création (tout reste modifiable dans Paramètres). */
