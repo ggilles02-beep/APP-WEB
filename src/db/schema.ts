@@ -322,6 +322,22 @@ export const receptions = pgTable(
   (t) => [uniqueIndex("rec_tenant_number_idx").on(t.tenantId, t.number)],
 );
 
+// ---- Préférences enregistrées en base (tickets en attente, recherches enregistrées, modèles…) ----
+export const preferences = pgTable(
+  "preferences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().default(""), // "" = commune à l'entreprise
+    cle: text("cle").notNull(),
+    valeur: jsonb("valeur").$type<unknown>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("preferences_tenant_user_cle_idx").on(t.tenantId, t.userId, t.cle)],
+);
+
 // ---- Vente négoce (devis, commandes clients, livraisons, factures) ----
 export type NegoceLine = { productId: string; name: string; sku: string | null; qty: number; priceCents: number; vatRate: number; remisePct: number; done?: number };
 export const salesDocs = pgTable(

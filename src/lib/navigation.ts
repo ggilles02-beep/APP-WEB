@@ -311,6 +311,11 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Export de données", href: `${SOCIETE_BASE}/export`, icon: "export" },
               ],
             },
+            {
+              title: "Base de données",
+              icon: "liste",
+              items: [{ label: "Tables", href: "/app/data/tables", icon: "liste" }],
+            },
           ],
         } as NavModule]
       : []),
@@ -401,6 +406,7 @@ export function moduleForPath(path: string): string {
   if (mm) return mm[1];
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
   if (path.startsWith("/app/clients")) return "clients";
+  if (path.startsWith("/app/data")) return "data";
   if (path.startsWith("/app/statistiques")) return "statistiques";
   if (path.startsWith("/app/equipe")) return "parametres";
   if (path.startsWith("/app/parametres")) return "parametres";

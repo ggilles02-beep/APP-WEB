@@ -1,5 +1,6 @@
 "use client";
 
+import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Save, Search, Trash2, X } from "lucide-react";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
@@ -98,7 +99,14 @@ export function ArticleSearch({
     return m;
   }, [rows]);
   const basculer = (id: string) => setOuverts((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  useEffect(() => { try { setSaved(JSON.parse(localStorage.getItem(STORE) ?? "[]")); } catch { /* rien */ } }, []);
+  // Recherches enregistrées : en base, propres à l'utilisateur (retrouvées sur tous ses postes).
+  useEffect(() => {
+    lirePreference(STORE).then((v) => {
+      if (Array.isArray(v)) setSaved(v as { name: string; c: C }[]);
+      else { try { const old = JSON.parse(localStorage.getItem(STORE) ?? "[]"); if (Array.isArray(old) && old.length) { setSaved(old); ecrirePreference(STORE, old); } } catch { /* rien */ } }
+      localStorage.removeItem(STORE);
+    }).catch(() => {});
+  }, []);
   const set = (k: string) => (v: string) => setC((x) => ({ ...x, [k]: v }));
   const inp = (k: string) => ({ id: `rc-${k}`, value: c[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(k)(e.target.value) });
 
@@ -136,9 +144,9 @@ export function ArticleSearch({
     if (!name) return;
     const next = [...saved.filter((x) => x.name !== name), { name, c }].slice(-12);
     setSaved(next);
-    localStorage.setItem(STORE, JSON.stringify(next));
+    ecrirePreference(STORE, next).catch(() => {});
   };
-  const oublier = (name: string) => { const next = saved.filter((x) => x.name !== name); setSaved(next); localStorage.setItem(STORE, JSON.stringify(next)); };
+  const oublier = (name: string) => { const next = saved.filter((x) => x.name !== name); setSaved(next); ecrirePreference(STORE, next).catch(() => {}); };
   // Valeurs des listes de Paramètres, plus celles déjà utilisées par des articles.
   const L = useMemo(() => {
     const u = (k: keyof ArticleRow, base: string[]) => [...new Set([...base, ...rows.map((r) => String(r[k] ?? "")).filter(Boolean)])];

@@ -1,5 +1,6 @@
 "use client";
 
+import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
@@ -147,7 +148,15 @@ export default function Pos(props: {
       }
     }
     if (T || R) window.history.replaceState(null, "", "/app/caisse");
-    try { setParked(JSON.parse(window.localStorage.getItem("caisse_attente") ?? "[]")); } catch { /* ignore */ }
+    // Tickets en attente : en base, communs à tous les postes (repris depuis n'importe quelle caisse).
+    lirePreference("caisse_attente").then((v) => {
+      if (Array.isArray(v)) setParked(v as Parked[]);
+      else {
+        // Reprise des anciens tickets gardés dans ce navigateur.
+        try { const old = JSON.parse(window.localStorage.getItem("caisse_attente") ?? "[]"); if (Array.isArray(old) && old.length) { setParked(old); ecrirePreference("caisse_attente", old); } } catch { /* ignore */ }
+      }
+      window.localStorage.removeItem("caisse_attente");
+    }).catch(() => {});
     setLastTicket(window.localStorage.getItem("caisse_dernier"));
     const tick = () => setNow(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
     tick();
@@ -156,7 +165,7 @@ export default function Pos(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const saveParked = (list: Parked[]) => { setParked(list); window.localStorage.setItem("caisse_attente", JSON.stringify(list)); };
+  const saveParked = (list: Parked[]) => { setParked(list); ecrirePreference("caisse_attente", list).catch(() => {}); };
   const catColor = (id: string | null) => props.categories.find((c) => c.id === id)?.color ?? "#64748b";
 
   // Un code-barres scanné (principal ou autre code) désigne directement la bonne déclinaison.

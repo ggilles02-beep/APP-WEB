@@ -92,6 +92,13 @@
       "when": 1796764065677,
       "tag": "0012_vente_negoce",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796764907154,
+      "tag": "0013_preferences",
+      "breakpoints": true
     }
   ]
 }

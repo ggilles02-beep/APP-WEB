@@ -35,8 +35,8 @@ export async function destroySession() {
   (await cookies()).delete(COOKIE);
 }
 
-/** Renvoie l'utilisateur connecté et son commerce, ou redirige vers la connexion. */
-export async function requireUser() {
+/** Utilisateur connecté et son commerce, sans contrôle de la page (préférences personnelles). */
+export async function currentUser() {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) redirect("/connexion");
   let uid: string, tid: string;
@@ -53,6 +53,12 @@ export async function requireUser() {
   if (!tenant) redirect("/connexion");
   tenant.settings = withModuleDefaults(tenant.settings, tenant.metier);
   const d = droitsDe(user, tenant.settings, tenant.metier);
+  return { user, tenant, d };
+}
+
+/** Renvoie l'utilisateur connecté et son commerce, ou redirige vers la connexion ; applique les droits de la page. */
+export async function requireUser() {
+  const { user, tenant, d } = await currentUser();
   const h = await headers();
   const path = h.get("x-path") ?? "";
   const ecriture = h.has("next-action");

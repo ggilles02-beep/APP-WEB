@@ -1,5 +1,6 @@
 "use client";
 
+import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { euros } from "@/lib/money";
 import { ean13Svg, ean13Valide } from "@/lib/barcode";
@@ -64,9 +65,15 @@ export function EtiquettesForm({ rows, commerce }: { rows: EtqRow[]; commerce: s
   // ---- 3. Modèle (gardé sur ce poste) ----
   const [modele, setModele] = useState<Modele>(MODELE_DEF);
   useEffect(() => {
-    try { const m = JSON.parse(localStorage.getItem(CLE) ?? "null"); if (m) setModele({ ...MODELE_DEF, ...m, contenu: { ...MODELE_DEF.contenu, ...m.contenu } }); } catch {}
+    // Mise en page des étiquettes : en base, propre à l'utilisateur.
+    const appliquer = (m: Partial<Modele> | null) => { if (m && typeof m === "object") setModele({ ...MODELE_DEF, ...m, contenu: { ...MODELE_DEF.contenu, ...(m.contenu ?? {}) } }); };
+    lirePreference(CLE).then((v) => {
+      if (v) appliquer(v as Partial<Modele>);
+      else { try { const old = JSON.parse(localStorage.getItem(CLE) ?? "null"); if (old) { appliquer(old); ecrirePreference(CLE, old); } } catch {} }
+      try { localStorage.removeItem(CLE); } catch {}
+    }).catch(() => {});
   }, []);
-  const majModele = (m: Modele) => { setModele(m); try { localStorage.setItem(CLE, JSON.stringify(m)); } catch {} };
+  const majModele = (m: Modele) => { setModele(m); ecrirePreference(CLE, m).catch(() => {}); };
   const fmt = FORMATS.find((f) => f.key === modele.format) ?? FORMATS[0];
   const c = modele.contenu;
 
