@@ -7,6 +7,8 @@ import { euros } from "@/lib/money";
 import { todayParis } from "@/lib/encaissements";
 import { Icon } from "@/components/Icon";
 
+const AFFICHER_RESUME = false;
+
 export default async function Accueil({ searchParams }: { searchParams: Promise<{ refus?: string }> }) {
   const { user, tenant, d } = await requireUser();
   const { refus } = await searchParams;
@@ -49,6 +51,9 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
         ))}
       </nav>
 
+      {/* Blocs « Aujourd'hui » et « Raccourcis » masqués pour le moment (demande GYL, 8 déc.) : passer AFFICHER_RESUME à true pour les remettre. */}
+      {AFFICHER_RESUME && (
+        <>
       <p className="section-title">Aujourd&apos;hui</p>
       <div className="kpis">
         <div className="card kpi">
@@ -71,6 +76,8 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
           <Link key={q.href + q.label} href={q.href}><Icon name={q.icon} size={20} /> {q.label}</Link>
         ))}
       </div>
+        </>
+      )}
     </>
   );
 }
