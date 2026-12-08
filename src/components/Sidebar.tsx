@@ -202,7 +202,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
           </div>
           <span className="spacer" />
           <span className="muted topbar-date">{today}</span>
-          <Link href="/app/caisse" className="btn btn-primary topbar-cta"><Icon name="caisse" size={17} /> <span>{t("Encaisser")}</span></Link>
+          {modules.some((m) => m.key === "encaissement") && <Link href="/app/caisse" className="btn btn-primary topbar-cta"><Icon name="caisse" size={17} /> <span>{t("Encaisser")}</span></Link>}
         </header>
         <main className={`main${lecture ? " lecture-seule" : ""}`}>{lecture && <p className="lecture-bandeau">{t("Consultation seule : ton profil ne permet pas de modifier cette rubrique.")}</p>}{children}</main>
       </div>

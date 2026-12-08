@@ -381,6 +381,9 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
       ],
     },
   ];
+  // Le back office n'affiche pas l'Encaissement (vente = front office sur les caisses), sauf option de test.
+  // Le catalogue des droits (d = null) le garde : ses droits servent au front office.
+  if (d && settings.company?.encaissementBackOffice !== true) modules.splice(modules.findIndex((x) => x.key === "encaissement"), 1);
   if (!d || d.gerant) return modules;
   const garde = (mk: string, items: NavItem[]): NavItem[] =>
     items.flatMap((i) => {
@@ -412,6 +415,9 @@ export function moduleForPath(path: string): string {
   if (path.startsWith("/app/parametres")) return "parametres";
   return "encaissement";
 }
+
+/** Module Encaissement visible dans le back office (option de test dans Paramètres › Activité et modules). */
+export const encaissementBackOffice = (settings: TenantSettings) => settings.company?.encaissementBackOffice === true;
 
 /** Champs libres d'un ticket, selon le métier et les modules actifs. */
 export function freeFields(metier: string, settings: TenantSettings): { key: string; label: string; options?: string[] }[] {
