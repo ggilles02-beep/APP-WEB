@@ -255,7 +255,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
                 { label: "Nature de travail article", href: `${SOCIETE_BASE}/listes-articles`, icon: "liste" },
                 { label: "Édition des articles", href: `${SOCIETE_BASE}/export`, icon: "editions" },
                 soon("Création à partir de photos", "nouveau"),
-                soon("Modification en série des articles", "editer"),
+                { label: "Modification en série des articles", href: "/app/articles/serie", icon: "editer" },
                 soon("Modification en série par image", "editer"),
                 soon("Modification en série des prestations", "editer"),
                 soon("Suppression en série", "annuler"),
