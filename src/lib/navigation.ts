@@ -189,6 +189,14 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       home: "/app/module/statistiques",
       sections: [
         {
+          title: "Analyses",
+          icon: "stats",
+          items: [
+            { label: "Catalogue des analyses", href: "/app/statistiques", icon: "stats" },
+            { label: "Mes modèles d'analyse", href: "/app/statistiques?mes=1", icon: "liste" },
+          ],
+        },
+        {
           title: "Ventes",
           icon: "ventes",
           items: [
@@ -197,10 +205,10 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             { label: "Journal des ventes", href: "/app/ventes", icon: "ticket" },
             { label: "Lignes de vente", href: "/app/ventes/lignes", icon: "lignes" },
             { label: "Encaissements", href: "/app/encaissements", icon: "reglements" },
-            soon("Ventes par vendeur", "vendeur"),
-            soon("Ventes par famille et rayon", "liste"),
-            soon("Ventes par dimension (taille, couleur)", "stats"),
-            soon("Comparatif de périodes", "ventes"),
+            { label: "Ventes par vendeur", href: "/app/statistiques/analyse?modele=ca-vendeur", icon: "vendeur" },
+            { label: "Ventes par famille", href: "/app/statistiques/analyse?modele=ventes-famille", icon: "liste" },
+            { label: "Marges", href: "/app/statistiques/analyse?modele=marge-famille", icon: "valorisation" },
+            { label: "Évolution sur 12 mois", href: "/app/statistiques/analyse?modele=ca-mois", icon: "ventes" },
           ],
         },
         ...(m.clients
@@ -350,6 +358,7 @@ export function moduleForPath(path: string): string {
   if (mm) return mm[1];
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock")) return "gestion";
   if (path.startsWith("/app/clients")) return "clients";
+  if (path.startsWith("/app/statistiques")) return "statistiques";
   if (path.startsWith("/app/equipe")) return "parametres";
   if (path.startsWith("/app/parametres")) return "parametres";
   return "encaissement";

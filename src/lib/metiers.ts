@@ -41,6 +41,8 @@ export type TenantSettings = {
   /** Paramètres société (Paramètres > Administration), rangés par rubrique : voir lib/societe.ts. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   company?: Record<string, any>;
+  /** Modèles d'analyse créés par le commerce (module STATISTICS). */
+  analyses?: import("./analyses-modeles").Modele[];
 };
 
 export type PosLogo = {
