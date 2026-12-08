@@ -326,11 +326,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             soon("Détaxes", "document"),
           ],
         },
-        {
-          title: "Modèles d'impression",
-          icon: "editions",
-          items: [{ label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" }],
-        },
+
         {
           title: "Administration",
           icon: "general",
@@ -344,7 +340,14 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           })),
           ],
         },
-        { title: "Documents", icon: "document", items: [soon("Modèles de documents", "document")] },
+        {
+          title: "Documents",
+          icon: "document",
+          items: [
+            { label: "Modèles de documents", href: "/app/parametres/documents", icon: "document" },
+            { label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" },
+          ],
+        },
         { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee")] },
         { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document")] },
       ],

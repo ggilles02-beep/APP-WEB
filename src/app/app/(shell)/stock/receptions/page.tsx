@@ -44,7 +44,7 @@ export default async function Receptions({ searchParams }: { searchParams: Promi
         <tbody>
           {recs.map((r) => (
             <tr key={r.id}>
-              <td>{ref("R", r.number)}</td>
+              <td><a href={`/app/achats/imprimer?doc=reception&id=${r.id}`} target="_blank" rel="noreferrer" title="Imprimer le bon de réception">{ref("R", r.number)}</a></td>
               <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
               <td>{r.supplier}</td>
               <td>{r.orderId && num.get(r.orderId) ? <Link href={`/app/stock/commandes/fiche?id=${r.orderId}`}>{ref("C", num.get(r.orderId)!)}</Link> : "—"}</td>

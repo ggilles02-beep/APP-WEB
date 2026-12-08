@@ -7,14 +7,47 @@ import { shopLines } from "@/lib/ticket";
 import { betweenDays } from "@/lib/periode";
 import { bornes } from "@/lib/analyses";
 import PrintButton from "../../ticket/[id]/PrintButton";
+import { emetteurDe, type DocData } from "@/lib/documents";
+import { DocImpression } from "@/components/DocImpression";
 
-type SP = { doc?: string; id?: string; du?: string; au?: string; fournisseur?: string };
+type SP = { doc?: string; id?: string; du?: string; au?: string; fournisseur?: string; modele?: string };
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /** Documents d'achat imprimables : bon de commande, journal des achats, reliquats. */
 export default async function ImprimerAchats({ searchParams }: { searchParams: Promise<SP> }) {
-  const { tenant } = await requireRight("gestion");
+  const { tenant, d: droits } = await requireRight("gestion");
   const sp = await searchParams;
+  // Bon de commande et bon de réception : mis en page avec le modèle de document choisi (Paramètres › Documents).
+  if ((sp.doc === "commande" || sp.doc === "reception") && sp.id) {
+    const piece = sp.doc === "commande"
+      ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.id), eq(schema.purchaseOrders.tenantId, tenant.id)) })
+      : await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, sp.id), eq(schema.receptions.tenantId, tenant.id)) });
+    if (piece) {
+      const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, sku: true, profile: true } });
+      const pm = new Map(prods.map((p) => [p.id, p]));
+      const { emetteur, logoUrl } = emetteurDe(tenant);
+      const ht = piece.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
+      const commande = sp.doc === "commande" && "expectedDate" in piece ? piece : null;
+      const reception = sp.doc === "reception" && "deliveryNote" in piece ? piece : null;
+      const data: DocData = {
+        nature: commande ? "achat_commande" : "reception",
+        numero: ref(commande ? "C" : "R", piece.number),
+        date: jour(piece.createdAt),
+        echeance: commande?.expectedDate ? commande.expectedDate.split("-").reverse().join("/") : undefined,
+        reference: reception?.deliveryNote || undefined,
+        emetteur,
+        destinataire: { titre: "Fournisseur", nom: piece.supplier, adresse: [] },
+        lignes: piece.lines.map((l) => {
+          const p = pm.get(l.productId);
+          const m = Math.round(l.qty * (l.unitCostCents ?? 0));
+          return { code: p?.sku ?? "", ref: (p && tarifsDe(p.profile)[piece.supplier]?.ref) || "", designation: l.name, qte: l.qty, puCents: l.unitCostCents, htCents: m, ttcCents: m };
+        }),
+        totaux: { htCents: ht, tvaCents: 0, ttcCents: ht, parTaux: [] },
+        notes: commande?.note ? [`Remarque : ${commande.note}`] : [],
+      };
+      return <DocImpression company={tenant.settings.company} nature={data.nature} data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
+    }
+  }
   const entete = (
     <header className="pa-head">
       <div><b>{tenant.name}</b>{shopLines(tenant.settings).map((l, i) => <div key={i}>{l}</div>)}</div>
