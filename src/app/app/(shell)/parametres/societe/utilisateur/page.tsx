@@ -21,7 +21,7 @@ export default async function FicheUtilisateur({ searchParams }: { searchParams:
           <div className="field">
             <label>Rôle</label>
             <select name="role" defaultValue={m?.role ?? "vendeur"} disabled={self}>
-              <option value="vendeur">Vendeur (droits réglés dans Utilisateurs et droits)</option>
+              <option value="vendeur">Utilisateur (droits selon son profil, dans Droits et autorisations)</option>
               <option value="gerant">Gérant (tous les droits)</option>
             </select>
           </div>

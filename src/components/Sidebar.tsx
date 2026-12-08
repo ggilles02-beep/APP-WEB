@@ -14,6 +14,7 @@ type Props = {
   metierLabel: string;
   userName: string;
   role: string;
+  lecture?: boolean;
   today: string;
   logout: () => Promise<void>;
   compact?: boolean;
@@ -22,7 +23,7 @@ type Props = {
 };
 
 /** Habillage de l'application : menu latéral (ordinateur, tablette), tiroir + barre d'onglets (téléphone). */
-export default function AppChrome({ modules, shopName, metierLabel, userName, role, today, logout, compact = false, setAffichage, children }: Props) {
+export default function AppChrome({ modules, shopName, metierLabel, userName, role, lecture = false, today, logout, compact = false, setAffichage, children }: Props) {
   const path = usePathname();
   const search = useSearchParams();
   const qs = search.toString();
@@ -145,7 +146,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
         <div className="avatar">{initials}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>{userName}</b>
-          <small>{role === "gerant" ? "Gérant" : "Vendeur"}</small>
+          <small>{role}</small>
         </div>
         {setAffichage && (
           <form action={setAffichage}>
@@ -187,7 +188,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
           <span className="muted topbar-date">{today}</span>
           <Link href="/app/caisse" className="btn btn-primary topbar-cta"><Icon name="caisse" size={17} /> <span>Encaisser</span></Link>
         </header>
-        <main className="main">{children}</main>
+        <main className={`main${lecture ? " lecture-seule" : ""}`}>{lecture && <p className="lecture-bandeau">Consultation seule : ton profil ne permet pas de modifier cette rubrique.</p>}{children}</main>
       </div>
       {win && (
         <FicheWindow

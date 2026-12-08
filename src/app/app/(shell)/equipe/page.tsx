@@ -51,7 +51,7 @@ export default async function EquipePage() {
         </tbody>
       </table>
       <Link className="btn btn-primary" href="/app/parametres/societe/utilisateur">+ Ajouter un membre</Link>
-      <p className="muted" style={{ marginTop: ".8rem" }}>Les droits des vendeurs se règlent dans <Link href="/app/parametres/societe/utilisateurs">Paramètres › Administration › Utilisateurs et droits</Link>.</p>
+      <p className="muted" style={{ marginTop: ".8rem" }}>Les droits se règlent par profil dans <Link href="/app/parametres/societe/droits">Paramètres › Administration › Droits et autorisations</Link>.</p>
     </>
   );
 }

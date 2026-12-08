@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { aLeDroit, dimensionsFor } from "@/lib/societe";
+import { dimensionsFor } from "@/lib/societe";
 import { caissesFor, PAYMENT_LABELS } from "@/lib/metiers";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
@@ -14,7 +14,7 @@ type SP = Record<string, string | string[] | undefined>;
 const fmt = formatMesure;
 
 export default async function Analyse({ searchParams }: { searchParams: Promise<SP> }) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant, ecrire } = await requireUser();
   const raw = await searchParams;
   const sp = lireConfig(raw);
   const s = tenant.settings;
@@ -26,7 +26,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
   const dims = dimensionsFor(s, tenant.metier);
   const axeLabel = (k: string) => (k.startsWith("dim") ? dims.noms[Number(k.slice(3)) - 1] ?? k : AXES.find((a) => a.key === k)?.label ?? k);
   const axesDispo = AXES.filter((a) => a.sources.includes(m.source) && (!a.key.startsWith("dim") || (dims.actif && Number(a.key.slice(3)) <= dims.nb)));
-  const canSave = aLeDroit(user.role, s, "gestion");
+  const canSave = ecrire;
   // Listes des filtres
   const [cats, users, prods] = await Promise.all([
     db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), columns: { id: true, name: true } }),

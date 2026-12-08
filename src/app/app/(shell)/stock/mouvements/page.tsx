@@ -10,7 +10,7 @@ import { MovementForm } from "@/components/MovementForm";
 import { DEFAULT_MARKDOWN } from "@/lib/metiers";
 
 export default async function MouvementsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireRight("gestion");
+  const { user, tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   const f = readFilters(sp);
   const type = sp.type ?? "";
@@ -35,7 +35,7 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
       <h1>Mouvements de stock</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      {user.role === "gerant" && (
+      {ecrire && (
         <div style={{ marginBottom: "1.5rem" }}>
           <MovementForm reasons={tenant.settings.markdownReasons ?? DEFAULT_MARKDOWN} products={products.map((p) => ({ id: p.id, name: p.name, stock: p.stock }))} back="/app/stock/mouvements" />
         </div>

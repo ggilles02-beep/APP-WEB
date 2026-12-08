@@ -241,7 +241,8 @@ export const SOCIETE_TREE: SocGroup[] = [
     label: "Administration système",
     icon: "parametres",
     items: [
-      { slug: "utilisateurs", label: "Utilisateurs et droits", icon: "collaborateurs", kind: "page" },
+      { slug: "utilisateurs", label: "Utilisateurs", icon: "collaborateurs", kind: "page" },
+      { slug: "droits", label: "Droits et autorisations", icon: "collaborateurs", kind: "page" },
       soon("distribution", "Distribution des mises à jour", "export"),
       { slug: "journal", label: "Journal des évènements", icon: "liste", kind: "page" },
     ],

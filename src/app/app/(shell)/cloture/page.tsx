@@ -8,14 +8,13 @@ import { DEFAULT_DENOMINATIONS } from "@/lib/metiers";
 import { Totals } from "@/components/Totals";
 import CashCount from "@/components/CashCount";
 import { redirect } from "next/navigation";
-import { aLeDroit } from "@/lib/societe";
 import Link from "next/link";
 import { countedSinceLastZ, makeZ, openDays } from "@/lib/journees";
 
 async function closeRegister(form: FormData) {
   "use server";
-  const { user, tenant } = await requireUser();
-  if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
+  const { user, tenant, d } = await requireUser();
+  if (!d.action("cloture")) redirect("/app");
   if ((await openDays(tenant.id)).length) redirect("/app/cloture");
   const counted = form.get("counted") ? Number(form.get("counted")) : await countedSinceLastZ(tenant.id);
   await makeZ(tenant.id, user, counted);
@@ -23,8 +22,8 @@ async function closeRegister(form: FormData) {
 }
 
 export default async function CloturePage() {
-  const { user, tenant } = await requireUser();
-  if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
+  const { user, tenant, d } = await requireUser();
+  if (!d.action("cloture")) redirect("/app");
   const current = await openTotals(tenant.id);
   const days = await openDays(tenant.id);
   const history = await db.query.closures.findMany({

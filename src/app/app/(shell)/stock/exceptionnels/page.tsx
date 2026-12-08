@@ -10,7 +10,7 @@ import { DEFAULT_MARKDOWN } from "@/lib/metiers";
 
 /** Mouvements exceptionnels : casse, perte, vol, usage interne, entrée hors commande. */
 export default async function Exceptionnels({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireRight("gestion");
+  const { user, tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   const f = readFilters({ du: sp.du ?? new Date(Date.now() - 30 * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au });
   const m = schema.stockMovements;
@@ -33,7 +33,7 @@ export default async function Exceptionnels({ searchParams }: { searchParams: Pr
       <p className="muted" style={{ marginTop: "-.5rem" }}>Casse, perte, vol, usage interne ou entrée hors commande. Les motifs se règlent dans Paramètres › Motifs de démarque. Les réceptions de commandes se font dans <Link href="/app/stock/receptions">Réceptions</Link>.</p>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      {!liste && user.role === "gerant" && (
+      {!liste && ecrire && (
         <div style={{ marginBottom: "1.5rem" }}>
           <MovementForm reasons={reasons} products={products.map((p) => ({ id: p.id, name: p.name, stock: p.stock }))} back="/app/stock/exceptionnels" types={["sortie", "entree"]} />
         </div>

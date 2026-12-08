@@ -16,11 +16,11 @@ const TITLES: Record<string, string> = {
 };
 
 export default async function ModifierPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant, d: droits } = await requireUser();
   const sp = await searchParams;
   const action = sp.action && (TITLES[sp.action] || sp.action === "libres") ? sp.action : "annulation";
   const title = action === "libres" ? freeFieldsLabel(tenant.metier) : TITLES[action];
-  const isManager = user.role === "gerant";
+  const isManager = action === "annulation" ? droits.action("annulation") : droits.action("corrections");
   const needsManager = ["annulation", "vendeur", "reglement"].includes(action);
 
   const num = Number(sp.ticket);
@@ -48,7 +48,7 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
       {sp.ticket && !sale && <p className="error">Aucun ticket N° {sp.ticket}.</p>}
-      {needsManager && !isManager && <p className="error">Cette opération est réservée au gérant.</p>}
+      {needsManager && !isManager && <p className="error">Ton profil ne permet pas cette opération (Paramètres &gt; Administration &gt; Droits et autorisations).</p>}
 
       {sale && d && (
         <div className="grid2" style={{ gap: "1.5rem", alignItems: "start" }}>

@@ -7,7 +7,6 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { caissesFor } from "@/lib/metiers";
 import { parseEuros } from "@/lib/money";
-import { aLeDroit } from "@/lib/societe";
 import { currentPoste } from "@/lib/poste";
 import { logEvent } from "@/lib/events";
 import { openTotals } from "@/lib/sales";
@@ -18,7 +17,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const fr = (c: number) => (c / 100).toFixed(2).replace(".", ",") + " €";
 
 export async function ouvrirJournee(f: FormData) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant, d } = await requireUser();
   const s = tenant.settings;
   const poste = await currentPoste(s);
   // Un vendeur sur un poste déclaré ne peut ouvrir que la caisse de ce poste.
@@ -43,8 +42,8 @@ export async function ouvrirJournee(f: FormData) {
 }
 
 export async function fermerJournee(f: FormData) {
-  const { user, tenant } = await requireUser();
-  if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
+  const { user, tenant, d } = await requireUser();
+  if (!d.action("cloture")) redirect("/app");
   const id = str(f, "id");
   const day = await db.query.days.findFirst({ where: and(eq(schema.days.id, id), eq(schema.days.tenantId, tenant.id), eq(schema.days.status, "open")) });
   if (!day) redirect("/app/journee/fermeture");

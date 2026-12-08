@@ -2,7 +2,7 @@ import { enVente } from "@/lib/articles";
 import { lireAxes } from "@/lib/declinaisons";
 import { articleRows } from "@/lib/recherche";
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { aLeDroit, maxRemise } from "@/lib/societe";
+import { remiseMaxDe } from "@/lib/droits";
 import { openDays } from "@/lib/journees";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -11,7 +11,7 @@ import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
 
 export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string }> }) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant, d } = await requireUser();
   const sp = await searchParams;
   const s = tenant.settings;
   const [cats, prods, customers, staff] = await Promise.all([
@@ -64,9 +64,9 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       rdvInit={rdv && rdv.status !== "termine" ? { id: rdv.id, productId: rdv.productId, customerId: rdv.customerId, prestataire: rdv.prestataire, label: `${rdv.start} · ${rdv.customerName || "client"} · ${rdv.prestation}` } : null}
       caisses={caisses}
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
-      canChooseCaisse={user.role === "gerant"}
-      canDrawer={aLeDroit(user.role, s, "tiroir")}
-      maxDiscountPct={maxRemise(user.role, s)}
+      canChooseCaisse={d.action("choixCaisse")}
+      canDrawer={d.action("tiroir")}
+      maxDiscountPct={remiseMaxDe(d)}
       openCaisses={(await openDays(tenant.id)).map((d) => d.caisseCode)}
       logo={s.posLogo ? { url: `/app/fichier/logo?v=${s.posLogo.version}`, opacity: s.posLogo.opacity, size: s.posLogo.size, position: s.posLogo.position, where: s.posLogo.where } : null}
       message={message}

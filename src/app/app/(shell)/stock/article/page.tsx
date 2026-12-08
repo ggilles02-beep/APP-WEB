@@ -11,7 +11,7 @@ import { DEFAULT_MARKDOWN } from "@/lib/metiers";
 
 // « Flash article » : stock, prix, marge, ventes récentes et mouvements d'un article.
 export default async function FlashArticle({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireRight("gestion");
+  const { user, tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   if (!sp.id || !/^[0-9a-f-]{36}$/i.test(sp.id)) notFound();
   const p = await db.query.products.findFirst({
@@ -41,7 +41,7 @@ export default async function FlashArticle({ searchParams }: { searchParams: Pro
       <div className="row">
         <h1>{p.name}</h1>
         <span className="spacer" />
-        {user.role === "gerant" && <Link className="btn" href={`/app/articles/fiche?id=${p.id}`}>Modifier la fiche</Link>}
+        {ecrire && <Link className="btn" href={`/app/articles/fiche?id=${p.id}`}>Modifier la fiche</Link>}
         <Link className="btn" href="/app/stock">← Stock</Link>
       </div>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
@@ -54,7 +54,7 @@ export default async function FlashArticle({ searchParams }: { searchParams: Pro
       </div>
       <p className="muted">{PRODUCT_TYPES[p.type as keyof typeof PRODUCT_TYPES]}{p.sku ? ` — Réf. ${p.sku}` : ""}{p.active ? "" : " — masqué en caisse"}</p>
 
-      {user.role === "gerant" && p.stock != null && (
+      {ecrire && p.stock != null && (
         <div style={{ marginBottom: "1.5rem" }}>
           <MovementForm reasons={tenant.settings.markdownReasons ?? DEFAULT_MARKDOWN} products={[{ id: p.id, name: p.name, stock: p.stock }]} productId={p.id} back={`/app/stock/article?id=${p.id}`} />
         </div>

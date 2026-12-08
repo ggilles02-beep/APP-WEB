@@ -1,10 +1,11 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { aLeDroit, type DroitKey } from "./societe";
+import type { DroitKey } from "./societe";
+import { RANG, droitsDe, type ActionKey, type Niveau } from "./droits";
 import { withModuleDefaults } from "./metiers";
 
 const COOKIE = "caisse_session";
@@ -51,18 +52,47 @@ export async function requireUser() {
   const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tid) });
   if (!tenant) redirect("/connexion");
   tenant.settings = withModuleDefaults(tenant.settings, tenant.metier);
-  return { user, tenant };
+  const d = droitsDe(user, tenant.settings, tenant.metier);
+  const h = await headers();
+  const path = h.get("x-path") ?? "";
+  const ecriture = h.has("next-action");
+  // Niveau de la page demandée (null si ce n'est pas une rubrique du menu : contrôles propres à la page).
+  const niveau: Niveau | null = path ? d.page(path) : null;
+  if (niveau === "aucun") redirect("/app?refus=1");
+  if (niveau === "voir" && ecriture) redirect(`${path}?lecture=1`);
+  return { user, tenant, d, niveau, path, ecrire: d.gerant || niveau === null || RANG[niveau] >= 2, supprimer: d.gerant || niveau === null || niveau === "tout" };
 }
 
+/** Gérant, ou utilisateur dont le profil autorise la rubrique en cours (consultation ; modification pour une action). */
 export async function requireManager() {
   const ctx = await requireUser();
-  if (ctx.user.role !== "gerant") redirect("/app");
+  if (ctx.user.role === "gerant") return ctx;
+  // Hors rubrique du menu : réservé au gérant, comme avant.
+  if (ctx.niveau === null) redirect("/app?refus=1");
   return ctx;
 }
 
-/** Vendeur : vérifie un droit de Paramètres société > Utilisateurs et droits (le gérant a tous les droits). */
+/** Suppression : niveau « Tout » sur la rubrique en cours. */
+export async function requireSuppression() {
+  const ctx = await requireManager();
+  if (!ctx.supprimer) redirect(`${ctx.path}?refus=suppression`);
+  return ctx;
+}
+
+/** Action sensible du profil (remises, annulation, clôture…). */
+export async function requireAction(k: ActionKey) {
+  const ctx = await requireUser();
+  if (!ctx.d.action(k)) redirect("/app?refus=1");
+  return ctx;
+}
+
+/** Ancien contrôle « droits des vendeurs » : modules Gestion / Clients, ou action sensible. */
 export async function requireRight(k: DroitKey) {
   const ctx = await requireUser();
-  if (!aLeDroit(ctx.user.role, ctx.tenant.settings, k)) redirect("/app");
+  const ok =
+    k === "gestion" ? ctx.niveau !== null || ctx.d.module("gestion") !== "aucun"
+    : k === "clients" ? ctx.niveau !== null || ctx.d.module("clients") !== "aucun"
+    : ctx.d.action(k);
+  if (!ok) redirect("/app?refus=1");
   return ctx;
 }

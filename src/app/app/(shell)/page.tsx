@@ -7,10 +7,11 @@ import { euros } from "@/lib/money";
 import { todayParis } from "@/lib/encaissements";
 import { Icon } from "@/components/Icon";
 
-export default async function Accueil() {
-  const { user, tenant } = await requireUser();
-  const isManager = user.role === "gerant";
-  const modules = buildModules(tenant.metier, tenant.settings, isManager);
+export default async function Accueil({ searchParams }: { searchParams: Promise<{ refus?: string }> }) {
+  const { user, tenant, d } = await requireUser();
+  const { refus } = await searchParams;
+  const isManager = d.page("/app/articles/fiche") !== "aucun" && d.page("/app/articles/fiche") !== "voir";
+  const modules = buildModules(tenant.metier, tenant.settings, d);
   const s = schema.sales;
   const [today] = await db
     .select({ count: sql<number>`count(*)::int`, total: sql<number>`coalesce(sum(${s.totalCents}),0)::int` })
@@ -25,8 +26,8 @@ export default async function Accueil() {
     { href: "/app/encaissements", icon: "reglements", label: "Encaissements du jour" },
     tenant.settings.modules.clients ? { href: "/app/clients/fiche", icon: "client", label: "Nouveau client" } : null,
     isManager ? { href: "/app/articles/fiche", icon: "articles", label: "Nouvel article" } : null,
-    { href: "/app/cloture", icon: "cloture", label: "Clôturer la journée" },
-  ].filter((q): q is { href: string; icon: string; label: string } => q !== null);
+    d.action("cloture") ? { href: "/app/cloture", icon: "cloture", label: "Clôturer la journée" } : null,
+  ].filter((q): q is { href: string; icon: string; label: string } => q !== null && d.page(q.href.split("?")[0]) !== "aucun");
 
   return (
     <>
@@ -37,6 +38,7 @@ export default async function Accueil() {
         </div>
       </div>
 
+      {refus && <p className="error" role="alert">Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres &gt; Administration &gt; Droits et autorisations).</p>}
       <p className="section-title">Modules</p>
       <nav className="mod-tiles" aria-label="Modules">
         {modules.map((m) => (

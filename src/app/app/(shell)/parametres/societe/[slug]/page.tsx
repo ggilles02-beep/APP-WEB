@@ -7,12 +7,12 @@ import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, fournisseursFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, droitsVendeur, etablissementsFor, findRubrique, soc,
-  type DroitKey, type SocField, type SocRubrique,
+  LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, fournisseursFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
+  type SocField, type SocRubrique,
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
 import { MasquesTable } from "@/components/MasquesTable";
-import { importData, saveComptes, saveCoordonnees, saveDroits, saveEtablissements, creerExemplePAP, saveDimensions, saveFournisseurs, saveListes, saveListesArticles, saveRubrique } from "../actions";
+import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveFournisseurs, saveListes, saveListesArticles, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -475,7 +475,6 @@ function Export({ s }: { s: TenantSettings }) {
 // ---------- Utilisateurs et droits ----------
 async function Utilisateurs({ s, tenantId, me }: { s: TenantSettings; tenantId: string; me: string }) {
   const members = await db.query.users.findMany({ where: eq(schema.users.tenantId, tenantId), orderBy: asc(schema.users.name) });
-  const droits = droitsVendeur(s);
   return (
     <>
       <div className="card soc-card">
@@ -495,14 +494,11 @@ async function Utilisateurs({ s, tenantId, me }: { s: TenantSettings; tenantId: 
           </tbody>
         </table>
       </div>
-      <form action={saveDroits} className="card soc-card" style={{ marginTop: "1rem" }}>
-        <h3 style={{ marginTop: 0 }}>Droits des vendeurs</h3>
-        <p className="muted">Un gérant a toujours tous les droits. Un vendeur n'accède jamais aux modules Collaborateurs et Paramètres.</p>
-        {(Object.keys(DROITS) as DroitKey[]).map((k) => (
-          <label key={k} className="chk"><input type="checkbox" name={k} defaultChecked={droits[k]} /><span>{DROITS[k]}</span></label>
-        ))}
-        <button className="btn btn-primary">Enregistrer les droits</button>
-      </form>
+      <div className="card soc-card" style={{ marginTop: "1rem" }}>
+        <h3 style={{ marginTop: 0 }}>Droits</h3>
+        <p className="muted">Les droits se règlent par profil (gérant, responsable, vendeur, caissier…), module par module et rubrique par rubrique.</p>
+        <Link className="btn btn-primary" href="/app/parametres/societe/droits">Droits et autorisations</Link>
+      </div>
     </>
   );
 }

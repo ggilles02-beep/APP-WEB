@@ -1,6 +1,7 @@
 // Organisation des menus du back-office : 5 modules, chacun avec des sections repliables.
 import type { TenantSettings } from "./metiers";
-import { SOCIETE_BASE, SOCIETE_TREE, droitsVendeur } from "./societe";
+import { SOCIETE_BASE, SOCIETE_TREE } from "./societe";
+import type { Droits } from "./droits";
 
 /** Une rubrique du menu ; avec children, c'est un dossier repliable (arbre des paramètres société). */
 export type NavItem = { label: string; href: string; icon: string; soon?: boolean; children?: NavItem[] };
@@ -21,7 +22,8 @@ export function freeFieldsLabel(metier: string) {
   return "Modifier les infos du ticket";
 }
 
-export function buildModules(metier: string, settings: TenantSettings, isManager: boolean): NavModule[] {
+/** Modules et rubriques ; avec des droits (utilisateur non gérant), seules les rubriques autorisées restent. null = tout. */
+export function buildModules(metier: string, settings: TenantSettings, d: Droits | null): NavModule[] {
   const m = settings.modules;
   const modules: NavModule[] = [
     {
@@ -174,7 +176,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             { label: "Nouveau client", href: "/app/clients/fiche", icon: "nouveau" },
             { label: "Articles achetés", href: "/app/clients/articles", icon: "achats" },
             { label: "Tableau de bord", href: "/app/clients/tableau", icon: "dashboard" },
-            ...(isManager ? [{ label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "fidelite" }] : []),
+            { label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "fidelite" },
           ],
         },
       ],
@@ -328,6 +330,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
           icon: "general",
           items: [
             // Accès directs aux réglages les plus utilisés, en plus de l'arbre complet.
+            { label: "Droits et autorisations", icon: "collaborateurs", href: `${SOCIETE_BASE}/droits` },
             { label: "Dimensions et grilles", icon: "liste", href: `${SOCIETE_BASE}/dimensions` },
             { label: "Listes de choix (articles)", icon: "liste", href: `${SOCIETE_BASE}/listes-articles` },
             ...SOCIETE_TREE.map((g) => ({
@@ -344,13 +347,23 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       ],
     },
   ];
-  const droits = droitsVendeur(settings);
-  if (!isManager) {
-    const enc = modules[0];
-    if (!droits.corrections) enc.sections = enc.sections.filter((s) => s.title !== "Corrections");
-    if (!droits.cloture) enc.sections = enc.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.href !== "/app/cloture" && i.href !== "/app/journee/fermeture") }));
-  }
-  return modules.filter((mod) => isManager || (!mod.managerOnly && (mod.key !== "gestion" || droits.gestion) && (mod.key !== "statistiques" || droits.gestion) && (mod.key !== "clients" || droits.clients)));
+  if (!d || d.gerant) return modules;
+  const garde = (mk: string, items: NavItem[]): NavItem[] =>
+    items.flatMap((i) => {
+      if (i.children) { const c = garde(mk, i.children); return c.some((x) => !x.soon) ? [{ ...i, children: c }] : []; }
+      if (i.soon) return [i];
+      if (!d.action("cloture") && (i.href === "/app/cloture" || i.href === "/app/journee/fermeture")) return [];
+      return d.rubrique(mk, i.href) === "aucun" ? [] : [i];
+    });
+  return modules
+    .map((mod) => ({
+      ...mod,
+      sections: mod.sections
+        .filter((sec) => sec.title !== "Corrections" || d.action("corrections") || d.action("annulation"))
+        .map((sec) => ({ ...sec, items: garde(mod.key, sec.items) }))
+        .filter((sec) => flatItems(sec.items).some((i) => !i.soon)),
+    }))
+    .filter((mod) => mod.sections.length > 0);
 }
 
 /** Retrouve le module d'une page à partir de son adresse. */

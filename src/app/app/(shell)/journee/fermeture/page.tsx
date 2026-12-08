@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { DEFAULT_DENOMINATIONS } from "@/lib/metiers";
 import { euros } from "@/lib/money";
-import { aLeDroit } from "@/lib/societe";
 import { openTotals } from "@/lib/sales";
 import { openDays } from "@/lib/journees";
 import CashCount from "@/components/CashCount";
@@ -13,8 +12,8 @@ import { fermerJournee } from "../actions";
 const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function Fermeture({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  const { user, tenant } = await requireUser();
-  if (!aLeDroit(user.role, tenant.settings, "cloture")) redirect("/app");
+  const { user, tenant, d } = await requireUser();
+  if (!d.action("cloture")) redirect("/app");
   const { id } = await searchParams;
   const open = await openDays(tenant.id);
   if (!open.length)

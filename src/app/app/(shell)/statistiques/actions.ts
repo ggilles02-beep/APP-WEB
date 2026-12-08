@@ -4,14 +4,13 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { aLeDroit } from "@/lib/societe";
 import { logEvent } from "@/lib/events";
 import { MODELES, modeleDepuis, type Modele } from "@/lib/analyses-modeles";
 
 /** Enregistre l'analyse affichée comme modèle du commerce (nouveau, ou mise à jour d'un modèle perso). */
 export async function enregistrerModele(f: FormData) {
-  const { user, tenant } = await requireUser();
-  if (!aLeDroit(user.role, tenant.settings, "gestion")) redirect("/app/statistiques");
+  const { user, tenant, ecrire } = await requireUser();
+  if (!ecrire) redirect("/app/statistiques");
   const s = structuredClone(tenant.settings);
   const mes = s.analyses ?? [];
   const sp = JSON.parse(String(f.get("config") ?? "{}")) as Record<string, string>;
@@ -31,8 +30,8 @@ export async function enregistrerModele(f: FormData) {
 }
 
 export async function supprimerModele(f: FormData) {
-  const { user, tenant } = await requireUser();
-  if (!aLeDroit(user.role, tenant.settings, "gestion")) redirect("/app/statistiques");
+  const { user, tenant, ecrire } = await requireUser();
+  if (!ecrire) redirect("/app/statistiques");
   const id = String(f.get("id") ?? "");
   const s = structuredClone(tenant.settings);
   const m = (s.analyses ?? []).find((x) => x.id === id);

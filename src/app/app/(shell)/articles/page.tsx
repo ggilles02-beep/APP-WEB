@@ -9,12 +9,12 @@ export default async function ArticlesPage({
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
-  const { user, tenant } = await requireRight("gestion");
+  const { tenant, ecrire } = await requireRight("gestion");
   const { edit } = await searchParams;
   // Ancienne adresse de modification : la fiche article a sa propre page.
   if (edit) redirect(edit === "new" ? "/app/articles/fiche" : `/app/articles/fiche?id=${encodeURIComponent(edit)}`);
   const settings = tenant.settings;
-  const isManager = user.role === "gerant";
+  const isManager = ecrire;
 
   const { rows, conf } = await articleRows(tenant.id, settings, tenant.metier);
 

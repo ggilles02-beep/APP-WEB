@@ -8,8 +8,8 @@ import { Icon } from "@/components/Icon";
 /** Page d'un module : toutes ses rubriques, rangées par section, en grandes cartes. */
 export default async function ModulePage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const { user, tenant } = await requireUser();
-  const modules = buildModules(tenant.metier, tenant.settings, user.role === "gerant");
+  const { user, tenant, d } = await requireUser();
+  const modules = buildModules(tenant.metier, tenant.settings, d);
   const mod = modules.find((m) => m.key === key);
   if (!mod) notFound();
   const today = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });

@@ -8,7 +8,7 @@ import { commandeDepuisReassort } from "../achats-actions";
 
 /** Propositions de réassort : articles sous le seuil d'alerte, quantité proposée pour revenir à 2 × le seuil. */
 export default async function Reassort({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
-  const { user, tenant } = await requireRight("gestion");
+  const { user, tenant, ecrire } = await requireRight("gestion");
   const { err } = await searchParams;
   const seuil = socNum(tenant.settings, "stock", "seuilAlerte");
   const [rows, ordered, suppliers] = await Promise.all([stockList(tenant.id), onOrder(tenant.id), knownSuppliers(tenant.id)]);
@@ -45,7 +45,7 @@ export default async function Reassort({ searchParams }: { searchParams: Promise
             {!props.length && <tr><td colSpan={6} className="muted">Rien à réapprovisionner : tous les articles sont au-dessus du seuil.</td></tr>}
           </tbody>
         </table>
-        {props.length > 0 && user.role === "gerant" && (
+        {props.length > 0 && ecrire && (
           <div className="card row" style={{ marginTop: "1rem", alignItems: "flex-end" }}>
             <div className="field" style={{ margin: 0, flex: 1, minWidth: 220 }}>
               <label htmlFor="supplier">Fournisseur de la commande</label>

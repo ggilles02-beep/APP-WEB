@@ -1159,3 +1159,25 @@ section h2, h2#mes-modeles { display: flex; align-items: center; gap: .5rem; fon
 .etq-apercu { background: #eef1f5; border-radius: 8px; padding: 10px; max-height: 520px; overflow: auto; }
 .etq-apercu .planche { gap: 0; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .etq-apercu .etq { outline: 1px dashed #d0d5dd; outline-offset: -1px; background: #fff; }
+/* Droits et autorisations */
+.dr-profils { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.dr-profil { padding: .25rem .7rem; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: #0c3558; font-size: .84rem; font-weight: 600; background: #fff; }
+.dr-profil small { color: var(--muted); font-weight: 400; margin-left: .25rem; }
+.dr-profil.on { background: #0c3558; color: #fff; border-color: #0c3558; }
+.dr-profil.on small { color: #b9d3ea; }
+.dr-nouveau { display: inline-flex; gap: .3rem; margin-left: auto; }
+.dr-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.2rem; align-items: start; }
+.se-page.se-page table.dr-grille td, .se-page.se-page table.dr-grille th { padding: .12rem .5rem; font-size: .82rem; }
+.dr-grille .dr-c { width: 70px; text-align: center; }
+.dr-grille .dr-mod th { background: #eef4fa; text-transform: none; letter-spacing: 0; font-size: .84rem; color: #0c3558; }
+.dr-tog { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: #0c3558; cursor: pointer; }
+.dr-rub td:first-child { padding-left: 1.6rem; }
+.dr-rub.dr-cache { display: none; }
+.dr-rub.dr-diff td { background: #fffaeb; }
+.dr-sec { color: var(--muted); font-size: .76rem; }
+.dr-remise { display: flex; align-items: center; gap: .4rem; font-weight: 400; font-size: .84rem; margin-top: .5rem; }
+.se-page.se-page .dr-remise input { width: 60px; text-align: right; }
+.dr-suppr { margin: -.2rem 0 0; }
+.lecture-bandeau { background: #eef4fa; color: #0c3558; border: 1px solid #c6dcef; border-radius: 8px; padding: .35rem .7rem; font-size: .84rem; margin-bottom: .6rem; }
+.lecture-seule form button:not([type=button]), .lecture-seule .btn-primary, .lecture-seule .btn-danger { opacity: .45; pointer-events: none; }
+@media (max-width: 1000px) { .dr-cols { grid-template-columns: 1fr; } }

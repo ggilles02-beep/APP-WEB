@@ -12,7 +12,7 @@ import { anonymizeCustomer, saveCustomerForm, utiliserRecompense } from "../acti
 
 // Vue 360 d'un client : identité, consentements, fidélité, statistiques, historique et articles achetés.
 export default async function FicheClient({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant } = await requireRight("clients");
+  const { user, tenant, supprimer } = await requireRight("clients");
   const sp = await searchParams;
   const id = sp.id && /^[0-9a-f-]{36}$/i.test(sp.id) ? sp.id : undefined;
   const c = id
@@ -131,7 +131,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
                 {!bought.length && <tr><td colSpan={4} className="muted">Aucun article.</td></tr>}
               </tbody>
             </table>
-            {user.role === "gerant" && !c.anonymizedAt && (
+            {supprimer && !c.anonymizedAt && (
               <form action={anonymizeCustomer} className="card" style={{ marginTop: "1.5rem", borderColor: "#fecaca" }}>
                 <input type="hidden" name="id" value={c.id} />
                 <b>Droit à l&apos;effacement (RGPD)</b>

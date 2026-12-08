@@ -8,18 +8,19 @@ import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
 import { cancelSale } from "@/lib/sales";
 import { freeFields } from "@/lib/navigation";
-import { aLeDroit, socStr } from "@/lib/societe";
+import { socStr } from "@/lib/societe";
+import { droitsDe } from "@/lib/droits";
 import { logEvent } from "@/lib/events";
 
 // Ces modifications ne touchent ni aux montants ni aux articles (données fiscales inaltérables) :
 // seuls le client, le vendeur, les champs libres et le moyen de paiement (avant clôture) sont modifiables.
 
-type Ctx = { user: { role: string }; tenant: { id: string; settings: TenantSettings } };
+type Ctx = { user: { id: string; role: string }; tenant: { id: string; settings: TenantSettings; metier: string } };
 async function loadSale({ user, tenant }: Ctx, id: string, action: string) {
   const sale = await db.query.sales.findFirst({ where: and(eq(schema.sales.id, id), eq(schema.sales.tenantId, tenant.id)) });
   if (!sale) throw new Error("Ticket introuvable");
   const fail = (msg: string) => redirect(`/app/ventes/modifier?action=${action}&ticket=${sale.number}&err=${encodeURIComponent(msg)}`);
-  if (!aLeDroit(user.role, tenant.settings, "corrections")) fail("Tu n'as pas le droit de corriger un ticket (voir Paramètres société > Utilisateurs et droits)");
+  if (!droitsDe(user, tenant.settings, tenant.metier).action(action === "annulation" ? "annulation" : "corrections")) fail("Tu n'as pas le droit de corriger un ticket (voir Paramètres > Administration > Droits et autorisations)");
   // Date de verrouillage (Paramètres société > Dates et exercice) : plus aucune correction avant.
   const lock = socStr(tenant.settings, "dates", "verrouillage");
   const day = sale.createdAt.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
