@@ -44,7 +44,7 @@ export default async function ModificationSeriePage() {
       <div className="row">
         <h1>Modification en série des articles</h1>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted" style={{ margin: "-.3rem 0 .5rem", fontSize: ".84rem" }}>
         Filtre et coche les articles, choisis les champs à changer, vérifie l&apos;aperçu puis applique. Les articles dimensionnés suivent leur article générique.
       </p>
       <SerieForm rows={rows} categories={cats.map((c) => ({ id: c.id, name: c.name }))} valeurs={valeurs} vatRates={s.vatRates} />

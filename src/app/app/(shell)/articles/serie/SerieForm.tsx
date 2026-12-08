@@ -9,7 +9,8 @@ import { modifierEnSerie } from "./actions";
 
 type Valeurs = Record<"rayons" | "familles" | "marques" | "collections" | "fournisseurs", string[]>;
 const pct = (v: number) => `${(v / 100).toLocaleString("fr-FR")} %`;
-const labelCase = (k: string) => (k === "suspendu" ? "Suspension de la vente" : CASES.find((c) => c.key === k)?.label ?? k);
+const COURTS: Record<string, string> = { suspendu: "Vente suspendue", remisablePied: "Remisable en pied", fidelite: "Fidélité", exclureReassort: "Hors réassort" };
+const labelCase = (k: string) => COURTS[k] ?? CASES.find((c) => c.key === k)?.label ?? k;
 const num = (s: string) => Number(s.replace(",", ".").replace(/\s/g, ""));
 
 export function SerieForm({ rows, categories, valeurs, vatRates }: { rows: SerieRow[]; categories: { id: string; name: string }[]; valeurs: Valeurs; vatRates: number[] }) {
@@ -256,17 +257,14 @@ export function SerieForm({ rows, categories, valeurs, vatRates }: { rows: Serie
             {sansPa > 0 && <p className="err-txt">{sansPa} article{sansPa > 1 ? "s" : ""} sans prix d&apos;achat : leur prix de vente ne change pas.</p>}
             <div className="se-scroll">
               <table className="list se-table">
-                <thead><tr><th>Code</th><th>Libellé</th><th>Champ</th><th>Avant</th><th>Après</th></tr></thead>
+                <thead><tr><th>Code</th><th>Libellé</th><th>Changements (avant → après)</th></tr></thead>
                 <tbody>
-                  {touches.slice(0, 300).flatMap(({ r, diffs }) =>
-                    diffs.map(([ch, av, ap], i) => (
-                      <tr key={r.id + ch}>
-                        {i === 0 && <td rowSpan={diffs.length}>{r.sku}</td>}
-                        {i === 0 && <td rowSpan={diffs.length}>{r.name}</td>}
-                        <td>{ch}</td><td className="se-avant">{av}</td><td className="se-apres">{ap}</td>
-                      </tr>
-                    )),
-                  )}
+                  {touches.slice(0, 300).map(({ r, diffs }) => (
+                    <tr key={r.id}>
+                      <td>{r.sku}</td><td>{r.name}</td>
+                      <td>{diffs.map(([ch, av, ap]) => <span key={ch} className="se-diff"><b>{ch} :</b> <span className="se-avant">{av}</span> → <span className="se-apres">{ap}</span></span>)}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
