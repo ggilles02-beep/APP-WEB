@@ -26,7 +26,7 @@ export type ArticleData = {
   updatedAt: string;
   updatedBy: string;
 };
-export type Variante = { id: string; values: string[]; sku: string; ean: string; autres: string; prix: string; stock: number | null; active: boolean };
+export type Variante = { id: string; values: string[]; sku: string; ean: string; autres: string; prix: string; pa: string; pr: string; stock: number | null; active: boolean };
 export type DimConf = { actif: boolean; nb: number; noms: string[] };
 export type GrilleConf = { code: string; label: string; dim: number; values: string[] };
 type AxeSel = { dim: number; grille: string; values: string[] };
@@ -332,40 +332,85 @@ function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, ini
   );
 }
 
-/** Tableau des déclinaisons : codes-barres (plusieurs possibles), prix propre, stock, actif. */
-function TableDeclinaisons({ variants, noms, nbAxes, parentPrice, nextEan, stockModule }: { variants: Variante[]; noms: string[]; nbAxes: number; parentPrice: string; nextEan: number; stockModule: boolean }) {
-  const [eans, setEans] = useState(() => variants.map((v) => v.ean));
-  const fill = () => { let n = nextEan; setEans((e) => e.map((x) => x || eanInterne(n++))); };
+type VEdit = { ean: string; autres: string; prix: string; pa: string; actif: boolean };
+
+/**
+ * Onglet Dimension d'un article générique : grille compacte (colonnes = valeurs d'une dimension, lignes = code-barres,
+ * prix d'achat, dernier prix de revient, prix de vente), ou tableau détaillé (case « Détail »).
+ */
+function DimensionsArticle({ variants, noms, parentPrice, parentPa, nextEan, stockModule, detail }: { variants: Variante[]; noms: string[]; parentPrice: string; parentPa: string; nextEan: number; stockModule: boolean; detail: boolean }) {
+  const [ed, setEd] = useState<Record<string, VEdit>>(() => Object.fromEntries(variants.map((v) => [v.id, { ean: v.ean, autres: v.autres, prix: v.prix, pa: v.pa, actif: v.active }])));
+  const set = (id: string, k: keyof VEdit, val: string | boolean) => setEd((e) => ({ ...e, [id]: { ...e[id], [k]: val } }));
+  const fill = () => { let n = nextEan; setEd((e) => Object.fromEntries(variants.map((v) => [v.id, { ...e[v.id], ean: e[v.id].ean || eanInterne(n++) }]))); };
+  const nb = Math.max(...variants.map((v) => v.values.length));
+  // Grille : colonnes = 1re dimension, groupes de lignes = autres dimensions (« Aucune » s'il n'y en a qu'une).
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const cols = uniq(variants.map((v) => v.values[0] ?? ""));
+  const groups = uniq(variants.map((v) => v.values.slice(1).join(" / ")));
+  const at = (g: string, c: string) => variants.find((v) => (v.values[0] ?? "") === c && v.values.slice(1).join(" / ") === g);
+  const ordered = detail ? variants : groups.flatMap((g) => cols.map((c) => at(g, c)).filter((v): v is Variante => !!v));
+  const lab = (v: Variante) => v.values.join(" ");
+  const ROWS: { key: "ean" | "pa" | "pr" | "prix"; label: string }[] = [
+    { key: "ean", label: "Code à barres" }, { key: "pa", label: "PA HT (€)" }, { key: "pr", label: "Dernier P.R. (€)" }, { key: "prix", label: "PV détail TTC (€)" },
+  ];
+  const cell = (v: Variante, k: "ean" | "pa" | "pr" | "prix") => {
+    const e = ed[v.id];
+    if (k === "pr") return <span className="dg-ro">{v.pr || "—"}</span>;
+    if (k === "ean") return <input name="v_ean" value={e.ean} onChange={(x) => set(v.id, "ean", x.target.value.trim())} aria-label={`Code-barres ${lab(v)}`} aria-invalid={/^\d{13}$/.test(e.ean) && !eanValide(e.ean, "EAN 13")} />;
+    if (k === "pa") return <input name="v_pa" inputMode="decimal" value={e.pa} placeholder={parentPa} onChange={(x) => set(v.id, "pa", x.target.value)} aria-label={`Prix d'achat ${lab(v)}`} />;
+    return <input name="v_prix" inputMode="decimal" value={e.prix} placeholder={parentPrice} onChange={(x) => set(v.id, "prix", x.target.value)} aria-label={`Prix ${lab(v)}`} />;
+  };
   return (
     <>
-      <div className="row" style={{ marginBottom: ".6rem" }}>
-        <p className="muted" style={{ margin: 0, flex: 1 }}>{variants.length} article(s) dimensionné(s). Prix vide = prix du générique ({parentPrice} €). Autres codes : ancien code, code fournisseur… séparés par des espaces ; tous sont reconnus au scan en caisse.</p>
+      {/* Identifiants dans l'ordre des saisies, pour l'enregistrement */}
+      {ordered.map((v) => <input key={v.id} type="hidden" name="v_id" value={v.id} />)}
+      {!detail && ordered.map((v) => <span key={v.id} hidden><input name="v_autres" value={ed[v.id].autres} readOnly />{ed[v.id].actif && <input name="v_actif" value={v.id} readOnly />}</span>)}
+      <div className="row" style={{ marginBottom: ".5rem" }}>
+        <p className="muted" style={{ margin: 0, flex: 1 }}>{variants.length} article(s) dimensionné(s), même code article {variants[0]?.sku ? `(${variants[0].sku})` : ""}. Case vide = valeur du générique (PV {parentPrice} €{parentPa ? `, PA ${parentPa} €` : ""}).</p>
         <button type="button" className="btn btn-sm" onClick={fill}>Créer les codes-barres manquants</button>
       </div>
-      <div className="lines-ed">
-        <table className="list decl-table">
-          <thead>
-            <tr>
-              {noms.slice(0, nbAxes).map((n) => <th key={n}>{n}</th>)}
-              <th>Code article</th><th>Code-barres</th><th>Autres codes</th><th className="num">Prix TTC (€)</th>{stockModule && <th className="num">Stock</th>}<th>Actif</th>
-            </tr>
-          </thead>
-          <tbody>
-            {variants.map((v, i) => (
-              <tr key={v.id} style={{ opacity: v.active ? 1 : 0.55 }}>
-                {v.values.map((x, j) => <td key={j}><b>{x}</b></td>)}
-                <td className="muted"><input type="hidden" name="v_id" value={v.id} />{v.sku}</td>
-                <td><input name="v_ean" value={eans[i]} onChange={(e) => setEans((a) => a.map((x, j) => (j === i ? e.target.value.trim() : x)))} aria-label={`Code-barres ${v.values.join(" ")}`} aria-invalid={/^\d{13}$/.test(eans[i]) && !eanValide(eans[i], "EAN 13")} /></td>
-                <td><input name="v_autres" defaultValue={v.autres} aria-label={`Autres codes ${v.values.join(" ")}`} /></td>
-                <td className="num"><input name="v_prix" inputMode="decimal" defaultValue={v.prix} placeholder={parentPrice} className="qty-in" aria-label={`Prix ${v.values.join(" ")}`} /></td>
-                {stockModule && <td className="num"><a href={`/app/stock/article?id=${v.id}`}>{v.stock ?? "—"}</a></td>}
-                <td><input type="checkbox" name="v_actif" value={v.id} defaultChecked={v.active} aria-label={`Actif ${v.values.join(" ")}`} /></td>
+      {!detail ? (
+        <div className="lines-ed">
+          <table className="dim-grid">
+            <thead><tr><th colSpan={2} />{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+            <tbody>
+              {groups.map((g) => ROWS.map((r, ri) => (
+                <tr key={g + r.key} className={ri === 0 ? "dg-first" : ""}>
+                  {ri === 0 && <th rowSpan={ROWS.length} className="dg-group">{g || "Aucune"}</th>}
+                  <th className="dg-row">{r.label}</th>
+                  {cols.map((c) => { const v = at(g, c); return <td key={c} className={v ? (v.active ? "" : "dg-off") : "dg-none"}>{v ? cell(v, r.key) : ""}</td>; })}
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="lines-ed">
+          <table className="list decl-table">
+            <thead>
+              <tr>
+                {noms.slice(0, nb).map((n) => <th key={n}>{n}</th>)}
+                <th>Code article</th><th>Code-barres</th><th>Autres codes</th><th className="num">PA HT (€)</th><th className="num">PV TTC (€)</th>{stockModule && <th className="num">Stock</th>}<th>Actif</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="hint">Le stock se modifie par les réceptions, mouvements et inventaires de chaque article dimensionné (clic sur le stock).</p>
+            </thead>
+            <tbody>
+              {variants.map((v) => (
+                <tr key={v.id} style={{ opacity: ed[v.id].actif ? 1 : 0.55 }}>
+                  {v.values.map((x, j) => <td key={j}><b>{x}</b></td>)}
+                  <td className="muted">{v.sku}</td>
+                  <td>{cell(v, "ean")}</td>
+                  <td><input name="v_autres" value={ed[v.id].autres} onChange={(x) => set(v.id, "autres", x.target.value)} aria-label={`Autres codes ${lab(v)}`} /></td>
+                  <td className="num">{cell(v, "pa")}</td>
+                  <td className="num">{cell(v, "prix")}</td>
+                  {stockModule && <td className="num"><a href={`/app/stock/article?id=${v.id}`}>{v.stock ?? "—"}</a></td>}
+                  <td><input type="checkbox" name="v_actif" value={v.id} checked={ed[v.id].actif} onChange={(x) => set(v.id, "actif", x.target.checked)} aria-label={`Actif ${lab(v)}`} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="hint">Autres codes (ancien code, code fournisseur…), activation et stock : case « Détail ». Le stock se modifie par les réceptions, mouvements et inventaires.</p>
     </>
   );
 }
@@ -407,8 +452,12 @@ export function ArticleForm({
   const p = a?.profile ?? {};
   const [formErr, setFormErr] = useState("");
   const [tab, setTab] = useState<"general" | "tarif" | "carac" | "decl" | "infos">(
-    (["general", "tarif", "carac", "decl", "infos"] as const).find((t) => t === (initialTab === "declinaisons" ? "decl" : initialTab)) ?? "general",
+    (["general", "tarif", "carac", "decl", "infos"] as const).find((t) => t === (initialTab === "declinaisons" ? "decl" : initialTab)) ?? (variants.length ? "decl" : "general"),
   );
+  // Onglet Dimension : grille compacte ou détail, paramétrage (masque, grilles, combinaisons) replié.
+  const [detail, setDetail] = useState(false);
+  const [param, setParam] = useState(false);
+  const masqueLabel = masques.find((m) => m.code === str(p, "masque"))?.label ?? "";
   const axesInit: AxeSel[] = (() => { try { const x = JSON.parse(String(p.declinaisons ?? "[]")); return Array.isArray(x) ? x : []; } catch { return []; } })();
   // Classement et fournisseur : valeurs suivies pour pouvoir choisir une valeur créée à la volée.
   const [opts, setOpts] = useState({ rayons: listes.rayons, familles: listes.familles, marques: listes.marques, collections: listes.collections });
@@ -475,7 +524,7 @@ export function ArticleForm({
       </div>
 
       <div className="tabs" style={{ marginBottom: "1rem" }} role="tablist">
-        {([["general", "Général"], ["tarif", "Tarification"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Articles dimensionnés (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
+        {([["general", "Général"], ["tarif", "Tarification"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Dimension (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -502,8 +551,13 @@ export function ArticleForm({
           <fieldset className="af-dims">
             <legend>{metier === "restauration" ? "Options (article générique)" : metier === "services" ? "Durées (article générique)" : "Article simple ou générique (dimensions)"}</legend>
             <a className="af-dimlink" href="/app/parametres/societe/dimensions" target="_top">⚙ Gérer les dimensions, grilles et masques</a>
-            {grilles.length ? (
-              <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} initialExclus={exclusInit(p)} hasVariants={variants.length > 0} canManage={canCreate} />
+            {variants.length > 0 ? (
+              <div className="row">
+                <p style={{ margin: 0, flex: 1 }}>Article générique{masqueLabel ? <> · masque <b>{masqueLabel}</b></> : null} : {variants.length} article(s) dimensionné(s), même code article.</p>
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => setTab("decl")}>Voir les dimensions</button>
+              </div>
+            ) : grilles.length ? (
+              <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} initialExclus={exclusInit(p)} hasVariants={false} canManage={canCreate} />
             ) : (
               <p className="muted">Aucune grille pour l&apos;instant.</p>
             )}
@@ -729,10 +783,18 @@ export function ArticleForm({
         </div>
       </div>
 
-      {/* ---------------- Déclinaisons ---------------- */}
+      {/* ---------------- Dimension (article générique) ---------------- */}
       {variants.length > 0 && (
         <div hidden={tab !== "decl"} data-tab="decl">
-          <TableDeclinaisons variants={variants} noms={dims.noms.filter((_, i) => axesInit.some((x) => x.dim === i + 1))} nbAxes={Math.max(...variants.map((v) => v.values.length))} parentPrice={eur(a?.priceCents)} nextEan={nextEan} stockModule={stockModule} />
+          <div className="dim-head">
+            <div className="field"><label>Masque dimensions</label><input value={masqueLabel || "— Grilles au choix —"} disabled /></div>
+            <label className="chk"><input type="checkbox" checked={detail} onChange={(e) => setDetail(e.target.checked)} /><span>Détail</span></label>
+            <button type="button" className={`btn btn-sm ${param ? "btn-primary" : ""}`} onClick={() => setParam((x) => !x)} aria-expanded={param}>Paramétrage…</button>
+          </div>
+          <div hidden={!param} className="dim-param">
+            <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} initialExclus={exclusInit(p)} hasVariants canManage={canCreate} />
+          </div>
+          <DimensionsArticle variants={variants} noms={dims.noms.filter((_, i) => axesInit.some((x) => x.dim === i + 1))} parentPrice={eur(a?.priceCents)} parentPa={eur(a?.costCents)} nextEan={nextEan} stockModule={stockModule} detail={detail} />
         </div>
       )}
 

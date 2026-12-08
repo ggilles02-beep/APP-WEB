@@ -190,10 +190,11 @@ async function saveVariantRows(form: FormData, tenantId: string, parent: typeof 
       mine.set(c, k.name);
     }
     const prix = g("v_prix", i);
-    const profile = { ...k.profile, codeBarre: ean || null, typeCodeBarre: /^\d{13}$/.test(ean) ? "EAN 13" : ean ? "Code interne" : null, autresCodes: autres.join(" ") || null, prixPropre: prix !== "" };
+    const pa = g("v_pa", i);
+    const profile = { ...k.profile, codeBarre: ean || null, typeCodeBarre: /^\d{13}$/.test(ean) ? "EAN 13" : ean ? "Code interne" : null, autresCodes: autres.join(" ") || null, prixPropre: prix !== "", paPropre: pa !== "" };
     await db
       .update(schema.products)
-      .set({ profile, priceCents: prix !== "" ? parseEuros(prix) : parent.priceCents, active: parent.active && actifs.has(k.id), updatedAt: new Date(), updatedBy: by })
+      .set({ profile, priceCents: prix !== "" ? parseEuros(prix) : parent.priceCents, costCents: pa !== "" ? parseEuros(pa) : parent.costCents, active: parent.active && actifs.has(k.id), updatedAt: new Date(), updatedBy: by })
       .where(eq(schema.products.id, k.id));
   }
 }

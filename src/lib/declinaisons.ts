@@ -7,7 +7,7 @@ export type Axe = { dim: number; grille: string; values: string[] };
 type Product = typeof schema.products.$inferSelect;
 
 /** Clés de la fiche propres à chaque déclinaison (les autres viennent de la référence). */
-const PROPRES = new Set(["codeBarre", "typeCodeBarre", "autresCodes", "prixPropre", "dernierAchatCents", "pmpCents", "declinaisons"]);
+const PROPRES = new Set(["codeBarre", "typeCodeBarre", "autresCodes", "prixPropre", "paPropre", "dernierAchatCents", "pmpCents", "declinaisons"]);
 
 /** Code d'une valeur de grille : son code s'il est saisi, sinon son libellé en majuscules sans accents (6 caractères). */
 export function codeValeur(items: { code: string; label: string }[] | undefined, v: string) {
@@ -109,7 +109,7 @@ export async function propager(parent: Product, by: string) {
         type: parent.type,
         categoryId: parent.categoryId,
         vatRate: parent.vatRate,
-        costCents: parent.costCents,
+        costCents: c.profile.paPropre === true ? c.costCents : parent.costCents,
         priceCents: c.profile.prixPropre === true ? c.priceCents : parent.priceCents,
         attributes: parent.attributes,
         profile: childProfile(parent, c.profile),

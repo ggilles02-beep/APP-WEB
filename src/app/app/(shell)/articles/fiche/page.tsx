@@ -28,7 +28,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
 
   const [cats, all, suppliers] = await Promise.all([
     db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), orderBy: asc(schema.categories.position) }),
-    db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, name: true, sku: true, profile: true, parentId: true, variant: true, stock: true, active: true, priceCents: true }, orderBy: asc(schema.products.name) }),
+    db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, name: true, sku: true, profile: true, parentId: true, variant: true, stock: true, active: true, priceCents: true, costCents: true }, orderBy: asc(schema.products.name) }),
     knownSuppliers(tenant.id),
   ]);
   const fourn = new Set(suppliers);
@@ -118,6 +118,8 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
           ean: typeof k.profile.codeBarre === "string" ? k.profile.codeBarre : "",
           autres: typeof k.profile.autresCodes === "string" ? k.profile.autresCodes : "",
           prix: k.profile.prixPropre === true ? (k.priceCents / 100).toFixed(2).replace(".", ",") : "",
+          pa: k.profile.paPropre === true && k.costCents != null ? (k.costCents / 100).toFixed(2).replace(".", ",") : "",
+          pr: typeof k.profile.revientCents === "number" ? (k.profile.revientCents / 100).toFixed(2).replace(".", ",") : k.costCents != null ? (k.costCents / 100).toFixed(2).replace(".", ",") : "",
           stock: k.stock,
           active: k.active,
         }))}
