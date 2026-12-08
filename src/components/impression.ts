@@ -14,7 +14,7 @@ export function tiroirAOuvrir(prefs: CaissePrefs, per: Peripheriques, methods: s
 
 /** Envoie le ticket (et l'impulsion du tiroir si demandé). Renvoie un message à afficher, ou "" si tout va bien. */
 export async function imprimerTicket(id: string, { prefs, per }: Impression, opts: { tiroir?: boolean; frame?: HTMLIFrameElement | null } = {}): Promise<string> {
-  if (!prefs.printEnabled) return opts.tiroir ? ouvrirTiroir({ prefs, per }) : "L'impression est désactivée sur cette caisse.";
+  if (!prefs.printEnabled) return opts.tiroir ? ouvrirTiroir({ prefs, per }, true) : "L'impression est désactivée sur cette caisse.";
   try {
     if (liaisonDirecte(per.imprimante)) {
       const r = await ticketTexte(id);
@@ -31,7 +31,9 @@ export async function imprimerTicket(id: string, { prefs, per }: Impression, opt
 }
 
 /** Impulsion d'ouverture du tiroir seule. */
-export async function ouvrirTiroir({ per }: Impression): Promise<string> {
+export async function ouvrirTiroir({ per }: Impression, auto = false): Promise<string> {
+  // À l'encaissement, sans liaison directe, on ne dérange pas le vendeur : le pilote de l'imprimante peut s'en charger.
+  if (auto && !liaisonDirecte(per.imprimante)) return "";
   if (per.tiroir.branchement === "aucun") return "Aucun tiroir-caisse déclaré sur cette caisse.";
   if (per.tiroir.branchement === "independant") return "Tiroir indépendant : ouverture directe à venir (pont d'impression).";
   if (!liaisonDirecte(per.imprimante))

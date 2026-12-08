@@ -346,11 +346,11 @@ export default function Pos(props: {
       const auto = PREFS.printEnabled && PREFS.autoPrint;
       if (auto && PREFS.apercu === "auto") {
         setApercu({ id: r.id, number: r.number });
-        if (tiroir) ouvrirTiroir(IMP).then((m) => m && setFlash(m));
+        if (tiroir) ouvrirTiroir(IMP, true).then((m) => m && setFlash(m));
       } else if (auto) {
         imprimerTicket(r.id, IMP, { tiroir }).then((m) => m && setFlash(m));
       } else if (tiroir) {
-        ouvrirTiroir(IMP).then((m) => m && setFlash(m));
+        ouvrirTiroir(IMP, true).then((m) => m && setFlash(m));
       }
       if (!SALE.pauseBeforeNext && !r.change) window.setTimeout(() => setDone(null), 1800);
     });
