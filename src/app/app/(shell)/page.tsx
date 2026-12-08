@@ -21,6 +21,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
     .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, sql`(${todayParis()}::date)::timestamp AT TIME ZONE 'Europe/Paris'`)));
   const hour = Number(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hour12: false }));
   const firstName = user.name.split(/\s+/)[0];
+  const dateLongue = new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const avg = today.count ? Math.round(today.total / today.count) : 0;
 
   const quick = [
@@ -33,23 +34,22 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <div className="hello">
-        <div>
-          <h1>{hour >= 18 ? "Bonsoir" : "Bonjour"} {firstName} 👋</h1>
-          <p>Voici l&apos;activité de {tenant.name} aujourd&apos;hui.</p>
-        </div>
-      </div>
-
       {refus && <p className="error" role="alert">Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres &gt; Administration &gt; Droits et autorisations).</p>}
-      <p className="section-title">Modules</p>
-      <nav className="mod-tiles" aria-label="Modules">
-        {modules.map((m) => (
-          <Link key={m.key} href={m.home} className={`mod-tile m-${m.key}`} title={m.description}>
-            <span className="sq"><Icon name={m.icon} size={46} /></span>
-            <b>{m.label}</b>
-          </Link>
-        ))}
-      </nav>
+      <div className="mod-center">
+        <div className="mod-welcome">
+          <p className="shop">{tenant.name}</p>
+          <p className="muted date">{dateLongue}</p>
+          <p className="hint">{hour >= 18 ? "Bonsoir" : "Bonjour"} {firstName}, choisis un module.</p>
+        </div>
+        <nav className="mod-tiles mod-tiles-corner" aria-label="Modules">
+          {modules.map((m) => (
+            <Link key={m.key} href={m.home} className={`mod-tile m-${m.key}`} title={m.description}>
+              <span className="sq"><Icon name={m.icon} size={46} /></span>
+              <b>{m.label}</b>
+            </Link>
+          ))}
+        </nav>
+      </div>
 
       {/* Blocs « Aujourd'hui » et « Raccourcis » masqués pour le moment (demande GYL, 8 déc.) : passer AFFICHER_RESUME à true pour les remettre. */}
       {AFFICHER_RESUME && (
