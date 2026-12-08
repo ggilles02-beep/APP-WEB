@@ -9,11 +9,14 @@ import { FicheWindow } from "@/components/FicheWindow";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { euros, parseEuros } from "@/lib/money";
-import { PAYMENT_LABELS, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
+import { TicketPreview } from "@/components/TicketPreview";
+import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impression";
+import { ouvertureTiroir } from "../ticket/actions";
+import { PAYMENT_LABELS, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
-  ShoppingCart, Trash2, UserRound, Wallet, X,
+  ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox,
 } from "lucide-react";
 type Product = {
   id: string;
@@ -37,7 +40,7 @@ type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: s
 
 const FUNC_ICONS: Record<PosFunctionKey, React.ReactNode> = {
   reglements: <Wallet size={18} />, cloture: <Lock size={18} />, dernier: <Receipt size={18} />, offrir: <Gift size={18} />,
-  journal: <ClipboardList size={18} />, tableau: <BarChart3 size={18} />, annuler: <RotateCcw size={18} />, attente: <Play size={18} />,
+  journal: <ClipboardList size={18} />, tableau: <BarChart3 size={18} />, annuler: <RotateCcw size={18} />, attente: <Play size={18} />, tiroir: <Inbox size={18} />,
 };
 const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
   reglements: "/app/encaissements", cloture: "/app/journee/fermeture", journal: "/app/ventes", tableau: "/app/tableau-de-bord",
@@ -47,7 +50,9 @@ const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
 export default function Pos(props: {
   shopName: string;
   metier: string;
-  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout }[];
+  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques }[];
+  /** Droit d'ouvrir le tiroir sans vente. */
+  canDrawer?: boolean;
   message: string;
   poste: { name: string; caisseCode: string | null } | null;
   /** Codes des caisses dont la journée est ouverte (pas de vente sinon). */
@@ -79,6 +84,8 @@ export default function Pos(props: {
   const tooMuch = (d: number, base: number) => maxPct < 100 && d * 100 > base * maxPct + 1;
   const SALE = caisse.sale;
   const PREFS = caisse.prefs;
+  const IMP = { prefs: caisse.prefs, per: caisse.per };
+  const [apercu, setApercu] = useState<{ id: string; number?: number } | null>(null);
   const [flash, setFlash] = useState("");
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -335,7 +342,16 @@ export default function Pos(props: {
       window.localStorage.setItem("caisse_dernier", r.id);
       setLastTicket(r.id);
       setDone({ id: r.id, number: r.number, change: r.change });
-      if (PREFS.autoPrint) window.open(`/app/ticket/${r.id}`, "_blank");
+      const tiroir = tiroirAOuvrir(PREFS, caisse.per, payments.map((p) => p.method));
+      const auto = PREFS.printEnabled && PREFS.autoPrint;
+      if (auto && PREFS.apercu === "auto") {
+        setApercu({ id: r.id, number: r.number });
+        if (tiroir) ouvrirTiroir(IMP).then((m) => m && setFlash(m));
+      } else if (auto) {
+        imprimerTicket(r.id, IMP, { tiroir }).then((m) => m && setFlash(m));
+      } else if (tiroir) {
+        ouvrirTiroir(IMP).then((m) => m && setFlash(m));
+      }
       if (!SALE.pauseBeforeNext && !r.change) window.setTimeout(() => setDone(null), 1800);
     });
   }
@@ -486,7 +502,17 @@ export default function Pos(props: {
               const href = FUNC_LINKS[f.key];
               if (href) return <Link key={f.key} href={href} style={style}>{icon}{f.label}</Link>;
               if (f.key === "dernier")
-                return <a key={f.key} style={style} href={lastTicket ? `/app/ticket/${lastTicket}` : undefined} target="_blank" rel="noreferrer" className={lastTicket ? "" : "off"}>{icon}{f.label}</a>;
+                return <button key={f.key} style={style} onClick={() => lastTicket && setApercu({ id: lastTicket })} disabled={!lastTicket}>{icon}{f.label}</button>;
+              if (f.key === "tiroir")
+                return (
+                  <button key={f.key} style={style} disabled={!props.canDrawer} title={props.canDrawer ? undefined : "Droit « ouvrir le tiroir » non accordé"}
+                    onClick={async () => {
+                      const r = await ouvertureTiroir(caisse.code);
+                      if (!r.ok) return setFlash(r.error ?? "");
+                      const m = await ouvrirTiroir(IMP);
+                      setFlash(m || "Tiroir ouvert (noté dans le journal des évènements).");
+                    }}>{icon}{f.label}</button>
+                );
               if (f.key === "offrir") return <button key={f.key} style={style} onClick={() => offer(selected)} disabled={!sel}>{icon}{f.label}</button>;
               return <button key={f.key} style={style} onClick={() => setShowParked(true)} disabled={!parked.length}>{icon}{f.label}{parked.length ? ` (${parked.length})` : ""}</button>;
             })}
@@ -511,7 +537,7 @@ export default function Pos(props: {
         <div className="tk">
           <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
           <div className="pos-cart">
-            {flash && <p className="error" style={{ margin: ".6rem" }}>{flash}</p>}
+            {flash && <p className={flash.startsWith("Tiroir ouvert") ? "ok" : "error"} style={{ margin: ".6rem" }}>{flash}</p>}
             {!lines.length && (
               <div className="cart-empty">
                 {props.logo && props.logo.where !== "articles" ? <img src={props.logo.url} alt="" className={`tk-logo size-${props.logo.size}`} style={{ opacity: Math.min(1, props.logo.opacity / 100 + 0.25) }} /> : <ShoppingCart size={40} />}
@@ -817,12 +843,14 @@ export default function Pos(props: {
             <h2 style={{ marginTop: 0 }}>Vente N° {done.number} enregistrée</h2>
             {done.change > 0 && <p className="ok" style={{ fontSize: "1.3rem" }}>Rendu monnaie : <b>{euros(done.change)}</b></p>}
             <div className="row" style={{ justifyContent: "center", marginTop: "1rem" }}>
-              <a className="btn" href={`/app/ticket/${done.id}`} target="_blank" rel="noreferrer"><Printer size={18} /> Imprimer le ticket</a>
+              <button className="btn" onClick={() => setApercu({ id: done.id, number: done.number })}><Eye size={18} /> Aperçu</button>
+              {PREFS.printEnabled && <button className="btn" onClick={() => (PREFS.apercu === "auto" ? setApercu({ id: done.id, number: done.number }) : imprimerTicket(done.id, IMP).then((m) => m && setFlash(m)))}><Printer size={18} /> Imprimer</button>}
               <button className="btn btn-primary" onClick={() => setDone(null)}>Nouvelle vente</button>
             </div>
           </div>
         </div>
       )}
+      {apercu && <TicketPreview id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
     </div>
   );
 }

@@ -1,85 +1,73 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { getSaleDetail } from "@/lib/sale-detail";
+import { loadTicket, shopLines, extraLines } from "@/lib/ticket";
 import { euros } from "@/lib/money";
-import { DEFAULT_TICKET_OPTIONS, PAYMENT_LABELS, formatVat } from "@/lib/metiers";
+import { PAYMENT_LABELS, formatVat } from "@/lib/metiers";
 import PrintButton from "./PrintButton";
 
-// Ticket au format 80 mm, compatible avec les imprimantes thermiques (impression via le navigateur).
-export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
+// Ticket au format 80 mm (ou 58 mm), compatible avec les imprimantes thermiques (impression via le navigateur).
+// ?apercu=1 : affiché dans la fenêtre d'aperçu (sans bouton) ; ?print=1 : impression lancée à l'ouverture.
+export default async function TicketPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ apercu?: string; print?: string }> }) {
   const { tenant } = await requireUser();
   const { id } = await params;
-  const d = await getSaleDetail(tenant.id, id);
-  if (!d) notFound();
-  const { sale } = d;
-  const o = { ...DEFAULT_TICKET_OPTIONS, ...tenant.settings.ticketOptions };
-  const shop = tenant.settings.shop ?? {};
-  const hidden = new Set(["points"]);
+  const sp = await searchParams;
+  const t = await loadTicket(tenant, id);
+  if (!t) notFound();
+  const { sale, model, caisse } = t;
+  const copies = Math.max(1, Math.min(5, caisse?.prefs.copies ?? 1));
+  const narrow = (caisse?.peripheriques?.imprimante?.largeur ?? 80) === 58;
 
-  return (
+  const body = (
     <>
-      <div className="no-print" style={{ textAlign: "center", marginTop: "1rem" }}>
-        <PrintButton />
+      <div className="c">
+        {t.logoUrl && <img src={t.logoUrl} alt="" className="ticket-logo" />}
+        <b style={{ fontSize: 15 }}>{model.header || tenant.name}</b>
+        <div style={{ fontSize: 11 }}>{shopLines(tenant.settings).map((l, i) => <div key={i}>{l}</div>)}</div>
       </div>
-      <div className="ticket">
-        <div className="c">
-          <b style={{ fontSize: 15 }}>{tenant.settings.ticketHeader || tenant.name}</b>
-          <div style={{ fontSize: 11 }}>
-            {shop.legalName && <>{shop.legalName}<br /></>}
-            {shop.address && <>{shop.address}<br /></>}{[tenant.settings.company?.coordonnees?.address2, tenant.settings.company?.coordonnees?.address3].filter(Boolean).map((a: string) => <span key={a}>{a}<br /></span>)}
-            {(shop.zip || shop.city) && <>{shop.zip} {shop.city}<br /></>}
-            {shop.phone && <>Tél. {shop.phone}<br /></>}
-            {shop.siret && <>SIRET {shop.siret}<br /></>}
-            {shop.vatNumber && <>TVA {shop.vatNumber}</>}
-          </div>
-        </div>
-        <hr />
-        <div>
-          Ticket N° {sale.number}
-          <br />
-          {sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
-          <br />
-          {o.showSeller && <>Vendeur : {d.user?.name}</>}
-          {o.showCustomer && d.customer && <><br />Client : {d.customer.name}</>}
-          {Object.entries(sale.extra).filter(([k]) => !hidden.has(k)).map(([k, v]) => (
-            <span key={k}><br />{k.charAt(0).toUpperCase() + k.slice(1)} : {v}</span>
+      <hr />
+      <div>
+        Ticket N° {sale.number}
+        <br />
+        {sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
+        {model.showSeller && t.user && <><br />Vendeur : {t.user.name}</>}
+        {model.showCustomer && t.customer && <><br />Client : {t.customer.name}</>}
+        {extraLines(sale.extra).map((l) => <span key={l}><br />{l}</span>)}
+      </div>
+      <hr />
+      <table>
+        <tbody>
+          {t.lines.map((l) => (
+            <tr key={l.id}>
+              <td>
+                {l.label}
+                <br />
+                <small>
+                  {l.quantity.toLocaleString("fr-FR")} × {euros(l.unitPriceCents)}
+                  {l.discountCents > 0 && ` (remise −${euros(l.discountCents)})`}
+                </small>
+                {l.note && <><br /><small>  * {l.note}</small></>}
+              </td>
+              <td style={{ textAlign: "right" }}>{euros(l.totalCents)}</td>
+            </tr>
           ))}
-        </div>
-        <hr />
-        <table>
-          <tbody>
-            {d.lines.map((l) => (
-              <tr key={l.id}>
-                <td>
-                  {l.label}
-                  <br />
-                  <small>
-                    {l.quantity.toLocaleString("fr-FR")} × {euros(l.unitPriceCents)}
-                    {l.discountCents > 0 && ` (remise −${euros(l.discountCents)})`}
-                  </small>
-                  {l.note && <><br /><small>  * {l.note}</small></>}
-                </td>
-                <td style={{ textAlign: "right" }}>{euros(l.totalCents)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <hr />
-        <table>
-          <tbody>
-            <tr><td><b>TOTAL TTC</b></td><td style={{ textAlign: "right" }}><b>{euros(sale.totalCents)}</b></td></tr>
-            {d.payments.map((p) => (
-              <tr key={p.id}><td>{PAYMENT_LABELS[p.method] ?? p.method}</td><td style={{ textAlign: "right" }}>{euros(p.amountCents)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        {sale.extra.points && <div>Points fidélité gagnés : {sale.extra.points}</div>}
-        {o.showVatDetail && (<>
+        </tbody>
+      </table>
+      <hr />
+      <table>
+        <tbody>
+          <tr><td><b>TOTAL TTC</b></td><td style={{ textAlign: "right" }}><b>{euros(sale.totalCents)}</b></td></tr>
+          {t.payments.map((p) => (
+            <tr key={p.id}><td>{PAYMENT_LABELS[p.method] ?? p.method}</td><td style={{ textAlign: "right" }}>{euros(p.amountCents)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {sale.extra.points && <div>Points fidélité gagnés : {sale.extra.points}</div>}
+      {model.showVatDetail && (<>
         <hr />
         <table>
           <tbody>
             <tr><td>TVA</td><td style={{ textAlign: "right" }}>HT</td><td style={{ textAlign: "right" }}>TVA</td></tr>
-            {Object.entries(d.vat).map(([rate, v]) => (
+            {Object.entries(t.vat).map(([rate, v]) => (
               <tr key={rate}>
                 <td>{formatVat(Number(rate))}</td>
                 <td style={{ textAlign: "right" }}>{euros(v.ht)}</td>
@@ -88,11 +76,23 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
             ))}
           </tbody>
         </table>
-        </>)}
-        <hr />
-        <div className="c">{tenant.settings.ticketFooter}</div>
-        {o.showHash && <div className="c" style={{ fontSize: 9, marginTop: 6, wordBreak: "break-all" }}>Empreinte : {sale.hash.slice(0, 16)}</div>}
-      </div>
+      </>)}
+      <hr />
+      <div className="c" style={{ whiteSpace: "pre-line" }}>{model.footer}</div>
+      {model.showHash && <div className="c" style={{ fontSize: 9, marginTop: 6, wordBreak: "break-all" }}>Empreinte : {sale.hash.slice(0, 16)}</div>}
+    </>
+  );
+
+  return (
+    <>
+      {!sp.apercu && (
+        <div className="no-print" style={{ textAlign: "center", marginTop: "1rem" }}>
+          <PrintButton auto={sp.print === "1"} />
+        </div>
+      )}
+      {Array.from({ length: copies }, (_, i) => (
+        <div key={i} className={`ticket${narrow ? " t58" : ""}${i > 0 ? " copie" : ""}${sp.apercu ? " apercu" : ""}`}>{body}</div>
+      ))}
     </>
   );
 }

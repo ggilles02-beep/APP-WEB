@@ -2,11 +2,11 @@ import { enVente } from "@/lib/articles";
 import { lireAxes } from "@/lib/declinaisons";
 import { articleRows } from "@/lib/recherche";
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { maxRemise } from "@/lib/societe";
+import { aLeDroit, maxRemise } from "@/lib/societe";
 import { openDays } from "@/lib/journees";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { caissesFor, posLayoutFor } from "@/lib/metiers";
+import { caissesFor, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
 
@@ -48,7 +48,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const search = await articleRows(tenant.id, s, tenant.metier);
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
-    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c) }));
+    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c) }));
   const poste = await currentPoste(s);
   const fixed = poste && caisses.some((c) => c.code === poste.caisseCode) ? poste.caisseCode : null;
   // Table ouverte depuis le plan de salle, ou rendez-vous du planning à encaisser.
@@ -65,6 +65,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       caisses={caisses}
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
       canChooseCaisse={user.role === "gerant"}
+      canDrawer={aLeDroit(user.role, s, "tiroir")}
       maxDiscountPct={maxRemise(user.role, s)}
       openCaisses={(await openDays(tenant.id)).map((d) => d.caisseCode)}
       logo={s.posLogo ? { url: `/app/fichier/logo?v=${s.posLogo.version}`, opacity: s.posLogo.opacity, size: s.posLogo.size, position: s.posLogo.position, where: s.posLogo.where } : null}

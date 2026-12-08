@@ -269,17 +269,20 @@ export const socBool = (s: TenantSettings, slug: string, key: string) => soc(s, 
 export const socStr = (s: TenantSettings, slug: string, key: string) => String(soc(s, slug, key) ?? "");
 
 // ---- Droits des vendeurs ----
-export type DroitKey = "gestion" | "clients" | "remises" | "corrections" | "cloture";
+export type DroitKey = "gestion" | "clients" | "remises" | "corrections" | "cloture" | "tiroir";
 export const DROITS: Record<DroitKey, string> = {
   gestion: "Accès au module Gestion (chiffres, stock, articles)",
   clients: "Accès au module Clients",
   remises: "Faire des remises à la caisse",
   corrections: "Corriger un ticket (client, informations du ticket ; l'annulation reste réservée au gérant)",
   cloture: "Faire la clôture de caisse (Z)",
+  tiroir: "Ouvrir le tiroir-caisse sans vente (ouverture notée dans le journal des évènements)",
 };
+/** Droits refusés aux vendeurs tant que le gérant ne les a pas donnés. */
+const DROITS_FERMES: DroitKey[] = ["tiroir"];
 export function droitsVendeur(s: TenantSettings): Record<DroitKey, boolean> {
   const d = s.company?.droits ?? {};
-  return Object.fromEntries((Object.keys(DROITS) as DroitKey[]).map((k) => [k, d[k] !== false])) as Record<DroitKey, boolean>;
+  return Object.fromEntries((Object.keys(DROITS) as DroitKey[]).map((k) => [k, DROITS_FERMES.includes(k) ? d[k] === true : d[k] !== false])) as Record<DroitKey, boolean>;
 }
 export function aLeDroit(role: string, s: TenantSettings, k: DroitKey) {
   return role === "gerant" || droitsVendeur(s)[k];

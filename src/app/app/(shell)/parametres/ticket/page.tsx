@@ -16,16 +16,19 @@ export default async function ModeleTicket({ searchParams }: { searchParams: Pro
         <form action={saveTicket} className="card">
           <div className="field"><label>En-tête (nom affiché en haut)</label><input name="ticketHeader" defaultValue={s.ticketHeader} placeholder={tenant.name} /></div>
           <div className="field"><label>Message de bas de ticket</label><input name="ticketFooter" defaultValue={s.ticketFooter} /></div>
+          <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showLogo" defaultChecked={o.showLogo} /> Logo de l&apos;entreprise en tête{!s.posLogo && <small className="muted"> (aucun logo : Paramètres &gt; Écran de vente)</small>}</label>
           <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showSeller" defaultChecked={o.showSeller} /> Afficher le vendeur</label>
           <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showCustomer" defaultChecked={o.showCustomer} /> Afficher le client</label>
           <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showVatDetail" defaultChecked={o.showVatDetail} /> Afficher le détail de TVA</label>
           <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="showHash" defaultChecked={o.showHash} /> Afficher l&apos;empreinte de sécurité</label>
-          <p className="muted">Les coordonnées (adresse, SIRET, TVA) se règlent dans « Établissement ».</p>
+          <p className="muted">Les coordonnées (adresse, SIRET, TVA) se règlent dans « Établissement ». Chaque caisse peut avoir son propre modèle : Paramètres &gt; Caisses &gt; fiche de la caisse &gt; Préférences.</p>
           <button className="btn btn-primary">Enregistrer</button>
         </form>
         <div>
           <p className="muted">Aperçu :</p>
           <div className="ticket" style={{ margin: 0, boxShadow: "0 2px 10px rgba(0,0,0,.1)" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {o.showLogo && s.posLogo && <img src={`/app/fichier/logo?v=${s.posLogo.version}`} alt="" className="ticket-logo" />}
             <div className="c"><b style={{ fontSize: 15 }}>{s.ticketHeader || tenant.name}</b></div>
             <div className="c" style={{ fontSize: 11 }}>
               {shop.address && <>{shop.address}<br /></>}{[tenant.settings.company?.coordonnees?.address2, tenant.settings.company?.coordonnees?.address3].filter(Boolean).map((a: string) => <span key={a}>{a}<br /></span>)}

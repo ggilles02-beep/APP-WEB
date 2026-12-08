@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { getSaleDetail } from "@/lib/sale-detail";
 import { euros } from "@/lib/money";
 import { PAYMENT_LABELS, formatVat } from "@/lib/metiers";
+import { ApercuButton } from "@/components/ApercuButton";
 
 export default async function VenteDetail({ params }: { params: Promise<{ id: string }> }) {
   const { tenant } = await requireUser();
@@ -17,7 +18,8 @@ export default async function VenteDetail({ params }: { params: Promise<{ id: st
       <div className="row">
         <h1>Ticket N° {sale.number}</h1>
         <span className="spacer" />
-        <a className="btn" href={`/app/ticket/${sale.id}`} target="_blank" rel="noreferrer">🖨 Imprimer</a>
+        <ApercuButton id={sale.id} number={sale.number} />
+        <a className="btn" href={`/app/ticket/${sale.id}?print=1`} target="_blank" rel="noreferrer">🖨 Imprimer</a>
         <Link className="btn" href="/app/ventes">← Toutes les ventes</Link>
       </div>
       <div className="card" style={{ marginBottom: "1rem" }}>

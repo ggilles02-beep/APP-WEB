@@ -1,0 +1,45 @@
+"use client";
+// Impression du ticket et ouverture du tiroir-caisse selon les réglages de la caisse.
+import { ticketTexte } from "@/app/app/ticket/actions";
+import { envoyer, liaisonDirecte, ticketBytes, tiroirBytes } from "@/lib/escpos";
+import type { CaissePrefs, Peripheriques } from "@/lib/metiers";
+
+export type Impression = { prefs: CaissePrefs; per: Peripheriques };
+
+/** Le tiroir doit-il s'ouvrir pour cet encaissement ? */
+export function tiroirAOuvrir(prefs: CaissePrefs, per: Peripheriques, methods: string[]) {
+  if (per.tiroir.branchement === "aucun" || prefs.drawer === "jamais") return false;
+  return prefs.drawer === "toujours" || methods.includes("especes");
+}
+
+/** Envoie le ticket (et l'impulsion du tiroir si demandé). Renvoie un message à afficher, ou "" si tout va bien. */
+export async function imprimerTicket(id: string, { prefs, per }: Impression, opts: { tiroir?: boolean; frame?: HTMLIFrameElement | null } = {}): Promise<string> {
+  if (!prefs.printEnabled) return opts.tiroir ? ouvrirTiroir({ prefs, per }) : "L'impression est désactivée sur cette caisse.";
+  try {
+    if (liaisonDirecte(per.imprimante)) {
+      const r = await ticketTexte(id);
+      if (!r.ok) return r.error;
+      await envoyer(per.imprimante, ticketBytes(r.lines, per.imprimante, { copies: prefs.copies, tiroir: opts.tiroir && per.tiroir.branchement === "imprimante" ? per.tiroir : null }));
+      return "";
+    }
+    if (opts.frame?.contentWindow) opts.frame.contentWindow.print();
+    else window.open(`/app/ticket/${id}?print=1`, "_blank");
+    return ""; // le pilote de l'imprimante peut ouvrir le tiroir à l'impression
+  } catch (e) {
+    return `Impression : ${(e as Error).message}`;
+  }
+}
+
+/** Impulsion d'ouverture du tiroir seule. */
+export async function ouvrirTiroir({ per }: Impression): Promise<string> {
+  if (per.tiroir.branchement === "aucun") return "Aucun tiroir-caisse déclaré sur cette caisse.";
+  if (per.tiroir.branchement === "independant") return "Tiroir indépendant : ouverture directe à venir (pont d'impression).";
+  if (!liaisonDirecte(per.imprimante))
+    return "Tiroir relié à une imprimante gérée par le système : il ne s'ouvre qu'à l'impression, si le pilote de l'imprimante est réglé pour cela. Pour l'ouvrir sans imprimer, choisis une liaison USB ou série (Paramètres > Caisses > Périphériques).";
+  try {
+    await envoyer(per.imprimante, new Uint8Array(tiroirBytes(per.tiroir)));
+    return "";
+  } catch (e) {
+    return `Tiroir : ${(e as Error).message}`;
+  }
+}

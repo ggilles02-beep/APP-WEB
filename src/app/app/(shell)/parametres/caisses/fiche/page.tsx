@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
-import { caissesFor } from "@/lib/metiers";
+import { caissesFor, peripheriquesFor, ticketModelFor } from "@/lib/metiers";
+import { PeripheriquesForm } from "./PeripheriquesForm";
 import { etablissementsFor } from "@/lib/societe";
 import { saveCaisseFiche } from "../../actions";
 
@@ -16,6 +17,7 @@ const TABS = [
   { key: "journees", label: "Journées", later: true },
   { key: "fin", label: "Fin de journée", later: true },
   { key: "fonds", label: "Fonds de caisse" },
+  { key: "peripheriques", label: "Périphériques" },
 ];
 
 const fmt = (iso: string) =>
@@ -44,6 +46,9 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
       })
     : [];
   const S = c.sale;
+  const P = c.prefs;
+  const M = ticketModelFor(tenant.settings, c);
+  const resto = !!(tenant.settings.modules.tables || tenant.settings.modules.salle);
 
   return (
     <>
@@ -134,25 +139,75 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         )}
 
         {tab.key === "preferences" && (
-          <div className="form-cols">
-            <div>
-              <Check name="autoPrint" label="Ouvrir le ticket à imprimer après chaque vente" checked={c.prefs.autoPrint} />
-              <Check name="confirmEmpty" label="Demander confirmation avant de vider le ticket" checked={c.prefs.confirmEmpty} />
-              {tenant.settings.modules.tables && (
-                <div className="field" style={{ marginTop: ".8rem" }}>
-                  <label htmlFor="defaultService">Service par défaut</label>
-                  <select id="defaultService" name="defaultService" defaultValue={c.prefs.defaultService}>
-                    <option>Sur place</option><option>À emporter</option><option>Livraison</option>
-                  </select>
+          <>
+            <div className="form-cols">
+              <div>
+                <h2 style={{ marginTop: 0 }}>Impression</h2>
+                <Check name="printEnabled" label="Imprimer les tickets sur cette caisse" checked={P.printEnabled} hint="Décoché : aucun ticket imprimé ; l'aperçu et l'envoi par e-mail restent possibles" />
+                <Check name="autoPrint" label="Imprimer automatiquement à l'encaissement" checked={P.autoPrint} />
+                <div className="form-grid" style={{ marginTop: ".6rem" }}>
+                  <div className="field">
+                    <label htmlFor="apercu">Aperçu avant impression</label>
+                    <select id="apercu" name="apercu" defaultValue={P.apercu}>
+                      <option value="auto">Automatique, avant chaque impression</option>
+                      <option value="demande">Sur demande (bouton Aperçu)</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="copies">Nombre d&apos;exemplaires</label>
+                    <input id="copies" name="copies" type="number" min={1} max={5} defaultValue={P.copies} />
+                  </div>
                 </div>
-              )}
+                {resto && <input type="hidden" name="resto" value="1" />}
+                {resto && <Check name="printAddition" label="Imprimer la note (addition)" checked={P.printAddition} />}
+                {resto && <Check name="printKitchen" label="Imprimer le ticket cuisine" checked={P.printKitchen} hint="À venir avec l'envoi en cuisine" />}
+
+                <h2>Tiroir-caisse</h2>
+                <div className="field">
+                  <label htmlFor="drawer">Ouvrir le tiroir</label>
+                  <select id="drawer" name="drawer" defaultValue={P.drawer}>
+                    <option value="especes">À l&apos;encaissement en espèces</option>
+                    <option value="toujours">À chaque encaissement</option>
+                    <option value="jamais">Jamais automatiquement</option>
+                  </select>
+                  <small className="muted">Indépendant de l&apos;impression : le tiroir s&apos;ouvre même si l&apos;impression est désactivée (liaison réglée dans l&apos;onglet Périphériques). Le bouton « Ouvrir le tiroir » de la caisse dépend du droit donné aux vendeurs.</small>
+                </div>
+              </div>
+              <div>
+                <h2 style={{ marginTop: 0 }}>Écran de vente</h2>
+                <Check name="confirmEmpty" label="Demander confirmation avant de vider le ticket" checked={P.confirmEmpty} />
+                {tenant.settings.modules.tables && (
+                  <div className="field" style={{ marginTop: ".8rem" }}>
+                    <label htmlFor="defaultService">Service par défaut</label>
+                    <select id="defaultService" name="defaultService" defaultValue={P.defaultService}>
+                      <option>Sur place</option><option>À emporter</option><option>Livraison</option>
+                    </select>
+                  </div>
+                )}
+                <Check name="ownLayout" label="Disposition de l'écran de vente propre à cette caisse" checked={P.ownLayout} hint="Sinon, la disposition commune à toutes les caisses est utilisée" />
+                <Link className="btn" href={`/app/parametres/ecran-vente?caisse=${c.code}`} style={{ marginTop: ".6rem" }}>Régler l&apos;écran de vente de cette caisse</Link>
+              </div>
             </div>
-            <div>
-              <Check name="ownLayout" label="Disposition de l'écran de vente propre à cette caisse" checked={c.prefs.ownLayout} hint="Sinon, la disposition commune à toutes les caisses est utilisée" />
-              <Link className="btn" href={`/app/parametres/ecran-vente?caisse=${c.code}`} style={{ marginTop: ".6rem" }}>Régler l&apos;écran de vente de cette caisse</Link>
+
+            <h2>Modèle de ticket</h2>
+            <Check name="ownTicket" label="Modèle de ticket propre à cette caisse" checked={P.ownTicket} hint="Sinon, le modèle général (Paramètres > Modèle de ticket) est utilisé" />
+            <div className="form-cols">
+              <div>
+                <div className="field"><label htmlFor="t_header">En-tête</label><input id="t_header" name="t_header" defaultValue={M.header} placeholder={tenant.name} maxLength={60} /></div>
+                <div className="field"><label htmlFor="t_footer">Pied de ticket</label><textarea id="t_footer" name="t_footer" defaultValue={M.footer} rows={3} maxLength={300} /></div>
+              </div>
+              <div>
+                <Check name="t_showLogo" label="Logo de l'entreprise en tête du ticket" checked={M.showLogo} hint={tenant.settings.posLogo ? undefined : "Aucun logo : à ajouter dans Paramètres > Écran de vente"} />
+                <Check name="t_showSeller" label="Nom du vendeur" checked={M.showSeller} />
+                <Check name="t_showCustomer" label="Nom du client" checked={M.showCustomer} />
+                <Check name="t_showVatDetail" label="Détail de la TVA" checked={M.showVatDetail} />
+                <Check name="t_showHash" label="Empreinte du ticket" checked={M.showHash} />
+              </div>
             </div>
-          </div>
+          </>
         )}
+
+        {tab.key === "peripheriques" && <PeripheriquesForm caisse={`${c.code} · ${c.label}`} per={peripheriquesFor(c)} />}
 
         {tab.key === "fonds" && (
           <div className="form-cols">

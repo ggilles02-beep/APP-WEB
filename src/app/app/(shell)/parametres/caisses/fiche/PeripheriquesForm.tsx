@@ -1,0 +1,186 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import type { Peripheriques } from "@/lib/metiers";
+import { appareilAssocie, associer, envoyer, liaisonDirecte, navigateurCompatible, testLines, ticketBytes, tiroirBytes } from "@/lib/escpos";
+
+const Later = () => <span className="badge-later">à venir</span>;
+
+/** Onglet Périphériques de la fiche caisse : réglages enregistrés avec la caisse, association et tests sur cet appareil. */
+export function PeripheriquesForm({ caisse, per }: { caisse: string; per: Peripheriques }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [cx, setCx] = useState(per.imprimante.connexion);
+  const [tir, setTir] = useState(per.tiroir.branchement);
+  const [aff, setAff] = useState(per.afficheur.type);
+  const [tpe, setTpe] = useState(per.tpe.type);
+  const [assoc, setAssoc] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [compat, setCompat] = useState(true);
+
+  // Réglages tels qu'ils sont à l'écran (même non enregistrés), pour les tests.
+  function current(): Peripheriques {
+    const f = new FormData(box.current!.closest("form")!);
+    const g = (k: string) => String(f.get(k) ?? "");
+    return {
+      ...per,
+      imprimante: { connexion: g("imp_connexion") as Peripheriques["imprimante"]["connexion"], nom: g("imp_nom"), adresse: g("imp_adresse"), largeur: g("imp_largeur") === "58" ? 58 : 80, charset: g("imp_charset") as Peripheriques["imprimante"]["charset"], coupe: f.get("imp_coupe") === "on", vitesse: Number(g("imp_vitesse")) || 9600 },
+      tiroir: { branchement: g("tir_branchement") as Peripheriques["tiroir"]["branchement"], broche: g("tir_broche") === "1" ? 1 : 0, impulsion: Number(g("tir_impulsion")) || 100 },
+    };
+  }
+
+  useEffect(() => {
+    const imp = { ...per.imprimante, connexion: cx };
+    setCompat(!liaisonDirecte(imp) || navigateurCompatible(imp));
+    setAssoc(null);
+    if (liaisonDirecte(imp)) appareilAssocie(imp).then(setAssoc);
+  }, [cx, per.imprimante]);
+
+  async function run(fn: () => Promise<void>, ok: string) {
+    setMsg(null);
+    try { await fn(); setMsg({ ok: true, text: ok }); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+  }
+  const testTicket = () => {
+    const p = current();
+    if (!liaisonDirecte(p.imprimante)) {
+      const w = window.open("", "_blank", "width=420,height=600");
+      if (!w) return setMsg({ ok: false, text: "Fenêtre bloquée par le navigateur." });
+      const width = p.imprimante.largeur === 58 ? "58mm" : "80mm";
+      w.document.write(`<html><head><title>Ticket de test</title><style>body{font-family:'Courier New',monospace;width:${width};margin:0 auto;font-size:12px}h3,p.c{text-align:center}</style></head><body>${testLines(caisse, p.imprimante.largeur).map((l) => { const c = l.startsWith("^"); const t = l.replace(/^[\^=*]+/, ""); return c ? `<p class="c">${t}</p>` : `<p>${t}</p>`; }).join("")}<script>window.print()<\/script></body></html>`);
+      w.document.close();
+      return setMsg({ ok: true, text: "Ticket de test envoyé à l'impression du système." });
+    }
+    run(() => envoyer(p.imprimante, ticketBytes(testLines(caisse, p.imprimante.largeur), p.imprimante)), "Ticket de test envoyé à l'imprimante.");
+  };
+  const testTiroir = () => {
+    const p = current();
+    if (p.tiroir.branchement === "aucun") return setMsg({ ok: false, text: "Aucun tiroir déclaré." });
+    if (p.tiroir.branchement === "independant") return setMsg({ ok: false, text: "Tiroir indépendant : nécessite un pont d'impression (à venir)." });
+    if (!liaisonDirecte(p.imprimante)) return setMsg({ ok: false, text: "Imprimante gérée par le système : le navigateur ne peut pas envoyer l'impulsion. Règle l'ouverture du tiroir dans le pilote de l'imprimante, ou passe en liaison USB ou série." });
+    run(() => envoyer(p.imprimante, new Uint8Array(tiroirBytes(p.tiroir))), "Impulsion d'ouverture envoyée au tiroir.");
+  };
+
+  const imp = per.imprimante;
+  return (
+    <div className="periph" ref={box}>
+      <p className="muted" style={{ margin: 0 }}>
+        Périphériques branchés sur l&apos;appareil de la caisse {caisse} (le poste de travail affecté à cette caisse). L&apos;association d&apos;une imprimante USB ou série se fait une fois, depuis cet appareil, avec Chrome ou Edge.
+      </p>
+
+      <fieldset>
+        <legend>Imprimante ticket</legend>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="imp_connexion">Branchement</label>
+            <select id="imp_connexion" name="imp_connexion" value={cx} onChange={(e) => setCx(e.target.value as typeof cx)}>
+              <option value="systeme">Imprimante du système (pilote installé)</option>
+              <option value="usb">USB directe (WebUSB)</option>
+              <option value="serie">Série ou USB-série (WebSerial)</option>
+              <option value="reseau">Réseau (adresse IP) · à venir</option>
+              <option value="service">Service d&apos;impression en ligne · à venir</option>
+            </select>
+          </div>
+          <div className="field"><label htmlFor="imp_nom">Nom ou modèle</label><input id="imp_nom" name="imp_nom" defaultValue={imp.nom} maxLength={60} placeholder="Imprimante thermique 80 mm" /></div>
+          {(cx === "reseau" || cx === "service") && (
+            <div className="field"><label htmlFor="imp_adresse">{cx === "reseau" ? "Adresse IP et port" : "Identifiant du service"}</label><input id="imp_adresse" name="imp_adresse" defaultValue={imp.adresse} maxLength={120} placeholder={cx === "reseau" ? "192.168.1.50:9100" : ""} /></div>
+          )}
+          {cx !== "reseau" && cx !== "service" && <input type="hidden" name="imp_adresse" value={imp.adresse} />}
+          <div className="field">
+            <label htmlFor="imp_largeur">Largeur du papier</label>
+            <select id="imp_largeur" name="imp_largeur" defaultValue={String(imp.largeur)}><option value="80">80 mm (48 caractères)</option><option value="58">58 mm (32 caractères)</option></select>
+          </div>
+          <div className="field">
+            <label htmlFor="imp_charset">Jeu de caractères</label>
+            <select id="imp_charset" name="imp_charset" defaultValue={imp.charset}><option value="pc858">PC858 (accents + €)</option><option value="pc850">PC850 (accents)</option><option value="wpc1252">Windows-1252</option></select>
+          </div>
+          {cx === "serie" && (
+            <div className="field"><label htmlFor="imp_vitesse">Vitesse (bauds)</label><select id="imp_vitesse" name="imp_vitesse" defaultValue={String(imp.vitesse)}>{[9600, 19200, 38400, 57600, 115200].map((v) => <option key={v}>{v}</option>)}</select></div>
+          )}
+          {cx !== "serie" && <input type="hidden" name="imp_vitesse" value={imp.vitesse} />}
+          <label className="chk" style={{ alignSelf: "end" }}><input type="checkbox" name="imp_coupe" defaultChecked={imp.coupe} /><span>Coupe automatique du papier</span></label>
+        </div>
+        {cx === "systeme" && <p className="note">Impression par la fenêtre d&apos;impression du navigateur, sur l&apos;imprimante installée dans le système. Marche partout, mais le navigateur ne peut pas ouvrir le tiroir seul : il faut régler « ouvrir le tiroir à l&apos;impression » dans le pilote de l&apos;imprimante.</p>}
+        {(cx === "usb" || cx === "serie") && (
+          <p className={`note ${compat ? (assoc ? "good" : "") : "warn"}`}>
+            {!compat ? "Ce navigateur ne permet pas la liaison directe : utilise Chrome ou Edge sur ordinateur (pas sur iPhone ou iPad)." : assoc ? `Associée sur cet appareil : ${assoc}.` : "Aucune imprimante associée sur cet appareil."}
+            {cx === "usb" && " Sous Windows, le pilote du fabricant peut réserver l'imprimante : la liaison série (port COM virtuel) est alors plus sûre."}
+          </p>
+        )}
+        {(cx === "reseau" || cx === "service") && <p className="note warn">Nécessite un pont d&apos;impression (petit logiciel installé sur le poste ou service en ligne), pas encore disponible. Le réglage est conservé.</p>}
+        <div className="row" style={{ marginTop: ".6rem" }}>
+          {(cx === "usb" || cx === "serie") && <button type="button" className="btn" disabled={!compat} onClick={() => run(async () => setAssoc(await associer(current().imprimante)), "Imprimante associée à cet appareil.")}>Associer l&apos;imprimante de cet appareil</button>}
+          <button type="button" className="btn" onClick={testTicket} disabled={cx === "reseau" || cx === "service"}>Tester : ticket de test</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Tiroir-caisse</legend>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="tir_branchement">Branchement</label>
+            <select id="tir_branchement" name="tir_branchement" value={tir} onChange={(e) => setTir(e.target.value as typeof tir)}>
+              <option value="imprimante">Relié à l&apos;imprimante ticket</option>
+              <option value="independant">Indépendant (USB ou série) · à venir</option>
+              <option value="aucun">Pas de tiroir</option>
+            </select>
+          </div>
+          <div className="field"><label htmlFor="tir_broche">Connecteur</label><select id="tir_broche" name="tir_broche" defaultValue={String(per.tiroir.broche)}><option value="0">Broche 2 (le plus courant)</option><option value="1">Broche 5</option></select></div>
+          <div className="field"><label htmlFor="tir_impulsion">Durée de l&apos;impulsion (ms)</label><input id="tir_impulsion" name="tir_impulsion" type="number" min={20} max={500} step={10} defaultValue={per.tiroir.impulsion} /></div>
+        </div>
+        <p className="note">Quand l&apos;ouvrir : Préférences &gt; Tiroir-caisse (espèces, chaque encaissement ou jamais). L&apos;ouverture se fait même si l&apos;impression des tickets est désactivée, à condition d&apos;une liaison USB ou série.</p>
+        <div className="row" style={{ marginTop: ".6rem" }}><button type="button" className="btn" onClick={testTiroir} disabled={tir === "aucun"}>Tester : ouvrir le tiroir</button></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Lecteur de codes-barres</legend>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="lec_mode">Mode</label>
+            <select id="lec_mode" name="lec_mode" defaultValue={per.lecteur.mode}><option value="clavier">Émulation clavier (USB ou Bluetooth)</option><option value="camera">Caméra de l&apos;appareil · à venir</option><option value="serie">Série · à venir</option></select>
+          </div>
+          <div className="field">
+            <label htmlFor="lec_suffixe">Fin de lecture</label>
+            <select id="lec_suffixe" name="lec_suffixe" defaultValue={per.lecteur.suffixe}><option value="entree">Entrée</option><option value="tab">Tabulation</option><option value="aucun">Aucune</option></select>
+          </div>
+          <div className="field"><label htmlFor="lec_test">Tester : scanne un code ici</label><input id="lec_test" placeholder="Code lu…" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setMsg({ ok: true, text: `Code lu : ${(e.target as HTMLInputElement).value}` }); (e.target as HTMLInputElement).value = ""; } }} /></div>
+        </div>
+        <p className="note good">En mode clavier, le lecteur marche déjà : le code lu arrive dans la recherche de l&apos;écran de vente.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Afficheur client</legend>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="aff_type">Type</label>
+            <select id="aff_type" name="aff_type" value={aff} onChange={(e) => setAff(e.target.value as typeof aff)}><option value="aucun">Aucun</option><option value="ecran">Second écran (fenêtre client) · à venir</option><option value="serie">Afficheur 2 lignes série · à venir</option></select>
+          </div>
+          <div className="field"><label htmlFor="aff_message">Message d&apos;accueil</label><input id="aff_message" name="aff_message" defaultValue={per.afficheur.message} maxLength={40} /></div>
+        </div>
+        {aff !== "aucun" && <p className="note warn">Réglage conservé ; l&apos;affichage client arrive dans une prochaine version. <Later /></p>}
+      </fieldset>
+
+      <fieldset>
+        <legend>Terminal de paiement (carte)</legend>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="tpe_type">Type</label>
+            <select id="tpe_type" name="tpe_type" value={tpe} onChange={(e) => setTpe(e.target.value as typeof tpe)}><option value="aucun">Aucun</option><option value="autonome">Autonome (montant saisi sur le terminal)</option><option value="connecte">Relié à la caisse · à venir</option></select>
+          </div>
+          {tpe === "connecte" && (<>
+            <div className="field"><label htmlFor="tpe_connexion">Connexion</label><select id="tpe_connexion" name="tpe_connexion" defaultValue={per.tpe.connexion}><option value="">—</option><option value="usb">USB</option><option value="serie">Série</option><option value="reseau">Réseau</option></select></div>
+            <div className="field"><label htmlFor="tpe_adresse">Adresse ou port</label><input id="tpe_adresse" name="tpe_adresse" defaultValue={per.tpe.adresse} maxLength={120} /></div>
+          </>)}
+        </div>
+        {tpe === "connecte" && <p className="note warn">L&apos;envoi du montant au terminal dépend du fabricant et de la banque (protocole du terminal) : à venir. <Later /></p>}
+      </fieldset>
+
+      <fieldset>
+        <legend>Balance</legend>
+        <div className="form-grid">
+          <div className="field"><label htmlFor="bal_type">Type</label><select id="bal_type" name="bal_type" defaultValue={per.balance.type}><option value="aucun">Aucune</option><option value="serie">Série · à venir</option><option value="usb">USB · à venir</option></select></div>
+          <div className="field"><label htmlFor="bal_protocole">Protocole ou modèle</label><input id="bal_protocole" name="bal_protocole" defaultValue={per.balance.protocole} maxLength={40} /></div>
+        </div>
+      </fieldset>
+
+      {msg && <p className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
+    </div>
+  );
+}

@@ -96,11 +96,52 @@ export async function saveCaisseFiche(f: FormData) {
       forceUppercase: on(f, "forceUppercase"),
     };
   } else if (tab === "preferences") {
+    const drawer = str(f, "drawer");
     c.prefs = {
+      ...c.prefs,
       autoPrint: on(f, "autoPrint"),
       confirmEmpty: on(f, "confirmEmpty"),
-      defaultService: ["Sur place", "À emporter", "Livraison"].includes(str(f, "defaultService")) ? str(f, "defaultService") : "Sur place",
+      defaultService: ["Sur place", "À emporter", "Livraison"].includes(str(f, "defaultService")) ? str(f, "defaultService") : c.prefs.defaultService || "Sur place",
       ownLayout: on(f, "ownLayout"),
+      printEnabled: on(f, "printEnabled"),
+      apercu: str(f, "apercu") === "auto" ? "auto" : "demande",
+      copies: Math.max(1, Math.min(5, Number(str(f, "copies")) || 1)),
+      printAddition: f.has("resto") ? on(f, "printAddition") : c.prefs.printAddition,
+      printKitchen: f.has("resto") ? on(f, "printKitchen") : c.prefs.printKitchen,
+      drawer: drawer === "toujours" || drawer === "jamais" ? drawer : "especes",
+      ownTicket: on(f, "ownTicket"),
+      ticket: {
+        header: str(f, "t_header").slice(0, 60),
+        footer: str(f, "t_footer").slice(0, 300),
+        showLogo: on(f, "t_showLogo"),
+        showSeller: on(f, "t_showSeller"),
+        showCustomer: on(f, "t_showCustomer"),
+        showVatDetail: on(f, "t_showVatDetail"),
+        showHash: on(f, "t_showHash"),
+      },
+    };
+  } else if (tab === "peripheriques") {
+    const pick = <T extends string>(v: string, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
+    const n = (k: string, min: number, max: number, d: number) => Math.max(min, Math.min(max, Number(str(f, k)) || d));
+    c.peripheriques = {
+      imprimante: {
+        connexion: pick(str(f, "imp_connexion"), ["systeme", "usb", "serie", "reseau", "service"] as const, "systeme"),
+        nom: str(f, "imp_nom").slice(0, 60),
+        adresse: str(f, "imp_adresse").slice(0, 120),
+        largeur: str(f, "imp_largeur") === "58" ? 58 : 80,
+        charset: pick(str(f, "imp_charset"), ["pc858", "pc850", "wpc1252"] as const, "pc858"),
+        coupe: on(f, "imp_coupe"),
+        vitesse: n("imp_vitesse", 1200, 115200, 9600),
+      },
+      tiroir: {
+        branchement: pick(str(f, "tir_branchement"), ["imprimante", "independant", "aucun"] as const, "imprimante"),
+        broche: str(f, "tir_broche") === "1" ? 1 : 0,
+        impulsion: n("tir_impulsion", 20, 500, 100),
+      },
+      lecteur: { mode: pick(str(f, "lec_mode"), ["clavier", "camera", "serie"] as const, "clavier"), suffixe: pick(str(f, "lec_suffixe"), ["entree", "tab", "aucun"] as const, "entree") },
+      afficheur: { type: pick(str(f, "aff_type"), ["aucun", "ecran", "serie"] as const, "aucun"), message: str(f, "aff_message").slice(0, 40) },
+      tpe: { type: pick(str(f, "tpe_type"), ["aucun", "autonome", "connecte"] as const, "autonome"), connexion: pick(str(f, "tpe_connexion"), ["", "usb", "serie", "reseau"] as const, ""), adresse: str(f, "tpe_adresse").slice(0, 120) },
+      balance: { type: pick(str(f, "bal_type"), ["aucun", "serie", "usb"] as const, "aucun"), protocole: str(f, "bal_protocole").slice(0, 40) },
     };
   } else if (tab === "fonds") {
     c.fund = { amountCents: cents(str(f, "fundAmount")), countAtOpening: on(f, "countAtOpening"), keepAtClosure: on(f, "keepAtClosure") };
@@ -137,6 +178,7 @@ export async function saveTicket(f: FormData) {
       showSeller: f.get("showSeller") === "on",
       showHash: f.get("showHash") === "on",
       showCustomer: f.get("showCustomer") === "on",
+      showLogo: f.get("showLogo") === "on",
     };
   });
 }

@@ -287,11 +287,31 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .ticket table { width: 100%; border-collapse: collapse; }
 .ticket td { padding: 1px 0; vertical-align: top; }
 .ticket hr { border: none; border-top: 1px dashed #000; }
+.ticket.t58 { width: 58mm; padding: 2mm; font-size: 11px; }
+.ticket-logo { display: block; max-width: 60%; max-height: 28mm; margin: 0 auto 4px; object-fit: contain; filter: grayscale(1); }
+.ticket.copie { display: none; }
+.ticket.apercu { margin: .6rem auto; box-shadow: 0 2px 10px rgba(12,53,88,.12); }
 @media print {
   .no-print { display: none !important; }
   body { background: #fff; }
-  .ticket { margin: 0; }
+  .ticket { margin: 0; box-shadow: none !important; }
+  .ticket.copie { display: block; break-before: page; }
 }
+/* Fenêtre d'aperçu du ticket */
+.apercu-win { width: min(440px, 96vw); max-height: 94vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.apercu-head { display: flex; align-items: center; gap: .5rem; padding: .7rem 1rem; border-bottom: 1px solid var(--border); }
+.apercu-head h2 { margin: 0; font-size: 1.05rem; flex: 1; }
+.apercu-frame { flex: 1; min-height: 50vh; border: 0; background: #eef2f7; width: 100%; }
+.apercu-foot { display: flex; flex-wrap: wrap; gap: .5rem; padding: .7rem 1rem; border-top: 1px solid var(--border); }
+.apercu-foot .spacer { flex: 1; }
+.apercu-msg { padding: .4rem 1rem; font-size: .88rem; }
+.periph { display: flex; flex-direction: column; gap: 1rem; }
+.periph fieldset { border: 1px solid var(--border); border-radius: 12px; padding: .8rem 1rem 1rem; margin: 0; }
+.periph legend { font-weight: 700; color: var(--primary); padding: 0 .4rem; }
+.periph .note { font-size: .85rem; border-radius: 8px; padding: .45rem .7rem; background: #f4f7fb; margin-top: .6rem; }
+.periph .note.warn { background: #fff7ed; color: #9a3412; }
+.periph .note.good { background: #ecfdf5; color: #065f46; }
+.badge-later { font-size: .72rem; font-weight: 700; background: #fff7ed; color: #c2410c; border-radius: 99px; padding: .1rem .5rem; margin-left: .4rem; }
 
 /* ============ Tablette ============ */
 @media (max-width: 1100px) {

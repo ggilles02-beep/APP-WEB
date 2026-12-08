@@ -25,7 +25,7 @@ export type TenantSettings = {
   registers?: string[];
   markdownReasons?: string[];
   cashDenominations?: number[];
-  ticketOptions?: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean };
+  ticketOptions?: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo?: boolean };
   posLayout?: PosLayout;
   /** Activité précise choisie à la création (prêt-à-porter, bar, coiffure…). */
   activite?: string;
@@ -52,7 +52,7 @@ export type PosLogo = {
 };
 
 // ---- Écran de vente paramétrable (réservé au gérant) ----
-export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "journal" | "tableau" | "annuler" | "attente";
+export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "journal" | "tableau" | "annuler" | "attente" | "tiroir";
 export type PosFunction = { key: PosFunctionKey; label: string; color: string; visible: boolean };
 export type PosBlockKey = "keypad" | "client" | "quickPay" | "note" | "park" | "discounts";
 export type PosLayout = {
@@ -71,6 +71,7 @@ export const POS_FUNCTIONS: Record<PosFunctionKey, string> = {
   tableau: "Tableau de bord",
   annuler: "Annuler un ticket",
   attente: "Tickets en attente",
+  tiroir: "Ouvrir le tiroir",
 };
 export const POS_BLOCKS: Record<PosBlockKey, string> = {
   keypad: "Pavé numérique",
@@ -82,7 +83,7 @@ export const POS_BLOCKS: Record<PosBlockKey, string> = {
 };
 export const DEFAULT_FUNC_COLOR = "#0c3558";
 export function defaultPosLayout(metier: string): PosLayout {
-  const order: PosFunctionKey[] = ["reglements", "cloture", "dernier", "offrir", "journal", "tableau", "annuler", "attente"];
+  const order: PosFunctionKey[] = ["reglements", "cloture", "dernier", "offrir", "journal", "tableau", "annuler", "attente", "tiroir"];
   return {
     functions: order.map((key) => ({
       key,
@@ -106,14 +107,14 @@ export function posLayoutFor(metier: string, settings: TenantSettings, caisse?: 
     ...d,
     ...saved,
     blocks: { ...d.blocks, ...saved.blocks },
-    functions: [...saved.functions.filter((f) => f.key in POS_FUNCTIONS), ...d.functions.filter((f) => !known.has(f.key)).map((f) => ({ ...f, visible: false }))],
+    functions: [...saved.functions.filter((f) => f.key in POS_FUNCTIONS), ...d.functions.filter((f) => !known.has(f.key)).map((f) => ({ ...f, visible: f.key === "tiroir" }))],
   };
 }
 
 export const DEFAULT_LOYALTY = { enabled: false, pointsPerEuro: 1, threshold: 100, rewardCents: 500 };
 export const DEFAULT_MARKDOWN = ["Casse", "Périmé", "Vol / démarque inconnue", "Usage interne", "Erreur de réception"];
 export const DEFAULT_DENOMINATIONS = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
-export const DEFAULT_TICKET_OPTIONS = { showVatDetail: true, showSeller: true, showHash: true, showCustomer: true };
+export const DEFAULT_TICKET_OPTIONS = { showVatDetail: true, showSeller: true, showHash: true, showCustomer: true, showLogo: false };
 
 export const MODULES: Record<ModuleKey, { label: string; description: string }> = {
   stock: { label: "Gestion du stock", description: "Suivi des quantités, décompte à chaque vente." },
@@ -349,7 +350,47 @@ export type CaissePrefs = {
   confirmEmpty: boolean; // demander confirmation avant de vider le ticket
   defaultService: string; // restauration : Sur place / À emporter / Livraison
   ownLayout: boolean; // disposition de l'écran de vente propre à cette caisse
+  printEnabled: boolean; // impression du ticket activée sur cette caisse
+  apercu: "auto" | "demande"; // aperçu avant chaque impression, ou seulement sur demande
+  copies: number; // nombre d'exemplaires du ticket
+  printAddition: boolean; // restauration : impression de la note (addition)
+  printKitchen: boolean; // restauration : ticket cuisine (à venir)
+  drawer: "especes" | "toujours" | "jamais"; // ouverture du tiroir-caisse à l'encaissement
+  ownTicket: boolean; // modèle de ticket propre à cette caisse
+  ticket?: TicketModel;
 };
+/** Modèle de ticket (général dans Paramètres > Modèle de ticket, ou propre à une caisse). */
+export type TicketModel = { header: string; footer: string; showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean };
+/** Périphériques branchés sur l'appareil de cette caisse (poste de travail). */
+export type Peripheriques = {
+  imprimante: { connexion: "systeme" | "usb" | "serie" | "reseau" | "service"; nom: string; adresse: string; largeur: 58 | 80; charset: "pc858" | "pc850" | "wpc1252"; coupe: boolean; vitesse: number };
+  tiroir: { branchement: "imprimante" | "independant" | "aucun"; broche: 0 | 1; impulsion: number };
+  lecteur: { mode: "clavier" | "camera" | "serie"; suffixe: "entree" | "tab" | "aucun" };
+  afficheur: { type: "aucun" | "ecran" | "serie"; message: string };
+  tpe: { type: "aucun" | "autonome" | "connecte"; connexion: "" | "usb" | "serie" | "reseau"; adresse: string };
+  balance: { type: "aucun" | "serie" | "usb"; protocole: string };
+};
+export const DEFAULT_PERIPHERIQUES: Peripheriques = {
+  imprimante: { connexion: "systeme", nom: "", adresse: "", largeur: 80, charset: "pc858", coupe: true, vitesse: 9600 },
+  tiroir: { branchement: "imprimante", broche: 0, impulsion: 100 },
+  lecteur: { mode: "clavier", suffixe: "entree" },
+  afficheur: { type: "aucun", message: "Bienvenue" },
+  tpe: { type: "autonome", connexion: "", adresse: "" },
+  balance: { type: "aucun", protocole: "" },
+};
+export function peripheriquesFor(c: { peripheriques?: Partial<Peripheriques> }): Peripheriques {
+  const p = c.peripheriques ?? {};
+  return Object.fromEntries(
+    (Object.keys(DEFAULT_PERIPHERIQUES) as (keyof Peripheriques)[]).map((k) => [k, { ...DEFAULT_PERIPHERIQUES[k], ...(p[k] ?? {}) }]),
+  ) as Peripheriques;
+}
+/** Modèle de ticket à utiliser pour une caisse (le sien, ou le modèle général). */
+export function ticketModelFor(s: TenantSettings, c?: { prefs?: Partial<CaissePrefs> }): TicketModel {
+  const o = { ...DEFAULT_TICKET_OPTIONS, ...s.ticketOptions };
+  const general: TicketModel = { header: s.ticketHeader, footer: s.ticketFooter, ...o };
+  if (c?.prefs?.ownTicket && c.prefs.ticket) return { ...general, ...c.prefs.ticket };
+  return general;
+}
 export type CaisseFund = {
   amountCents: number; // fonds de caisse habituel
   countAtOpening: boolean;
@@ -365,6 +406,7 @@ export type Caisse = {
   prefs: CaissePrefs;
   fund: CaisseFund;
   layout?: PosLayout;
+  peripheriques?: Partial<Peripheriques>;
   createdAt: string;
   createdBy: string;
   updatedAt: string;
@@ -376,7 +418,9 @@ export const DEFAULT_CAISSE_SALE: CaisseSale = {
   invoiceOverThreshold: false, invoiceIfCompany: false, emptyLinesAllowed: false, pauseBeforeNext: true,
   validateChequePrint: false, forceUppercase: false,
 };
-export const DEFAULT_CAISSE_PREFS: CaissePrefs = { autoPrint: false, confirmEmpty: true, defaultService: "Sur place", ownLayout: false };
+export const DEFAULT_CAISSE_PREFS: CaissePrefs = { autoPrint: false, confirmEmpty: true, defaultService: "Sur place", ownLayout: false,
+  printEnabled: true, apercu: "demande", copies: 1, printAddition: true, printKitchen: false, drawer: "especes", ownTicket: false,
+};
 export const DEFAULT_CAISSE_FUND: CaisseFund = { amountCents: 15000, countAtOpening: false, keepAtClosure: true };
 
 export function newCaisse(code: string, rank: number, label: string, by: string): Caisse {
