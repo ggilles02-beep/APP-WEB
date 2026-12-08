@@ -202,7 +202,7 @@ export async function saveEcranVente(f: FormData) {
     const columns = Number(str(f, "columns"));
     const layout: PosLayout = {
       functions,
-      tileSize: size === "s" || size === "l" ? size : "m",
+      tileSize: size === "xs" || size === "s" || size === "l" ? size : "m",
       columns: [3, 4, 5, 6].includes(columns) ? columns : 0,
       showThumb: f.get("showThumb") === "on",
       blocks: Object.fromEntries((Object.keys(POS_BLOCKS) as PosBlockKey[]).map((k) => [k, f.get(`block_${k}`) === "on"])) as Record<PosBlockKey, boolean>,

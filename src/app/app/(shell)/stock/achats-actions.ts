@@ -124,6 +124,20 @@ export async function creerInventaire(f: FormData) {
     .leftJoin(schema.categories, eq(schema.categories.id, schema.products.categoryId))
     .where(and(eq(schema.products.tenantId, tenant.id), isNotNull(schema.products.stock), ...(cat ? [eq(schema.products.categoryId, cat)] : [])))
     .orderBy(schema.categories.name, schema.products.name);
+  // Périmètre par fournisseur ou par famille : un article dimensionné suit son générique quand sa fiche n'a pas la valeur.
+  const fournisseur = str(f, "fournisseur");
+  const famille = str(f, "famille");
+  if (fournisseur || famille) {
+    const parentIds = [...new Set(rows.map(({ p }) => p.parentId).filter((x): x is string => !!x))];
+    const parents = parentIds.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, parentIds)), columns: { id: true, profile: true } }) : [];
+    const pp = new Map(parents.map((x) => [x.id, x.profile as Record<string, unknown>]));
+    const val = (p: typeof rows[number]["p"], k: string) => {
+      const v = (p.profile as Record<string, unknown>)[k];
+      const w = typeof v === "string" && v.trim() ? v : p.parentId ? pp.get(p.parentId)?.[k] : "";
+      return typeof w === "string" ? w.trim() : "";
+    };
+    rows = rows.filter(({ p }) => (!fournisseur || val(p, "fournisseur") === fournisseur) && (!famille || val(p, "famille") === famille));
+  }
   // Critère de dimension (ex. toutes les tailles M en noir) : n'inventorier que les articles dimensionnés qui répondent.
   const dc = dimCritFrom(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
   if (hasDimCrit(dc)) {
@@ -136,7 +150,13 @@ export async function creerInventaire(f: FormData) {
     .insert(schema.inventories)
     .values({
       tenantId: tenant.id, number, createdBy: user.name,
-      label: str(f, "label").slice(0, 80) || `Inventaire du ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}${cat && rows[0].category ? ` — ${rows[0].category}` : ""}`,
+      label: str(f, "label").slice(0, 80) || [
+        `Inventaire du ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`,
+        cat && rows[0].category ? `catégorie ${rows[0].category}` : "",
+        fournisseur ? `fournisseur ${fournisseur}` : "",
+        famille ? `famille ${famille}` : "",
+        !cat && !fournisseur && !famille ? "total" : "",
+      ].filter(Boolean).join(" — ").slice(0, 80),
       lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: p.stock ?? 0, counted: null })),
     })
     .returning();
@@ -160,7 +180,10 @@ export async function saisirInventaire(f: FormData) {
     redirect("/app/stock/inventaires?ok=abandon");
   }
   if (action === "valider") {
-    // Les articles non comptés gardent leur stock ; les autres prennent la quantité comptée (mouvement « inventaire »).
+    // Les articles comptés prennent la quantité comptée (mouvement « inventaire ») ;
+    // les non comptés restent inchangés, ou passent à zéro si on l'a choisi.
+    const aZero = str(f, "nonComptes") === "zero";
+    if (aZero) for (const l of lines) if (l.counted === null) l.counted = 0;
     let n = 0;
     for (const l of lines) {
       if (l.counted === null) continue;
@@ -168,7 +191,7 @@ export async function saisirInventaire(f: FormData) {
       n++;
     }
     await db.update(schema.inventories).set({ status: "valide", lines, validatedAt: new Date(), validatedBy: user.name }).where(eq(schema.inventories.id, id));
-    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Inventaire I${pad(inv.number)} validé : ${n} article(s) mis à jour` });
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Inventaire I${pad(inv.number)} validé : ${n} article(s) mis à jour${aZero ? " (non comptés mis à zéro)" : ""}` });
     revalidatePath("/app/stock", "layout");
     redirect(`/app/stock/inventaires/fiche?id=${id}&ok=valide`);
   }

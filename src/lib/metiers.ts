@@ -59,7 +59,7 @@ export type PosFunction = { key: PosFunctionKey; label: string; color: string; v
 export type PosBlockKey = "keypad" | "client" | "quickPay" | "note" | "park" | "discounts";
 export type PosLayout = {
   functions: PosFunction[];
-  tileSize: "s" | "m" | "l";
+  tileSize: "xs" | "s" | "m" | "l";
   columns: number; // 0 = automatique
   showThumb: boolean;
   blocks: Record<PosBlockKey, boolean>;
@@ -93,7 +93,7 @@ export function defaultPosLayout(metier: string): PosLayout {
       color: DEFAULT_FUNC_COLOR,
       visible: metier === "restauration" ? true : key !== "offrir" || metier === "detail",
     })),
-    tileSize: metier === "restauration" ? "l" : "m",
+    tileSize: "s", // GYL (8 déc.) : boutons articles plus petits par défaut
     columns: 0,
     showThumb: true,
     blocks: { keypad: true, client: true, quickPay: true, note: metier !== "detail", park: true, discounts: true },

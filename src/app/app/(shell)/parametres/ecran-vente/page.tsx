@@ -56,7 +56,8 @@ export default async function EcranVente({ searchParams }: { searchParams: Promi
             <div className="field">
               <label htmlFor="tileSize">Taille des tuiles</label>
               <select id="tileSize" name="tileSize" defaultValue={layout.tileSize}>
-                <option value="s">Petites (plus d&apos;articles à l&apos;écran)</option>
+                <option value="xs">Très petites (le plus d&apos;articles à l&apos;écran)</option>
+                <option value="s">Petites (par défaut)</option>
                 <option value="m">Moyennes</option>
                 <option value="l">Grandes (écran tactile)</option>
               </select>

@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 
 type P = { id: string; name: string; sku: string | null; prixHtCents: number; vatRate: number; stock: number | null };
 type L = { key: number; productId: string; name?: string; qty: string; price: string; remise: string; info?: string };
+const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", price: "", remise: "" }));
 const money = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const n = (v: string) => Number(v.replace(",", ".").replace(/\s/g, "")) || 0;
 const fmt = (x: number) => x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -18,11 +19,16 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
 }) {
   const [lines, setLines] = useState<L[]>(() => {
     const l = initial.map((x, i) => ({ key: i, productId: x.productId, name: x.name, qty: String(x.qty).replace(".", ","), price: money(x.priceCents), remise: x.remisePct ? String(x.remisePct).replace(".", ",") : "", info: x.info }));
-    return readOnly || l.length ? l : [{ key: 0, productId: "", qty: "", price: "", remise: "" }];
+    if (readOnly) return l;
+    return [...l, ...vides(l.length, l.length ? 5 : 25)];
   });
   const [q, setQ] = useState("");
   const byId = new Map(products.map((p) => [p.id, p]));
-  const set = (key: number, patch: Partial<L>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const set = (key: number, patch: Partial<L>) => setLines((ls) => {
+    const next = ls.map((l) => (l.key === key ? { ...l, ...patch } : l));
+    return next[next.length - 1]?.productId ? [...next, ...vides(Math.max(0, ...next.map((x) => x.key)) + 1, 5)] : next;
+  });
+  const plus = (k: number) => setLines((ls) => [...ls, ...vides(Math.max(0, ...ls.map((x) => x.key)) + 1, k)]);
   const ht = (l: L) => n(l.qty) * n(l.price) * (1 - n(l.remise) / 100);
   const parTaux = new Map<number, number>();
   for (const l of lines) { const p = byId.get(l.productId); if (p) parTaux.set(p.vatRate, (parTaux.get(p.vatRate) ?? 0) + ht(l)); }
@@ -41,7 +47,8 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
           {qq && <span className="muted">{offre.length} article(s) proposés dans les listes</span>}
         </div>
       )}
-      <table className="list an-liste">
+      <div className="grille-scroll">
+      <table className="list an-liste grille-saisie">
         <thead>
           <tr><th>Article</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">Quantité</th><th className="num">PU HT (€)</th><th className="num">Remise %</th><th className="num">TVA</th><th className="num">Montant HT</th>{!readOnly && <th />}</tr>
         </thead>
@@ -80,8 +87,12 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
           <tr><td colSpan={cols - 1} className="num"><b>Total TTC</b></td><td className="num"><b>{fmt(totalHt + totalTva)}</b></td>{!readOnly && <td />}</tr>
         </tfoot>
       </table>
+      </div>
       {!readOnly && (
-        <button type="button" className="btn" onClick={() => setLines((ls) => [...ls, { key: Math.max(0, ...ls.map((x) => x.key)) + 1, productId: "", qty: "", price: "", remise: "" }])}>+ Ajouter une ligne</button>
+        <div className="grille-actions">
+          <button type="button" className="btn btn-sm" onClick={() => plus(10)}>+ 10 lignes</button>
+          <span className="muted">{lines.filter((l) => l.productId).length} article(s) saisi(s)</span>
+        </div>
       )}
     </div>
   );

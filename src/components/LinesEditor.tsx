@@ -8,6 +8,8 @@ import { hasDimCrit, matchDims, type DimCrit, type DimInfo, type DimOpts } from 
 
 type P = { id: string; name: string; sku: string | null; costCents: number | null; stock: number | null; dim?: DimInfo };
 type L = { key: number; productId: string; qty: string; cost: string; info?: string };
+/** Lignes vides de la grille de saisie : on en propose beaucoup d'emblée, et on en rajoute quand la dernière est remplie. */
+const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", cost: "" }));
 const money = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 
 /** Lignes d'articles d'une commande ou d'une réception : article, quantité, prix d'achat HT. */
@@ -23,7 +25,8 @@ export function LinesEditor({
 }) {
   const [lines, setLines] = useState<L[]>(() => {
     const l = initial.map((x, i) => ({ key: i, productId: x.productId, qty: x.qty ? String(x.qty).replace(".", ",") : "", cost: money(x.costCents), info: x.info }));
-    return readOnly || l.length ? l : [{ key: 0, productId: "", qty: "", cost: "" }];
+    if (readOnly) return l;
+    return [...l, ...vides(l.length, l.length ? 5 : 25)];
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   // Critère de dimension : restreint la liste des articles et permet d'ajouter d'un coup tous ceux qui répondent.
@@ -36,7 +39,11 @@ export function LinesEditor({
     const add = offer.filter((p) => !kept.some((l) => l.productId === p.id)).map((p) => ({ key: k++, productId: p.id, qty: "", cost: money(p.costCents) }));
     return [...kept, ...add];
   });
-  const set = (key: number, patch: Partial<L>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const set = (key: number, patch: Partial<L>) => setLines((ls) => {
+    const next = ls.map((l) => (l.key === key ? { ...l, ...patch } : l));
+    return next[next.length - 1]?.productId ? [...next, ...vides(Math.max(0, ...next.map((x) => x.key)) + 1, 5)] : next;
+  });
+  const plus = (n: number) => setLines((ls) => [...ls, ...vides(Math.max(0, ...ls.map((x) => x.key)) + 1, n)]);
   const total = lines.reduce((s, l) => s + (Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0), 0);
 
   return (
@@ -48,7 +55,8 @@ export function LinesEditor({
           {dimOn && <button type="button" className="btn btn-sm" onClick={ajouterTous} disabled={!offer.length}>Ajouter les {offer.length} article(s) correspondant(s)</button>}
         </div>
       )}
-      <table className="list">
+      <div className="grille-scroll">
+      <table className="list grille-saisie">
         <thead>
           <tr><th>Article</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">Prix d&apos;achat HT (€)</th><th className="num">Montant HT</th>{!readOnly && <th />}</tr>
         </thead>
@@ -87,10 +95,12 @@ export function LinesEditor({
         </tbody>
         <tfoot><tr><td colSpan={infoLabel ? 4 : 3} className="num"><b>Total HT</b></td><td className="num"><b>{total.toFixed(2).replace(".", ",")} €</b></td>{!readOnly && <td />}</tr></tfoot>
       </table>
+      </div>
       {!readOnly && (
-        <button type="button" className="btn" onClick={() => setLines((ls) => [...ls, { key: Math.max(0, ...ls.map((x) => x.key)) + 1, productId: "", qty: "", cost: "" }])}>
-          + Ajouter une ligne
-        </button>
+        <div className="grille-actions">
+          <button type="button" className="btn btn-sm" onClick={() => plus(10)}>+ 10 lignes</button>
+          <span className="muted">{lines.filter((l) => l.productId).length} article(s) saisi(s)</span>
+        </div>
       )}
     </div>
   );

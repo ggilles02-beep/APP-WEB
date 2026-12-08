@@ -35,13 +35,14 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
       </div>
       <form action={saisirInventaire}>
         <input type="hidden" name="id" value={inv.id} />
-        <table className="list">
+        <div className="grille-scroll">
+        <table className="list grille-saisie">
           <thead><tr><th>Article</th><th>Catégorie</th><th className="num">Stock théorique</th><th className="num">Compté</th><th className="num">Écart</th></tr></thead>
           <tbody>
             {inv.lines.map((l) => {
               const d = l.counted === null ? null : Math.round((l.counted - l.expected) * 1000) / 1000;
               return (
-                <tr key={l.productId}>
+                <tr key={l.productId} className={open && l.counted === null ? "inv-non-compte" : undefined}>
                   <td>{l.sku && <span className="muted">{l.sku} · </span>}{l.name}</td>
                   <td>{l.category ?? "—"}</td>
                   <td className="num">{l.expected.toLocaleString("fr-FR")}</td>
@@ -52,12 +53,20 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
             })}
           </tbody>
         </table>
+        </div>
+        {open && inv.lines.length - counted.length > 0 && (
+          <fieldset className="inv-noncomptes">
+            <legend><b>{inv.lines.length - counted.length} article(s) non compté(s)</b> à la validation :</legend>
+            <label><input type="radio" name="nonComptes" value="inchanges" defaultChecked /> laisser leur stock inchangé</label>
+            <label><input type="radio" name="nonComptes" value="zero" /> mettre leur stock à zéro</label>
+          </fieldset>
+        )}
         {open && (
           <div className="soc-actions" style={{ marginTop: "1rem" }}>
             <button className="btn" name="action" value="enregistrer">Enregistrer le comptage</button>
             <button className="btn btn-primary" name="action" value="valider">Valider l&apos;inventaire</button>
             <button className="btn btn-danger" name="action" value="abandonner">Abandonner</button>
-            <span className="muted" style={{ alignSelf: "center", fontSize: ".85rem" }}>À la validation, les articles comptés prennent la quantité comptée ; les autres ne changent pas.</span>
+            <span className="muted" style={{ alignSelf: "center", fontSize: ".85rem" }}>À la validation, les articles comptés prennent la quantité comptée ; les non comptés suivent le choix ci-dessus.</span>
           </div>
         )}
       </form>
