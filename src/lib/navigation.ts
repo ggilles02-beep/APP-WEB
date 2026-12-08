@@ -90,7 +90,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
       label: "Gestion",
       icon: "gestion",
       color: "#0891b2",
-      description: "Achats, vente négoce, stock et inventaires",
+      description: "Achats et vente négoce",
       home: "/app/module/gestion",
       sections: [
         // Organisation demandée par GYL (8 déc.) : Achat, Vente négoce, Stock, Inventaires.
@@ -112,7 +112,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               href: "#dossier-commandes-receptions",
               icon: "document",
               children: [
-                { label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" },
                 { label: "Commandes fournisseurs", href: "/app/stock/commandes", icon: "document" },
                 { label: "Nouvelle commande", href: "/app/stock/commandes/fiche", icon: "nouveau" },
                 { label: "Réceptions", href: "/app/stock/receptions", icon: "liste" },
@@ -134,39 +133,64 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Natures de pièces", href: "/app/negoce/natures", icon: "liste" },
           ],
         },
-        {
-          title: "Stock",
+      ],
+    },
+    // Module Stock (GYL, 8 déc.) : tout ce qui concerne le stock, sorti de Gestion et de Statistics.
+    ...(m.stock
+      ? [{
+          key: "stock",
+          label: "Stock",
           icon: "stock",
-          items: [
-            { label: "Disponible article", href: "/app/stock", icon: "stock" },
-            { label: "Disponible par établissement", href: "/app/stock/etablissements", icon: "etablissement" },
-            { label: "Flash article (stock)", href: "/app/stock/flash", icon: "fiche" },
-            { label: "Flash article (prix de vente)", href: "/app/stock/flash-prix", icon: "tarifs" },
-            soon("Stock local", "stock"),
-            { label: "Mouvements de stock", href: "/app/stock/mouvements", icon: "mouvements" },
+          color: "#d97706",
+          description: "Disponibles, mouvements, inventaires et réassort",
+          home: "/app/module/stock",
+          sections: [
             {
-              label: "Mouvements exceptionnels",
-              href: "#dossier-mouvements-exceptionnels",
+              title: "Disponibles",
+              icon: "stock",
+              items: [
+                { label: "Disponible article", href: "/app/stock", icon: "stock" },
+                { label: "Disponible par établissement", href: "/app/stock/etablissements", icon: "etablissement" },
+                { label: "Flash article (stock)", href: "/app/stock/flash", icon: "fiche" },
+                { label: "Flash article (prix de vente)", href: "/app/stock/flash-prix", icon: "tarifs" },
+                soon("Stock local", "stock"),
+                soon("Numéros de série", "liste"),
+              ],
+            },
+            {
+              title: "Mouvements",
+              icon: "mouvements",
+              items: [
+                { label: "Mouvements de stock", href: "/app/stock/mouvements", icon: "mouvements" },
+                soon("Lignes des mouvements internes", "lignes"),
+              ],
+            },
+            {
+              title: "Mouvements exceptionnels",
               icon: "demarque",
-              children: [
+              items: [
                 { label: "Saisir un mouvement exceptionnel", href: "/app/stock/exceptionnels", icon: "nouveau" },
                 { label: "Liste des mouvements exceptionnels", href: "/app/stock/exceptionnels?liste=1", icon: "liste" },
               ],
             },
+            { title: "Transferts", icon: "modifier", items: [soon("Transferts entre dépôts", "modifier"), soon("Liste des transferts", "liste")] },
+            { title: "Inventaires", icon: "liste", items: [{ label: "Inventaires", href: "/app/stock/inventaires", icon: "liste" }] },
+            { title: "Réassortiment", icon: "achats", items: [{ label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" }] },
             {
-              label: "Transferts",
-              href: "#dossier-transferts",
-              icon: "modifier",
-              children: [soon("Transferts entre dépôts", "modifier"), soon("Liste des transferts", "liste")],
+              title: "Tableaux de bord",
+              icon: "dashboard",
+              items: [
+                { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
+                { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
+                { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
+                soon("Tableau de bord à la dimension", "dashboard"),
+                soon("Tableau de bord des mouvements internes", "dashboard"),
+                soon("Tableau de bord avancé", "dashboard"),
+              ],
             },
-            { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
-            soon("Lignes des mouvements internes", "lignes"),
-            soon("Numéros de série", "liste"),
           ],
-        },
-        { title: "Inventaires", icon: "liste", items: [{ label: "Inventaires", href: "/app/stock/inventaires", icon: "liste" }] },
-      ],
-    },
+        } as NavModule]
+      : []),
     {
       // Remplace l'ancien module Collaborateurs (demande GYL, 8 déc.) : vendeurs et droits sont dans Paramètres.
       key: "statistiques",
@@ -206,19 +230,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               items: [
                 { label: "Tableau de bord clients", href: "/app/clients/tableau", icon: "dashboard" },
                 { label: "Articles achetés", href: "/app/clients/articles", icon: "achats" },
-              ],
-            }]
-          : []),
-        ...(m.stock
-          ? [{
-              title: "Stock",
-              icon: "stock",
-              items: [
-                { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
-                { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
-                soon("Tableau de bord à la dimension", "dashboard"),
-                soon("Tableau de bord des mouvements internes", "dashboard"),
-                soon("Tableau de bord avancé", "dashboard"),
               ],
             }]
           : []),
@@ -394,7 +405,9 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
 export function moduleForPath(path: string): string {
   const mm = path.match(/^\/app\/module\/([a-z]+)/);
   if (mm) return mm[1];
-  if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
+  if (path.startsWith("/app/stock/commandes") || path.startsWith("/app/stock/receptions")) return "gestion";
+  if (path.startsWith("/app/stock")) return "stock";
+  if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
   if (path.startsWith("/app/clients")) return "data";
   if (path.startsWith("/app/data")) return "data";
   if (path.startsWith("/app/statistiques")) return "statistiques";

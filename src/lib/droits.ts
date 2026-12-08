@@ -33,7 +33,7 @@ export type Profil = {
   systeme?: boolean;
 };
 
-const tous = (n: Niveau): Record<string, Niveau> => ({ encaissement: n, gestion: n, clients: n, statistiques: n, data: n, parametres: n });
+const tous = (n: Niveau): Record<string, Niveau> => ({ encaissement: n, gestion: n, stock: n, clients: n, statistiques: n, data: n, parametres: n });
 
 export const PROFILS_DEFAUT: Profil[] = [
   {
@@ -126,6 +126,8 @@ export function droitsDe(user: { id: string; role: string }, s: TenantSettings, 
     if (gerant) return "tout";
     const h = cleRubrique(href);
     if (mk === "data" && estClient(h)) return profil.rubriques[`data:${h}`] ?? profil.rubriques[`clients:${h}`] ?? profil.modules.clients ?? "aucun";
+    // Module Stock sorti de Gestion (GYL, 8 déc.) : sans réglage propre, il reprend le niveau Gestion du profil.
+    if (mk === "stock") return profil.rubriques[`stock:${h}`] ?? profil.rubriques[`gestion:${h}`] ?? profil.modules.stock ?? profil.modules.gestion ?? "aucun";
     return profil.rubriques[`${mk}:${h}`] ?? profil.modules[mk] ?? "aucun";
   };
   let cat: ReturnType<typeof catalogue> | null = null;
@@ -151,7 +153,7 @@ export function droitsDe(user: { id: string; role: string }, s: TenantSettings, 
   };
   const module = (mk: string): Niveau => {
     if (gerant) return "tout";
-    const base = profil.modules[mk] ?? "aucun";
+    const base = profil.modules[mk] ?? (mk === "stock" ? profil.modules.gestion : undefined) ?? "aucun";
     const exc = Object.entries(profil.rubriques).filter(([k]) => k.startsWith(mk + ":") || (mk === "clients" && k.startsWith("data:/app/clients"))).map(([, v]) => v);
     return [base, ...exc].reduce((a, b) => (RANG[b] > RANG[a] ? b : a), "aucun" as Niveau);
   };
