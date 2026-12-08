@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const lines = [
     [...r.nomsAxes, ...mes.map((x) => x.label + (x.format === "eur" ? " (€)" : x.format === "pct" ? " (%)" : ""))].map(esc).join(";"),
     ...r.lignes.map((l) => [...l.cles.map(esc), ...mes.map((x) => num(l.v[x.key], x.format))].join(";")),
-    ["Total", ...r.nomsAxes.slice(1).map(() => ""), ...mes.map((x) => num(r.total[x.key], x.format))].join(";"),
+    ["Total", ...r.nomsAxes.slice(1).map(() => ""), ...mes.map((x) => (x.key === "rang" ? "" : num(r.total[x.key], x.format)))].join(";"),
   ];
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "export", message: `Export de l'analyse « ${m.nom} » (${r.from} au ${r.to})` });
   const nom = m.nom.normalize("NFD").replace(/[^\w]+/g, "_").replace(/^_|_$/g, "").toLowerCase();

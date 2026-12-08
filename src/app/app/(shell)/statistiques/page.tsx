@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { DOMAINES, PERIODES, modelesPour, type Modele } from "@/lib/analyses-modeles";
 import { Icon } from "@/components/Icon";
 
-const ICONES: Record<string, string> = { Ventes: "ventes", Articles: "articles", Dimensions: "stats", Marges: "valorisation", Clients: "clients", "Caisse et règlements": "reglements", Personnel: "vendeur", Restauration: "salle", Stock: "stock" };
+const ICONES: Record<string, string> = { Ventes: "ventes", "Palmarès": "stats", "Panier moyen": "ventes", Articles: "articles", Dimensions: "stats", Marges: "valorisation", Clients: "clients", "Caisse et règlements": "reglements", Personnel: "vendeur", Restauration: "salle", Stock: "stock" };
 
 function Ligne({ m }: { m: Modele }) {
   return (

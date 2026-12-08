@@ -40,6 +40,10 @@ export const MESURES: MesureDef[] = [
   { key: "quantite", label: "Quantité", format: "qte", sources: ["ventes"] },
   { key: "tickets", label: "Tickets", format: "nb", sources: ["ventes", "reglements"] },
   { key: "panier", label: "Panier moyen TTC", format: "eur", sources: ["ventes"] },
+  { key: "panier_ticket", label: "Panier moyen des tickets (TTC)", format: "eur", sources: ["ventes"] },
+  { key: "articles_ticket", label: "Articles par ticket", format: "qte", sources: ["ventes"] },
+  { key: "qte_ticket", label: "Quantité par ticket", format: "qte", sources: ["ventes"] },
+  { key: "rang", label: "Rang", format: "nb", sources: ["ventes", "reglements", "stock"] },
   { key: "remises", label: "Remises", format: "eur", sources: ["ventes"] },
   { key: "marge", label: "Marge HT", format: "eur", sources: ["ventes"] },
   { key: "taux_marque", label: "Taux de marque", format: "pct", sources: ["ventes"] },
@@ -83,7 +87,7 @@ export type Modele = {
 };
 
 const M = (m: Omit<Modele, "tri" | "sens" | "limite" | "graphique"> & Partial<Pick<Modele, "tri" | "sens" | "limite" | "graphique">>): Modele => ({
-  tri: m.axes.some((a) => AXES.find((x) => x.key === a)?.temps) ? "axe" : m.mesures[0],
+  tri: m.axes.some((a) => AXES.find((x) => x.key === a)?.temps) ? "axe" : m.mesures.find((k) => k !== "rang") ?? m.mesures[0],
   sens: "desc",
   limite: 0,
   graphique: m.axes.some((a) => AXES.find((x) => x.key === a)?.temps) ? "colonnes" : "barres",
@@ -97,6 +101,16 @@ export const MODELES: Modele[] = [
   M({ id: "ca-mois", nom: "Évolution mensuelle sur 12 mois", domaine: "Ventes", description: "Tendance du CA, des tickets et du panier moyen mois par mois.", source: "ventes", axes: ["mois"], mesures: ["ca_ttc", "ca_ht", "tickets", "panier"], periode: "12m" }),
   M({ id: "ca-joursemaine", nom: "Ventes par jour de la semaine", domaine: "Ventes", description: "Quels jours vendent le plus.", source: "ventes", axes: ["joursemaine"], mesures: ["ca_ttc", "tickets", "panier"], periode: "12m" }),
   M({ id: "ca-heure", nom: "Ventes par heure", domaine: "Ventes", description: "Affluence et CA par tranche horaire, pour organiser le personnel.", source: "ventes", axes: ["heure"], mesures: ["ca_ttc", "tickets", "panier"], periode: "30j" }),
+  // Palmarès
+  M({ id: "palmares-article-ca", nom: "Palmarès des ventes par article (CA)", domaine: "Palmarès", description: "Classement des articles par chiffre d'affaires, avec rang et part du CA.", source: "ventes", axes: ["article"], mesures: ["rang", "ca_ttc", "quantite", "part", "marge"], periode: "mois", limite: 50 }),
+  M({ id: "palmares-article-qte", nom: "Palmarès des ventes par article (quantité)", domaine: "Palmarès", description: "Classement des articles par quantité vendue.", source: "ventes", axes: ["article"], mesures: ["rang", "quantite", "ca_ttc", "part"], periode: "mois", limite: 50 }),
+  M({ id: "palmares-fournisseur-ca", nom: "Palmarès des ventes par fournisseur (CA)", domaine: "Palmarès", description: "Classement des fournisseurs par chiffre d'affaires réalisé.", source: "ventes", axes: ["fournisseur"], mesures: ["rang", "ca_ttc", "quantite", "part", "marge", "taux_marque"], periode: "mois" }),
+  M({ id: "palmares-fournisseur-qte", nom: "Palmarès des ventes par fournisseur (quantité)", domaine: "Palmarès", description: "Classement des fournisseurs par quantité vendue.", source: "ventes", axes: ["fournisseur"], mesures: ["rang", "quantite", "ca_ttc", "part"], periode: "mois" }),
+  // Panier moyen
+  M({ id: "panier-article", nom: "Panier moyen par article", domaine: "Panier moyen", description: "Pour chaque article : panier moyen des tickets qui le contiennent, articles par ticket.", source: "ventes", axes: ["article"], mesures: ["panier_ticket", "tickets", "articles_ticket", "qte_ticket", "ca_ttc"], periode: "mois", tri: "tickets", limite: 50 }),
+  M({ id: "panier-fournisseur", nom: "Panier moyen par fournisseur", domaine: "Panier moyen", description: "Panier moyen des tickets contenant les articles de chaque fournisseur.", source: "ventes", axes: ["fournisseur"], mesures: ["panier_ticket", "tickets", "articles_ticket", "qte_ticket", "ca_ttc"], periode: "mois", tri: "tickets" }),
+  M({ id: "panier-vendeur", nom: "Panier moyen par vendeur", domaine: "Panier moyen", description: "Panier moyen, nombre de tickets et articles par ticket de chaque vendeur.", source: "ventes", axes: ["vendeur"], mesures: ["panier_ticket", "tickets", "articles_ticket", "ca_ttc"], periode: "mois" }),
+  M({ id: "panier-client", nom: "Panier moyen par client", domaine: "Panier moyen", description: "Panier moyen, fréquence d'achat et articles par ticket de chaque client.", source: "ventes", axes: ["client"], mesures: ["panier_ticket", "tickets", "articles_ticket", "ca_ttc"], periode: "12m", tri: "ca_ttc", limite: 50, modules: ["clients"] }),
   M({ id: "ca-annee", nom: "Comparatif annuel", domaine: "Ventes", description: "CA et marge année par année.", source: "ventes", axes: ["annee"], mesures: ["ca_ttc", "ca_ht", "marge", "tickets"], periode: "perso" }),
   // Articles
   M({ id: "top-articles", nom: "Top 20 des articles (CA)", domaine: "Articles", description: "Les articles qui rapportent le plus.", source: "ventes", axes: ["article"], mesures: ["ca_ttc", "quantite", "marge", "part"], periode: "mois", limite: 20 }),
@@ -140,7 +154,7 @@ export const MODELES: Modele[] = [
   M({ id: "stock-dim1", nom: "Stock par taille (dimension 1)", domaine: "Stock", description: "Quantités en stock par taille.", source: "stock", axes: ["dim1"], mesures: ["stock_qte", "valeur_achat"], periode: "jour", modules: ["stock"], metiers: ["detail"] }),
 ];
 
-export const DOMAINES = ["Ventes", "Articles", "Dimensions", "Marges", "Clients", "Caisse et règlements", "Personnel", "Restauration", "Stock"];
+export const DOMAINES = ["Ventes", "Palmarès", "Panier moyen", "Articles", "Dimensions", "Marges", "Clients", "Caisse et règlements", "Personnel", "Restauration", "Stock"];
 
 export function modelesPour(metier: string, modules: Record<string, boolean>): Modele[] {
   return MODELES.filter((m) => (!m.metiers || m.metiers.includes(metier)) && (!m.modules || m.modules.every((k) => modules[k])));

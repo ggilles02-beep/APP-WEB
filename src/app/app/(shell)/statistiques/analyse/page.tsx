@@ -35,7 +35,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
   ]);
   const valeurs = (k: string) => [...new Set(prods.map((p) => p.profile[k]).filter((v): v is string => typeof v === "string" && !!v))].sort();
   const qs = new URLSearchParams(Object.entries(sp).filter(([k]) => k !== "ok" && k !== "adapter")).toString();
-  const first = mesures[0];
+  const first = mesures.find((x) => x.key !== "rang") ?? mesures[0];
   const chart = m.graphique !== "aucun" && m.axes.length === 1 && first && r.lignes.length > 0 ? r.lignes.slice(0, 40) : null;
   const max = chart ? Math.max(...chart.map((l) => Math.abs(l.v[first.key] ?? 0)), 1) : 1;
   const f = m.filtres ?? {};
@@ -77,7 +77,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
               <div className="field"><label htmlFor="an-axe1">Regrouper par</label><select id="an-axe1" name="axe1" defaultValue={m.axes[0]}>{axesDispo.map((a) => <option key={a.key} value={a.key}>{axeLabel(a.key)}</option>)}</select></div>
               <div className="field"><label htmlFor="an-axe2">Puis en colonnes (tableau croisé)</label><select id="an-axe2" name="axe2" defaultValue={m.axes[1] ?? ""}><option value="">— Aucun —</option>{axesDispo.map((a) => <option key={a.key} value={a.key}>{axeLabel(a.key)}</option>)}</select></div>
               <div className="form-grid">
-                <div className="field"><label htmlFor="an-tri">Trier par</label><select id="an-tri" name="tri" defaultValue={m.tri}><option value="axe">Ordre du regroupement</option>{MESURES.filter((x) => x.sources.includes(m.source)).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select></div>
+                <div className="field"><label htmlFor="an-tri">Trier par</label><select id="an-tri" name="tri" defaultValue={m.tri}><option value="axe">Ordre du regroupement</option>{MESURES.filter((x) => x.sources.includes(m.source) && x.key !== "rang").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select></div>
                 <div className="field"><label htmlFor="an-sens">Sens</label><select id="an-sens" name="sens" defaultValue={m.sens}><option value="desc">Décroissant</option><option value="asc">Croissant</option></select></div>
                 <div className="field"><label htmlFor="an-limite">Nombre de lignes (0 = tout)</label><input id="an-limite" type="number" min={0} max={1000} name="limite" defaultValue={m.limite} /></div>
                 <div className="field"><label htmlFor="an-graph">Graphique</label><select id="an-graph" name="graphique" defaultValue={m.graphique}>{Object.entries(GRAPHIQUES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
@@ -116,7 +116,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
       </details>
 
       <div className="stats">
-        {mesures.slice(0, 4).map((x) => <div key={x.key} className="card stat"><div className="muted">{x.label}</div><div className="value">{fmt(r.total[x.key], x)}</div></div>)}
+        {mesures.filter((x) => x.key !== "rang").slice(0, 4).map((x) => <div key={x.key} className="card stat"><div className="muted">{x.label}</div><div className="value">{fmt(r.total[x.key], x)}</div></div>)}
       </div>
 
       {chart && (
@@ -153,7 +153,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
               {r.lignes.map((l) => <tr key={l.cles.join("|")}>{l.cles.map((c, i) => <td key={i}>{c}</td>)}{mesures.map((x) => <td key={x.key} className="num">{fmt(l.v[x.key], x)}</td>)}</tr>)}
               {!r.lignes.length && <tr><td colSpan={r.nomsAxes.length + mesures.length} className="muted">Aucune donnée sur cette période.</td></tr>}
             </tbody>
-            {r.lignes.length > 0 && <tfoot><tr><td colSpan={r.nomsAxes.length}><b>Total{m.limite > 0 && m.axes.length === 1 ? " (toute la période)" : ""}</b></td>{mesures.map((x) => <td key={x.key} className="num"><b>{fmt(r.total[x.key], x)}</b></td>)}</tr></tfoot>}
+            {r.lignes.length > 0 && <tfoot><tr><td colSpan={r.nomsAxes.length}><b>Total{m.limite > 0 && m.axes.length === 1 ? " (toute la période)" : ""}</b></td>{mesures.map((x) => <td key={x.key} className="num"><b>{x.key === "rang" ? "" : fmt(r.total[x.key], x)}</b></td>)}</tr></tfoot>}
           </table>
         )}
       </div>

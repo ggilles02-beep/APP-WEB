@@ -117,6 +117,8 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
   const f = m.filtres ?? {};
   const groups = new Map<string, { cles: string[]; ordre: string[]; v: Record<string, number>; tickets: Set<string> }>();
   const totalTickets = new Set<string>();
+  const ticketTotal = new Map<string, number>();
+  const ticketQte = new Map<string, number>();
   const total: Record<string, number> = {};
   const add = (cles: [string, string][], vals: Record<string, number>, ticket?: string) => {
     const key = cles.map((x) => x[0]).join("\u0001");
@@ -163,6 +165,9 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     } else {
       const lines = ids.length ? await db.query.saleLines.findMany({ where: inArray(schema.saleLines.saleId, ids) }) : [];
       const byId = new Map(keep.map((s) => [s.id, s]));
+      // Total et nombre d'articles de chaque ticket entier (pour le panier moyen des tickets d'un article, d'un fournisseur…)
+      for (const s of keep) ticketTotal.set(s.id, s.totalCents);
+      for (const l of lines) ticketQte.set(l.saleId, (ticketQte.get(l.saleId) ?? 0) + l.quantity);
       for (const l of lines) {
         const p = l.productId ? c.prods.get(l.productId) : undefined;
         if (!filtreProduit(m, p, c)) continue;
@@ -182,20 +187,29 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
   }
 
   // Mesures calculées
-  const finish = (v: Record<string, number>, tickets: number) => {
+  const finish = (v: Record<string, number>, tickets: number, set?: Set<string>) => {
     v.tickets = tickets;
+    if (set && tickets) {
+      let tt = 0, tq = 0;
+      for (const id of set) { tt += ticketTotal.get(id) ?? 0; tq += ticketQte.get(id) ?? 0; }
+      v.panier_ticket = Math.round(tt / tickets);
+      v.articles_ticket = Math.round((tq / tickets) * 100) / 100;
+      v.qte_ticket = Math.round(((v.quantite ?? 0) / tickets) * 100) / 100;
+    }
     v.panier = tickets ? Math.round((v.ca_ttc ?? 0) / tickets) : 0;
     v.taux_marque = v._ht_coute ? ((v.marge ?? 0) / v._ht_coute) * 100 : 0;
     v.part = total.ca_ttc ? ((v.ca_ttc ?? 0) / total.ca_ttc) * 100 : 0;
   };
-  let lignes: Ligne[] = [...groups.values()].map((g) => { finish(g.v, g.tickets.size); return { cles: g.cles, ordre: g.ordre, v: g.v }; });
-  finish(total, totalTickets.size);
+  let lignes: Ligne[] = [...groups.values()].map((g) => { finish(g.v, g.tickets.size, g.tickets); return { cles: g.cles, ordre: g.ordre, v: g.v }; });
+  finish(total, totalTickets.size, totalTickets);
   total.part = total.ca_ttc ? 100 : 0;
 
   const tri = m.tri === "axe" || !MESURES.some((x) => x.key === m.tri) ? null : m.tri;
   const sign = m.sens === "asc" ? 1 : -1;
   lignes.sort((a, b) => (tri ? sign * ((a.v[tri] ?? 0) - (b.v[tri] ?? 0)) : 0) || a.ordre.join("|").localeCompare(b.ordre.join("|"), "fr", { numeric: true }));
+  if (m.axes.length === 1) lignes.forEach((l, i) => (l.v.rang = i + 1));
   if (m.limite > 0 && m.axes.length === 1) lignes = lignes.slice(0, m.limite);
+  total.rang = 0;
 
   // Tableau croisé : 2e axe en colonnes
   let cols: string[] | undefined;
