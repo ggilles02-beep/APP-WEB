@@ -1,0 +1,110 @@
+import { and, desc, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireRight } from "@/lib/auth";
+import { euros } from "@/lib/money";
+import { ORDER_STATUS, ref, tarifsDe } from "@/lib/achats";
+import { shopLines } from "@/lib/ticket";
+import { betweenDays } from "@/lib/periode";
+import { bornes } from "@/lib/analyses";
+import PrintButton from "../../ticket/[id]/PrintButton";
+
+type SP = { doc?: string; id?: string; du?: string; au?: string; fournisseur?: string };
+const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+
+/** Documents d'achat imprimables : bon de commande, journal des achats, reliquats. */
+export default async function ImprimerAchats({ searchParams }: { searchParams: Promise<SP> }) {
+  const { tenant } = await requireRight("gestion");
+  const sp = await searchParams;
+  const entete = (
+    <header className="pa-head">
+      <div><b>{tenant.name}</b>{shopLines(tenant.settings).map((l, i) => <div key={i}>{l}</div>)}</div>
+      <div className="no-print"><PrintButton auto /></div>
+    </header>
+  );
+  let corps: React.ReactNode = <p>Document inconnu.</p>;
+
+  if (sp.doc === "commande" && sp.id) {
+    const o = await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.id), eq(schema.purchaseOrders.tenantId, tenant.id)) });
+    if (o) {
+      const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, sku: true, profile: true } });
+      const pm = new Map(prods.map((p) => [p.id, p]));
+      const total = o.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
+      corps = (
+        <>
+          <h1>Bon de commande {ref("C", o.number)}</h1>
+          <div className="pa-meta">
+            <div><small>Fournisseur</small><b>{o.supplier}</b></div>
+            <div><small>Date</small>{jour(o.createdAt)}</div>
+            <div><small>Livraison souhaitée</small>{o.expectedDate ? o.expectedDate.split("-").reverse().join("/") : "—"}</div>
+            <div><small>Statut</small>{ORDER_STATUS[o.status]?.label}</div>
+          </div>
+          <table className="pa-table">
+            <thead><tr><th>Réf. fournisseur</th><th>Code</th><th>Désignation</th><th className="num">Quantité</th><th className="num">PU HT</th><th className="num">Montant HT</th></tr></thead>
+            <tbody>
+              {o.lines.map((l) => {
+                const p = pm.get(l.productId);
+                return (
+                  <tr key={l.productId}>
+                    <td>{(p && tarifsDe(p.profile)[o.supplier]?.ref) || ""}</td><td>{p?.sku ?? ""}</td><td>{l.name}</td>
+                    <td className="num">{l.qty.toLocaleString("fr-FR")}</td><td className="num">{l.unitCostCents != null ? euros(l.unitCostCents) : ""}</td>
+                    <td className="num">{euros(Math.round(l.qty * (l.unitCostCents ?? 0)))}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot><tr><th colSpan={5} className="num">Total HT</th><th className="num">{euros(total)}</th></tr></tfoot>
+          </table>
+          {o.note && <p><small>Remarque :</small> {o.note}</p>}
+        </>
+      );
+    }
+  } else if (sp.doc === "journal") {
+    const { from, to } = bornes("perso", sp.du, sp.au);
+    const recs = (await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, tenant.id), betweenDays(schema.receptions.createdAt, from, to)), orderBy: desc(schema.receptions.createdAt) }))
+      .filter((r) => !sp.fournisseur || r.supplier === sp.fournisseur).reverse();
+    const mt = (r: (typeof recs)[number]) => r.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
+    const parFour = new Map<string, number>();
+    for (const r of recs) parFour.set(r.supplier, (parFour.get(r.supplier) ?? 0) + mt(r));
+    corps = (
+      <>
+        <h1>Journal des achats</h1>
+        <p>Réceptions du {from.split("-").reverse().join("/")} au {to.split("-").reverse().join("/")}{sp.fournisseur ? ` — ${sp.fournisseur}` : ""}</p>
+        <table className="pa-table">
+          <thead><tr><th>Date</th><th>N°</th><th>Fournisseur</th><th>Bon de livraison</th><th className="num">Quantité</th><th className="num">Montant HT</th></tr></thead>
+          <tbody>
+            {recs.map((r) => (
+              <tr key={r.id}><td>{jour(r.createdAt)}</td><td>{ref("R", r.number)}</td><td>{r.supplier}</td><td>{r.deliveryNote ?? ""}</td><td className="num">{r.lines.reduce((s, l) => s + l.qty, 0).toLocaleString("fr-FR")}</td><td className="num">{euros(mt(r))}</td></tr>
+            ))}
+            {!recs.length && <tr><td colSpan={6}>Aucune réception sur la période.</td></tr>}
+          </tbody>
+          <tfoot><tr><th colSpan={5} className="num">Total HT</th><th className="num">{euros(recs.reduce((s, r) => s + mt(r), 0))}</th></tr></tfoot>
+        </table>
+        {parFour.size > 1 && (
+          <table className="pa-table" style={{ width: "auto", marginTop: "1rem" }}>
+            <thead><tr><th>Récapitulatif par fournisseur</th><th className="num">Montant HT</th></tr></thead>
+            <tbody>{[...parFour.entries()].sort((a, b) => b[1] - a[1]).map(([f, m]) => <tr key={f}><td>{f}</td><td className="num">{euros(m)}</td></tr>)}</tbody>
+          </table>
+        )}
+      </>
+    );
+  } else if (sp.doc === "reliquats") {
+    const orders = (await db.query.purchaseOrders.findMany({ where: eq(schema.purchaseOrders.tenantId, tenant.id), orderBy: desc(schema.purchaseOrders.number) }))
+      .filter((o) => (o.status === "envoyee" || o.status === "partielle") && (!sp.fournisseur || o.supplier === sp.fournisseur));
+    corps = (
+      <>
+        <h1>Commandes en attente</h1>
+        <p>Quantités commandées non encore reçues{sp.fournisseur ? ` — ${sp.fournisseur}` : ""}, au {jour(new Date())}</p>
+        <table className="pa-table">
+          <thead><tr><th>Commande</th><th>Fournisseur</th><th>Livraison prévue</th><th>Article</th><th className="num">Commandé</th><th className="num">Reçu</th><th className="num">Reste</th></tr></thead>
+          <tbody>
+            {orders.flatMap((o) => o.lines.filter((l) => l.qty > l.received).map((l) => (
+              <tr key={o.id + l.productId}><td>{ref("C", o.number)}</td><td>{o.supplier}</td><td>{o.expectedDate ? o.expectedDate.split("-").reverse().join("/") : ""}</td><td>{l.name}</td><td className="num">{l.qty}</td><td className="num">{l.received}</td><td className="num">{Math.round((l.qty - l.received) * 1000) / 1000}</td></tr>
+            )))}
+            {!orders.length && <tr><td colSpan={7}>Aucune commande en attente.</td></tr>}
+          </tbody>
+        </table>
+      </>
+    );
+  }
+  return <main className="pa-page">{entete}{corps}</main>;
+}

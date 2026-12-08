@@ -128,6 +128,21 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Liste des mouvements exceptionnels", href: "/app/stock/exceptionnels?liste=1", icon: "liste" },
           ],
         },
+        {
+          title: "Achat",
+          icon: "achats",
+          items: [
+            { label: "Saisie", href: "/app/achats/saisie", icon: "nouveau" },
+            { label: "Consultation", href: "/app/achats/consultation", icon: "liste" },
+            { label: "Modification", href: "/app/achats/modification", icon: "modifier" },
+            { label: "Duplication", href: "/app/achats/duplication", icon: "document" },
+            { label: "Génération", href: "/app/achats/generation", icon: "achats" },
+            { label: "Traitements", href: "/app/achats/traitements", icon: "mouvements" },
+            { label: "Analyses", href: "/app/achats/analyses", icon: "dashboard" },
+            { label: "Tarifs articles", href: "/app/achats/tarifs", icon: "tarifs" },
+            { label: "Éditions", href: "/app/achats/editions", icon: "fiche" },
+          ],
+        },
         { title: "Réassortiment", icon: "achats", items: [{ label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" }] },
         {
           title: "Commandes",

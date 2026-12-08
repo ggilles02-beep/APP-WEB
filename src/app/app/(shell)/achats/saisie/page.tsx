@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { requireRight } from "@/lib/auth";
+
+/** Saisie d'un achat : commande fournisseur ou réception directe (bon de livraison sans commande). */
+export default async function SaisieAchat() {
+  await requireRight("gestion");
+  const choix = [
+    { href: "/app/stock/commandes/fiche", titre: "Commande fournisseur", texte: "Préparer et envoyer une commande. Le stock bouge à la réception." },
+    { href: "/app/stock/receptions/fiche", titre: "Réception sans commande", texte: "Saisir un bon de livraison reçu : le stock et le prix d'achat moyen sont mis à jour tout de suite." },
+    { href: "/app/achats/generation", titre: "Commandes depuis le réassort", texte: "Une commande par fournisseur pour les articles sous le seuil d'alerte." },
+  ];
+  return (
+    <>
+      <h1>Saisie d&apos;un achat</h1>
+      <div className="tiles">
+        {choix.map((c) => (
+          <Link key={c.href} href={c.href} className="tile" style={{ minHeight: 0 }}>
+            <b>{c.titre}</b>
+            <span className="muted">{c.texte}</span>
+          </Link>
+        ))}
+      </div>
+      <p className="muted">Facture fournisseur et rapprochement avec les réceptions : à venir.</p>
+    </>
+  );
+}

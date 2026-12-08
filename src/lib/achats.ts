@@ -2,6 +2,9 @@ import { dimInfos } from "@/lib/dimfiltre";
 import { fournisseursFor } from "@/lib/societe";
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
+import { stockList } from "@/lib/stock";
+import { socNum } from "@/lib/societe";
+import { enVente, flag } from "@/lib/articles";
 import { db, schema } from "@/db";
 
 export const ORDER_STATUS: Record<string, { label: string; color: string; bg: string }> = {
@@ -10,6 +13,7 @@ export const ORDER_STATUS: Record<string, { label: string; color: string; bg: st
   partielle: { label: "Reçue en partie", color: "#92400e", bg: "#fef3c7" },
   recue: { label: "Reçue", color: "#047857", bg: "#d1fae5" },
   annulee: { label: "Annulée", color: "#991b1b", bg: "#fee2e2" },
+  soldee: { label: "Soldée", color: "#5b21b6", bg: "#ede9fe" },
 };
 export const INV_STATUS: Record<string, { label: string; color: string; bg: string }> = {
   en_cours: { label: "En cours", color: "#1d4ed8", bg: "#dbeafe" },
@@ -49,4 +53,57 @@ export async function onOrder(tenantId: string) {
     for (const l of o.lines) m.set(l.productId, (m.get(l.productId) ?? 0) + Math.max(0, l.qty - l.received));
   }
   return m;
+}
+
+// ---------- Tarifs d'achat par fournisseur (products.profile.tarifsAchat) ----------
+export type TarifAchat = { ref?: string; paCents: number | null };
+export function tarifsDe(profile: Record<string, unknown>): Record<string, TarifAchat> {
+  // Stocké en texte JSON dans la fiche (profile.tarifsAchat).
+  try {
+    const t = typeof profile.tarifsAchat === "string" ? JSON.parse(profile.tarifsAchat) : null;
+    return t && typeof t === "object" ? (t as Record<string, TarifAchat>) : {};
+  } catch {
+    return {};
+  }
+}
+/** Prix d'achat d'un article chez un fournisseur : tarif propre, sinon prix d'achat de la fiche. */
+export function prixAchatChez(p: { costCents?: number | null; cost?: number | null; profile: Record<string, unknown> }, fournisseur: string) {
+  const t = tarifsDe(p.profile)[fournisseur];
+  if (t && t.paCents != null) return t.paCents;
+  return p.costCents ?? p.cost ?? null;
+}
+export const fournisseurDe = (profile: Record<string, unknown>) => (typeof profile.fournisseur === "string" && profile.fournisseur.trim()) || "";
+
+/** Propositions de réassort regroupées par fournisseur principal de l'article. */
+export async function propositionsParFournisseur(tenant: { id: string; settings: Parameters<typeof socNum>[0] }) {
+  const seuil = socNum(tenant.settings, "stock", "seuilAlerte");
+  const [rows, ordered] = await Promise.all([stockList(tenant.id), onOrder(tenant.id)]);
+  const groupes = new Map<string, { productId: string; name: string; sku: string | null; stock: number; ordered: number; qty: number; costCents: number | null }[]>();
+  for (const r of rows) {
+    const own = typeof r.profile.seuilAlerte === "number" ? r.profile.seuilAlerte : null;
+    const s = own ?? seuil;
+    const target = Math.max(1, s * 2);
+    const enCde = ordered.get(r.id) ?? 0;
+    if (!r.active || !enVente(r.profile) || flag(r.profile, "exclureReassort") || (r.stock ?? 0) + enCde > s) continue;
+    const f = fournisseurDe(r.profile) || "À préciser";
+    const qty = Math.max(1, Math.ceil(target - (r.stock ?? 0) - enCde));
+    const l = { productId: r.id, name: r.name, sku: r.sku, stock: r.stock ?? 0, ordered: enCde, qty, costCents: prixAchatChez(r, f) };
+    groupes.set(f, [...(groupes.get(f) ?? []), l]);
+  }
+  return [...groupes.entries()].sort((a, b) => (a[0] === "À préciser" ? 1 : b[0] === "À préciser" ? -1 : a[0].localeCompare(b[0], "fr"))).map(([fournisseur, lignes]) => ({ fournisseur, lignes }));
+}
+
+/** Pièces d'achat (commandes et réceptions) réunies pour la consultation. */
+export type Piece = { id: string; type: "commande" | "reception"; ref: string; date: Date; supplier: string; status: string; nb: number; qty: number; montant: number; orderRef?: string; orderId?: string | null; note?: string | null };
+export async function piecesAchat(tenantId: string): Promise<Piece[]> {
+  const [orders, recs] = await Promise.all([
+    db.query.purchaseOrders.findMany({ where: eq(schema.purchaseOrders.tenantId, tenantId) }),
+    db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenantId) }),
+  ]);
+  const num = new Map(orders.map((o) => [o.id, o.number]));
+  const tot = (ls: { qty: number; unitCostCents: number | null }[]) => ls.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
+  return [
+    ...orders.map((o): Piece => ({ id: o.id, type: "commande", ref: ref("C", o.number), date: o.createdAt, supplier: o.supplier, status: o.status, nb: o.lines.length, qty: o.lines.reduce((s, l) => s + l.qty, 0), montant: tot(o.lines), note: o.note })),
+    ...recs.map((r): Piece => ({ id: r.id, type: "reception", ref: ref("R", r.number), date: r.createdAt, supplier: r.supplier, status: "recue", nb: r.lines.length, qty: r.lines.reduce((s, l) => s + l.qty, 0), montant: tot(r.lines), orderId: r.orderId, orderRef: r.orderId && num.get(r.orderId) ? ref("C", num.get(r.orderId)!) : undefined, note: r.deliveryNote })),
+  ].sort((a, b) => b.date.getTime() - a.date.getTime());
 }

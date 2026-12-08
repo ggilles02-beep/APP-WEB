@@ -1183,3 +1183,22 @@ section h2, h2#mes-modeles { display: flex; align-items: center; gap: .5rem; fon
 @media (max-width: 1000px) { .dr-cols { grid-template-columns: 1fr; } }
 .sidebar .sb-user .sb-langue select { min-height: 0; height: 26px; padding: 0 .3rem; font-size: .78rem; width: auto; max-width: 92px; border-radius: 6px; }
 [dir=rtl] .sb-item, [dir=rtl] .sb-mod, [dir=rtl] .crumbs { text-align: right; }
+
+/* ---- Achats (Gestion) ---- */
+.ach-filtres.ach-filtres { flex-wrap: wrap; gap: .6rem; padding: .7rem .9rem; }
+.ach-filtres .field { margin: 0; min-width: 140px; }
+.ach-groupe { padding: .6rem .9rem; margin-bottom: .6rem; }
+.ach-groupe summary { cursor: pointer; display: flex; align-items: center; gap: .4rem; }
+.ach-groupe table { margin-top: .5rem; }
+.ach-editions { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.ach-editions h3 { margin-top: 0; }
+.pa-page { max-width: 900px; margin: 0 auto; padding: 1.5rem; background: #fff; color: #111; font-size: 13px; }
+.pa-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111; padding-bottom: .6rem; margin-bottom: 1rem; }
+.pa-page h1 { font-size: 1.3rem; margin: .4rem 0 .8rem; }
+.pa-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin-bottom: 1rem; }
+.pa-meta small, .pa-page small { display: block; color: #555; font-size: 11px; }
+.pa-table { width: 100%; border-collapse: collapse; }
+.pa-table th, .pa-table td { border-bottom: 1px solid #ddd; padding: .3rem .45rem; text-align: left; }
+.pa-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.pa-table tfoot th { border-top: 2px solid #111; }
+@media print { .pa-page { padding: 0; max-width: none; } }

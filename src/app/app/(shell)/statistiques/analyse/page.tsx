@@ -90,8 +90,8 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
             </fieldset>
             <fieldset><legend>Filtres</legend>
               <div className="form-grid">
-                {m.source !== "stock" && sel("caisse", f.caisse, caissesFor(s).map((c) => [c.label, c.label]), "Caisse")}
-                {m.source !== "stock" && sel("vendeur", f.vendeur, users.map((u) => [u.name, u.name]), "Vendeur")}
+                {(m.source === "ventes" || m.source === "reglements") && sel("caisse", f.caisse, caissesFor(s).map((c) => [c.label, c.label]), "Caisse")}
+                {(m.source === "ventes" || m.source === "reglements") && sel("vendeur", f.vendeur, users.map((u) => [u.name, u.name]), "Vendeur")}
                 {m.source === "reglements" && sel("mode", f.mode, s.paymentMethods.map((k) => [k, PAYMENT_LABELS[k] ?? k]), "Mode de règlement")}
                 {m.source !== "reglements" && sel("categorie", f.categorie, cats.map((c) => [c.id, c.name]), "Catégorie")}
                 {m.source !== "reglements" && valeurs("rayon").length > 0 && sel("rayon", f.rayon, valeurs("rayon").map((v) => [v, v]), "Rayon")}

@@ -128,7 +128,23 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     if (ticket) { g.tickets.add(ticket); totalTickets.add(ticket); }
   };
 
-  if (m.source === "stock") {
+  if (m.source === "achats") {
+    // Achats = lignes des réceptions fournisseurs de la période (le fournisseur est celui de la réception).
+    const recs = await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, t.id), betweenDays(schema.receptions.createdAt, from, to)) });
+    for (const r of recs) {
+      for (const l of r.lines) {
+        const p = c.prods.get(l.productId);
+        if (!filtreProduit(m, p, c)) continue;
+        const cles = m.axes.map((a): [string, string] => {
+          if (AXES.find((x) => x.key === a)?.temps) return axeTemps(a, r.createdAt);
+          if (a === "fournisseur") return [r.supplier, r.supplier];
+          const v = axeProduit(a, p, l.name, c);
+          return [v, v];
+        });
+        add(cles, { montant_achat: Math.round(l.qty * (l.unitCostCents ?? 0)), qte_achat: l.qty }, r.id);
+      }
+    }
+  } else if (m.source === "stock") {
     for (const p of prods) {
       if (!p.active || p.stock === null) continue;
       if (prods.some((k) => k.parentId === p.id)) continue; // le stock est suivi sur les articles dimensionnés
@@ -199,10 +215,16 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     v.panier = tickets ? Math.round((v.ca_ttc ?? 0) / tickets) : 0;
     v.taux_marque = v._ht_coute ? ((v.marge ?? 0) / v._ht_coute) * 100 : 0;
     v.part = total.ca_ttc ? ((v.ca_ttc ?? 0) / total.ca_ttc) * 100 : 0;
+    if (m.source === "achats") {
+      v.nb_receptions = tickets;
+      v.prix_moyen_achat = v.qte_achat ? Math.round((v.montant_achat ?? 0) / v.qte_achat) : 0;
+      v.part_achat = total.montant_achat ? ((v.montant_achat ?? 0) / total.montant_achat) * 100 : 0;
+    }
   };
   let lignes: Ligne[] = [...groups.values()].map((g) => { finish(g.v, g.tickets.size, g.tickets); return { cles: g.cles, ordre: g.ordre, v: g.v }; });
   finish(total, totalTickets.size, totalTickets);
   total.part = total.ca_ttc ? 100 : 0;
+  if (m.source === "achats") total.part_achat = total.montant_achat ? 100 : 0;
 
   const tri = m.tri === "axe" || !MESURES.some((x) => x.key === m.tri) ? null : m.tri;
   const sign = m.sens === "asc" ? 1 : -1;

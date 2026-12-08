@@ -1,28 +1,28 @@
 // Catalogue des modèles d'analyse (module STATISTICS) : définitions pures, utilisables côté client et serveur.
 
-export type Source = "ventes" | "reglements" | "stock";
+export type Source = "ventes" | "reglements" | "stock" | "achats";
 
 export type AxeDef = { key: string; label: string; temps?: boolean; sources: Source[] };
 export type MesureDef = { key: string; label: string; format: "eur" | "qte" | "pct" | "nb"; sources: Source[] };
 
 export const AXES: AxeDef[] = [
-  { key: "jour", label: "Jour", temps: true, sources: ["ventes", "reglements"] },
-  { key: "semaine", label: "Semaine", temps: true, sources: ["ventes", "reglements"] },
-  { key: "mois", label: "Mois", temps: true, sources: ["ventes", "reglements"] },
-  { key: "annee", label: "Année", temps: true, sources: ["ventes", "reglements"] },
+  { key: "jour", label: "Jour", temps: true, sources: ["ventes", "reglements", "achats"] },
+  { key: "semaine", label: "Semaine", temps: true, sources: ["ventes", "reglements", "achats"] },
+  { key: "mois", label: "Mois", temps: true, sources: ["ventes", "reglements", "achats"] },
+  { key: "annee", label: "Année", temps: true, sources: ["ventes", "reglements", "achats"] },
   { key: "joursemaine", label: "Jour de la semaine", temps: true, sources: ["ventes", "reglements"] },
   { key: "heure", label: "Heure", temps: true, sources: ["ventes", "reglements"] },
-  { key: "article", label: "Article", sources: ["ventes", "stock"] },
-  { key: "generique", label: "Article générique", sources: ["ventes", "stock"] },
-  { key: "categorie", label: "Catégorie", sources: ["ventes", "stock"] },
-  { key: "rayon", label: "Rayon", sources: ["ventes", "stock"] },
-  { key: "famille", label: "Famille", sources: ["ventes", "stock"] },
-  { key: "marque", label: "Marque", sources: ["ventes", "stock"] },
-  { key: "collection", label: "Collection", sources: ["ventes", "stock"] },
-  { key: "fournisseur", label: "Fournisseur", sources: ["ventes", "stock"] },
-  { key: "dim1", label: "Dimension 1", sources: ["ventes", "stock"] },
-  { key: "dim2", label: "Dimension 2", sources: ["ventes", "stock"] },
-  { key: "dim3", label: "Dimension 3", sources: ["ventes", "stock"] },
+  { key: "article", label: "Article", sources: ["ventes", "stock", "achats"] },
+  { key: "generique", label: "Article générique", sources: ["ventes", "stock", "achats"] },
+  { key: "categorie", label: "Catégorie", sources: ["ventes", "stock", "achats"] },
+  { key: "rayon", label: "Rayon", sources: ["ventes", "stock", "achats"] },
+  { key: "famille", label: "Famille", sources: ["ventes", "stock", "achats"] },
+  { key: "marque", label: "Marque", sources: ["ventes", "stock", "achats"] },
+  { key: "collection", label: "Collection", sources: ["ventes", "stock", "achats"] },
+  { key: "fournisseur", label: "Fournisseur", sources: ["ventes", "stock", "achats"] },
+  { key: "dim1", label: "Dimension 1", sources: ["ventes", "stock", "achats"] },
+  { key: "dim2", label: "Dimension 2", sources: ["ventes", "stock", "achats"] },
+  { key: "dim3", label: "Dimension 3", sources: ["ventes", "stock", "achats"] },
   { key: "tva", label: "Taux de TVA", sources: ["ventes"] },
   { key: "vendeur", label: "Vendeur", sources: ["ventes", "reglements"] },
   { key: "caisse", label: "Caisse", sources: ["ventes", "reglements"] },
@@ -43,7 +43,7 @@ export const MESURES: MesureDef[] = [
   { key: "panier_ticket", label: "Panier moyen des tickets (TTC)", format: "eur", sources: ["ventes"] },
   { key: "articles_ticket", label: "Articles par ticket", format: "qte", sources: ["ventes"] },
   { key: "qte_ticket", label: "Quantité par ticket", format: "qte", sources: ["ventes"] },
-  { key: "rang", label: "Rang", format: "nb", sources: ["ventes", "reglements", "stock"] },
+  { key: "rang", label: "Rang", format: "nb", sources: ["ventes", "reglements", "stock", "achats"] },
   { key: "remises", label: "Remises", format: "eur", sources: ["ventes"] },
   { key: "marge", label: "Marge HT", format: "eur", sources: ["ventes"] },
   { key: "taux_marque", label: "Taux de marque", format: "pct", sources: ["ventes"] },
@@ -55,6 +55,11 @@ export const MESURES: MesureDef[] = [
   { key: "valeur_vente", label: "Valeur de vente TTC", format: "eur", sources: ["stock"] },
   { key: "nb_articles", label: "Articles", format: "nb", sources: ["stock"] },
   { key: "ruptures", label: "Articles en rupture", format: "nb", sources: ["stock"] },
+  { key: "montant_achat", label: "Montant des achats HT", format: "eur", sources: ["achats"] },
+  { key: "qte_achat", label: "Quantité achetée", format: "qte", sources: ["achats"] },
+  { key: "prix_moyen_achat", label: "Prix d'achat moyen HT", format: "eur", sources: ["achats"] },
+  { key: "nb_receptions", label: "Réceptions", format: "nb", sources: ["achats"] },
+  { key: "part_achat", label: "Part des achats", format: "pct", sources: ["achats"] },
 ];
 
 export const PERIODES: Record<string, string> = {
@@ -151,10 +156,17 @@ export const MODELES: Modele[] = [
   M({ id: "stock-famille", nom: "Valeur du stock par famille", domaine: "Stock", description: "Quantité et valeur d'achat du stock actuel.", source: "stock", axes: ["famille"], mesures: ["stock_qte", "valeur_achat", "valeur_vente", "nb_articles"], periode: "jour", modules: ["stock"] }),
   M({ id: "stock-categorie", nom: "Valeur du stock par catégorie", domaine: "Stock", description: "Répartition du stock actuel par catégorie.", source: "stock", axes: ["categorie"], mesures: ["stock_qte", "valeur_achat", "valeur_vente"], periode: "jour", modules: ["stock"] }),
   M({ id: "stock-ruptures", nom: "Ruptures par fournisseur", domaine: "Stock", description: "Articles à zéro ou en négatif, par fournisseur.", source: "stock", axes: ["fournisseur"], mesures: ["ruptures", "nb_articles"], periode: "jour", modules: ["stock"] }),
+  // Achats (réceptions fournisseurs)
+  M({ id: "achats-fournisseur", nom: "Achats par fournisseur", domaine: "Achats", description: "Montant et quantités reçus de chaque fournisseur.", source: "achats", axes: ["fournisseur"], mesures: ["rang", "montant_achat", "qte_achat", "nb_receptions", "part_achat"], periode: "annee", modules: ["stock"] }),
+  M({ id: "achats-mois", nom: "Achats mois par mois", domaine: "Achats", description: "Évolution des achats reçus sur 12 mois.", source: "achats", axes: ["mois"], mesures: ["montant_achat", "qte_achat", "nb_receptions"], periode: "12m", modules: ["stock"] }),
+  M({ id: "achats-article", nom: "Achats par article", domaine: "Achats", description: "Quantités achetées et prix d'achat moyen de chaque article.", source: "achats", axes: ["article"], mesures: ["montant_achat", "qte_achat", "prix_moyen_achat"], periode: "annee", limite: 50, modules: ["stock"] }),
+  M({ id: "achats-famille", nom: "Achats par famille", domaine: "Achats", description: "Répartition des achats par famille.", source: "achats", axes: ["famille"], mesures: ["montant_achat", "qte_achat", "part_achat"], periode: "annee", modules: ["stock"] }),
+  M({ id: "achats-fournisseur-mois", nom: "Fournisseurs mois par mois", domaine: "Achats", description: "Tableau croisé fournisseur × mois.", source: "achats", axes: ["fournisseur", "mois"], mesures: ["montant_achat"], periode: "12m", graphique: "aucun", tri: "axe", modules: ["stock"] }),
+  M({ id: "achats-dim1", nom: "Achats par taille (dimension 1)", domaine: "Achats", description: "Quantités achetées par taille.", source: "achats", axes: ["dim1"], mesures: ["qte_achat", "montant_achat"], periode: "annee", modules: ["stock"], metiers: ["detail"] }),
   M({ id: "stock-dim1", nom: "Stock par taille (dimension 1)", domaine: "Stock", description: "Quantités en stock par taille.", source: "stock", axes: ["dim1"], mesures: ["stock_qte", "valeur_achat"], periode: "jour", modules: ["stock"], metiers: ["detail"] }),
 ];
 
-export const DOMAINES = ["Ventes", "Palmarès", "Panier moyen", "Articles", "Dimensions", "Marges", "Clients", "Caisse et règlements", "Personnel", "Restauration", "Stock"];
+export const DOMAINES = ["Ventes", "Palmarès", "Panier moyen", "Articles", "Dimensions", "Marges", "Clients", "Caisse et règlements", "Personnel", "Restauration", "Stock", "Achats"];
 
 export function modelesPour(metier: string, modules: Record<string, boolean>): Modele[] {
   return MODELES.filter((m) => (!m.metiers || m.metiers.includes(metier)) && (!m.modules || m.modules.every((k) => modules[k])));
