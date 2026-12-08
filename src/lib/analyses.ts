@@ -146,10 +146,13 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     }
   } else if (m.source === "negoce") {
     // Ventes négoce = lignes des factures dont la date tombe dans la période.
-    const facts = (await db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), eq(schema.salesDocs.type, "facture")) })).filter((d) => d.date >= from && d.date <= to);
+    // Les avoirs comptent en négatif ; les acomptes et leurs déductions sont neutres (seules les lignes d'articles comptent).
+    const facts = (await db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), inArray(schema.salesDocs.type, ["facture", "avoir"])) })).filter((d) => d.date >= from && d.date <= to);
     for (const d of facts) {
       const dt = new Date(d.date + "T12:00:00Z");
+      const sg = d.type === "avoir" ? -1 : 1;
       for (const l of d.lines) {
+        if (!l.productId) continue;
         const p = c.prods.get(l.productId);
         if (!filtreProduit(m, p, c)) continue;
         const cles = m.axes.map((a): [string, string] => {
@@ -162,7 +165,7 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
         const ht = Math.round(l.qty * l.priceCents * (1 - (l.remisePct || 0) / 100));
         const tva = Math.round((ht * l.vatRate) / 10000);
         const cout = p?.costCents != null ? Math.round(p.costCents * l.qty) : null;
-        add(cles, { ca_ht: ht, tva, ca_ttc: ht + tva, quantite: l.qty, marge: cout === null ? 0 : ht - cout, _ht_coute: cout === null ? 0 : ht }, d.id);
+        add(cles, { ca_ht: sg * ht, tva: sg * tva, ca_ttc: sg * (ht + tva), quantite: sg * l.qty, marge: cout === null ? 0 : sg * (ht - cout), _ht_coute: cout === null ? 0 : sg * ht }, d.type === "facture" ? d.id : undefined);
       }
     }
   } else if (m.source === "stock") {

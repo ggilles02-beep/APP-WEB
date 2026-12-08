@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
 type P = { id: string; name: string; sku: string | null; prixHtCents: number; vatRate: number; stock: number | null };
-type L = { key: number; productId: string; qty: string; price: string; remise: string; info?: string };
+type L = { key: number; productId: string; name?: string; qty: string; price: string; remise: string; info?: string };
 const money = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 const n = (v: string) => Number(v.replace(",", ".").replace(/\s/g, "")) || 0;
 const fmt = (x: number) => x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -12,12 +12,12 @@ const fmt = (x: number) => x.toLocaleString("fr-FR", { minimumFractionDigits: 2,
 /** Lignes d'une pièce de vente négoce : article, quantité, prix unitaire HT, remise %, TVA. */
 export function NegoceLines({ products, initial, readOnly = false, infoLabel }: {
   products: P[];
-  initial: { productId: string; qty: number; priceCents: number; remisePct: number; info?: string }[];
+  initial: { productId: string; name?: string; qty: number; priceCents: number; remisePct: number; info?: string }[];
   readOnly?: boolean;
   infoLabel?: string;
 }) {
   const [lines, setLines] = useState<L[]>(() => {
-    const l = initial.map((x, i) => ({ key: i, productId: x.productId, qty: String(x.qty).replace(".", ","), price: money(x.priceCents), remise: x.remisePct ? String(x.remisePct).replace(".", ",") : "", info: x.info }));
+    const l = initial.map((x, i) => ({ key: i, productId: x.productId, name: x.name, qty: String(x.qty).replace(".", ","), price: money(x.priceCents), remise: x.remisePct ? String(x.remisePct).replace(".", ",") : "", info: x.info }));
     return readOnly || l.length ? l : [{ key: 0, productId: "", qty: "", price: "", remise: "" }];
   });
   const [q, setQ] = useState("");
@@ -52,7 +52,7 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
               <tr key={l.key}>
                 <td>
                   {readOnly ? (
-                    <><input type="hidden" name="line_product" value={l.productId} />{p?.name ?? "Article supprimé"}</>
+                    <><input type="hidden" name="line_product" value={l.productId} />{p?.name ?? l.name ?? "Article supprimé"}</>
                   ) : (
                     <select name="line_product" value={l.productId} aria-label="Article"
                       onChange={(e) => { const np = byId.get(e.target.value); set(l.key, { productId: e.target.value, price: l.price || money(np?.prixHtCents), qty: l.qty || "1" }); }}>

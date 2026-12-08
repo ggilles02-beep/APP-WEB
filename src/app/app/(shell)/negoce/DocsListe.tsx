@@ -3,7 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
-import { STATUTS, TYPES, estType, modifiable, refDoc, statut, type TypeDoc } from "@/lib/negoce";
+import { STATUTS, TYPES, estType, modifiable, naturesActives, refDoc, signe, statut, type TypeDoc } from "@/lib/negoce";
 
 type SP = { type?: string; client?: string; statut?: string; du?: string; au?: string; q?: string; ok?: string };
 
@@ -31,7 +31,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <div className="chips">
         <Link className={`chip ${!sp.type ? "on" : ""}`} href={base}>Toutes</Link>
-        {(Object.keys(TYPES) as TypeDoc[]).map((t) => <Link key={t} className={`chip ${sp.type === t ? "on" : ""}`} href={`${base}?type=${t}`}>{TYPES[t].pluriel} ({all.filter((d) => d.type === t && (mode !== "modification" || modifiable(d))).length})</Link>)}
+        {(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <Link key={t} className={`chip ${sp.type === t ? "on" : ""}`} href={`${base}?type=${t}`}>{TYPES[t].pluriel} ({all.filter((d) => d.type === t && (mode !== "modification" || modifiable(d))).length})</Link>)}
       </div>
       <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
         {sp.type && <input type="hidden" name="type" value={sp.type} />}
@@ -55,8 +55,8 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
                 <td>{d.customerName}</td>
                 <td>{d.customerRef ?? ""}</td>
                 <td className="num">{d.lines.length}</td>
-                <td className="num">{euros(d.totalHtCents)}</td>
-                <td className="num">{euros(d.totalTtcCents)}</td>
+                <td className="num">{euros(signe(d.type) * d.totalHtCents)}</td>
+                <td className="num">{euros(signe(d.type) * d.totalTtcCents)}</td>
                 <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
                 <td className="num">{mode === "modification" ? <Link className="btn btn-sm" href={`/app/negoce/fiche?id=${d.id}`}>Modifier</Link> : <a className="btn btn-sm" href={`/app/negoce/imprimer?id=${d.id}`} target="_blank" rel="noreferrer">Imprimer</a>}</td>
               </tr>

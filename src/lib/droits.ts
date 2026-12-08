@@ -111,7 +111,7 @@ export type Droits = {
 
 /** Pages qui ne sont pas des rubriques du menu mais en dépendent (fiche, impression) : niveau le plus haut des rubriques citées. */
 const ALIAS: Record<string, [string, string[]]> = {
-  "/app/negoce/fiche": ["gestion", ["/app/negoce/saisie", "/app/negoce/modification"]],
+  "/app/negoce/fiche": ["gestion", ["/app/negoce/saisie", "/app/negoce/modification", "/app/negoce/generation"]],
   "/app/negoce/imprimer": ["gestion", ["/app/negoce/consultation"]],
   "/app/achats/imprimer": ["gestion", ["/app/achats/editions"]],
 };

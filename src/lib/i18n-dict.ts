@@ -60,6 +60,7 @@ export const DICT: Record<string, [string, string, string]> = {
   "Assistance": ["Support", "Asistencia", "المساعدة"],
   "Caisses": ["Registers", "Cajas", "الصناديق"],
   "Catalogue": ["Catalogue", "Catálogo", "الكتالوج"],
+  "Natures de pièces": ["Document types", "Tipos de documentos", "أنواع المستندات"],
   "Vente négoce": ["Wholesale sales", "Venta mayorista", "البيع بالجملة"],
   "Achat": ["Purchasing", "Compras", "المشتريات"],
   "Saisie": ["Entry", "Introducción", "الإدخال"],

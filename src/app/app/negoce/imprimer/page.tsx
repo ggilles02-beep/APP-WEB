@@ -18,7 +18,7 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
   const pr = client?.profile ?? {};
   const adresse = [pr.address1, pr.address2, pr.address3, [pr.zip, pr.city].filter(Boolean).join(" "), pr.country].filter(Boolean);
   const t = totaux(d.lines);
-  const bl = d.type === "livraison";
+  const bl = d.type === "livraison" || d.type === "preparation" || d.type === "retour";
   return (
     <main className="pa-page">
       <header className="pa-head">
@@ -29,7 +29,7 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
         <div>
           <h1>{TYPES[d.type as TypeDoc]?.label} {refDoc(d.type, d.number)}</h1>
           <div>Date : {jj(d.date)}</div>
-          {d.dueDate && <div>{d.type === "facture" ? "Échéance" : d.type === "devis" ? "Valable jusqu'au" : "Livraison"} : {jj(d.dueDate)}</div>}
+          {d.dueDate && <div>{d.type === "facture" || d.type === "acompte" ? "Échéance" : d.type === "devis" || d.type === "proforma" ? "Valable jusqu'au" : "Pour le"} : {jj(d.dueDate)}</div>}
           {d.customerRef && <div>Votre référence : {d.customerRef}</div>}
         </div>
         <div className="pa-client"><b>{d.customerName}</b>{client?.code && <div>Code client {client.code}</div>}{adresse.map((l, i) => <div key={i}>{l}</div>)}</div>
@@ -60,9 +60,12 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
           </table>
         </div>
       )}
-      {bl && <p style={{ marginTop: "2rem" }}>Marchandise reçue en bon état — date, nom et signature du client :</p>}
+      {d.type === "livraison" && <p style={{ marginTop: "2rem" }}>Marchandise reçue en bon état — date, nom et signature du client :</p>}
+      {d.type === "preparation" && <p style={{ marginTop: "2rem" }}>Préparé par : ______________ le ____/____/______ · Contrôlé par : ______________</p>}
+      {d.type === "proforma" && <p className="pa-mentions">Facture proforma : document sans valeur comptable, établi avant la facture définitive.</p>}
+      {d.type === "avoir" && <p className="pa-mentions">Avoir à déduire de vos prochains règlements ou remboursé{d.paidAt ? ` le ${d.paidAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : ""}.</p>}
       {d.note && <p><small>Remarque</small>{d.note}</p>}
-      {d.type === "facture" && (
+      {(d.type === "facture" || d.type === "acompte") && (
         <p className="pa-mentions">
           {d.paidAt ? `Facture réglée le ${d.paidAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} (${MODES_REGLEMENT[d.paymentMethod ?? ""] ?? ""}).` : `À régler au plus tard le ${jj(d.dueDate)}.`}{" "}
           En cas de retard de paiement : pénalités au taux légal en vigueur et indemnité forfaitaire de 40 € pour frais de recouvrement. Pas d&apos;escompte pour paiement anticipé.

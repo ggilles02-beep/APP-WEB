@@ -1,0 +1,42 @@
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireRight } from "@/lib/auth";
+import { STOCK, TYPES, naturesActives, type TypeDoc } from "@/lib/negoce";
+import { enregistrerNatures } from "../actions";
+
+/** Natures de pièces de vente négoce utilisées par l'entreprise. */
+export default async function NaturesNegoce({ searchParams }: { searchParams: Promise<{ ok?: string; refus?: string }> }) {
+  const { tenant, d } = await requireRight("gestion");
+  const sp = await searchParams;
+  const actives = naturesActives(tenant.settings.company);
+  const docs = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id), columns: { type: true, number: true } });
+  const nb = (t: string) => docs.filter((x) => x.type === t).length;
+  const dernier = (t: string) => Math.max(0, ...docs.filter((x) => x.type === t).map((x) => x.number));
+  return (
+    <>
+      <h1>Natures de pièces</h1>
+      <p className="muted" style={{ marginTop: "-.5rem" }}>Coche les natures que l&apos;entreprise utilise : les autres disparaissent des saisies, de la génération et des traitements. Chaque nature a sa propre numérotation, continue et sans trou. Devis, commande, livraison et facture sont toujours actives.</p>
+      {sp.ok && <p className="ok">✅ Enregistré</p>}
+      {sp.refus && <p className="error">Seul le gérant choisit les natures de pièces.</p>}
+      <form action={enregistrerNatures}>
+        <table className="list an-liste">
+          <thead><tr><th>Active</th><th>Nature</th><th>Préfixe</th><th>Rôle</th><th>Stock</th><th className="num">Pièces</th><th className="num">Dernier n°</th></tr></thead>
+          <tbody>
+            {(Object.keys(TYPES) as TypeDoc[]).map((t) => (
+              <tr key={t}>
+                <td><input type="checkbox" name={`n_${t}`} defaultChecked={actives.includes(t)} disabled={TYPES[t].obligatoire || !d.gerant} aria-label={`Activer : ${TYPES[t].label}`} /></td>
+                <td><b>{TYPES[t].label}</b></td>
+                <td>{TYPES[t].prefixe}</td>
+                <td className="muted">{TYPES[t].aide}</td>
+                <td>{STOCK[t] === "sortie" ? "Sortie" : STOCK[t] === "entree" ? "Entrée" : "—"}</td>
+                <td className="num">{nb(t)}</td>
+                <td className="num">{dernier(t) ? `${TYPES[t].prefixe}${String(dernier(t)).padStart(5, "0")}` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {d.gerant && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>}
+      </form>
+    </>
+  );
+}
