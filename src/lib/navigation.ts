@@ -258,7 +258,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
                 { label: "Modification en série des articles", href: "/app/articles/serie", icon: "editer" },
                 soon("Modification en série par image", "editer"),
                 soon("Modification en série des prestations", "editer"),
-                soon("Suppression en série", "annuler"),
+                { label: "Suppression en série", href: "/app/articles/suppression", icon: "annuler" },
                 soon("Référencement", "fiche"),
               ],
             },

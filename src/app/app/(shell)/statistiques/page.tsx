@@ -5,16 +5,26 @@ import { Icon } from "@/components/Icon";
 
 const ICONES: Record<string, string> = { Ventes: "ventes", Articles: "articles", Dimensions: "stats", Marges: "valorisation", Clients: "clients", "Caisse et règlements": "reglements", Personnel: "vendeur", Restauration: "salle", Stock: "stock" };
 
-function Carte({ m }: { m: Modele }) {
+function Ligne({ m }: { m: Modele }) {
   return (
-    <div className="card an-card">
-      <Link href={`/app/statistiques/analyse?modele=${m.id}`} className="an-open">
-        <b>{m.nom}</b>
-        <small>{m.description}</small>
-        <span className="an-meta">{PERIODES[m.periode]}{m.perso ? " · mon modèle" : ""}</span>
-      </Link>
-      <Link className="linkish" href={`/app/statistiques/analyse?modele=${m.id}&adapter=1`}>{m.perso ? "Modifier" : "Créer mon modèle à partir de celui-ci"}</Link>
-    </div>
+    <tr>
+      <td className="an-l-nom"><Link href={`/app/statistiques/analyse?modele=${m.id}`}>{m.nom}</Link></td>
+      <td className="an-l-desc">{m.description}</td>
+      <td className="an-l-per">{PERIODES[m.periode]}</td>
+      <td className="an-l-act">
+        <Link className="btn btn-primary" href={`/app/statistiques/analyse?modele=${m.id}`}>Ouvrir</Link>
+        <Link className="btn" href={`/app/statistiques/analyse?modele=${m.id}&adapter=1`}>{m.perso ? "Modifier" : "Créer mon modèle"}</Link>
+      </td>
+    </tr>
+  );
+}
+
+function Liste({ titre, icone, list, id }: { titre: string; icone: string; list: Modele[]; id?: string }) {
+  return (
+    <tbody id={id}>
+      <tr className="an-l-dom"><th colSpan={4}><Icon name={icone} /> {titre} <span className="muted">({list.length})</span></th></tr>
+      {list.map((m) => <Ligne key={m.id} m={m} />)}
+    </tbody>
   );
 }
 
@@ -29,18 +39,16 @@ export default async function Statistiques({ searchParams }: { searchParams: Pro
       <h1>Analyses</h1>
       <p className="muted">Choisis une analyse prête à l&apos;emploi, ou crée ton propre modèle à partir de l&apos;une d&apos;elles : période, filtres, regroupements, colonnes et graphique, puis enregistre-le.</p>
       {sp.supprime && <p className="ok">Modèle supprimé.</p>}
-      <h2 id="mes-modeles"><Icon name="stats" /> Mes modèles</h2>
-      {mes.length ? <div className="an-grid">{mes.map((m) => <Carte key={m.id} m={m} />)}</div> : <p className="muted">Aucun pour l&apos;instant : ouvre un modèle ci-dessous, adapte-le et clique sur « Enregistrer comme mon modèle ».</p>}
-      {!sp.mes && DOMAINES.map((d) => {
-        const list = all.filter((m) => m.domaine === d);
-        if (!list.length) return null;
-        return (
-          <section key={d}>
-            <h2><Icon name={ICONES[d] ?? "stats"} /> {d}</h2>
-            <div className="an-grid">{list.map((m) => <Carte key={m.id} m={m} />)}</div>
-          </section>
-        );
-      })}
+      <table className="list an-liste">
+        <thead><tr><th>Analyse</th><th>Description</th><th>Période</th><th /></tr></thead>
+        {mes.length ? <Liste id="mes-modeles" titre="Mes modèles" icone="stats" list={mes} /> : (
+          <tbody id="mes-modeles"><tr className="an-l-dom"><th colSpan={4}><Icon name="stats" /> Mes modèles</th></tr><tr><td colSpan={4} className="muted">Aucun pour l&apos;instant : ouvre un modèle, adapte-le et clique sur « Enregistrer comme mon modèle ».</td></tr></tbody>
+        )}
+        {!sp.mes && DOMAINES.map((d) => {
+          const list = all.filter((m) => m.domaine === d);
+          return list.length ? <Liste key={d} titre={d} icone={ICONES[d] ?? "stats"} list={list} /> : null;
+        })}
+      </table>
     </>
   );
 }
