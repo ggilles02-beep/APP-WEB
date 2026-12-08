@@ -1202,3 +1202,8 @@ section h2, h2#mes-modeles { display: flex; align-items: center; gap: .5rem; fon
 .pa-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .pa-table tfoot th { border-top: 2px solid #111; }
 @media print { .pa-page { padding: 0; max-width: none; } }
+.pa-dest { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.pa-client { border: 1px solid #bbb; border-radius: 6px; padding: .6rem .9rem; min-width: 240px; }
+.pa-totaux { display: flex; justify-content: space-between; gap: 2rem; margin-top: 1rem; }
+.pa-totaux .pa-table { width: auto; min-width: 240px; }
+.pa-mentions { margin-top: 1.5rem; font-size: 11px; color: #444; }

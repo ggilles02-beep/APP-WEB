@@ -1,32 +1,32 @@
 // Catalogue des modèles d'analyse (module STATISTICS) : définitions pures, utilisables côté client et serveur.
 
-export type Source = "ventes" | "reglements" | "stock" | "achats";
+export type Source = "ventes" | "reglements" | "stock" | "achats" | "negoce";
 
 export type AxeDef = { key: string; label: string; temps?: boolean; sources: Source[] };
 export type MesureDef = { key: string; label: string; format: "eur" | "qte" | "pct" | "nb"; sources: Source[] };
 
 export const AXES: AxeDef[] = [
-  { key: "jour", label: "Jour", temps: true, sources: ["ventes", "reglements", "achats"] },
-  { key: "semaine", label: "Semaine", temps: true, sources: ["ventes", "reglements", "achats"] },
-  { key: "mois", label: "Mois", temps: true, sources: ["ventes", "reglements", "achats"] },
-  { key: "annee", label: "Année", temps: true, sources: ["ventes", "reglements", "achats"] },
+  { key: "jour", label: "Jour", temps: true, sources: ["ventes", "reglements", "achats", "negoce"] },
+  { key: "semaine", label: "Semaine", temps: true, sources: ["ventes", "reglements", "achats", "negoce"] },
+  { key: "mois", label: "Mois", temps: true, sources: ["ventes", "reglements", "achats", "negoce"] },
+  { key: "annee", label: "Année", temps: true, sources: ["ventes", "reglements", "achats", "negoce"] },
   { key: "joursemaine", label: "Jour de la semaine", temps: true, sources: ["ventes", "reglements"] },
   { key: "heure", label: "Heure", temps: true, sources: ["ventes", "reglements"] },
-  { key: "article", label: "Article", sources: ["ventes", "stock", "achats"] },
-  { key: "generique", label: "Article générique", sources: ["ventes", "stock", "achats"] },
-  { key: "categorie", label: "Catégorie", sources: ["ventes", "stock", "achats"] },
-  { key: "rayon", label: "Rayon", sources: ["ventes", "stock", "achats"] },
-  { key: "famille", label: "Famille", sources: ["ventes", "stock", "achats"] },
-  { key: "marque", label: "Marque", sources: ["ventes", "stock", "achats"] },
-  { key: "collection", label: "Collection", sources: ["ventes", "stock", "achats"] },
-  { key: "fournisseur", label: "Fournisseur", sources: ["ventes", "stock", "achats"] },
-  { key: "dim1", label: "Dimension 1", sources: ["ventes", "stock", "achats"] },
-  { key: "dim2", label: "Dimension 2", sources: ["ventes", "stock", "achats"] },
-  { key: "dim3", label: "Dimension 3", sources: ["ventes", "stock", "achats"] },
-  { key: "tva", label: "Taux de TVA", sources: ["ventes"] },
+  { key: "article", label: "Article", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "generique", label: "Article générique", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "categorie", label: "Catégorie", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "rayon", label: "Rayon", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "famille", label: "Famille", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "marque", label: "Marque", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "collection", label: "Collection", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "fournisseur", label: "Fournisseur", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "dim1", label: "Dimension 1", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "dim2", label: "Dimension 2", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "dim3", label: "Dimension 3", sources: ["ventes", "stock", "achats", "negoce"] },
+  { key: "tva", label: "Taux de TVA", sources: ["ventes", "negoce"] },
   { key: "vendeur", label: "Vendeur", sources: ["ventes", "reglements"] },
   { key: "caisse", label: "Caisse", sources: ["ventes", "reglements"] },
-  { key: "client", label: "Client", sources: ["ventes", "reglements"] },
+  { key: "client", label: "Client", sources: ["ventes", "reglements", "negoce"] },
   { key: "mode", label: "Mode de règlement", sources: ["reglements"] },
   { key: "service", label: "Service (sur place, à emporter…)", sources: ["ventes"] },
   { key: "table", label: "Table", sources: ["ventes"] },
@@ -34,20 +34,20 @@ export const AXES: AxeDef[] = [
 ];
 
 export const MESURES: MesureDef[] = [
-  { key: "ca_ttc", label: "CA TTC", format: "eur", sources: ["ventes"] },
-  { key: "ca_ht", label: "CA HT", format: "eur", sources: ["ventes"] },
-  { key: "tva", label: "TVA collectée", format: "eur", sources: ["ventes"] },
-  { key: "quantite", label: "Quantité", format: "qte", sources: ["ventes"] },
+  { key: "ca_ttc", label: "CA TTC", format: "eur", sources: ["ventes", "negoce"] },
+  { key: "ca_ht", label: "CA HT", format: "eur", sources: ["ventes", "negoce"] },
+  { key: "tva", label: "TVA collectée", format: "eur", sources: ["ventes", "negoce"] },
+  { key: "quantite", label: "Quantité", format: "qte", sources: ["ventes", "negoce"] },
   { key: "tickets", label: "Tickets", format: "nb", sources: ["ventes", "reglements"] },
   { key: "panier", label: "Panier moyen TTC", format: "eur", sources: ["ventes"] },
   { key: "panier_ticket", label: "Panier moyen des tickets (TTC)", format: "eur", sources: ["ventes"] },
   { key: "articles_ticket", label: "Articles par ticket", format: "qte", sources: ["ventes"] },
   { key: "qte_ticket", label: "Quantité par ticket", format: "qte", sources: ["ventes"] },
-  { key: "rang", label: "Rang", format: "nb", sources: ["ventes", "reglements", "stock", "achats"] },
+  { key: "rang", label: "Rang", format: "nb", sources: ["ventes", "reglements", "stock", "achats", "negoce"] },
   { key: "remises", label: "Remises", format: "eur", sources: ["ventes"] },
-  { key: "marge", label: "Marge HT", format: "eur", sources: ["ventes"] },
-  { key: "taux_marque", label: "Taux de marque", format: "pct", sources: ["ventes"] },
-  { key: "part", label: "Part du CA", format: "pct", sources: ["ventes"] },
+  { key: "marge", label: "Marge HT", format: "eur", sources: ["ventes", "negoce"] },
+  { key: "taux_marque", label: "Taux de marque", format: "pct", sources: ["ventes", "negoce"] },
+  { key: "part", label: "Part du CA", format: "pct", sources: ["ventes", "negoce"] },
   { key: "montant", label: "Montant encaissé", format: "eur", sources: ["reglements"] },
   { key: "nb_reglements", label: "Nombre de règlements", format: "nb", sources: ["reglements"] },
   { key: "stock_qte", label: "Stock (quantité)", format: "qte", sources: ["stock"] },
@@ -59,6 +59,7 @@ export const MESURES: MesureDef[] = [
   { key: "qte_achat", label: "Quantité achetée", format: "qte", sources: ["achats"] },
   { key: "prix_moyen_achat", label: "Prix d'achat moyen HT", format: "eur", sources: ["achats"] },
   { key: "nb_receptions", label: "Réceptions", format: "nb", sources: ["achats"] },
+  { key: "nb_factures", label: "Factures", format: "nb", sources: ["negoce"] },
   { key: "part_achat", label: "Part des achats", format: "pct", sources: ["achats"] },
 ];
 
@@ -156,6 +157,13 @@ export const MODELES: Modele[] = [
   M({ id: "stock-famille", nom: "Valeur du stock par famille", domaine: "Stock", description: "Quantité et valeur d'achat du stock actuel.", source: "stock", axes: ["famille"], mesures: ["stock_qte", "valeur_achat", "valeur_vente", "nb_articles"], periode: "jour", modules: ["stock"] }),
   M({ id: "stock-categorie", nom: "Valeur du stock par catégorie", domaine: "Stock", description: "Répartition du stock actuel par catégorie.", source: "stock", axes: ["categorie"], mesures: ["stock_qte", "valeur_achat", "valeur_vente"], periode: "jour", modules: ["stock"] }),
   M({ id: "stock-ruptures", nom: "Ruptures par fournisseur", domaine: "Stock", description: "Articles à zéro ou en négatif, par fournisseur.", source: "stock", axes: ["fournisseur"], mesures: ["ruptures", "nb_articles"], periode: "jour", modules: ["stock"] }),
+  // Vente négoce (factures)
+  M({ id: "negoce-client", nom: "Ventes négoce par client", domaine: "Vente négoce", description: "CA HT facturé, marge et nombre de factures par client.", source: "negoce", axes: ["client"], mesures: ["rang", "ca_ht", "marge", "taux_marque", "nb_factures", "part"], periode: "annee" }),
+  M({ id: "negoce-mois", nom: "Ventes négoce mois par mois", domaine: "Vente négoce", description: "Évolution du CA facturé en négoce.", source: "negoce", axes: ["mois"], mesures: ["ca_ht", "ca_ttc", "marge", "nb_factures"], periode: "12m" }),
+  M({ id: "negoce-article", nom: "Ventes négoce par article", domaine: "Vente négoce", description: "Quantités et CA HT facturés par article.", source: "negoce", axes: ["article"], mesures: ["quantite", "ca_ht", "marge", "taux_marque"], periode: "annee", limite: 50 }),
+  M({ id: "negoce-famille", nom: "Ventes négoce par famille", domaine: "Vente négoce", description: "Répartition du CA négoce par famille.", source: "negoce", axes: ["famille"], mesures: ["ca_ht", "quantite", "marge", "part"], periode: "annee" }),
+  M({ id: "negoce-client-mois", nom: "Clients négoce mois par mois", domaine: "Vente négoce", description: "Tableau croisé client × mois.", source: "negoce", axes: ["client", "mois"], mesures: ["ca_ht"], periode: "12m", graphique: "aucun", tri: "axe" }),
+  M({ id: "negoce-tva", nom: "TVA des factures négoce", domaine: "Vente négoce", description: "Base HT et TVA par taux, pour la déclaration.", source: "negoce", axes: ["tva"], mesures: ["ca_ht", "tva", "ca_ttc"], periode: "mois_prec" }),
   // Achats (réceptions fournisseurs)
   M({ id: "achats-fournisseur", nom: "Achats par fournisseur", domaine: "Achats", description: "Montant et quantités reçus de chaque fournisseur.", source: "achats", axes: ["fournisseur"], mesures: ["rang", "montant_achat", "qte_achat", "nb_receptions", "part_achat"], periode: "annee", modules: ["stock"] }),
   M({ id: "achats-mois", nom: "Achats mois par mois", domaine: "Achats", description: "Évolution des achats reçus sur 12 mois.", source: "achats", axes: ["mois"], mesures: ["montant_achat", "qte_achat", "nb_receptions"], periode: "12m", modules: ["stock"] }),
@@ -166,7 +174,7 @@ export const MODELES: Modele[] = [
   M({ id: "stock-dim1", nom: "Stock par taille (dimension 1)", domaine: "Stock", description: "Quantités en stock par taille.", source: "stock", axes: ["dim1"], mesures: ["stock_qte", "valeur_achat"], periode: "jour", modules: ["stock"], metiers: ["detail"] }),
 ];
 
-export const DOMAINES = ["Ventes", "Palmarès", "Panier moyen", "Articles", "Dimensions", "Marges", "Clients", "Caisse et règlements", "Personnel", "Restauration", "Stock", "Achats"];
+export const DOMAINES = ["Ventes", "Palmarès", "Panier moyen", "Articles", "Dimensions", "Marges", "Clients", "Caisse et règlements", "Personnel", "Restauration", "Stock", "Achats", "Vente négoce"];
 
 export function modelesPour(metier: string, modules: Record<string, boolean>): Modele[] {
   return MODELES.filter((m) => (!m.metiers || m.metiers.includes(metier)) && (!m.modules || m.modules.every((k) => modules[k])));

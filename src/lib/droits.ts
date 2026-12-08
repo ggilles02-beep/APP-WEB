@@ -109,6 +109,13 @@ export type Droits = {
   module: (moduleKey: string) => Niveau;
 };
 
+/** Pages qui ne sont pas des rubriques du menu mais en dépendent (fiche, impression) : niveau le plus haut des rubriques citées. */
+const ALIAS: Record<string, [string, string[]]> = {
+  "/app/negoce/fiche": ["gestion", ["/app/negoce/saisie", "/app/negoce/modification"]],
+  "/app/negoce/imprimer": ["gestion", ["/app/negoce/consultation"]],
+  "/app/achats/imprimer": ["gestion", ["/app/achats/editions"]],
+};
+
 export function droitsDe(user: { id: string; role: string }, s: TenantSettings, metier: string): Droits {
   const profil = profilDe(user, s);
   const gerant = user.role === "gerant";
@@ -127,6 +134,10 @@ export function droitsDe(user: { id: string; role: string }, s: TenantSettings, 
         // La rubrique la plus précise l'emporte ; à égalité (même page dans deux modules), le niveau le plus haut.
         if (h.length > best || (h.length === best && niv && RANG[n] > RANG[niv])) { best = h.length; niv = n; }
       }
+    }
+    if (niv === null) {
+      const a = Object.entries(ALIAS).find(([k]) => path === k || path.startsWith(k + "/"));
+      if (a) niv = a[1][1].map((h) => rubrique(a[1][0], h)).reduce((x, y) => (RANG[y] > RANG[x] ? y : x), "aucun" as Niveau);
     }
     return niv;
   };

@@ -143,6 +143,18 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Éditions", href: "/app/achats/editions", icon: "fiche" },
           ],
         },
+        {
+          title: "Vente négoce",
+          icon: "ventes",
+          items: [
+            { label: "Saisie", href: "/app/negoce/saisie", icon: "nouveau" },
+            { label: "Consultation", href: "/app/negoce/consultation", icon: "liste" },
+            { label: "Modification", href: "/app/negoce/modification", icon: "modifier" },
+            { label: "Génération", href: "/app/negoce/generation", icon: "achats" },
+            { label: "Traitements", href: "/app/negoce/traitements", icon: "mouvements" },
+            { label: "Analyses", href: "/app/negoce/analyses", icon: "dashboard" },
+          ],
+        },
         { title: "Réassortiment", icon: "achats", items: [{ label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" }] },
         {
           title: "Commandes",
@@ -386,7 +398,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
 export function moduleForPath(path: string): string {
   const mm = path.match(/^\/app\/module\/([a-z]+)/);
   if (mm) return mm[1];
-  if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock")) return "gestion";
+  if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
   if (path.startsWith("/app/clients")) return "clients";
   if (path.startsWith("/app/statistiques")) return "statistiques";
   if (path.startsWith("/app/equipe")) return "parametres";

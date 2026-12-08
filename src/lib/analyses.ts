@@ -144,6 +144,27 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
         add(cles, { montant_achat: Math.round(l.qty * (l.unitCostCents ?? 0)), qte_achat: l.qty }, r.id);
       }
     }
+  } else if (m.source === "negoce") {
+    // Ventes négoce = lignes des factures dont la date tombe dans la période.
+    const facts = (await db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), eq(schema.salesDocs.type, "facture")) })).filter((d) => d.date >= from && d.date <= to);
+    for (const d of facts) {
+      const dt = new Date(d.date + "T12:00:00Z");
+      for (const l of d.lines) {
+        const p = c.prods.get(l.productId);
+        if (!filtreProduit(m, p, c)) continue;
+        const cles = m.axes.map((a): [string, string] => {
+          if (AXES.find((x) => x.key === a)?.temps) return axeTemps(a, dt);
+          if (a === "client") return [d.customerName, d.customerName];
+          if (a === "tva") return [formatVat(l.vatRate), String(l.vatRate).padStart(5, "0")];
+          const v = axeProduit(a, p, l.name, c);
+          return [v, v];
+        });
+        const ht = Math.round(l.qty * l.priceCents * (1 - (l.remisePct || 0) / 100));
+        const tva = Math.round((ht * l.vatRate) / 10000);
+        const cout = p?.costCents != null ? Math.round(p.costCents * l.qty) : null;
+        add(cles, { ca_ht: ht, tva, ca_ttc: ht + tva, quantite: l.qty, marge: cout === null ? 0 : ht - cout, _ht_coute: cout === null ? 0 : ht }, d.id);
+      }
+    }
   } else if (m.source === "stock") {
     for (const p of prods) {
       if (!p.active || p.stock === null) continue;
@@ -215,6 +236,7 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     v.panier = tickets ? Math.round((v.ca_ttc ?? 0) / tickets) : 0;
     v.taux_marque = v._ht_coute ? ((v.marge ?? 0) / v._ht_coute) * 100 : 0;
     v.part = total.ca_ttc ? ((v.ca_ttc ?? 0) / total.ca_ttc) * 100 : 0;
+    if (m.source === "negoce") v.nb_factures = tickets;
     if (m.source === "achats") {
       v.nb_receptions = tickets;
       v.prix_moyen_achat = v.qte_achat ? Math.round((v.montant_achat ?? 0) / v.qte_achat) : 0;

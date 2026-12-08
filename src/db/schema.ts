@@ -322,6 +322,38 @@ export const receptions = pgTable(
   (t) => [uniqueIndex("rec_tenant_number_idx").on(t.tenantId, t.number)],
 );
 
+// ---- Vente négoce (devis, commandes clients, livraisons, factures) ----
+export type NegoceLine = { productId: string; name: string; sku: string | null; qty: number; priceCents: number; vatRate: number; remisePct: number; done?: number };
+export const salesDocs = pgTable(
+  "sales_docs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // devis | commande | livraison | facture
+    number: integer("number").notNull(),
+    status: text("status").notNull(),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    customerRef: text("customer_ref"),
+    date: text("date").notNull(), // AAAA-MM-JJ
+    dueDate: text("due_date"),
+    lines: jsonb("lines").$type<NegoceLine[]>().notNull().default([]),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    totalTvaCents: integer("total_tva_cents").notNull().default(0),
+    totalTtcCents: integer("total_ttc_cents").notNull().default(0),
+    sourceIds: jsonb("source_ids").$type<string[]>().notNull().default([]),
+    note: text("note"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    paymentMethod: text("payment_method"),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("sales_docs_tenant_type_number_idx").on(t.tenantId, t.type, t.number)],
+);
+
 export type InventoryLine = { productId: string; name: string; sku: string | null; category: string | null; expected: number; counted: number | null };
 export const inventories = pgTable(
   "inventories",
