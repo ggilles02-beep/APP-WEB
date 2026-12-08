@@ -180,15 +180,101 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
       ],
     },
     {
-      key: "collaborateurs",
-      label: "Collaborateurs",
-      icon: "collaborateurs",
+      // Remplace l'ancien module Collaborateurs (demande GYL, 8 déc.) : vendeurs et droits sont dans Paramètres.
+      key: "statistiques",
+      label: "STATISTICS",
+      icon: "stats",
       color: "#16a34a",
-      description: "Vendeurs, rôles et accès",
-      home: "/app/module/collaborateurs",
-      managerOnly: true,
-      sections: [{ title: "Équipe", icon: "collaborateurs", items: [{ label: "Vendeurs et droits", href: "/app/equipe", icon: "vendeur" }] }],
+      description: "Chiffres de ventes, clients et stock",
+      home: "/app/module/statistiques",
+      sections: [
+        {
+          title: "Ventes",
+          icon: "ventes",
+          items: [
+            { label: "Tableau de bord", href: "/app/tableau-de-bord", icon: "dashboard" },
+            { label: "Articles vendus", href: "/app/ventes/articles", icon: "ventes" },
+            { label: "Journal des ventes", href: "/app/ventes", icon: "ticket" },
+            { label: "Lignes de vente", href: "/app/ventes/lignes", icon: "lignes" },
+            { label: "Encaissements", href: "/app/encaissements", icon: "reglements" },
+            soon("Ventes par vendeur", "vendeur"),
+            soon("Ventes par famille et rayon", "liste"),
+            soon("Ventes par dimension (taille, couleur)", "stats"),
+            soon("Comparatif de périodes", "ventes"),
+          ],
+        },
+        ...(m.clients
+          ? [{
+              title: "Clients",
+              icon: "clients",
+              items: [
+                { label: "Tableau de bord clients", href: "/app/clients/tableau", icon: "dashboard" },
+                { label: "Articles achetés", href: "/app/clients/articles", icon: "achats" },
+              ],
+            }]
+          : []),
+        ...(m.stock
+          ? [{
+              title: "Stock",
+              icon: "stock",
+              items: [
+                { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
+                { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
+                { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
+              ],
+            }]
+          : []),
+      ],
     },
+    ...(m.data
+      ? [{
+          key: "data",
+          label: "DATA",
+          icon: "data",
+          color: "#0891b2",
+          description: "Import, export, sauvegarde et statistiques",
+          home: "/app/module/data",
+          managerOnly: true,
+          sections: [
+            {
+              title: "Articles",
+              icon: "articles",
+              items: [
+                { label: "Articles", href: "/app/articles", icon: "articles" },
+                { label: "Nouvel article", href: "/app/articles/fiche", icon: "nouveau" },
+                soon("Étiquettes", "tarifs"),
+                ...(metier === "services" ? [{ label: "Prestations", href: "/app/articles", icon: "planning" }] : [soon("Prestations", "planning")]),
+                { label: "Nature de travail article", href: `${SOCIETE_BASE}/listes-articles`, icon: "liste" },
+                { label: "Édition des articles", href: `${SOCIETE_BASE}/export`, icon: "editions" },
+                soon("Création à partir de photos", "nouveau"),
+                soon("Modification en série des articles", "editer"),
+                soon("Modification en série par image", "editer"),
+                soon("Modification en série des prestations", "editer"),
+                soon("Suppression en série", "annuler"),
+                soon("Référencement", "fiche"),
+              ],
+            },
+            {
+              title: "Fichiers de base",
+              icon: "document",
+              items: [
+                { label: "Clients", href: "/app/clients", icon: "clients" },
+                { label: "Fournisseurs", href: `${SOCIETE_BASE}/fournisseurs`, icon: "achats" },
+                { label: "Établissements", href: "/app/parametres/etablissement", icon: "etablissement" },
+                { label: "Commerciaux", href: "/app/equipe", icon: "vendeur" },
+              ],
+            },
+            {
+              title: "Import et export",
+              icon: "import",
+              items: [
+                { label: "Import articles, clients, fournisseurs", href: `${SOCIETE_BASE}/import`, icon: "import" },
+                { label: "Export de données", href: `${SOCIETE_BASE}/export`, icon: "export" },
+              ],
+            },
+          ],
+        } as NavModule]
+      : []),
     {
       key: "parametres",
       label: "Paramètres",
@@ -255,7 +341,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
     if (!droits.corrections) enc.sections = enc.sections.filter((s) => s.title !== "Corrections");
     if (!droits.cloture) enc.sections = enc.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.href !== "/app/cloture" && i.href !== "/app/journee/fermeture") }));
   }
-  return modules.filter((mod) => isManager || (!mod.managerOnly && (mod.key !== "gestion" || droits.gestion) && (mod.key !== "clients" || droits.clients)));
+  return modules.filter((mod) => isManager || (!mod.managerOnly && (mod.key !== "gestion" || droits.gestion) && (mod.key !== "statistiques" || droits.gestion) && (mod.key !== "clients" || droits.clients)));
 }
 
 /** Retrouve le module d'une page à partir de son adresse. */
@@ -264,7 +350,7 @@ export function moduleForPath(path: string): string {
   if (mm) return mm[1];
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock")) return "gestion";
   if (path.startsWith("/app/clients")) return "clients";
-  if (path.startsWith("/app/equipe")) return "collaborateurs";
+  if (path.startsWith("/app/equipe")) return "parametres";
   if (path.startsWith("/app/parametres")) return "parametres";
   return "encaissement";
 }

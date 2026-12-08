@@ -28,7 +28,16 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   const qs = search.toString();
   const fullPath = path + (qs ? `?${qs}` : "");
   const isHome = path === "/app";
-  const current = modules.find((m) => m.key === moduleForPath(path)) ?? modules[0];
+  // Module choisi en dernier (ex. DATA) : il reste affiché tant que la page fait partie de ses rubriques.
+  const [pref, setPref] = useState<string | null>(null);
+  useEffect(() => {
+    const mm = path.match(/^\/app\/module\/([a-z]+)/);
+    if (mm) { window.sessionStorage.setItem("module_courant", mm[1]); setPref(mm[1]); }
+    else setPref(window.sessionStorage.getItem("module_courant"));
+  }, [path]);
+  const owns = (m: NavModule) => m.sections.some((sec) => flatItems(sec.items).some((i) => { const h = i.href.split("?")[0]; return !i.soon && (h === path || path.startsWith(h + "/")); }));
+  const prefMod = modules.find((m) => m.key === pref);
+  const current = (prefMod && owns(prefMod) ? prefMod : undefined) ?? modules.find((m) => m.key === moduleForPath(path)) ?? modules[0];
   // Rubrique en cours : adresse exacte, sinon même page (ex. après « ?ok=1 ») si aucune rubrique n'a l'adresse exacte.
   const allHrefs = modules.flatMap((m) => m.sections.flatMap((s) => flatItems(s.items))).map((i) => i.href);
   const exact = allHrefs.includes(fullPath);

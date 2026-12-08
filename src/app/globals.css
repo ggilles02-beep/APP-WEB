@@ -433,9 +433,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .mod-tile .sq svg { width: 40px; height: 40px; }
   .mod-tile b { font-size: .86rem; }
 }
-.mod-tile.m-collaborateurs .sq svg > :last-child { stroke: currentColor; }
-.mod-tile.m-collaborateurs .sq svg > circle { stroke: #f08a3c; }
-@media (hover: hover) { .mod-tile.m-collaborateurs:hover .sq svg > circle { stroke: #d3eaf8; } }
+.mod-tile.m-statistiques .sq svg > :last-child { stroke: currentColor; }
+.mod-tile.m-statistiques .sq svg > circle { stroke: #f08a3c; }
+@media (hover: hover) { .mod-tile.m-statistiques:hover .sq svg > circle { stroke: #d3eaf8; } }
 
 /* ============ Page d'un module : rubriques ============ */
 .mod-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.6rem; }

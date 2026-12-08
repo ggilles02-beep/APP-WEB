@@ -1,5 +1,5 @@
 import {
-  Armchair, CalendarClock,
+  Armchair, CalendarClock, Database, Upload, HardDriveDownload, PieChart,
   ArrowLeftRight, BadgeEuro, BarChart3, Boxes, CalendarDays, ChartLine, ClipboardList, Coins, CreditCard, FileDown,
   FileText, Gift, Home, LayoutDashboard, ListOrdered, type LucideIcon, Monitor, Package, PackageSearch, Pencil,
   Percent, Plus, Printer, Receipt, RotateCcw, ScrollText, Search, Settings, ShoppingBag, Store, Tag, Target, TrendingDown,
@@ -15,7 +15,7 @@ const ICONS: Record<string, LucideIcon> = {
   valorisation: BadgeEuro, fiche: PackageSearch, nouveau: Plus, prospects: Target, achats: ShoppingBag, fidelite: Gift,
   collaborateurs: Contact, parametres: Settings, etablissement: Store, postes: Monitor, especes: Coins,
   demarque: TrendingDown, modele: ScrollText, general: SlidersHorizontal, liste: ClipboardList, document: FileText,
-  remise: Percent, billet: Banknote, salle: Armchair, planning: CalendarClock,
+  remise: Percent, billet: Banknote, salle: Armchair, planning: CalendarClock, data: Database, import: Upload, sauvegarde: HardDriveDownload, stats: PieChart,
 };
 
 export function Icon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
