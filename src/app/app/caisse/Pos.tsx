@@ -17,7 +17,7 @@ import { PAYMENT_LABELS, type Peripheriques, type CaissePrefs, type CaisseSale, 
 import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
-  ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox,
+  ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash,
 } from "lucide-react";
 type Product = {
   id: string;
@@ -124,6 +124,7 @@ export default function Pos(props: {
   }
   const [paying, setPaying] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [padOpen, setPadOpen] = useState(false); // pavé numérique sur téléphone
   const [showNote, setShowNote] = useState(false);
   const [showParked, setShowParked] = useState(false);
   const [parked, setParked] = useState<Parked[]>([]);
@@ -598,11 +599,12 @@ export default function Pos(props: {
           {B.note && <button className="note-btn" onClick={() => setShowNote(true)} disabled={!lines.length}><Printer size={20} />{isResto ? "Note" : "Devis / note"}</button>}
         </div>
 
-        <div className="tk-pad">
+        <div className={`tk-pad${padOpen ? " pad-open" : ""}`}>
           <div className="tk-actions">
+            {B.keypad && <button type="button" className="tk-padbtn" onClick={() => setPadOpen(!padOpen)} aria-pressed={padOpen}><Hash size={17} />Pavé</button>}
             {B.park && <button onClick={park} disabled={!lines.length}><Pause size={17} />Attente</button>}
             <button onClick={() => removeLine(selected)} disabled={!sel}><Ban size={17} />Annuler ligne</button>
-            {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}>× Quantité</button>}
+            {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}><X size={17} />Quantité</button>}
             {B.discounts && <button onClick={() => lineDiscount(selected)} disabled={!sel}><Percent size={17} />Remise ligne</button>}
             {B.discounts && <button onClick={askGlobalDiscount} disabled={!lines.length}><Percent size={17} />Remise ticket</button>}
             <button className="danger" onClick={askReset} disabled={!lines.length}><Trash2 size={17} />Vider</button>
