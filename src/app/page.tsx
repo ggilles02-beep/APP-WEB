@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ACTIVITES, METIERS } from "@/lib/metiers";
+import { METIERS } from "@/lib/metiers";
 
 export default function Home() {
   return (
@@ -15,10 +15,8 @@ export default function Home() {
               <Link href={`/inscription?metier=${key}`} className="metier-card-main" aria-label={`Créer mon espace : ${m.label}`}>
                 <div style={{ fontSize: "2rem" }}>{m.icon}</div>
                 <b>{m.label}</b>
+                <small className="muted">{m.description}</small>
               </Link>
-              <div className="metier-card-acts">
-                {(ACTIVITES[key] ?? []).map((a) => <Link key={a.key} className="chip" href={`/inscription?metier=${key}&activite=${a.key}`}>{a.label}</Link>)}
-              </div>
             </div>
           ))}
         </div>
