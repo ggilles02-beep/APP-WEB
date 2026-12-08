@@ -19,6 +19,15 @@ export function codeValeur(items: { code: string; label: string }[] | undefined,
 export function combinaisons(axes: Axe[]): string[][] {
   return axes.reduce<string[][]>((acc, a) => acc.flatMap((c) => a.values.map((v) => [...c, v])), [[]]);
 }
+/** Combinaisons décochées dans la grille de l'article générique (non créées, ou désactivées). */
+export function lireExclus(profile: Record<string, unknown>): string[] {
+  try {
+    const a = JSON.parse(String(profile.combosExclus ?? "[]"));
+    return Array.isArray(a) ? a.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 export function lireAxes(profile: Record<string, unknown>): Axe[] {
   try {
     const a = JSON.parse(String(profile.declinaisons ?? "[]"));
@@ -46,24 +55,15 @@ const childProfile = (parent: Product, own: Record<string, unknown>) => {
  * avec un EAN 13 interne chacune ; désactive celles qui ne font plus partie des combinaisons.
  * Les déclinaisons gardent leur historique (ventes, mouvements).
  */
-export async function genererDeclinaisons(parent: Product, axes: Axe[], tenuStock: boolean, by: string) {
-  const combos = combinaisons(axes);
+export async function genererDeclinaisons(parent: Product, axes: Axe[], tenuStock: boolean, by: string, exclus: string[] = []) {
+  const ex = new Set(exclus);
+  const combos = combinaisons(axes).filter((c) => !ex.has(c.join("|")));
   if (!axes.length) return { created: 0, total: 0 };
   if (combos.length > MAX_COMBINAISONS) throw new Error(`Trop de combinaisons (${combos.length}) : ${MAX_COMBINAISONS} au maximum par article`);
   const existing = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, parent.tenantId), eq(schema.products.parentId, parent.id)) });
   const byKey = new Map(existing.map((c) => [c.variant?.key ?? "", c]));
   let ean = await prochainEan(parent.tenantId);
-  // Code de l'article dimensionné = code du générique + code de chaque valeur (ex. TSH-M-NOIR), unique dans le commerce.
-  const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, parent.tenantId), columns: { settings: true, metier: true } });
-  const grilles = tenant ? grillesFor(tenant.settings, tenant.metier) : [];
-  const skus = new Set((await db.query.products.findMany({ where: eq(schema.products.tenantId, parent.tenantId), columns: { sku: true } })).map((x) => x.sku).filter(Boolean));
-  const skuFor = (values: string[]) => {
-    const base = [parent.sku || "ART", ...values.map((v, i) => codeValeur(grilles.find((g) => g.code === axes[i]?.grille)?.items, v))].join("-").slice(0, 60);
-    let sku = base;
-    for (let k = 2; skus.has(sku); k++) sku = `${base}-${k}`;
-    skus.add(sku);
-    return sku;
-  };
+  // Décision GYL (8 déc.) : l'article dimensionné garde le code article du générique (ex. 256) ; il se distingue par ses valeurs de dimension et son code-barres.
   const keys = new Set<string>();
   const rows: (typeof schema.products.$inferInsert)[] = [];
   for (const values of combos) {
@@ -76,7 +76,7 @@ export async function genererDeclinaisons(parent: Product, axes: Axe[], tenuStoc
       parentId: parent.id,
       variant: { key, values },
       name: `${parent.name} ${values.join(" / ")}`,
-      sku: skuFor(values),
+      sku: parent.sku,
       type: parent.type,
       categoryId: parent.categoryId,
       priceCents: parent.priceCents,
@@ -105,6 +105,7 @@ export async function propager(parent: Product, by: string) {
       .update(schema.products)
       .set({
         name: `${parent.name} ${(c.variant?.values ?? []).join(" / ")}`,
+        sku: parent.sku,
         type: parent.type,
         categoryId: parent.categoryId,
         vatRate: parent.vatRate,

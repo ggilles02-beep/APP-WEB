@@ -162,7 +162,59 @@ function DimInline({ panel, onClose, onDone, dims, grilles, codes }: { panel: No
   );
 }
 
-function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, initialMasque, hasVariants, canManage }: { dims: DimConf; grilles: GrilleConf[]; masques: MasqueConf[]; initial: AxeSel[]; initialMasque: string; hasVariants: boolean; canManage: boolean }) {
+function exclusInit(p: Record<string, unknown>): string[] {
+  try { const a = JSON.parse(String(p.combosExclus ?? "[]")); return Array.isArray(a) ? a.map(String) : []; } catch { return []; }
+}
+
+/** Grille de saisie : chaque case = une combinaison (ex. Bleu × S) ; décochée, l'article dimensionné n'est pas créé. */
+function GrilleCombos({ axes, noms, exclus, setExclus }: { axes: AxeSel[]; noms: string[]; exclus: Set<string>; setExclus: (s: Set<string>) => void }) {
+  const flip = (k: string) => { const n = new Set(exclus); if (n.has(k)) n.delete(k); else n.add(k); setExclus(n); };
+  const all = axes.reduce<string[][]>((acc, a) => acc.flatMap((c) => a.values.map((v) => [...c, v])), [[]]).map((c) => c.join("|"));
+  const setAll = (on: boolean) => setExclus(on ? new Set() : new Set(all));
+  const head = (
+    <div className="row" style={{ gap: ".4rem", marginBottom: ".4rem" }}>
+      <b style={{ flex: 1 }}>Grille de saisie : coche les combinaisons qui existent</b>
+      <button type="button" className="btn btn-sm" onClick={() => setAll(true)}>Tout cocher</button>
+      <button type="button" className="btn btn-sm" onClick={() => setAll(false)}>Tout décocher</button>
+    </div>
+  );
+  if (axes.length === 2) {
+    const [a, b] = axes;
+    const colOn = (v: string) => b.values.every((w) => !exclus.has(`${v}|${w}`));
+    const rowOn = (w: string) => a.values.every((v) => !exclus.has(`${v}|${w}`));
+    const setCol = (v: string) => { const on = !colOn(v); const n = new Set(exclus); b.values.forEach((w) => (on ? n.delete(`${v}|${w}`) : n.add(`${v}|${w}`))); setExclus(n); };
+    const setRow = (w: string) => { const on = !rowOn(w); const n = new Set(exclus); a.values.forEach((v) => (on ? n.delete(`${v}|${w}`) : n.add(`${v}|${w}`))); setExclus(n); };
+    return (
+      <div className="combo-grid">
+        {head}
+        <div className="combo-scroll">
+          <table className="combo-table">
+            <thead><tr><th>{noms[b.dim - 1]} \ {noms[a.dim - 1]}</th>{a.values.map((v) => <th key={v}><button type="button" className="linkish" onClick={() => setCol(v)} title="Cocher ou décocher la colonne">{v}</button></th>)}</tr></thead>
+            <tbody>
+              {b.values.map((w) => (
+                <tr key={w}>
+                  <th><button type="button" className="linkish" onClick={() => setRow(w)} title="Cocher ou décocher la ligne">{w}</button></th>
+                  {a.values.map((v) => { const k = `${v}|${w}`; return <td key={k}><input type="checkbox" aria-label={`${v} ${w}`} checked={!exclus.has(k)} onChange={() => flip(k)} /></td>; })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="combo-grid">
+      {head}
+      <div className="chips">
+        {all.map((k) => <label key={k} className={`chip ${exclus.has(k) ? "" : "on"}`}><input type="checkbox" checked={!exclus.has(k)} onChange={() => flip(k)} />{k.split("|").join(" / ")}</label>)}
+      </div>
+    </div>
+  );
+}
+
+function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, initialMasque, initialExclus = [], hasVariants, canManage }: { dims: DimConf; grilles: GrilleConf[]; masques: MasqueConf[]; initial: AxeSel[]; initialMasque: string; initialExclus?: string[]; hasVariants: boolean; canManage: boolean }) {
+  const [exclus, setExclus] = useState(() => new Set(initialExclus));
   const [grilles, setGrilles] = useState(grilles0);
   const [masques, setMasques] = useState(masques0);
   const [panel, setPanel] = useState<DimPanel>(null);
@@ -173,7 +225,9 @@ function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, ini
   const m = masques.find((x) => x.code === masque);
   const lockGrids = !!m || hasVariants;
   const used = Object.values(axes).filter((a) => shown.includes(a.dim) && a.grille && a.values.length);
-  const count = used.length ? used.reduce((n, a) => n * a.values.length, 1) : 0;
+  const usedSorted = [...used].sort((x, y) => x.dim - y.dim);
+  const allKeys = usedSorted.length ? usedSorted.reduce<string[][]>((acc, a) => acc.flatMap((c) => a.values.map((v) => [...c, v])), [[]]).map((c) => c.join("|")) : [];
+  const count = allKeys.filter((k) => !exclus.has(k)).length;
   const choose = (dim: number, code: string) => {
     const g = grilles.find((x) => x.code === code);
     setAxes((x) => ({ ...x, [dim]: { dim, grille: code, values: g ? [...g.values] : [] } }));
@@ -256,19 +310,22 @@ function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, ini
               </div>
             );
           })}
+          {usedSorted.length > 1 && allKeys.length <= 500 && <GrilleCombos axes={usedSorted} noms={dims.noms} exclus={exclus} setExclus={setExclus} />}
+          <input type="hidden" name="combos_exclus" value={JSON.stringify(allKeys.filter((k) => exclus.has(k)))} />
           {panel?.kind === "masque" && <DimInline panel={panel} onClose={() => setPanel(null)} onDone={done} dims={dims} grilles={grilles} codes={used.map((a) => a.grille)} />}
           <div className="decl-foot">
             {canManage && !masque && !hasVariants && used.length > 0 && <button type="button" className="btn btn-sm" onClick={() => setPanel({ kind: "masque" })}>Enregistrer comme masque</button>}
             {!lockGrids && nextDim && <button type="button" className="btn btn-sm" onClick={() => setShown([...shown, nextDim])}>+ {dims.noms[nextDim - 1]}</button>}
             <span className={`decl-count ${count > 500 ? "bad" : count > 100 ? "warn" : ""}`}>
               {count ? `${count} combinaison${count > 1 ? "s" : ""}` : "Aucune combinaison"}
+              {allKeys.length > count ? ` sur ${allKeys.length}` : ""}
               {count > 500 ? " : trop pour un article (500 au maximum)" : count > 100 ? " : c'est beaucoup, vérifie les valeurs cochées" : ""}
             </span>
             <button className="btn btn-primary btn-sm" name="action" value="generer" disabled={!count || count > 500}>
               {hasVariants ? "Mettre à jour les articles dimensionnés" : "Générer les articles dimensionnés"}
             </button>
           </div>
-          <p className="hint">Chaque combinaison devient un article dimensionné rattaché à ce générique : code = code générique + code de chaque valeur (ex. TSH-M-NOIR), code-barres EAN 13 créé automatiquement, son stock et, si besoin, son prix. Il reprend les informations du générique. Une valeur décochée désactive l&apos;article dimensionné sans effacer son historique.</p>
+          <p className="hint">Chaque combinaison cochée devient un article dimensionné rattaché à ce générique : même code article que le générique (ex. 256, en Bleu / S), son propre code-barres EAN 13 créé automatiquement, son stock et, si besoin, son prix. Il reprend les informations du générique. Une valeur décochée désactive l&apos;article dimensionné sans effacer son historique.</p>
         </>
       )}
     </div>
@@ -446,7 +503,7 @@ export function ArticleForm({
             <legend>{metier === "restauration" ? "Options (article générique)" : metier === "services" ? "Durées (article générique)" : "Article simple ou générique (dimensions)"}</legend>
             <a className="af-dimlink" href="/app/parametres/societe/dimensions" target="_top">⚙ Gérer les dimensions, grilles et masques</a>
             {grilles.length ? (
-              <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} hasVariants={variants.length > 0} canManage={canCreate} />
+              <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} initialExclus={exclusInit(p)} hasVariants={variants.length > 0} canManage={canCreate} />
             ) : (
               <p className="muted">Aucune grille pour l&apos;instant.</p>
             )}

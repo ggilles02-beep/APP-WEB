@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
@@ -10,7 +10,7 @@ import { parseEuros } from "@/lib/money";
 import { readCustomFields } from "@/lib/custom-fields";
 import { dimensionsFor, grillesFor, masquesFor, socBool } from "@/lib/societe";
 import { confArticle, prochainsCodesArticles } from "@/lib/codes";
-import { genererDeclinaisons, lireAxes, propager, type Axe } from "@/lib/declinaisons";
+import { combinaisons, genererDeclinaisons, lireAxes, propager, type Axe } from "@/lib/declinaisons";
 import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
 
 // Champs texte de la fiche article enregistrés dans products.profile.
@@ -81,6 +81,13 @@ export async function saveProduct(form: FormData) {
     }
   }
   if (axes.length) profile.declinaisons = JSON.stringify(axes);
+  // Combinaisons décochées dans la grille : elles ne sont pas créées (ou sont désactivées).
+  let exclus: string[] = [];
+  if (axes.length) {
+    const all = new Set(combinaisons(axes).map((c) => c.join("|")));
+    try { exclus = (JSON.parse(String(form.get("combos_exclus") ?? "[]")) as unknown[]).map(String).filter((k) => all.has(k)); } catch { exclus = []; }
+    profile.combosExclus = JSON.stringify(exclus);
+  }
   // Masque de dimensions : verrouillé dès que des déclinaisons existent.
   const lockedMasque = before && (await hasChildren(before.id)) ? String(before.profile.masque ?? "") : null;
   const masque = lockedMasque ?? (form.get("avecDim") === "1" ? txt("masque") : "");
@@ -134,7 +141,7 @@ export async function saveProduct(form: FormData) {
     // Le générique transmet ses informations à ses articles dimensionnés, sauf si le gérant a décoché le report.
     if (!before || form.get("propager") === "1" || !(await hasChildren(parent.id)) || form.get("action") === "generer") await propager(parent, user.name);
     await saveVariantRows(form, tenant.id, parent, user.name);
-    if (axes.length) gen = await genererDeclinaisons(parent, axes, tenu && tenant.settings.modules.stock, user.name);
+    if (axes.length) gen = await genererDeclinaisons(parent, axes, tenu && tenant.settings.modules.stock, user.name, exclus);
   }
   revalidatePath("/app/articles");
   if (form.get("action") === "generer") redirect(`/app/articles/fiche?id=${productId}&tab=declinaisons&gen=${gen.created}`);
@@ -193,7 +200,7 @@ async function saveVariantRows(form: FormData, tenantId: string, parent: typeof 
 
 async function checkSku(tenantId: string, sku: string, exceptId: string | null) {
   const dup = await db.query.products.findFirst({
-    where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.sku, sku), exceptId ? ne(schema.products.id, exceptId) : undefined),
+    where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.sku, sku), isNull(schema.products.parentId), exceptId ? ne(schema.products.id, exceptId) : undefined),
   });
   if (dup) throw new Error(`Le code article ${sku} est déjà utilisé par « ${dup.name} »`);
 }
