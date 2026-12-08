@@ -1,0 +1,60 @@
+# Installation sur serveur dédié : application + PostgreSQL + HTTPS automatique + sauvegarde quotidienne.
+# Mode d'emploi : deploy/INSTALLATION.md
+services:
+  base:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: caisse
+      POSTGRES_USER: caisse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à définir dans .env}
+    volumes:
+      - donnees:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caisse -d caisse"]
+      interval: 10s
+      retries: 10
+
+  app:
+    build: .
+    image: caisse-web:latest
+    restart: unless-stopped
+    depends_on:
+      base:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://caisse:${POSTGRES_PASSWORD}@base:5432/caisse
+      SESSION_SECRET: ${SESSION_SECRET:?à définir dans .env (32 caractères minimum)}
+
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAINE: ${DOMAINE:?à définir dans .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificats:/data
+
+  sauvegarde:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      base:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ:-Europe/Paris}
+      CONSERVER_JOURS: ${CONSERVER_JOURS:-14}
+      HEURE_SAUVEGARDE: ${HEURE_SAUVEGARDE:-02}
+    volumes:
+      - ./deploy/sauvegardes:/sauvegardes
+      - ./deploy/sauvegarde.sh:/sauvegarde.sh:ro
+    entrypoint: ["sh", "/sauvegarde.sh"]
+
+volumes:
+  donnees:
+  certificats:

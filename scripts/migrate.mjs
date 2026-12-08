@@ -1,5 +1,6 @@
 // Crée / met à jour les tables de la base (lancé automatiquement au build si DATABASE_URL est défini).
-import "dotenv/config";
+// .env lu en développement ; en production (Docker) les variables viennent de l'environnement.
+try { await import("dotenv/config"); } catch { /* dotenv absent : rien à faire */ }
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
