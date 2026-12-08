@@ -1,5 +1,6 @@
 "use server";
 
+import { etablissementsFor, fournisseursFor } from "@/lib/societe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -94,7 +95,8 @@ export async function saveEtablissements(f: FormData) {
       name: String(f.getAll("d_name")[i] ?? "").trim().slice(0, 60),
       etablissement: String(f.getAll("d_etab")[i] ?? ""),
     })).filter((d) => d.code && d.name).map((d) => ({ ...d, etablissement: codes.has(d.etablissement) ? d.etablissement : etabs[0]?.code ?? "" }));
-    s.company!.etablissements = etabs;
+    const avantE = new Map(etablissementsFor(s).etablissements.map((e) => [e.code, e]));
+    s.company!.etablissements = etabs.map((e) => ({ ...avantE.get(e.code), ...e })); // garde le reste de la fiche
     s.company!.depots = depots;
   });
 }
@@ -130,10 +132,11 @@ export async function saveFournisseurs(f: FormData) {
       delai: g("f_delai")[i] && Number.isFinite(Number(g("f_delai")[i])) ? Math.max(0, Math.round(Number(g("f_delai")[i]))) : null,
     })).filter((r) => r.name);
     for (const r of rows) if (/^F\d+$/.test(r.code)) max = Math.max(max, Number(r.code.slice(1)));
+    const avant = new Map(fournisseursFor(s).map((x) => [x.code, x]));
     s.company!.fournisseurs = rows.map((r) => {
       if (!r.code || seen.has(r.code)) r.code = "F" + String(++max).padStart(4, "0");
       seen.add(r.code);
-      return r;
+      return { ...avant.get(r.code), ...r }; // garde le reste de la fiche (adresse, conditions…)
     }).slice(0, 1000);
   });
 }

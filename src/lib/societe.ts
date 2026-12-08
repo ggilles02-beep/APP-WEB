@@ -321,7 +321,12 @@ export function comptesFor(s: TenantSettings): Comptes {
 }
 
 // ---- Établissements et dépôts ----
-export type Etablissement = { code: string; name: string; address?: string; zip?: string; city?: string; siret?: string };
+export type Etablissement = {
+  code: string; name: string; address?: string; zip?: string; city?: string; siret?: string;
+  /** Fiche complète (comme la fiche client) : communication, identifiants, responsable… */
+  profile?: Record<string, string>; closed?: boolean;
+  createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string;
+};
 export type Depot = { code: string; name: string; etablissement: string };
 export function etablissementsFor(s: TenantSettings): { etablissements: Etablissement[]; depots: Depot[] } {
   const e = s.company?.etablissements as Etablissement[] | undefined;
@@ -398,7 +403,13 @@ export function listesArticlesItems(s: TenantSettings): Record<ListeArticleKey, 
 }
 
 // ---- Fichier fournisseurs (Paramètres société > Fichier fournisseurs, ou création rapide depuis la fiche article) ----
-export type Fournisseur = { code: string; name: string; contact: string; email: string; phone: string; delai: number | null };
+export type Fournisseur = {
+  code: string; name: string; contact: string; email: string; phone: string; delai: number | null;
+  /** Fiche complète (adresse, communication, conditions d'achat…), comme la fiche client. */
+  profile?: Record<string, string>;
+  closed?: boolean; marketing?: boolean;
+  createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string;
+};
 export function fournisseursFor(s: TenantSettings): Fournisseur[] {
   return ((s.company?.fournisseurs ?? []) as Fournisseur[]).filter((f) => f && f.name);
 }

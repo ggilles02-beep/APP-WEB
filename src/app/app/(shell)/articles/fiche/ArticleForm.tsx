@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { FicheWindow } from "@/components/FicheWindow";
 import { Plus, X } from "lucide-react";
 import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerValeurListe } from "../listes-actions";
 import type { CustomField } from "@/lib/metiers";
@@ -467,6 +468,19 @@ export function ArticleForm({
   const [fourn, setFourn] = useState(str(p, "fournisseur"));
   const [fournList, setFournList] = useState(suppliers);
   const [quick, setQuick] = useState<Quick | null>(null);
+  // Création d'un fournisseur : fiche complète dans une fenêtre ; une fois enregistré, il est choisi ici.
+  const [ficheFourn, setFicheFourn] = useState(false);
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.data?.type !== "fournisseur-choisi" || typeof e.data.name !== "string") return;
+      const v: string = e.data.name;
+      setFournList((l) => (l.includes(v) ? l : [...l, v].sort((x, y) => x.localeCompare(y, "fr"))));
+      setFourn(v);
+      setFicheFourn(false);
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
 
   // ---- Prix : saisie TTC ou HT, l'autre est calculé avec la TVA ----
   const [vat, setVat] = useState(a?.vatRate ?? defaultVat);
@@ -654,7 +668,7 @@ export function ArticleForm({
                   <label htmlFor="a-fourn">Fournisseur principal</label>
                   <div className="af-inline">
                     <input id="a-fourn" name="fournisseur" list="af-suppliers" value={fourn} onChange={(e) => setFourn(e.target.value)} />
-                    {canCreate && <button type="button" className="af-plus" onClick={() => setQuick({ kind: "fournisseur" })} aria-label="Créer un fournisseur" title="Créer un fournisseur"><Plus size={18} /></button>}
+                    {canCreate && <button type="button" className="af-plus" onClick={() => setFicheFourn(true)} aria-label="Créer un fournisseur" title="Créer un fournisseur (fiche complète)"><Plus size={18} /></button>}
                   </div>
                   <datalist id="af-suppliers">{fournList.map((x) => <option key={x} value={x} />)}</datalist>
                 </div>
@@ -824,6 +838,7 @@ export function ArticleForm({
           <label className="chk af-propager"><input type="checkbox" name="propager" value="1" defaultChecked /><span>Reporter les modifications sur les {variants.length} articles dimensionnés<small>Libellé, classification, TVA, prix (sauf prix propres)… Décoche pour ne modifier que le générique.</small></span></label>
         )}
       </div>
+      {ficheFourn && <FicheWindow win={{ href: "/app/data/fournisseurs/fiche?choix=1", title: "Nouveau fournisseur" }} onClose={() => setFicheFourn(false)} />}
       {quick && (
         <QuickAdd
           q={quick}

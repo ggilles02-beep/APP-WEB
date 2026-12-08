@@ -17,7 +17,7 @@ export type NavSection = { title: string; icon: string; items: NavItem[]; flat?:
 export type NavModule = { key: string; label: string; icon: string; color: string; description: string; home: string; sections: NavSection[]; managerOnly?: boolean };
 
 /** Rubriques de l'arbre société affichées dans Data plutôt que dans Paramètres (une seule place par rubrique). */
-const DANS_DATA = new Set(["import", "export", "fournisseurs", "listes-articles"]);
+const DANS_DATA = new Set(["import", "export", "fournisseurs", "listes-articles", "etablissements"]);
 
 export function freeFieldsLabel(metier: string) {
   if (metier === "restauration") return "Modifier table / service";
@@ -267,14 +267,29 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 }]
               : []),
             ...(m.data ? [
+            // GYL (8 déc.) : Fournisseurs, Établissements et Commerciaux sont des rubriques comme Clients et Articles.
             {
-              title: "Fichiers de base",
-              icon: "document",
-              flat: true,
+              title: "Fournisseurs",
+              icon: "achats",
               items: [
-                { label: "Fournisseurs", href: `${SOCIETE_BASE}/fournisseurs`, icon: "achats" },
-                { label: "Établissements", href: "/app/parametres/etablissement", icon: "etablissement" },
-                { label: "Commerciaux", href: "/app/equipe", icon: "vendeur" },
+                { label: "Fichier fournisseurs", href: "/app/data/fournisseurs", icon: "achats" },
+                { label: "Nouveau fournisseur", href: "/app/data/fournisseurs/fiche", icon: "nouveau" },
+              ],
+            },
+            {
+              title: "Établissements",
+              icon: "etablissement",
+              items: [
+                { label: "Fichier des établissements", href: "/app/data/etablissements", icon: "etablissement" },
+                { label: "Nouvel établissement", href: "/app/data/etablissements/fiche", icon: "nouveau" },
+              ],
+            },
+            {
+              title: "Commerciaux",
+              icon: "vendeur",
+              items: [
+                { label: "Fichier des commerciaux", href: "/app/equipe", icon: "vendeur" },
+                { label: "Nouveau commercial", href: "/app/parametres/societe/utilisateur", icon: "nouveau" },
               ],
             },
             {

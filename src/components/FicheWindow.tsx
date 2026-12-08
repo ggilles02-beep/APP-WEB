@@ -6,6 +6,8 @@ import { ArrowLeft, ExternalLink, X } from "lucide-react";
 /** Adresses qui s'ouvrent dans une fenêtre au-dessus de l'écran en cours (fiches et formulaires). */
 const FICHES: { test: RegExp; title: string }[] = [
   { test: /^\/app\/clients\/fiche(\?|$)/, title: "Fiche client" },
+  { test: /^\/app\/data\/fournisseurs\/fiche(\?|$)/, title: "Fiche fournisseur" },
+  { test: /^\/app\/data\/etablissements\/fiche(\?|$)/, title: "Fiche établissement" },
   { test: /^\/app\/articles\?(.*&)?edit=/, title: "Fiche article" },
   { test: /^\/app\/articles\/fiche(\?|$)/, title: "Fiche article" },
   { test: /^\/app\/stock\/article(\?|$)/, title: "Stock de l'article" },
@@ -38,7 +40,7 @@ export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (chang
   const drag = useRef<{ dx: number; dy: number } | null>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose(loads.current > 1);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fermer();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -61,6 +63,9 @@ export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (chang
     return () => window.clearInterval(id);
   });
 
+  // À la fermeture, on relit d'abord l'adresse de la fiche (un enregistrement tout juste fait compte comme un changement).
+  function fermer() { check(); onClose(loads.current > 1); }
+
   function startDrag(e: React.PointerEvent) {
     if (window.innerWidth < 760 || (e.target as HTMLElement).closest("button,a")) return;
     const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
@@ -73,14 +78,14 @@ export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (chang
   }
 
   return (
-    <div className="fw-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose(loads.current > 1)}>
+    <div className="fw-bg" onMouseDown={(e) => e.target === e.currentTarget && fermer()}>
       <div className={`fw ${pos ? "moved" : ""}`} style={pos ? { left: pos.x, top: pos.y } : undefined} role="dialog" aria-label={title}>
         <div className="fw-bar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => (drag.current = null)}>
-          <button className="fw-back" onClick={() => onClose(loads.current > 1)}><ArrowLeft size={20} /> Retour</button>
+          <button className="fw-back" onClick={() => fermer()}><ArrowLeft size={20} /> Retour</button>
           <b>{title}</b>
           <span className="spacer" />
           <a className="icon-btn fw-tab" href={win.href} target="_blank" rel="noreferrer" title="Ouvrir dans un nouvel onglet"><ExternalLink size={17} /></a>
-          <button className="icon-btn fw-close" onClick={() => onClose(loads.current > 1)} title="Fermer (Échap)" aria-label="Fermer"><X size={19} /></button>
+          <button className="icon-btn fw-close" onClick={() => fermer()} title="Fermer (Échap)" aria-label="Fermer"><X size={19} /></button>
         </div>
         <iframe ref={frame} src={win.href} title={title} onLoad={onLoad} />
       </div>
