@@ -111,7 +111,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
             soon("Tableau de bord des mouvements internes", "dashboard"),
             soon("Lignes des mouvements internes", "lignes"),
             soon("Tableau de bord avancé", "dashboard"),
-            soon("Étiquettes", "tarifs"),
+            { label: "Étiquettes", href: "/app/articles/etiquettes", icon: "tarifs" },
             soon("Numéros de série", "liste"),
             { label: "Mouvements", href: "/app/stock/mouvements", icon: "mouvements" },
             { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
@@ -250,7 +250,7 @@ export function buildModules(metier: string, settings: TenantSettings, isManager
               items: [
                 { label: "Articles", href: "/app/articles", icon: "articles" },
                 { label: "Nouvel article", href: "/app/articles/fiche", icon: "nouveau" },
-                soon("Étiquettes", "tarifs"),
+                { label: "Étiquettes", href: "/app/articles/etiquettes", icon: "tarifs" },
                 ...(metier === "services" ? [{ label: "Prestations", href: "/app/articles", icon: "planning" }] : [soon("Prestations", "planning")]),
                 { label: "Nature de travail article", href: `${SOCIETE_BASE}/listes-articles`, icon: "liste" },
                 { label: "Édition des articles", href: `${SOCIETE_BASE}/export`, icon: "editions" },
