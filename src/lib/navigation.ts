@@ -17,7 +17,7 @@ export type NavSection = { title: string; icon: string; items: NavItem[]; flat?:
 export type NavModule = { key: string; label: string; icon: string; color: string; description: string; home: string; sections: NavSection[]; managerOnly?: boolean };
 
 /** Rubriques de l'arbre société affichées dans Data plutôt que dans Paramètres (une seule place par rubrique). */
-const DANS_DATA = new Set(["import", "export"]);
+const DANS_DATA = new Set(["import", "export", "fournisseurs", "listes-articles"]);
 
 export function freeFieldsLabel(metier: string) {
   if (metier === "restauration") return "Modifier table / service";
@@ -168,26 +168,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
       ],
     },
     {
-      key: "clients",
-      label: "Clients",
-      icon: "clients",
-      color: "#db2777",
-      description: "Fichier clients, prospects et fidélité",
-      home: "/app/module/clients",
-      sections: [
-        {
-          title: "Clients",
-          icon: "clients",
-          items: [
-            { label: "Fichier clients", href: "/app/clients", icon: "clients" },
-            { label: "Prospects", href: "/app/clients?statut=prospect", icon: "prospects" },
-            { label: "Nouveau client", href: "/app/clients/fiche", icon: "nouveau" },
-            { label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "fidelite" },
-          ],
-        },
-      ],
-    },
-    {
       // Remplace l'ancien module Collaborateurs (demande GYL, 8 déc.) : vendeurs et droits sont dans Paramètres.
       key: "statistiques",
       label: "Statistics",
@@ -244,16 +224,18 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           : []),
       ],
     },
-    ...(m.data
+    // Data regroupe aussi les clients (module Clients fondu dans Data, GYL 8 déc.).
+    ...(m.data || m.clients
       ? [{
           key: "data",
           label: "Data",
           icon: "data",
           color: "#0891b2",
-          description: "Import, export, sauvegarde et statistiques",
+          description: "Articles, clients, fournisseurs, import et export",
           home: "/app/module/data",
           managerOnly: true,
           sections: [
+            ...(m.data ? [
             {
               title: "Articles",
               icon: "articles",
@@ -271,12 +253,25 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 soon("Référencement", "fiche"),
               ],
             },
+            ] : []),
+            ...(m.clients
+              ? [{
+                  title: "Clients",
+                  icon: "clients",
+                  items: [
+                    { label: "Fichier clients", href: "/app/clients", icon: "clients" },
+                    { label: "Prospects", href: "/app/clients?statut=prospect", icon: "prospects" },
+                    { label: "Nouveau client", href: "/app/clients/fiche", icon: "nouveau" },
+                    { label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "fidelite" },
+                  ],
+                }]
+              : []),
+            ...(m.data ? [
             {
               title: "Fichiers de base",
               icon: "document",
               flat: true,
               items: [
-                { label: "Clients", href: "/app/clients", icon: "clients" },
                 { label: "Fournisseurs", href: `${SOCIETE_BASE}/fournisseurs`, icon: "achats" },
                 { label: "Établissements", href: "/app/parametres/etablissement", icon: "etablissement" },
                 { label: "Commerciaux", href: "/app/equipe", icon: "vendeur" },
@@ -295,6 +290,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               icon: "liste",
               items: [{ label: "Tables", href: "/app/data/tables", icon: "liste" }],
             },
+            ] : []),
           ],
         } as NavModule]
       : []),
@@ -321,8 +317,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Poste de travail", href: "/app/parametres/postes", icon: "postes" },
             soon("Badges", "fiche"),
             soon("Empreintes digitales", "fiche"),
-            { label: "Vendeurs", href: "/app/equipe", icon: "vendeur" },
-            { label: "Établissement", href: "/app/parametres/etablissement", icon: "etablissement" },
             { label: "Modes de paiement, TVA et modules", href: "/app/parametres", icon: "reglements" },
             { label: "Motifs de démarque", href: "/app/parametres/demarque", icon: "demarque" },
             { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
@@ -383,10 +377,10 @@ export function moduleForPath(path: string): string {
   const mm = path.match(/^\/app\/module\/([a-z]+)/);
   if (mm) return mm[1];
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/stock") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
-  if (path.startsWith("/app/clients")) return "clients";
+  if (path.startsWith("/app/clients")) return "data";
   if (path.startsWith("/app/data")) return "data";
   if (path.startsWith("/app/statistiques")) return "statistiques";
-  if (path.startsWith("/app/equipe")) return "parametres";
+  if (path.startsWith("/app/equipe")) return "data";
   if (path.startsWith("/app/parametres")) return "parametres";
   return "encaissement";
 }

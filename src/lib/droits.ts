@@ -119,7 +119,15 @@ const ALIAS: Record<string, [string, string[]]> = {
 export function droitsDe(user: { id: string; role: string }, s: TenantSettings, metier: string): Droits {
   const profil = profilDe(user, s);
   const gerant = user.role === "gerant";
-  const rubrique = (mk: string, href: string): Niveau => (gerant ? "tout" : profil.rubriques[`${mk}:${cleRubrique(href)}`] ?? profil.modules[mk] ?? "aucun");
+  // Le module Clients a été fondu dans Data (GYL, 8 déc.) : ses rubriques gardent le niveau « Clients » des profils
+  // (utile aussi à la caisse), sauf exception posée dans Data.
+  const estClient = (h: string) => h === "/app/clients" || h.startsWith("/app/clients/");
+  const rubrique = (mk: string, href: string): Niveau => {
+    if (gerant) return "tout";
+    const h = cleRubrique(href);
+    if (mk === "data" && estClient(h)) return profil.rubriques[`data:${h}`] ?? profil.rubriques[`clients:${h}`] ?? profil.modules.clients ?? "aucun";
+    return profil.rubriques[`${mk}:${h}`] ?? profil.modules[mk] ?? "aucun";
+  };
   let cat: ReturnType<typeof catalogue> | null = null;
   const page = (path: string): Niveau | null => {
     if (gerant) return "tout";
@@ -144,7 +152,7 @@ export function droitsDe(user: { id: string; role: string }, s: TenantSettings, 
   const module = (mk: string): Niveau => {
     if (gerant) return "tout";
     const base = profil.modules[mk] ?? "aucun";
-    const exc = Object.entries(profil.rubriques).filter(([k]) => k.startsWith(mk + ":")).map(([, v]) => v);
+    const exc = Object.entries(profil.rubriques).filter(([k]) => k.startsWith(mk + ":") || (mk === "clients" && k.startsWith("data:/app/clients"))).map(([, v]) => v);
     return [base, ...exc].reduce((a, b) => (RANG[b] > RANG[a] ? b : a), "aucun" as Niveau);
   };
   return { gerant, profil, rubrique, page, module, action: (k) => gerant || profil.actions[k] === true };

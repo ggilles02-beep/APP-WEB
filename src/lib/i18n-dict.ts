@@ -53,7 +53,7 @@ export const DICT: Record<string, [string, string, string]> = {
   "Mouvements de stock": ["Stock movements", "Movimientos de stock", "حركات المخزون"],
   "Fichier clients, prospects et fidélité": ["Customers, prospects and loyalty", "Clientes, prospectos y fidelidad", "العملاء والعملاء المحتملون والولاء"],
   "Chiffres de ventes, clients et stock": ["Sales, customer and stock figures", "Cifras de ventas, clientes y stock", "أرقام المبيعات والعملاء والمخزون"],
-  "Import, export, sauvegarde et statistiques": ["Import, export, backup and statistics", "Importación, exportación, copia y estadísticas", "الاستيراد والتصدير والنسخ الاحتياطي والإحصائيات"],
+  "Articles, clients, fournisseurs, import et export": ["Items, customers, suppliers, import and export", "Artículos, clientes, proveedores, importación y exportación", "المنتجات والعملاء والموردون والاستيراد والتصدير"],
   "Établissement, caisses, paiements, ticket": ["Business, registers, payments, receipt", "Establecimiento, cajas, pagos, ticket", "المؤسسة والصناديق والمدفوعات والتذكرة"],
   "Activité": ["Activity", "Actividad", "النشاط"],
   "Administration": ["Administration", "Administración", "الإدارة"],
