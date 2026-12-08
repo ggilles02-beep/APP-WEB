@@ -45,9 +45,14 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
     if (mm) { window.sessionStorage.setItem("module_courant", mm[1]); setPref(mm[1]); }
     else setPref(window.sessionStorage.getItem("module_courant"));
   }, [path]);
-  const owns = (m: NavModule) => m.sections.some((sec) => flatItems(sec.items).some((i) => { const h = i.href.split("?")[0]; return !i.soon && (h === path || path.startsWith(h + "/")); }));
+  // Longueur de la rubrique la plus précise d'un module qui contient la page (0 si aucune).
+  const prise = (m: NavModule) => Math.max(0, ...m.sections.flatMap((sec) => flatItems(sec.items).map((i) => { const h = i.href.split("?")[0]; return !i.soon && (h === path || path.startsWith(h + "/")) ? h.length : 0; })));
+  const meilleure = Math.max(0, ...modules.map(prise));
+  const owns = (m: NavModule) => meilleure > 0 && prise(m) === meilleure;
   const prefMod = modules.find((m) => m.key === pref);
-  const current = (prefMod && owns(prefMod) ? prefMod : undefined) ?? modules.find((m) => m.key === moduleForPath(path)) ?? modules[0];
+  const parDefaut = modules.find((m) => m.key === moduleForPath(path));
+  // Chaque rubrique n'a qu'une place : on retient le module qui la contient (ex. Étiquettes → Data), sinon le module par défaut de l'adresse.
+  const current = (prefMod && owns(prefMod) ? prefMod : undefined) ?? (parDefaut && owns(parDefaut) ? parDefaut : undefined) ?? modules.find(owns) ?? parDefaut ?? modules[0];
   // Rubrique en cours : adresse exacte, sinon même page (ex. après « ?ok=1 ») si aucune rubrique n'a l'adresse exacte.
   const allHrefs = modules.flatMap((m) => m.sections.flatMap((s) => flatItems(s.items))).map((i) => i.href);
   const exact = allHrefs.includes(fullPath);

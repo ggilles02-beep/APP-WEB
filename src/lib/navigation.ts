@@ -16,6 +16,9 @@ const soon = (label: string, icon: string): NavItem => ({ label, href: `#a-venir
 export type NavSection = { title: string; icon: string; items: NavItem[]; flat?: boolean /* rubriques affichées sans intitulé de section */ };
 export type NavModule = { key: string; label: string; icon: string; color: string; description: string; home: string; sections: NavSection[]; managerOnly?: boolean };
 
+/** Rubriques de l'arbre société affichées dans Data plutôt que dans Paramètres (une seule place par rubrique). */
+const DANS_DATA = new Set(["import", "export"]);
+
 export function freeFieldsLabel(metier: string) {
   if (metier === "restauration") return "Modifier table / service";
   if (metier === "services") return "Modifier le prestataire";
@@ -157,13 +160,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               children: [soon("Transferts entre dépôts", "modifier"), soon("Liste des transferts", "liste")],
             },
             { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
-            { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
-            { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
-            soon("Tableau de bord à la dimension", "dashboard"),
-            soon("Tableau de bord des mouvements internes", "dashboard"),
             soon("Lignes des mouvements internes", "lignes"),
-            soon("Tableau de bord avancé", "dashboard"),
-            { label: "Étiquettes", href: "/app/articles/etiquettes", icon: "tarifs" },
             soon("Numéros de série", "liste"),
           ],
         },
@@ -185,8 +182,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Fichier clients", href: "/app/clients", icon: "clients" },
             { label: "Prospects", href: "/app/clients?statut=prospect", icon: "prospects" },
             { label: "Nouveau client", href: "/app/clients/fiche", icon: "nouveau" },
-            { label: "Articles achetés", href: "/app/clients/articles", icon: "achats" },
-            { label: "Tableau de bord", href: "/app/clients/tableau", icon: "dashboard" },
             { label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "fidelite" },
           ],
         },
@@ -241,7 +236,9 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               items: [
                 { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
                 { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
-                { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
+                soon("Tableau de bord à la dimension", "dashboard"),
+                soon("Tableau de bord des mouvements internes", "dashboard"),
+                soon("Tableau de bord avancé", "dashboard"),
               ],
             }]
           : []),
@@ -266,7 +263,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Étiquettes", href: "/app/articles/etiquettes", icon: "tarifs" },
                 ...(metier === "services" ? [{ label: "Prestations", href: "/app/articles", icon: "planning" }] : [soon("Prestations", "planning")]),
                 { label: "Nature de travail article", href: `${SOCIETE_BASE}/listes-articles`, icon: "liste" },
-                { label: "Édition des articles", href: `${SOCIETE_BASE}/export`, icon: "editions" },
                 soon("Création à partir de photos", "nouveau"),
                 { label: "Modification en série des articles", href: "/app/articles/serie", icon: "editer" },
                 soon("Modification en série par image", "editer"),
@@ -345,16 +341,12 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           title: "Administration",
           icon: "general",
           items: [
-            // Accès directs aux réglages les plus utilisés, en plus de l'arbre complet.
-            { label: "Droits et autorisations", icon: "collaborateurs", href: `${SOCIETE_BASE}/droits` },
-            { label: "Langue", icon: "document", href: `${SOCIETE_BASE}/langue` },
-            { label: "Dimensions et grilles", icon: "liste", href: `${SOCIETE_BASE}/dimensions` },
-            { label: "Listes de choix (articles)", icon: "liste", href: `${SOCIETE_BASE}/listes-articles` },
+            // Doublons retirés (GYL, 8 déc.) : import et export sont dans Data.
             ...SOCIETE_TREE.map((g) => ({
             label: g.label,
             icon: g.icon,
             href: `#dossier-${g.key}`,
-            children: g.items.map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
+            children: g.items.filter((r) => !DANS_DATA.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
           })),
           ],
         },
