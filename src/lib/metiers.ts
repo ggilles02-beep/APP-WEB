@@ -24,6 +24,7 @@ export type TenantSettings = {
   shop?: { legalName?: string; address?: string; zip?: string; city?: string; phone?: string; siret?: string; vatNumber?: string };
   registers?: string[];
   markdownReasons?: string[];
+  entryReasons?: string[];
   cashDenominations?: number[];
   ticketOptions?: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo?: boolean };
   posLayout?: PosLayout;
@@ -114,7 +115,9 @@ export function posLayoutFor(metier: string, settings: TenantSettings, caisse?: 
 }
 
 export const DEFAULT_LOYALTY = { enabled: false, pointsPerEuro: 1, threshold: 100, rewardCents: 500 };
-export const DEFAULT_MARKDOWN = ["Casse", "Périmé", "Vol / démarque inconnue", "Usage interne", "Erreur de réception"];
+export const DEFAULT_MARKDOWN = ["Casse", "Démarque", "Périmé", "Vol / démarque inconnue", "Don", "Usage interne", "Erreur de réception"];
+/** Motifs proposés pour une entrée exceptionnelle (Paramètres › Motifs de démarque). */
+export const DEFAULT_ENTREES = ["Entrée exceptionnelle", "Retour", "Correction de stock", "Trouvé à l'inventaire", "Don reçu"];
 export const DEFAULT_DENOMINATIONS = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
 export const DEFAULT_TICKET_OPTIONS = { showVatDetail: true, showSeller: true, showHash: true, showCustomer: true, showLogo: false };
 

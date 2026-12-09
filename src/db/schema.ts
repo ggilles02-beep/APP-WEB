@@ -211,6 +211,9 @@ export const stockMovements = pgTable(
     saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
     userId: uuid("user_id").references(() => users.id),
     note: text("note"),
+    piece: text("piece"), // n° de pièce d'un mouvement exceptionnel (plusieurs lignes)
+    motif: text("motif"),
+    etablissement: text("etablissement"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("stock_mov_tenant_idx").on(t.tenantId, t.createdAt), index("stock_mov_product_idx").on(t.productId)],
@@ -436,4 +439,49 @@ export const appointments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("appointments_tenant_day_idx").on(t.tenantId, t.day)],
+);
+
+// ---- Stock par dépôt et transferts entre dépôts ----
+/** Quantité d'un article dans un dépôt autre que le dépôt principal (le principal = stock total − autres dépôts − en transit). */
+export const stockDepots = pgTable(
+  "stock_depots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    depot: text("depot").notNull(),
+    qty: doublePrecision("qty").notNull().default(0),
+  },
+  (t) => [uniqueIndex("stock_depots_unq").on(t.tenantId, t.productId, t.depot)],
+);
+
+export type TransfertLine = { productId: string; name: string; sku: string | null; dimension: string; qty: number; recu?: number; prixCents?: number; vatRate?: number };
+export const transferts = pgTable(
+  "transferts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    depotFrom: text("depot_from").notNull(),
+    depotTo: text("depot_to").notNull(),
+    status: text("status").notNull(), // demande | emis (en transit) | recu | ecart | annule
+    lines: jsonb("lines").$type<TransfertLine[]>().notNull(),
+    note: text("note"),
+    createdBy: text("created_by"),
+    emisLe: timestamp("emis_le", { withTimezone: true }),
+    emisPar: text("emis_par"),
+    recuLe: timestamp("recu_le", { withTimezone: true }),
+    recuPar: text("recu_par"),
+    factureNumber: integer("facture_number"),
+    factureLe: timestamp("facture_le", { withTimezone: true }),
+    facturePar: text("facture_par"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("transferts_tenant_number_idx").on(t.tenantId, t.number)],
 );

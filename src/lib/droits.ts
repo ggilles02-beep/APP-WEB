@@ -13,7 +13,7 @@ export const NIVEAUX: { key: Niveau; label: string; aide: string }[] = [
 ];
 export const RANG: Record<Niveau, number> = { aucun: 0, voir: 1, modifier: 2, tout: 3 };
 
-export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse";
+export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres";
 export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "remises", label: "Faire des remises à la caisse" },
   { key: "corrections", label: "Corriger un ticket (client, vendeur, informations)" },
@@ -21,7 +21,10 @@ export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "cloture", label: "Fermer la journée et faire la clôture (Z)" },
   { key: "tiroir", label: "Ouvrir le tiroir-caisse sans vente" },
   { key: "choixCaisse", label: "Choisir une autre caisse que celle du poste" },
+  { key: "stockAutres", label: "Voir le stock des autres établissements et du dépôt central" },
 ];
+/** Actions autorisées tant que le profil n'a rien décidé (ajoutées après la création des profils). */
+export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true };
 
 export type Profil = {
   code: string;
@@ -157,7 +160,7 @@ export function droitsDe(user: { id: string; role: string }, s: TenantSettings, 
     const exc = Object.entries(profil.rubriques).filter(([k]) => k.startsWith(mk + ":") || (mk === "clients" && k.startsWith("data:/app/clients"))).map(([, v]) => v);
     return [base, ...exc].reduce((a, b) => (RANG[b] > RANG[a] ? b : a), "aucun" as Niveau);
   };
-  return { gerant, profil, rubrique, page, module, action: (k) => gerant || profil.actions[k] === true };
+  return { gerant, profil, rubrique, page, module, action: (k) => gerant || (profil.actions[k] ?? ACTIONS_OUI_PAR_DEFAUT[k]) === true };
 }
 
 /** Remise maximale (en %) : 100 pour le gérant ; 0 sans l'action « remises » ; sinon celle du profil. */

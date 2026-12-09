@@ -142,7 +142,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           label: "Stock",
           icon: "stock",
           color: "#d97706",
-          description: "Disponibles, mouvements, inventaires et réassort",
+          description: "Disponibles, mouvements, transferts, inventaires et réassort",
           home: "/app/module/stock",
           sections: [
             {
@@ -153,7 +153,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Disponible par établissement", href: "/app/stock/etablissements", icon: "etablissement" },
                 { label: "Flash article (stock)", href: "/app/stock/flash", icon: "fiche" },
                 { label: "Flash article (prix de vente)", href: "/app/stock/flash-prix", icon: "tarifs" },
-                soon("Stock local", "stock"),
+                { label: "Stock local", href: "/app/stock/local", icon: "etablissement" },
                 soon("Numéros de série", "liste"),
               ],
             },
@@ -162,7 +162,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               icon: "mouvements",
               items: [
                 { label: "Mouvements de stock", href: "/app/stock/mouvements", icon: "mouvements" },
-                soon("Lignes des mouvements internes", "lignes"),
+                { label: "Lignes des mouvements internes", href: "/app/stock/lignes-internes", icon: "lignes" },
               ],
             },
             {
@@ -173,21 +173,19 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Liste des mouvements exceptionnels", href: "/app/stock/exceptionnels?liste=1", icon: "liste" },
               ],
             },
-            { title: "Transferts", icon: "modifier", items: [soon("Transferts entre dépôts", "modifier"), soon("Liste des transferts", "liste")] },
-            { title: "Inventaires", icon: "liste", items: [{ label: "Inventaires", href: "/app/stock/inventaires", icon: "liste" }] },
-            { title: "Réassortiment", icon: "achats", items: [{ label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" }] },
             {
-              title: "Tableaux de bord",
-              icon: "dashboard",
+              title: "Transferts",
+              icon: "modifier",
               items: [
-                { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
-                { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
-                { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
-                soon("Tableau de bord à la dimension", "dashboard"),
-                soon("Tableau de bord des mouvements internes", "dashboard"),
-                soon("Tableau de bord avancé", "dashboard"),
+                { label: "Nouveau transfert", href: "/app/stock/transferts/fiche", icon: "nouveau" },
+                { label: "Transferts émis", href: "/app/stock/transferts?vue=emis", icon: "liste" },
+                { label: "Transferts reçus", href: "/app/stock/transferts?vue=recus", icon: "liste" },
+                { label: "Tous les transferts", href: "/app/stock/transferts", icon: "liste" },
+                { label: "Prix et facturation des transferts", href: "/app/stock/transferts/prix", icon: "tarifs" },
               ],
             },
+            { title: "Inventaires", icon: "liste", items: [{ label: "Inventaires", href: "/app/stock/inventaires", icon: "liste" }] },
+            { title: "Réassortiment", icon: "achats", items: [{ label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" }] },
           ],
         } as NavModule]
       : []),
@@ -230,6 +228,21 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               items: [
                 { label: "Tableau de bord clients", href: "/app/clients/tableau", icon: "dashboard" },
                 { label: "Articles achetés", href: "/app/clients/articles", icon: "achats" },
+              ],
+            }]
+          : []),
+        // Tableaux de bord du stock, sortis du module Stock (GYL, 8 déc.).
+        ...(m.stock
+          ? [{
+              title: "Stock",
+              icon: "stock",
+              items: [
+                { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
+                { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
+                { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
+                soon("Tableau de bord à la dimension", "dashboard"),
+                soon("Tableau de bord des mouvements internes", "dashboard"),
+                soon("Tableau de bord avancé", "dashboard"),
               ],
             }]
           : []),
@@ -344,7 +357,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             soon("Badges", "fiche"),
             soon("Empreintes digitales", "fiche"),
             { label: "Modes de paiement, TVA et modules", href: "/app/parametres", icon: "reglements" },
-            { label: "Motifs de démarque", href: "/app/parametres/demarque", icon: "demarque" },
+            { label: "Motifs de mouvements", href: "/app/parametres/demarque", icon: "demarque" },
             { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
             soon("Devises", "billet"),
             soon("Taux de devises", "valorisation"),
@@ -406,6 +419,7 @@ export function moduleForPath(path: string): string {
   const mm = path.match(/^\/app\/module\/([a-z]+)/);
   if (mm) return mm[1];
   if (path.startsWith("/app/stock/commandes") || path.startsWith("/app/stock/receptions")) return "gestion";
+  if (["/app/stock/tableau", "/app/stock/par-article", "/app/stock/valorisation"].some((x) => path.startsWith(x))) return "statistiques";
   if (path.startsWith("/app/stock")) return "stock";
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
   if (path.startsWith("/app/clients")) return "data";

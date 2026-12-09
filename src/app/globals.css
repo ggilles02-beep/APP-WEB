@@ -1342,3 +1342,12 @@ table.list.grille-saisie input:not([type=checkbox]):not([type=radio]), table.lis
 .docm-apercu { position: sticky; top: 1rem; overflow: auto; max-height: calc(100vh - 2rem); background: #e5e7eb; border-radius: var(--radius); padding: .8rem; }
 .docm-feuille { zoom: .72; }
 @media (max-width: 1100px) { .docm, .docm-edit { grid-template-columns: 1fr; } .docm-natures { position: static; flex-direction: row; flex-wrap: wrap; } .docm-feuille { zoom: .5; } }
+
+/* Mouvements exceptionnels : sens sortie / entrée */
+.mx-entete { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .6rem 1rem; align-items: end; }
+.mx-sens { display: flex; gap: .4rem; }
+.mx-sens-btn { flex: 1; display: flex; align-items: center; gap: .35rem; justify-content: center; padding: .45rem .6rem; border: 2px solid var(--border, #e5e7eb); border-radius: 8px; cursor: pointer; font-weight: 600; font-size: .9rem; white-space: nowrap; }
+.mx-sens-btn input { margin: 0; }
+.mx-sortie.on { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
+.mx-entree.on { border-color: #059669; background: #d1fae5; color: #047857; }
+.mini-lien { font-size: .75rem; padding: 0 .3rem; border: 1px solid currentColor; border-radius: 4px; text-decoration: none; margin-left: .25rem; white-space: nowrap; }

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { ACTIONS, NIVEAUX, catalogue, profilsFor } from "@/lib/droits";
+import { ACTIONS, ACTIONS_OUI_PAR_DEFAUT, NIVEAUX, catalogue, profilsFor } from "@/lib/droits";
 import { GrilleDroits } from "./GrilleDroits";
 import { affecterProfils, enregistrerProfil, nouveauProfil, supprimerProfil } from "./actions";
 
@@ -69,7 +69,7 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
           <div>
             <h3 className="se-sub">Actions sensibles</h3>
             {ACTIONS.map((a) => (
-              <label key={a.key} className="chk se-chk"><input type="checkbox" name={`a:${a.key}`} defaultChecked={p.actions[a.key] === true} disabled={lecture} /><span>{a.label}</span></label>
+              <label key={a.key} className="chk se-chk"><input type="checkbox" name={`a:${a.key}`} defaultChecked={(p.actions[a.key] ?? ACTIONS_OUI_PAR_DEFAUT[a.key]) === true} disabled={lecture} /><span>{a.label}</span></label>
             ))}
             <label className="dr-remise">Remise maximale
               <input name="remiseMax" inputMode="decimal" defaultValue={p.remiseMax} disabled={lecture} aria-label="Remise maximale en pourcentage" /> %

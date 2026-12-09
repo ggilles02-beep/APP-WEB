@@ -99,6 +99,13 @@
       "when": 1796764907154,
       "tag": "0013_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796768649346,
+      "tag": "0014_stock_depots_transferts",
+      "breakpoints": true
     }
   ]
 }

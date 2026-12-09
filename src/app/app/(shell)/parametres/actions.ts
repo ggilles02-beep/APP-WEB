@@ -160,6 +160,7 @@ export async function saveCaisseFiche(f: FormData) {
 export async function saveDemarque(f: FormData) {
   await update("/app/parametres/demarque", (s) => {
     s.markdownReasons = lines(str(f, "reasons"));
+    if (f.has("entrees")) s.entryReasons = lines(str(f, "entrees"));
   });
 }
 

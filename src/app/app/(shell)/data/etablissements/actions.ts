@@ -8,7 +8,7 @@ import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { etablissementsFor, type Etablissement } from "@/lib/societe";
 
-const PROFIL = ["legalForm", "name2", "address2", "address3", "country", "region", "email", "phone", "mobile", "website", "responsable", "type", "nif", "ape", "horaires", "openedOn", "notes"];
+const PROFIL = ["legalForm", "name2", "address2", "address3", "country", "region", "email", "phone", "mobile", "website", "responsable", "type", "nif", "ape", "horaires", "openedOn", "notes", "stockVisible"];
 const now = () => new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Enregistre une fiche établissement et ses dépôts. */

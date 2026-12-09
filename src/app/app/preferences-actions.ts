@@ -9,6 +9,7 @@ const CLES: Record<string, "entreprise" | "utilisateur"> = {
   caisse_attente: "entreprise", // tickets mis en attente
   recherches_articles: "utilisateur", // recherches d'articles enregistrées
   etiquettes_modele: "utilisateur", // mise en page des étiquettes
+  etablissement: "utilisateur", // établissement de travail (stock local)
 };
 
 async function cible(cle: string) {

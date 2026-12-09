@@ -24,6 +24,9 @@ export async function addMovement(input: {
   type: "entree" | "sortie" | "inventaire" | "ajustement";
   quantity: number;
   note?: string;
+  piece?: string;
+  motif?: string;
+  etablissement?: string;
 }) {
   return db.transaction(async (tx) => {
     const [p] = await tx
@@ -48,6 +51,9 @@ export async function addMovement(input: {
         stockAfter: after,
         userId: input.userId,
         note: input.note || null,
+        piece: input.piece || null,
+        motif: input.motif || null,
+        etablissement: input.etablissement || null,
       });
     }
     return { delta, after };

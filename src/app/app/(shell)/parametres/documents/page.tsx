@@ -13,7 +13,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   const modeles = modelesDe(r, nature);
   const defaut = r.defauts[nature] ?? modeles[0].id;
   const data = exemple(nature, emetteur);
-  const groupes = ["Vente négoce", "Achat"] as const;
+  const groupes = ["Vente négoce", "Achat", "Stock"] as const;
   return (
     <>
       <h1>Modèles de documents</h1>

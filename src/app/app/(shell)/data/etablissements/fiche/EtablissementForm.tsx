@@ -56,7 +56,7 @@ export function EtablissementForm({ e, depots, listes, nextCode, caisses, action
           <div className="cf-grid">
             <div className="field wide"><label htmlFor="f-name">Nom (enseigne)</label><input id="f-name" name="name" defaultValue={e?.name ?? ""} required autoFocus={!e} /></div>
             <S p={p} n="legalForm" l="Forme juridique" opts={listes.formes} />
-            <S p={p} n="type" l="Type" opts={["Magasin", "Restaurant", "Bureau", "Entrepôt", "Atelier", "Autre"]} />
+            <S p={p} n="type" l="Type" opts={["Magasin", "Dépôt central", "Restaurant", "Bureau", "Entrepôt", "Atelier", "Autre"]} />
             <T p={p} n="name2" l="Raison sociale" wide />
           </div>
           <legend className="sub">Adresse</legend>
@@ -104,6 +104,10 @@ export function EtablissementForm({ e, depots, listes, nextCode, caisses, action
             </tbody>
           </table>
           <p className="muted">Vide le code d&apos;un dépôt pour le retirer. Le dépôt d&apos;une caisse se choisit dans sa fiche.</p>
+          <div className="field" style={{ maxWidth: 420 }}>
+            <label htmlFor="f-stockVisible">Stock visible par les autres établissements</label>
+            <select id="f-stockVisible" name="stockVisible" defaultValue={p.stockVisible ?? "oui"}><option value="oui">Oui</option><option value="non">Non (seul cet établissement et le gérant le voient)</option></select>
+          </div>
         </fieldset>
         <div className="field" style={{ marginTop: "1rem" }}><label htmlFor="f-notes">Commentaire</label><input id="f-notes" name="notes" defaultValue={p.notes ?? ""} /></div>
         {caisses.length > 0 && <p className="muted">Caisses : {caisses.join(", ")}</p>}
