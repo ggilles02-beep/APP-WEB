@@ -1,3 +1,4 @@
+import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
 import { EnteteInfos } from "@/components/EnteteInfos";
@@ -88,6 +89,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
               {d && d.customerId && !clients.some((c) => c.id === d.customerId) && <option value={d.customerId}>{d.customerName}</option>}
             </select>
             {depuis && <input type="hidden" name="customerId" value={clientId} />}
+            {edit && !depuis && <TiersPlus kind="client" cible="n-client" />}
           </div>
           <div className="field"><label htmlFor="n-date">Date</label><input id="n-date" type="date" name="date" defaultValue={d?.date ?? aujourdhui()} disabled={!edit} /></div>
           {ECHEANCE[type] && (
@@ -99,7 +101,6 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
         </div>
         <NegoceLines products={products} initial={initial} readOnly={!edit} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined}
           pied={{ zones: taxesNature(tenant.settings.company, type), remise: true, port: true, acompte: true, tva: true, valider: true, initial: d?.pied, tauxTva: tenant.settings.vatRates, enregistrer: d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer", imprimer: d ? `/app/negoce/imprimer?id=${d.id}` : undefined, fermer: "/app/negoce/consultation" }} />
-        {!d && STOCK[type] && <p className="muted">À la validation, les quantités {STOCK[type] === "sortie" ? "sortent du" : "entrent en"} stock.</p>}
         {!d && (type === "facture" || type === "avoir" || type === "avoir_stock") && <p className="muted">Une fois validée, la pièce ne se modifie plus : on la corrige par un avoir.</p>}
       </form>
       {d && ecrire && (

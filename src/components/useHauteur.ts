@@ -20,13 +20,14 @@ export function useHauteurDispo<T extends HTMLElement>(reserve = 72, min = 180) 
       if (window.innerWidth < 760) { el.style.maxHeight = ""; el.style.height = ""; return; }
       const h0 = memo();
       if (h0) { el.style.maxHeight = "none"; el.style.height = `${Math.max(120, h0)}px`; return; }
-      el.style.height = "";
+      // GYL : « s'ajuster en bas aussi » : la grille prend toute la hauteur libre, le pied reste au bas de l'écran.
+      el.style.maxHeight = "none";
       const top = el.getBoundingClientRect().top + window.scrollY;
       let h = Math.max(min, window.innerHeight - top - reserve);
-      el.style.maxHeight = `${h}px`;
-      // Ce qui suit la grille (totaux, boutons) : on retire le débordement restant de la page.
-      const deborde = document.documentElement.scrollHeight - window.innerHeight;
-      if (deborde > 0) { h = Math.max(min, h - deborde - 4); el.style.maxHeight = `${h}px`; }
+      el.style.height = `${h}px`;
+      // Ce qui suit la grille (totaux, boutons) : on ajuste au pixel près pour que la page tienne juste dans la fenêtre.
+      const ecart = document.documentElement.scrollHeight - window.innerHeight;
+      if (ecart !== 0) { h = Math.max(min, h - ecart - 2); el.style.height = `${h}px`; }
     };
     const dansCoin = (e: PointerEvent | MouseEvent) => {
       const r = el.getBoundingClientRect();
@@ -81,12 +82,19 @@ export function useHauteurDispo<T extends HTMLElement>(reserve = 72, min = 180) 
     el.addEventListener("dblclick", dbl);
     window.addEventListener("resize", ajuster);
     const t = setTimeout(ajuster, 300);
+    // En-tête qui passe sur deux lignes, fenêtre redimensionnée… : on réajuste quand la zone au-dessus change de taille.
+    let raf = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!memo()) ajuster(); }); });
+    const form = el.closest("form") ?? el.parentElement;
+    if (form) for (const c of Array.from(form.children)) if (c !== el && !c.contains(el)) ro.observe(c);
     return () => {
       el.removeEventListener("pointerdown", down);
       window.removeEventListener("pointerup", up);
       el.removeEventListener("dblclick", dbl);
       window.removeEventListener("resize", ajuster);
       clearTimeout(t);
+      ro.disconnect();
+      cancelAnimationFrame(raf);
       poignee.remove();
       finCols();
     };

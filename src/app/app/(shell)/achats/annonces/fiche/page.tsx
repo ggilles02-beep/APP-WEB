@@ -1,3 +1,4 @@
+import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
 import { EnteteInfos } from "@/components/EnteteInfos";
@@ -79,7 +80,7 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
           <form action={creerAnnonce} className="card">
             <input type="hidden" name="orderId" value={o?.id ?? ""} />
             <div className="entete">
-              <div className="field"><label htmlFor="supplier">Fournisseur</label>{o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></>}</div>
+              <div className="field"><label htmlFor="supplier">Fournisseur</label>{o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></>}</div>
               <div className="field"><label htmlFor="reference">N° d&apos;expédition du fournisseur</label><input id="reference" name="reference" /></div>
               <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" /></div>
               <EnteteInfos tenant={tenant} infos={o?.infos} utilisateur={user.name} />

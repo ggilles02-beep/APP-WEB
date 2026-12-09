@@ -1526,3 +1526,7 @@ table.list thead th .col-bord:hover { background: rgba(12, 53, 88, .35); }
 table.list.rv-frais { width: auto; }
 .rv-frais input[name=frais_label] { width: 13rem; }
 .rv-frais select { width: auto; }
+.tiers-plus { display: inline-grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; margin-left: -.2rem; border: 1px solid #b5b5b5; border-radius: 3px; background: #f3f6f9; color: #0c3558; cursor: pointer; flex: none; }
+.tiers-plus:hover { background: #d3eaf8; }
+.main:has(.saisie-unique) { padding-bottom: .35rem !important; }
+.saisie-unique form.card, .saisie-unique > .card { padding-bottom: .35rem; margin-bottom: 0; }

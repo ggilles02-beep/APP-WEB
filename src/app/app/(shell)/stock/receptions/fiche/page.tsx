@@ -1,3 +1,4 @@
+import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import { and, eq } from "drizzle-orm";
 import { EnteteInfos } from "@/components/EnteteInfos";
@@ -27,13 +28,13 @@ export default async function FicheReception({ searchParams }: { searchParams: P
       {(an || o) && <CrumbExtra texte={an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : `Réception de la commande ${ref("C", o!.number)}`} />}
       {sp.err === "fournisseur" && <p className="error">Indique le fournisseur.</p>}
       {sp.err === "vide" && <p className="error">Aucune quantité reçue : indique au moins une ligne.</p>}
-      <form action={receptionner} className="card">
+      <form action={receptionner} className="card" title="La validation entre les quantités en stock ; en cas d'erreur, fais un mouvement exceptionnel.">
         <input type="hidden" name="orderId" value={o?.id ?? ""} />
         <input type="hidden" name="annonceId" value={an?.id ?? ""} />
         <div className="entete">
           <div className="field">
             <label htmlFor="supplier">Fournisseur</label>
-            {an ? <input id="supplier" value={an.supplier} disabled /> : o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></>}
+            {an ? <input id="supplier" value={an.supplier} disabled /> : o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></>}
           </div>
           <div className="field"><label htmlFor="deliveryNote">N° du bon de livraison</label><input id="deliveryNote" name="deliveryNote" defaultValue={an?.reference ?? ""} /></div>
           <EnteteInfos tenant={tenant} infos={o?.infos ?? an?.infos} utilisateur={user.name} />
@@ -51,7 +52,6 @@ export default async function FicheReception({ searchParams }: { searchParams: P
             <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" pied={{ zones: taxesNature(tenant.settings.company, "reception"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/stock/receptions" }} />
           </>
         )}
-        <p className="muted" style={{ fontSize: ".85rem" }}>La validation entre les quantités en stock (mouvements « Entrée ») et ne peut pas être annulée : en cas d&apos;erreur, fais un mouvement exceptionnel.</p>
       </form>
     </>
   );

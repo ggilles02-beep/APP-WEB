@@ -1,3 +1,4 @@
+import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
 import { EnteteInfos } from "@/components/EnteteInfos";
@@ -34,6 +35,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
           <div className="field">
             <label htmlFor="supplier">Fournisseur</label>
             <input id="supplier" name="supplier" defaultValue={o?.supplier === "À préciser" ? "" : o?.supplier} list="suppliers" required disabled={!editable} />
+            {editable && <TiersPlus kind="fournisseur" cible="supplier" />}
             <datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
           </div>
           <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" defaultValue={o?.expectedDate ?? ""} disabled={!editable} /></div>
