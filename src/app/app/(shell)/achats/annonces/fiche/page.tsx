@@ -85,7 +85,7 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
               <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
             </div>
             <h3 className="titre-lignes">Articles annoncés</h3>
-            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={reste} qtyLabel="Annoncé" infoLabel={o ? "Commandé" : undefined} pied={{ tva: true, enregistrer: "Enregistrer l'annonce", fermer: "/app/achats/annonces" }} />
+            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={reste} qtyLabel="Annoncé" infoLabel={o ? "Commandé" : undefined} pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/achats/annonces" }} />
           </form>
         </>
       ) : <p className="muted">Lecture seule.</p>}

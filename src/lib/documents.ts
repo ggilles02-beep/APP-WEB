@@ -3,13 +3,14 @@
 // Module sans accès serveur : utilisé par l'éditeur (aperçu en direct) et par les pages d'impression.
 import { TYPES, type TypeDoc } from "./negoce";
 
-export type NatureDoc = TypeDoc | "achat_commande" | "reception" | "transfert" | "transfert_facture" | "annonce" | "achat_facture";
+export type NatureDoc = TypeDoc | "achat_commande" | "reception" | "transfert" | "transfert_facture" | "annonce" | "achat_facture" | "achat_avoir";
 export const NATURES_DOC: { key: NatureDoc; label: string; groupe: "Vente négoce" | "Achat" | "Stock"; prix: boolean }[] = [
   ...(Object.keys(TYPES) as TypeDoc[]).map((k) => ({ key: k as NatureDoc, label: TYPES[k].label, groupe: "Vente négoce" as const, prix: !["preparation", "livraison", "retour"].includes(k) })),
   { key: "achat_commande", label: "Bon de commande fournisseur", groupe: "Achat", prix: true },
   { key: "annonce", label: "Annonce de livraison", groupe: "Achat", prix: true },
   { key: "reception", label: "Bon de réception", groupe: "Achat", prix: true },
   { key: "achat_facture", label: "Facture fournisseur", groupe: "Achat", prix: true },
+  { key: "achat_avoir", label: "Avoir fournisseur", groupe: "Achat", prix: true },
   { key: "transfert", label: "Bon de transfert", groupe: "Stock", prix: true },
   { key: "transfert_facture", label: "Facture de transfert", groupe: "Stock", prix: true },
 ];
@@ -98,6 +99,8 @@ const TITRES: Record<NatureDoc, Record<Langue, string>> = {
   acompte: { fr: "Facture d'acompte", en: "Deposit invoice", es: "Factura de anticipo" },
   retour: { fr: "Bon de retour", en: "Return note", es: "Albarán de devolución" },
   avoir: { fr: "Avoir", en: "Credit note", es: "Nota de crédito" },
+  avoir_stock: { fr: "Avoir", en: "Credit note", es: "Nota de crédito" },
+  achat_avoir: { fr: "Avoir fournisseur", en: "Supplier credit note", es: "Nota de crédito de proveedor" },
   achat_commande: { fr: "Bon de commande", en: "Purchase order", es: "Orden de compra" },
   reception: { fr: "Bon de réception", en: "Goods received note", es: "Albarán de recepción" },
   annonce: { fr: "Annonce de livraison", en: "Advance shipping notice", es: "Aviso de envío" },
@@ -111,6 +114,7 @@ const MENTIONS: Partial<Record<NatureDoc, string>> = {
   acompte: "Acompte à déduire de la facture finale. En cas de retard de paiement : pénalités au taux légal et indemnité forfaitaire de 40 €.",
   proforma: "Facture proforma : document sans valeur comptable, établi avant la facture définitive.",
   avoir: "Avoir à déduire de vos prochains règlements ou remboursé.",
+  avoir_stock: "Avoir pour marchandise retournée, à déduire de vos prochains règlements ou remboursé.",
   devis: "Devis valable jusqu'au {echeance}. Bon pour accord : date, signature et cachet.",
 };
 const CONDITIONS: Partial<Record<NatureDoc, string>> = {

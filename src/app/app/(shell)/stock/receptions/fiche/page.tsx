@@ -47,7 +47,7 @@ export default async function FicheReception({ searchParams }: { searchParams: P
         ) : (
           <>
             <h3 className="titre-lignes">Articles reçus</h3>
-            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" pied={{ tva: true, enregistrer: "Valider la réception", fermer: "/app/stock/receptions" }} />
+            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/stock/receptions" }} />
           </>
         )}
         <p className="muted" style={{ fontSize: ".85rem" }}>La validation entre les quantités en stock (mouvements « Entrée ») et ne peut pas être annulée : en cas d&apos;erreur, fais un mouvement exceptionnel.</p>

@@ -7,7 +7,7 @@ import { requireRight } from "@/lib/auth";
 import { ref } from "@/lib/achats";
 import { euros } from "@/lib/money";
 import { AffectationLignes } from "@/components/AffectationLignes";
-import { STATUTS_FF, refFf, resteAFacturer } from "@/lib/factures-fournisseurs";
+import { STATUTS_FF, TYPES_FF, estTypeFf, refPieceFf, resteAFacturer, signeFf } from "@/lib/factures-fournisseurs";
 import { creerFactureDirecte, genererFactureFournisseur, traiterFactureFournisseur } from "../actions";
 import { LinesEditor } from "@/components/LinesEditor";
 import { productsForLines, knownSuppliers } from "@/lib/achats";
@@ -21,16 +21,27 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
   const sp = await searchParams;
   const ff = sp.id ? await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, sp.id), eq(schema.facturesFournisseurs.tenantId, tenant.id)) }) : undefined;
   if (ff) {
-    const st = STATUTS_FF[ff.status] ?? STATUTS_FF.a_payer;
+    const st0 = STATUTS_FF[ff.status] ?? STATUTS_FF.a_payer;
+    const st = ff.type !== "facture" && ff.status === "a_payer" ? { ...st0, label: "À imputer ou rembourser" } : ff.type !== "facture" && ff.status === "payee" ? { ...st0, label: "Soldé" } : st0;
+    const T = TYPES_FF[ff.type as "facture"] ?? TYPES_FF.facture;
+    const r = refPieceFf(ff.type, ff.number);
+    const sg = signeFf(ff.type);
+    const pied = ff.pied ?? {};
     const recs = ff.sourceIds.length ? await db.query.receptions.findMany({ where: inArray(schema.receptions.id, ff.sourceIds), columns: { id: true, number: true } }) : [];
     const nRec = new Map(recs.map((r) => [r.id, r.number]));
     return (
       <>
         <div className="row">
-          <h1>Facture fournisseur {refFf(ff.number)}</h1>
-          <CrumbExtra texte={`Facture ${refFf(ff.number)}`} />
+          <h1>{T.label} {r}</h1>
+          <CrumbExtra texte={`${T.court} ${r}`} />
           <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
           <span className="spacer" />
+          {ecrire && ff.type === "facture" && ff.status !== "annulee" && (
+            <>
+              <Link className="btn" href={`/app/achats/saisie?type=avoir_stock&depuis=${ff.id}`}>Avoir sur stock…</Link>
+              <Link className="btn" href={`/app/achats/saisie?type=avoir&depuis=${ff.id}`}>Avoir financier…</Link>
+            </>
+          )}
           <a className="btn" href={`/app/achats/imprimer?doc=facture&id=${ff.id}`} target="_blank">Imprimer</a>
           <Link className="btn" href="/app/achats/factures">Factures fournisseurs</Link>
         </div>
@@ -42,7 +53,8 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
             <div><div className="muted">Date</div>{ff.date.split("-").reverse().join("/")}</div>
             <div><div className="muted">Échéance</div>{ff.dueDate ? ff.dueDate.split("-").reverse().join("/") : "—"}</div>
             <div><div className="muted">Réceptions</div>{recs.map((r) => ref("R", r.number)).join(", ") || "—"}</div>
-            <div><div className="muted">Total</div><b>{euros(ff.totalHtCents)} HT · {euros(ff.totalTtcCents)} TTC</b></div>
+            {(pied.remisePct || pied.portCents || pied.acompteCents) ? <div><div className="muted">Pied</div>{[pied.remisePct ? `remise ${pied.remisePct} %` : "", pied.portCents ? `port ${euros(pied.portCents)} HT` : "", pied.acompteCents ? `acompte ${euros(pied.acompteCents)}` : ""].filter(Boolean).join(" · ")}</div> : null}
+            <div><div className="muted">Total</div><b>{euros(sg * ff.totalHtCents)} HT · {euros(sg * ff.totalTtcCents)} TTC</b></div>
           </div>
         </div>
         <table className="list">
@@ -51,8 +63,8 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
         </table>
         {ecrire && ff.status === "a_payer" && (
           <div className="row" style={{ gap: ".5rem", marginTop: "1rem" }}>
-            <form action={traiterFactureFournisseur}><input type="hidden" name="id" value={ff.id} /><input type="hidden" name="op" value="payee" /><button className="btn btn-primary">Marquer payée</button></form>
-            <form action={traiterFactureFournisseur}><input type="hidden" name="id" value={ff.id} /><input type="hidden" name="op" value="annuler" /><button className="btn btn-danger">Annuler la facture</button></form>
+            <form action={traiterFactureFournisseur}><input type="hidden" name="id" value={ff.id} /><input type="hidden" name="op" value="payee" /><button className="btn btn-primary">{ff.type === "facture" ? "Marquer payée" : "Marquer soldé (remboursé ou imputé)"}</button></form>
+            <form action={traiterFactureFournisseur}><input type="hidden" name="id" value={ff.id} /><input type="hidden" name="op" value="annuler" /><button className="btn btn-danger">{ff.type === "facture" ? "Annuler la facture" : "Annuler l'avoir"}</button></form>
           </div>
         )}
       </>
@@ -63,21 +75,32 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
   if (!recs.length) {
     // Saisie directe à la ligne (sans réception).
     if (!ecrire) return <p className="muted">Lecture seule.</p>;
+    const nature = estTypeFf(sp.nature) ? sp.nature : "facture";
     const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
+    // Avoir fait depuis une facture : fournisseur et lignes repris, à corriger (quantités rendues ou montant à créditer).
+    const src = nature !== "facture" && sp.depuis ? await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, sp.depuis), eq(schema.facturesFournisseurs.tenantId, tenant.id)) }) : undefined;
+    const libre = nature === "facture" ? "Nouvelle facture fournisseur" : `Nouvel ${TYPES_FF[nature].label.toLowerCase()}`;
     return (
       <>
-        <h1>Nouvelle facture fournisseur</h1>
+        <h1>{libre}</h1>
+        {src && <CrumbExtra texte={`${TYPES_FF[nature].court} sur ${refPieceFf(src.type, src.number)}`} />}
         {sp.err && <p className="error">{sp.err}</p>}
         <form action={creerFactureDirecte} className="card">
+          <input type="hidden" name="type" value={nature} />
+          <input type="hidden" name="depuis" value={src?.id ?? ""} />
           <div className="entete">
-            <div className="field"><label htmlFor="supplier">Fournisseur</label><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist></div>
-            <div className="field"><label htmlFor="supplierRef">N° facture fournisseur</label><input id="supplierRef" name="supplierRef" /></div>
+            <div className="field"><label htmlFor="supplier">Fournisseur</label><input id="supplier" name="supplier" list="suppliers" required defaultValue={src?.supplier} /><datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist></div>
+            <div className="field"><label htmlFor="supplierRef">{nature === "facture" ? "N° facture fournisseur" : "N° avoir fournisseur"}</label><input id="supplierRef" name="supplierRef" /></div>
             <div className="field"><label htmlFor="date">Date</label><input id="date" name="date" type="date" defaultValue={auj()} /></div>
             <div className="field"><label htmlFor="dueDate">Échéance</label><input id="dueDate" name="dueDate" type="date" /></div>
-            <EnteteInfos tenant={tenant} utilisateur={user.name} />
-            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
+            <EnteteInfos tenant={tenant} infos={src?.infos} utilisateur={user.name} />
+            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={src ? `Sur facture ${refPieceFf(src.type, src.number)}${src.supplierRef ? ` (${src.supplierRef})` : ""}` : ""} /></div>
           </div>
-          <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} pied={{ tva: true, valider: true, fermer: "/app/achats/factures" }} />
+          {nature === "avoir_stock" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir sur stock : la marchandise rendue au fournisseur sort du stock à la validation.</p>}
+          {nature === "avoir" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir financier : remise ou correction de prix, sans mouvement de stock.</p>}
+          <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} qtyLabel={nature === "avoir_stock" ? "Rendu" : "Quantité"}
+            initial={(src?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents }))}
+            pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, fermer: "/app/achats/factures" }} />
         </form>
       </>
     );

@@ -328,6 +328,7 @@ export const receptions = pgTable(
     lines: jsonb("lines").$type<ReceptionLine[]>().notNull().default([]),
     createdBy: text("created_by").notNull().default(""),
     infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("rec_tenant_number_idx").on(t.tenantId, t.number)],
@@ -516,6 +517,7 @@ export const annonces = pgTable(
     note: text("note"),
     createdBy: text("created_by").notNull().default(""),
     infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("annonces_tenant_number_idx").on(t.tenantId, t.number)],
@@ -554,6 +556,7 @@ export const facturesFournisseurs = pgTable(
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
+    type: text("type").notNull().default("facture"), // facture | avoir_stock (retour au fournisseur, sortie de stock) | avoir (financier)
     supplier: text("supplier").notNull(),
     supplierRef: text("supplier_ref"), // n° de la facture chez le fournisseur
     date: text("date").notNull(),
@@ -568,9 +571,10 @@ export const facturesFournisseurs = pgTable(
     note: text("note"),
     createdBy: text("created_by").notNull().default(""),
     infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("factfourn_tenant_number_idx").on(t.tenantId, t.number)],
+  (t) => [uniqueIndex("factfourn_tenant_type_number_idx").on(t.tenantId, t.type, t.number)],
 );
 
 // ---------- Prévisionnel (objectifs, charges, suivi du réel) ----------

@@ -95,7 +95,7 @@ export async function enregistrerDoc(f: FormData) {
     fini(fermer ? "/app/negoce/consultation" : `/app/negoce/fiche?id=${id}&ok=1`);
   }
   const [src] = depuisId ? await docs(tenant.id, [depuisId]) : [];
-  const permis: Record<string, string[]> = { livraison: ["commande", "preparation"], preparation: ["commande"], retour: ["livraison", "facture"], avoir: ["facture", "retour"] };
+  const permis: Record<string, string[]> = { livraison: ["commande", "preparation"], preparation: ["commande"], retour: ["livraison", "facture"], avoir: ["facture", "retour"], avoir_stock: ["facture"] };
   if (src && !(permis[type] ?? []).includes(src.type)) redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
   if (src?.type === "commande" && !["en_cours", "partielle"].includes(src.status)) redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
   if (src?.type === "preparation" && src.status === "livree") redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
@@ -263,7 +263,7 @@ export async function traiter(f: FormData) {
     solder: { types: ["commande"], de: ["partielle"], vers: "soldee" },
     preparee: { types: ["preparation"], de: ["a_preparer"], vers: "preparee" },
     regler: { types: ["facture", "acompte"], de: ["a_regler"], vers: "reglee" },
-    rembourser: { types: ["avoir"], de: ["a_rembourser"], vers: "rembourse" },
+    rembourser: { types: ["avoir", "avoir_stock"], de: ["a_rembourser"], vers: "rembourse" },
   };
   const r = regles[action];
   let n = 0;
@@ -288,6 +288,7 @@ export async function enregistrerNatures(f: FormData) {
   s.company ??= {};
   const choix = (Object.keys(TYPES) as TypeDoc[]).filter((t) => TYPES[t].obligatoire || f.get(`n_${t}`) === "on");
   s.company.negoceNatures = choix;
+  s.company.negoceNaturesAvs = true; // la liste tient compte de l'avoir sur stock (ajouté le 9 déc.)
   s.company.annoncesLivraison = f.get("n_annonce") === "on";
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   await journal(tenant.id, user, `Natures de pièces négoce : ${choix.map((t) => TYPES[t].court).join(", ")}`);

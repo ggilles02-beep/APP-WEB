@@ -1,3 +1,4 @@
+import { TYPES_FF, refPieceFf } from "@/lib/factures-fournisseurs";
 import { texteInfos } from "@/lib/infos";
 import { etablissementsFor } from "@/lib/societe";
 import { calculPied } from "@/lib/pied";
@@ -47,15 +48,21 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       const taux = new Map<number, { baseCents: number; tvaCents: number }>();
       for (const l of ff.lines) { const b = Math.round(l.qty * l.unitCostCents); const t = taux.get(l.vatRate) ?? { baseCents: 0, tvaCents: 0 }; t.baseCents += b; taux.set(l.vatRate, t); }
       for (const [r, t] of taux) t.tvaCents = Math.round((t.baseCents * r) / 10000);
+      const pf = calculPied([...taux].map(([r, t]) => [r, t.baseCents] as [number, number]), ff.pied);
+      const pn: string[] = [];
+      if (pf.remiseCents) pn.push(`Remise ${ff.pied.remisePct} % : −${(pf.remiseCents / 100).toFixed(2).replace(".", ",")} € HT`);
+      if (pf.port) pn.push(`Port : ${(pf.port / 100).toFixed(2).replace(".", ",")} € HT`);
+      if (pf.acompte) pn.push(`Acompte : ${(pf.acompte / 100).toFixed(2).replace(".", ",")} € · Net à payer : ${(pf.net / 100).toFixed(2).replace(".", ",")} €`);
+      if (ff.type !== "facture") pn.unshift(`${TYPES_FF[ff.type as "avoir"].label}${ff.type === "avoir_stock" ? " : marchandise retournée" : " : sans retour de marchandise"}.`);
       const data: DocData = {
-        nature: "achat_facture", numero: "FF" + String(ff.number).padStart(5, "0"), date: ff.date.split("-").reverse().join("/"),
+        nature: ff.type === "facture" ? "achat_facture" : "achat_avoir", numero: refPieceFf(ff.type, ff.number), date: ff.date.split("-").reverse().join("/"),
         echeance: ff.dueDate ? ff.dueDate.split("-").reverse().join("/") : undefined, reference: ff.supplierRef || undefined, emetteur,
         destinataire: { titre: "Fournisseur", nom: ff.supplier, adresse: [] },
         lignes: ff.lines.map((l) => { const p = pm.get(l.productId); const m = Math.round(l.qty * l.unitCostCents); return { code: p?.sku ?? "", ref: (p && tarifsDe(p.profile)[ff.supplier]?.ref) || "", designation: l.name, qte: l.qty, puCents: l.unitCostCents, tvaRate: l.vatRate, htCents: m, ttcCents: m + Math.round((m * l.vatRate) / 10000) }; }),
-        totaux: { htCents: ff.totalHtCents, tvaCents: ff.totalTvaCents, ttcCents: ff.totalTtcCents, parTaux: [...taux].map(([t, v]) => ({ taux: t, ...v })) },
-        notes: ff.note ? [`Remarque : ${ff.note}`] : [],
+        totaux: { htCents: ff.totalHtCents, tvaCents: ff.totalTvaCents, ttcCents: ff.totalTtcCents, parTaux: pf.parTaux.map((t) => ({ taux: t.taux, baseCents: t.base, tvaCents: t.tva })) },
+        notes: [...pn, ...(ff.note ? [`Remarque : ${ff.note}`] : [])],
       };
-      return <DocImpression company={tenant.settings.company} nature="achat_facture" data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
+      return <DocImpression company={tenant.settings.company} nature={data.nature} data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
     }
   }
   // Bon de commande et bon de réception : mis en page avec le modèle de document choisi (Paramètres › Documents).
@@ -73,8 +80,9 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       // Commande : pied de pièce (remise globale, port, acompte) et TVA par taux des articles.
       const tvaDe = new Map(prods.map((p) => [p.id, p.vatRate]));
       const basesCmd = new Map<number, number>();
-      if (commande) for (const l of commande.lines) { const t = tvaDe.get(l.productId) ?? 2000; basesCmd.set(t, (basesCmd.get(t) ?? 0) + Math.round(l.qty * (l.unitCostCents ?? 0))); }
-      const piedCmd = commande ? calculPied([...basesCmd.entries()], commande.pied) : null;
+      for (const l of piece.lines) { const t = tvaDe.get(l.productId) ?? 2000; basesCmd.set(t, (basesCmd.get(t) ?? 0) + Math.round(l.qty * (l.unitCostCents ?? 0))); }
+      const piedPiece = piece.pied ?? {};
+      const piedCmd = calculPied([...basesCmd.entries()], piedPiece);
       const data: DocData = {
         nature: commande ? "achat_commande" : "reception",
         numero: ref(commande ? "C" : "R", piece.number),
@@ -90,7 +98,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
         }),
         totaux: piedCmd ? { htCents: piedCmd.htNet, tvaCents: piedCmd.tva, ttcCents: piedCmd.ttc, parTaux: piedCmd.parTaux.map((t) => ({ taux: t.taux, baseCents: t.base, tvaCents: t.tva })) } : { htCents: ht, tvaCents: 0, ttcCents: ht, parTaux: [] },
         notes: [
-          ...(piedCmd?.remiseCents ? [`Remise globale ${(commande!.pied.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(piedCmd.remiseCents)} HT.`] : []),
+          ...(piedCmd?.remiseCents ? [`Remise globale ${(piedPiece.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(piedCmd.remiseCents)} HT.`] : []),
           ...(piedCmd?.port ? [`Port : ${euros(piedCmd.port)} HT.`] : []),
           ...(piedCmd?.acompte ? [`Acompte versé : ${euros(piedCmd.acompte)} · Net à payer : ${euros(piedCmd.net)}.`] : []),
           ...(texteInfos(piece.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name) ? [texteInfos(piece.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name)!] : []),

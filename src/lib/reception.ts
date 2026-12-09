@@ -1,3 +1,4 @@
+import type { Pied } from "@/lib/pied";
 import "server-only";
 import type { InfosPiece } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -13,7 +14,7 @@ const pad = (n: number) => String(n).padStart(5, "0");
 export async function enregistrerReception(p: {
   tenantId: string; user: { id: string; name: string }; order?: typeof schema.purchaseOrders.$inferSelect;
   supplier: string; deliveryNote: string | null; lines: ReceptionLine[]; majPrixAchat: boolean;
-  annonce?: typeof schema.annonces.$inferSelect; infos?: InfosPiece;
+  annonce?: typeof schema.annonces.$inferSelect; infos?: InfosPiece; pied?: Pied;
 }) {
   const { tenantId, user, order, supplier, deliveryNote, lines } = p;
   const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.receptions.number}), 0)::int` }).from(schema.receptions).where(eq(schema.receptions.tenantId, tenantId));
@@ -39,7 +40,7 @@ export async function enregistrerReception(p: {
       await db.update(schema.products).set(set).where(eq(schema.products.id, prod.id));
     }
   }
-  await db.insert(schema.receptions).values({ tenantId, number, orderId: order?.id ?? null, annonceId: p.annonce?.id ?? null, supplier, deliveryNote, lines, createdBy: user.name, infos: p.infos ?? {} });
+  await db.insert(schema.receptions).values({ tenantId, number, orderId: order?.id ?? null, annonceId: p.annonce?.id ?? null, supplier, deliveryNote, lines, createdBy: user.name, infos: p.infos ?? {}, pied: p.pied ?? {} });
   if (p.annonce) {
     // Annonce de livraison : quantités reçues et statut (partiellement reçue / reçue).
     const got = new Map<string, number>();

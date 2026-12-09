@@ -126,14 +126,14 @@ export async function receptionner(f: FormData) {
   const lines = str(f, "mode") === "affectation" ? lignesAffectees(f, annonce?.lines ?? order?.lines ?? []) : await readLines(f, tenant.id);
   if (!lines.length) redirect(`${back}err=vide`);
   const deliveryNote = str(f, "deliveryNote").slice(0, 60) || null;
-  const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce, infos: lireInfos(f) });
+  const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce, infos: lireInfos(f), pied: lirePied(f) });
   revalidatePath("/app/stock", "layout");
   // Articles suivis par numéro de série : on enchaîne sur la saisie des numéros.
   if (seriesActives(tenant.settings) && (await articlesSuivis(db, tenant.id, lines.map((l) => l.productId))).size) {
     const rec = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, number)), columns: { id: true } });
     if (rec) redirect(`/app/stock/series/saisie?reception=${rec.id}&ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : saisis maintenant les numéros de série.`)}`);
   }
-  redirect(`/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}`);
+  redirect(str(f, "apres") === "fermer" ? "/app/stock/receptions" : `/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}`);
 }
 
 // ---------- Inventaires ----------
@@ -236,11 +236,12 @@ export async function creerAnnonce(f: FormData) {
   const number = (r?.n ?? 0) + 1;
   const [a] = await db.insert(schema.annonces).values({
     tenantId: tenant.id, number, orderId: order?.id ?? null, supplier, reference: str(f, "reference").slice(0, 60) || null,
-    expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f),
+    expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f), pied: lirePied(f),
     lines: lines.map((l) => ({ ...l, recu: 0 })),
   }).returning();
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(number)} : ${supplier}, ${lines.length} article(s)` });
   revalidatePath("/app/achats", "layout");
+  if (str(f, "apres") === "fermer") redirect("/app/achats/annonces");
   redirect(`/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent(`Annonce AL${pad(number)} enregistrée : le stock bougera à la réception.`)}`);
 }
 

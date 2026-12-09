@@ -4,7 +4,7 @@ import { TYPES, naturesActives, type TypeDoc } from "@/lib/negoce";
 import { TypesPiece } from "@/components/TypesPiece";
 import FicheNegoce from "../fiche/page";
 
-const DIRECTES: TypeDoc[] = ["devis", "proforma", "commande", "livraison", "facture", "retour", "avoir"];
+const DIRECTES: TypeDoc[] = ["devis", "proforma", "commande", "livraison", "facture", "retour", "avoir", "avoir_stock"];
 
 /** Saisie d'une vente négoce : choix de la nature de pièce en haut, pièce prête à saisir dessous (GYL, 9 déc.). */
 export default async function SaisieNegoce({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

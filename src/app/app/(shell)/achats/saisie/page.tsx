@@ -12,6 +12,8 @@ const TYPES = [
   { cle: "reception", label: "Réception" },
   { cle: "annonce", label: "Annonce de livraison" },
   { cle: "facture", label: "Facture fournisseur" },
+  { cle: "avoir_stock", label: "Avoir sur stock" },
+  { cle: "avoir", label: "Avoir financier" },
 ];
 
 /** Saisie d'un achat : choix du type de pièce en haut, pièce prête à saisir dessous (GYL, 9 déc.). */
@@ -34,6 +36,7 @@ export default async function SaisieAchat({ searchParams }: { searchParams: Prom
           <Generation searchParams={Promise.resolve({ ...reste, bloc: "receptions" })} />
         </>
       )}
+      {(type === "avoir_stock" || type === "avoir") && <FicheFacture searchParams={Promise.resolve({ ...reste, nature: type })} />}
     </div>
   );
 }

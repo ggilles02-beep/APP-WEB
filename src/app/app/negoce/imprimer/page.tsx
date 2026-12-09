@@ -24,7 +24,7 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
   const { emetteur, logoUrl } = emetteurDe(tenant);
   const notes: string[] = [];
   if ((d.type === "facture" || d.type === "acompte") && d.paidAt) notes.push(`Réglée le ${jour(d.paidAt)} (${MODES_REGLEMENT[d.paymentMethod ?? ""] ?? ""}).`);
-  if (d.type === "avoir" && d.paidAt) notes.push(`Remboursé le ${jour(d.paidAt)}.`);
+  if ((d.type === "avoir" || d.type === "avoir_stock") && d.paidAt) notes.push(`Remboursé le ${jour(d.paidAt)}.`);
   if (t.remise) notes.push(`Remise globale ${(d.pied.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(t.remise)} HT (déduite des totaux).`);
   if (t.port) notes.push(`Port : ${euros(t.port)} HT (inclus dans les totaux).`);
   if (t.acompte) notes.push(`Acompte versé : ${euros(t.acompte)} · Net à payer : ${euros(t.net)}.`);

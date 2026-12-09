@@ -10,7 +10,9 @@ import type { FactureFournLine } from "@/db/schema";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { lireAffectation } from "@/lib/affectation";
-import { refFf, resteAFacturer } from "@/lib/factures-fournisseurs";
+import { TYPES_FF, estTypeFf, refFf, refPieceFf, resteAFacturer } from "@/lib/factures-fournisseurs";
+import { calculPied, lirePied } from "@/lib/pied";
+import { addMovement } from "@/lib/stock";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const jour = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
@@ -47,8 +49,7 @@ export async function genererFactureFournisseur(f: FormData) {
   const ht = [...parTaux.values()].reduce((a, b) => a + b, 0);
   const tvaC = [...parTaux.entries()].reduce((a, [t, b]) => a + Math.round((b * t) / 10000), 0);
   const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
-  const [c] = await db.select({ n: sql<number>`coalesce(max(${schema.facturesFournisseurs.number}), 0)::int` }).from(schema.facturesFournisseurs).where(eq(schema.facturesFournisseurs.tenantId, tenant.id));
-  const number = (c?.n ?? 0) + 1;
+  const number = await prochainNumero(tenant.id, "facture");
   const [ff] = await db.insert(schema.facturesFournisseurs).values({
     tenantId: tenant.id, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
     lines, totalHtCents: ht, totalTvaCents: tvaC, totalTtcCents: ht + tvaC, sourceIds: recs.map((r) => r.id), note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f),
@@ -74,17 +75,37 @@ export async function traiterFactureFournisseur(f: FormData) {
       const nv = r.lines.map((l) => { const q = Math.min(l.facture ?? 0, aRendre.get(l.productId) ?? 0); aRendre.set(l.productId, (aRendre.get(l.productId) ?? 0) - q); return { ...l, facture: Math.round(((l.facture ?? 0) - q) * 1000) / 1000 }; });
       await db.update(schema.receptions).set({ lines: nv }).where(eq(schema.receptions.id, r.id));
     }
+    if (ff.type === "avoir_stock") await stockAvoir(tenant.id, user.id, ff.lines, "entree", `Annulation ${refPieceFf(ff.type, ff.number)} — ${ff.supplier}`);
     await db.update(schema.facturesFournisseurs).set({ status: "annulee" }).where(eq(schema.facturesFournisseurs.id, ff.id));
   }
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facture fournisseur ${refFf(ff.number)} : ${op === "payee" ? "payée" : "annulée"}` });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `${TYPES_FF[ff.type as "facture"]?.label ?? "Facture fournisseur"} ${refPieceFf(ff.type, ff.number)} : ${op === "payee" ? (ff.type === "facture" ? "payée" : "soldé") : "annulé(e)"}` });
   revalidatePath("/app/achats", "layout");
   redirect(`/app/achats/factures/fiche?id=${ff.id}&ok=1`);
 }
 
-/** Facture fournisseur saisie directement à la ligne (GYL, 9 déc. : « je ne peux pas saisir une facture fournisseur »). */
+async function prochainNumero(tenantId: string, type: string) {
+  const [c] = await db.select({ n: sql<number>`coalesce(max(${schema.facturesFournisseurs.number}), 0)::int` }).from(schema.facturesFournisseurs)
+    .where(and(eq(schema.facturesFournisseurs.tenantId, tenantId), eq(schema.facturesFournisseurs.type, type)));
+  return (c?.n ?? 0) + 1;
+}
+
+/** Avoir sur stock : la marchandise rendue au fournisseur sort du stock (articles suivis seulement). */
+async function stockAvoir(tenantId: string, userId: string, lines: FactureFournLine[], sens: "sortie" | "entree", note: string) {
+  const ids = [...new Set(lines.map((l) => l.productId).filter(Boolean))];
+  if (!ids.length) return;
+  const suivis = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)), columns: { id: true, stock: true } });
+  const ok = new Set(suivis.filter((x) => x.stock !== null).map((x) => x.id));
+  for (const l of lines) if (ok.has(l.productId) && l.qty > 0) await addMovement({ tenantId, userId, productId: l.productId, type: sens, quantity: l.qty, note, motif: "Retour fournisseur" });
+}
+
+/**
+ * Facture ou avoir fournisseur saisi directement à la ligne (GYL, 9 déc. : « je ne peux pas saisir une facture fournisseur »,
+ * puis « rajouter avoir sur stock et financier »). Avoir sur stock : sortie de stock ; avoir financier : aucun mouvement.
+ */
 export async function creerFactureDirecte(f: FormData) {
   const { user, tenant } = await requireManager();
-  const back = "/app/achats/saisie?type=facture";
+  const type = estTypeFf(str(f, "type")) ? (str(f, "type") as keyof typeof TYPES_FF) : "facture";
+  const back = `/app/achats/saisie?type=${type === "facture" ? "facture" : type === "avoir_stock" ? "avoir_stock" : "avoir"}`;
   const supplier = str(f, "supplier").slice(0, 80);
   if (!supplier) redirect(`${back}&err=${encodeURIComponent("Indique le fournisseur.")}`);
   const num = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return Number.isFinite(x) ? x : 0; };
@@ -96,16 +117,19 @@ export async function creerFactureDirecte(f: FormData) {
   const lines: FactureFournLine[] = brutes.filter((l) => by.has(l.id)).map((l) => ({ productId: l.id, name: by.get(l.id)!.name, qty: l.qty, unitCostCents: l.cost, vatRate: by.get(l.id)!.vatRate, receptionId: "" }));
   const parTaux = new Map<number, number>();
   for (const l of lines) parTaux.set(l.vatRate, (parTaux.get(l.vatRate) ?? 0) + Math.round(l.qty * l.unitCostCents));
-  const ht = [...parTaux.values()].reduce((a, b) => a + b, 0);
-  const tvaC = [...parTaux.entries()].reduce((a, [t, b]) => a + Math.round((b * t) / 10000), 0);
+  const pied = lirePied(f);
+  const t = calculPied([...parTaux.entries()], pied);
   const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
-  const [c] = await db.select({ n: sql<number>`coalesce(max(${schema.facturesFournisseurs.number}), 0)::int` }).from(schema.facturesFournisseurs).where(eq(schema.facturesFournisseurs.tenantId, tenant.id));
-  const number = (c?.n ?? 0) + 1;
+  const number = await prochainNumero(tenant.id, type);
+  const origine = str(f, "depuis");
   const [ff] = await db.insert(schema.facturesFournisseurs).values({
-    tenantId: tenant.id, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
-    lines, totalHtCents: ht, totalTvaCents: tvaC, totalTtcCents: ht + tvaC, sourceIds: [], note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f),
+    tenantId: tenant.id, type, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
+    lines, totalHtCents: t.htNet, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: origine ? [origine] : [], note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f), pied,
   }).returning();
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facture fournisseur ${refFf(number)} saisie (${supplier}, ${lines.length} ligne(s))` });
+  const ref = refPieceFf(type, number);
+  if (type === "avoir_stock") await stockAvoir(tenant.id, user.id, lines, "sortie", `${TYPES_FF[type].court} ${ref} — ${supplier}`);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `${TYPES_FF[type].label} ${ref} saisi(e) (${supplier}, ${lines.length} ligne(s))` });
   revalidatePath("/app/achats", "layout");
-  redirect(str(f, "apres") === "fermer" ? "/app/achats/factures" : `/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`Facture ${refFf(number)} enregistrée.`)}`);
+  revalidatePath("/app/stock", "layout");
+  redirect(str(f, "apres") === "fermer" ? "/app/achats/factures" : `/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`${TYPES_FF[type].court} ${ref} enregistré(e).`)}`);
 }

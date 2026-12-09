@@ -1,3 +1,4 @@
+import { refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
 // Prévisionnel (GYL, 9 déc. 2026) : objectifs, charges, scénarios, saisonnalité, réalisé, résultat, point mort,
 // trésorerie prévisionnelle et alertes d'écart. Paramétrage dans Paramètres › Prévisionnel, affichage dans Statistics.
 import { and, eq, gte, inArray } from "drizzle-orm";
@@ -154,7 +155,7 @@ export async function realise(t: { id: string; settings: TenantSettings }, annee
     db.query.users.findMany({ where: eq(schema.users.tenantId, t.id), columns: { id: true, name: true } }),
     db.query.days.findMany({ where: eq(schema.days.tenantId, t.id), columns: { id: true, caisseCode: true } }),
     db.query.sales.findMany({ where: and(eq(schema.sales.tenantId, t.id), gte(schema.sales.createdAt, debut < il90 ? debut : il90)) }),
-    db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), inArray(schema.salesDocs.type, ["facture", "avoir"])) }),
+    db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), inArray(schema.salesDocs.type, ["facture", "avoir", "avoir_stock"])) }),
     db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, t.id), gte(schema.receptions.createdAt, new Date(debut.getTime() - 120 * 86400000))) }),
     db.query.facturesFournisseurs.findMany({ where: eq(schema.facturesFournisseurs.tenantId, t.id) }),
     db.query.stockMovements.findMany({ where: and(eq(schema.stockMovements.tenantId, t.id), gte(schema.stockMovements.createdAt, debut)), columns: { productId: true, quantity: true, createdAt: true } }),
@@ -214,7 +215,7 @@ export async function realise(t: { id: string; settings: TenantSettings }, annee
   }
   // Négoce : factures et avoirs à leur date ; encaissement à la date de règlement.
   for (const d of docs) {
-    const sg = d.type === "avoir" ? -1 : 1;
+    const sg = d.type === "avoir" || d.type === "avoir_stock" ? -1 : 1;
     const x = E(principal);
     const m = moisDe(d.date, annee);
     if (m >= 0) {
@@ -250,7 +251,7 @@ export async function realise(t: { id: string; settings: TenantSettings }, annee
   for (const f of ffs) {
     if (f.status !== "payee") continue;
     const m = moisDe(f.paidAt ?? new Date(f.date + "T12:00:00Z"), annee);
-    if (m >= 0) E(principal).decaiss_fourn[m] += f.totalTtcCents;
+    if (m >= 0) E(principal).decaiss_fourn[m] += (f.type === "facture" ? 1 : -1) * f.totalTtcCents;
   }
   // Stock en fin de mois (au prix d'achat) : stock actuel − mouvements postérieurs à la fin du mois.
   const fins = Array.from({ length: 12 }, (_, m) => new Date(Date.UTC(annee, m + 1, 1) - 3600000));
@@ -621,14 +622,14 @@ export async function piecesAchatEngagees(t: { id: string; settings: TenantSetti
   ]);
   const out: PieceAchat[] = [];
   const ajoute = (p: Omit<PieceAchat, "mois" | "enRetard">) => {
-    if (p.ttcCents <= 0) return;
+    if (!p.ttcCents) return;
     const enRetard = p.echeance < auj;
     const e = enRetard ? auj : p.echeance;
     const mois = Number(e.slice(0, 4)) === annee ? Number(e.slice(5, 7)) - 1 : -1;
     out.push({ ...p, mois, enRetard });
   };
   const pad = (n: number) => String(n).padStart(5, "0");
-  for (const f of ffs) ajoute({ type: "facture", ref: `FF${pad(f.number)}`, lien: `/app/achats/factures/fiche?id=${f.id}`, fournisseur: f.supplier, htCents: f.totalHtCents, ttcCents: f.totalTtcCents, livraison: null, echeance: f.dueDate ?? plusJours(f.date, cfg.delaiFournisseurs) });
+  for (const f of ffs) ajoute({ type: "facture", ref: refPieceFf(f.type, f.number), lien: `/app/achats/factures/fiche?id=${f.id}`, fournisseur: f.supplier, htCents: signeFf(f.type) * f.totalHtCents, ttcCents: signeFf(f.type) * f.totalTtcCents, livraison: null, echeance: f.dueDate ?? plusJours(f.date, cfg.delaiFournisseurs) });
   for (const r of recs) {
     const ht = r.lines.reduce((a, l) => a + Math.round(Math.max(0, l.qty - (l.facture ?? 0)) * (l.unitCostCents ?? 0)), 0);
     if (!ht) continue;

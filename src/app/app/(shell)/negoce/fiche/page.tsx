@@ -94,12 +94,12 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
           )}
           <div className="field"><label htmlFor="n-ref">Référence du client</label><input id="n-ref" name="customerRef" defaultValue={d?.customerRef ?? depuis?.customerRef ?? ""} disabled={!edit} /></div>
           <EnteteInfos tenant={tenant} numero={d ? refDoc(type, d.number) : null} infos={d?.infos ?? depuis?.infos} utilisateur={user.name} disabled={!edit} />
-          <div className="field large"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
+          <div className="field large"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "avoir_stock" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
         </div>
         <NegoceLines products={products} initial={initial} readOnly={!edit} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined}
           pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, initial: d?.pied, tauxTva: tenant.settings.vatRates, enregistrer: d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer", imprimer: d ? `/app/negoce/imprimer?id=${d.id}` : undefined, fermer: "/app/negoce/consultation" }} />
         {!d && STOCK[type] && <p className="muted">À la validation, les quantités {STOCK[type] === "sortie" ? "sortent du" : "entrent en"} stock.</p>}
-        {!d && (type === "facture" || type === "avoir") && <p className="muted">Une fois validée, la pièce ne se modifie plus : on la corrige par un avoir.</p>}
+        {!d && (type === "facture" || type === "avoir" || type === "avoir_stock") && <p className="muted">Une fois validée, la pièce ne se modifie plus : on la corrige par un avoir.</p>}
       </form>
       {d && ecrire && (
         <div className="soc-actions" style={{ marginTop: "1rem", flexWrap: "wrap" }}>
@@ -123,10 +123,11 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
           {d.type === "preparation" && d.status !== "livree" && <>{aff("preparations_livraison", "Livrer…")}{gen("preparations_livraison", "Livrer tel quel", "btn")}</>}
           {d.type === "livraison" && d.status === "livree" && <>{aff("livraisons_facture", "Facturer…")}{gen("livraisons_facture", "Facturer cette livraison", "btn")}</>}
           {(d.type === "livraison" || d.type === "facture") && vers("retour", "Retour de marchandise…")}
-          {d.type === "facture" && vers("avoir", "Faire un avoir…")}
+          {d.type === "facture" && vers("avoir_stock", "Avoir sur stock…")}
+          {d.type === "facture" && vers("avoir", "Avoir financier…")}
           {d.type === "retour" && d.status === "recu" && <>{aff("retours_avoir", "Créer l'avoir…")}{gen("retours_avoir", "Tout créditer", "btn")}</>}
           {(d.type === "facture" || d.type === "acompte") && d.status === "a_regler" && lot("regler", "Marquer réglée", "btn btn-primary", true)}
-          {d.type === "avoir" && d.status === "a_rembourser" && lot("rembourser", "Remboursé ou imputé", "btn btn-primary", true)}
+          {(d.type === "avoir" || d.type === "avoir_stock") && d.status === "a_rembourser" && lot("rembourser", "Remboursé ou imputé", "btn btn-primary", true)}
           {d.paidAt && <span className="muted">Soldé le {d.paidAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} ({MODES_REGLEMENT[d.paymentMethod ?? ""] ?? d.paymentMethod})</span>}
           <span className="muted" style={{ alignSelf: "center" }}>Créé(e) le {d.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} par {d.createdBy} · {euros(d.totalTtcCents)} TTC{d.dueDate ? ` · ${ECHEANCE[type]?.toLowerCase() ?? "échéance"} ${jj(d.dueDate)}` : ""}</span>
         </div>

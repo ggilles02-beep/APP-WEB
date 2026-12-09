@@ -147,10 +147,10 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
   } else if (m.source === "negoce") {
     // Ventes négoce = lignes des factures dont la date tombe dans la période.
     // Les avoirs comptent en négatif ; les acomptes et leurs déductions sont neutres (seules les lignes d'articles comptent).
-    const facts = (await db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), inArray(schema.salesDocs.type, ["facture", "avoir"])) })).filter((d) => d.date >= from && d.date <= to);
+    const facts = (await db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), inArray(schema.salesDocs.type, ["facture", "avoir", "avoir_stock"])) })).filter((d) => d.date >= from && d.date <= to);
     for (const d of facts) {
       const dt = new Date(d.date + "T12:00:00Z");
-      const sg = d.type === "avoir" ? -1 : 1;
+      const sg = d.type === "avoir" || d.type === "avoir_stock" ? -1 : 1;
       for (const l of d.lines) {
         if (!l.productId) continue;
         const p = c.prods.get(l.productId);

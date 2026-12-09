@@ -11,7 +11,7 @@ const VUES = {
   commande: { titre: "Commandes clients en cours", types: ["commande"], actions: [["solder", "Solder (livrées en partie)"], ["annuler", "Annuler (pas encore livrées)"]], filtre: ["en_cours", "partielle"] },
   preparation: { titre: "Bons de préparation", types: ["preparation"], actions: [["preparee", "Marquer préparés"]], filtre: ["a_preparer", "preparee"] },
   facture: { titre: "Factures et acomptes à régler", types: ["facture", "acompte"], actions: [["regler", "Marquer réglées"]], filtre: ["a_regler"] },
-  avoir: { titre: "Avoirs à rembourser", types: ["avoir"], actions: [["rembourser", "Remboursés ou imputés"]], filtre: ["a_rembourser"] },
+  avoir: { titre: "Avoirs à rembourser", types: ["avoir", "avoir_stock"], actions: [["rembourser", "Remboursés ou imputés"]], filtre: ["a_rembourser"] },
 } as const;
 
 /** Traitements par lot sur les pièces de vente négoce. */

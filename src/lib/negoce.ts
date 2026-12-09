@@ -2,7 +2,7 @@ import { calculPied, type Pied } from "@/lib/pied";
 // Vente négoce : devis, commandes clients, bons de livraison, factures (pièces de vente hors caisse, prix HT).
 import type { NegoceLine } from "@/db/schema";
 
-export type TypeDoc = "devis" | "proforma" | "commande" | "preparation" | "livraison" | "facture" | "acompte" | "retour" | "avoir";
+export type TypeDoc = "devis" | "proforma" | "commande" | "preparation" | "livraison" | "facture" | "acompte" | "retour" | "avoir" | "avoir_stock";
 export const TYPES: Record<TypeDoc, { label: string; court: string; prefixe: string; pluriel: string; aide: string; obligatoire?: boolean }> = {
   devis: { label: "Devis", court: "Devis", prefixe: "D", pluriel: "Devis", aide: "Proposition de prix, se transforme en commande.", obligatoire: true },
   proforma: { label: "Facture proforma", court: "Proforma", prefixe: "PF", pluriel: "Proformas", aide: "Facture provisoire (paiement d'avance, douane) ; devient commande ou facture." },
@@ -12,7 +12,8 @@ export const TYPES: Record<TypeDoc, { label: string; court: string; prefixe: str
   facture: { label: "Facture", court: "Facture", prefixe: "F", pluriel: "Factures", aide: "Pièce comptable, numérotée sans trou, non modifiable.", obligatoire: true },
   acompte: { label: "Facture d'acompte", court: "Acompte", prefixe: "FA", pluriel: "Factures d'acompte", aide: "Acompte demandé sur une commande, déduit de la facture finale." },
   retour: { label: "Bon de retour", court: "Retour", prefixe: "BR", pluriel: "Bons de retour", aide: "Marchandise rendue par le client : entrée en stock, puis avoir." },
-  avoir: { label: "Avoir", court: "Avoir", prefixe: "AV", pluriel: "Avoirs", aide: "Facture d'avoir : annule tout ou partie d'une facture ou crédite un retour." },
+  avoir: { label: "Avoir financier", court: "Avoir financier", prefixe: "AV", pluriel: "Avoirs financiers", aide: "Remise ou correction de prix sur une facture, ou crédit d'un bon de retour : pas de mouvement de stock." },
+  avoir_stock: { label: "Avoir sur stock", court: "Avoir sur stock", prefixe: "AVS", pluriel: "Avoirs sur stock", aide: "Marchandise reprise au client et créditée en une seule pièce : entrée en stock." },
 };
 export const estType = (t: unknown): t is TypeDoc => typeof t === "string" && t in TYPES;
 
@@ -26,6 +27,7 @@ export const STATUTS: Record<TypeDoc, Record<string, St>> = {
   acompte: { a_regler: s("À régler", "#92400e", "#fef3c7"), reglee: s("Réglée", "#047857", "#d1fae5"), deduit: s("Déduit de la facture", "#5b21b6", "#ede9fe") },
   retour: { recu: s("À créditer", "#92400e", "#fef3c7"), credite: s("Crédité", "#047857", "#d1fae5") },
   avoir: { a_rembourser: s("À rembourser ou imputer", "#92400e", "#fef3c7"), rembourse: s("Soldé", "#047857", "#d1fae5") },
+  avoir_stock: { a_rembourser: s("À rembourser ou imputer", "#92400e", "#fef3c7"), rembourse: s("Soldé", "#047857", "#d1fae5") },
   devis: {
     brouillon: s("Brouillon", "#475467", "#f2f4f7"), envoye: s("Envoyé", "#1d4ed8", "#dbeafe"), accepte: s("Accepté", "#047857", "#d1fae5"),
     refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#5b21b6", "#ede9fe"),
@@ -37,19 +39,22 @@ export const STATUTS: Record<TypeDoc, Record<string, St>> = {
   livraison: { livree: s("À facturer", "#92400e", "#fef3c7"), facturee: s("Facturée", "#047857", "#d1fae5") },
   facture: { a_regler: s("À régler", "#92400e", "#fef3c7"), reglee: s("Réglée", "#047857", "#d1fae5") },
 };
-export const statutInitial: Record<TypeDoc, string> = { devis: "brouillon", proforma: "brouillon", commande: "en_cours", preparation: "a_preparer", livraison: "livree", facture: "a_regler", acompte: "a_regler", retour: "recu", avoir: "a_rembourser" };
+export const statutInitial: Record<TypeDoc, string> = { devis: "brouillon", proforma: "brouillon", commande: "en_cours", preparation: "a_preparer", livraison: "livree", facture: "a_regler", acompte: "a_regler", retour: "recu", avoir: "a_rembourser", avoir_stock: "a_rembourser" };
 
 /** Effet sur le stock à la création d'une pièce. */
-export const STOCK: Partial<Record<TypeDoc, "sortie" | "entree">> = { livraison: "sortie", facture: "sortie", retour: "entree" };
+export const STOCK: Partial<Record<TypeDoc, "sortie" | "entree">> = { livraison: "sortie", facture: "sortie", retour: "entree", avoir_stock: "entree" };
 
 /** Natures utilisées par l'entreprise (les natures « obligatoires » le sont toujours). */
 export function naturesActives(company: Record<string, unknown> | undefined): TypeDoc[] {
   const n = company?.negoceNatures;
   const choisies = Array.isArray(n) ? n.filter(estType) : (Object.keys(TYPES) as TypeDoc[]);
+  // Listes enregistrées avant l'avoir sur stock : il suit l'avoir.
+  if (Array.isArray(n) && !company?.negoceNaturesAvs && choisies.includes("avoir")) choisies.push("avoir_stock");
   return (Object.keys(TYPES) as TypeDoc[]).filter((t) => TYPES[t].obligatoire || choisies.includes(t));
 }
 /** Pièces qui comptent en négatif (crédit client). */
-export const signe = (type: string) => (type === "avoir" ? -1 : 1);
+export const signe = (type: string) => (type === "avoir" || type === "avoir_stock" ? -1 : 1);
+export const estAvoir = (type: string) => type === "avoir" || type === "avoir_stock";
 export const statut = (type: string, st: string): St => (estType(type) ? STATUTS[type][st] : undefined) ?? s(st, "#475467", "#f2f4f7");
 
 export const refDoc = (type: string, n: number) => `${estType(type) ? TYPES[type].prefixe : "?"}${String(n).padStart(5, "0")}`;

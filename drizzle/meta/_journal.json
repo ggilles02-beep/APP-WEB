@@ -148,6 +148,13 @@
       "when": 1796852626863,
       "tag": "0020_infos_piece",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796853454216,
+      "tag": "0021_avoirs_pied",
+      "breakpoints": true
     }
   ]
 }
