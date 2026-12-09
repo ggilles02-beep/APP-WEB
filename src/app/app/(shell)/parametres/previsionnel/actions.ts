@@ -7,7 +7,7 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import {
-  CATEGORIES_CHARGES, CHARGES_TYPES, INDIC_AXE, PERIODICITES, baseHistorique, configPrev, estNiveau, estScenario, etabsDe, realise, serieReel, sousReel, zero, type Scenario,
+  CATEGORIES_CHARGES, CHARGES_TYPES, INDIC_AXE, PERIODICITES, baseHistorique, configPrev, estNiveau, estScenario, etabsDe, realise, scenariosPerso, serieReel, sousReel, zero, type Scenario, type ScenarioPerso,
 } from "@/lib/previsionnel";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -29,7 +29,7 @@ export async function enregistrerObjectifs(f: FormData) {
   const { user, tenant } = await requireManager();
   const a = annee(f), sc = str(f, "scenario"), etab = str(f, "etab"), axe = str(f, "axe") || "global";
   const back = `/app/parametres/previsionnel?annee=${a}&scenario=${sc}&etab=${etab}&axe=${axe}`;
-  if (!estScenario(sc) || !etab) redirect(back);
+  if (!estScenario(sc, tenant.settings) || !etab) redirect(back);
   for (const k of f.getAll("cles").map(String)) {
     const [cle, indic] = k.includes("::") ? k.split("::") : ["", k];
     const unite = indic === "tickets" ? 1 : 100;
@@ -43,7 +43,7 @@ export async function enregistrerObjectifs(f: FormData) {
 /** Génère les objectifs depuis l'historique (N-1 complété), avec une évolution en %, pour un ou tous les établissements. */
 export async function genererObjectifs(f: FormData) {
   const { user, tenant } = await requireManager();
-  const a = annee(f), sc = (estScenario(str(f, "scenario")) ? str(f, "scenario") : "realiste") as Scenario, axe = str(f, "axe") || "global";
+  const a = annee(f), sc = (estScenario(str(f, "scenario"), tenant.settings) ? str(f, "scenario") : "realiste") as Scenario, axe = str(f, "axe") || "global";
   const cible = str(f, "etab");
   const pct = num(f.get("pct"));
   const [n1, n] = await Promise.all([realise(tenant, a - 1), realise(tenant, a)]);
@@ -196,4 +196,64 @@ export async function enregistrerReglagesPrev(f: FormData) {
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   await journal(tenant.id, user, "Prévisionnel : réglages enregistrés");
   fini("/app/parametres/previsionnel/reglages?ok=1");
+}
+
+// ---------- Scénarios personnalisés ----------
+/** Crée ou modifie un scénario personnalisé (hypothèses sur le scénario de base). */
+export async function enregistrerScenario(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const liste = scenariosPerso(s);
+  const key = str(f, "key") || `s_${Date.now().toString(36)}`;
+  const label = str(f, "label").slice(0, 40);
+  if (!label) redirect("/app/parametres/previsionnel/reglages?err=nom#scenarios");
+  const base = str(f, "base");
+  const bases = new Set(["prudent", "realiste", "optimiste", ...liste.filter((x) => x.key !== key).map((x) => x.key)]);
+  const sc: ScenarioPerso = {
+    key, label, base: bases.has(base) ? base : "realiste",
+    coefCa: num(f.get("coefCa")), coefAchats: str(f, "coefAchats") ? num(f.get("coefAchats")) : num(f.get("coefCa")), coefCharges: num(f.get("coefCharges")),
+    categorie: CATEGORIES_CHARGES.includes(str(f, "categorie")) ? str(f, "categorie") : "", coefCategorie: num(f.get("coefCategorie")),
+    suppLibelle: str(f, "suppLibelle").slice(0, 60), suppCategorie: CATEGORIES_CHARGES.includes(str(f, "suppCategorie")) ? str(f, "suppCategorie") : "Autres charges",
+    suppCents: Math.round(num(f.get("supp")) * 100), suppDebut: /^\d{4}-\d{2}$/.test(str(f, "suppDebut")) ? str(f, "suppDebut") : "", note: str(f, "note").slice(0, 200),
+  };
+  s.company.previsionnelScenarios = liste.some((x) => x.key === key) ? liste.map((x) => (x.key === key ? sc : x)) : [...liste, sc];
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  await journal(tenant.id, user, `Prévisionnel : scénario « ${label} » enregistré`);
+  fini(`/app/parametres/previsionnel/reglages?ok=${encodeURIComponent(`Scénario « ${label} » enregistré`)}#scenarios`);
+}
+
+/** Duplique un scénario (le sien ou un des trois de base) avec ses objectifs saisis. */
+export async function dupliquerScenario(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const src = str(f, "key");
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const liste = scenariosPerso(s);
+  const p = liste.find((x) => x.key === src);
+  const label = (str(f, "label") || `Copie de ${p?.label ?? src}`).slice(0, 40);
+  const key = `s_${Date.now().toString(36)}`;
+  const nv: ScenarioPerso = p ? { ...p, key, label } : { key, label, base: src, coefCa: 0, coefAchats: 0, coefCharges: 0, categorie: "", coefCategorie: 0, suppLibelle: "", suppCategorie: "Autres charges", suppCents: 0, suppDebut: "", note: "" };
+  s.company.previsionnelScenarios = [...liste, nv];
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  const rows = await db.query.budgets.findMany({ where: and(eq(schema.budgets.tenantId, tenant.id), eq(schema.budgets.scenario, src)) });
+  for (const r of rows) await ecrire(tenant.id, r.annee, key, r.etablissement, r.axe, r.cle, r.indicateur, r.mois);
+  await journal(tenant.id, user, `Prévisionnel : scénario « ${label} » créé par copie (${rows.length} ligne(s) d'objectifs)`);
+  fini(`/app/parametres/previsionnel/reglages?ok=${encodeURIComponent(`Scénario « ${label} » créé`)}&edit=${key}#scenarios`);
+}
+
+export async function supprimerScenario(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const key = str(f, "key");
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const liste = scenariosPerso(s);
+  const p = liste.find((x) => x.key === key);
+  if (!p) redirect("/app/parametres/previsionnel/reglages#scenarios");
+  // Les scénarios qui s'appuyaient sur lui repartent de sa propre base.
+  s.company.previsionnelScenarios = liste.filter((x) => x.key !== key).map((x) => (x.base === key ? { ...x, base: p.base } : x));
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  await db.delete(schema.budgets).where(and(eq(schema.budgets.tenantId, tenant.id), eq(schema.budgets.scenario, key)));
+  await journal(tenant.id, user, `Prévisionnel : scénario « ${p.label} » supprimé`);
+  fini(`/app/parametres/previsionnel/reglages?ok=${encodeURIComponent(`Scénario « ${p.label} » supprimé`)}#scenarios`);
 }

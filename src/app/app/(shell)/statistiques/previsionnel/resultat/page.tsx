@@ -9,7 +9,7 @@ import { filtresPrev, type SPPrev } from "../commun";
 export default async function ResultatPrev({ searchParams }: { searchParams: Promise<SPPrev> }) {
   const { tenant } = await requireUser();
   const sp = await searchParams;
-  const { annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
+  const { scenarios, annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
   const S = await synthese(tenant, annee, scenario, etab);
   const vue = sp.vue === "reel" ? "reel" : sp.vue === "budget" ? "budget" : "atterrissage";
   const B: Bilan = vue === "reel" ? S.reel : vue === "budget" ? S.prev : S.proj;
@@ -26,7 +26,7 @@ export default async function ResultatPrev({ searchParams }: { searchParams: Pro
     <>
       <h1>Résultat prévisionnel {annee} · {nomEtab}</h1>
       <PrevOnglets zone="statistiques" actif="resultat" qs={qs} />
-      <PrevFiltres annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={
+      <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={
         <div className="field" style={{ margin: 0 }}><label htmlFor="pr-vue">Vue</label><select id="pr-vue" name="vue" defaultValue={vue}><option value="atterrissage">Atterrissage (réel puis prévu)</option><option value="budget">Budget (objectifs)</option><option value="reel">Réel seul</option></select></div>
       } />
       <div className="prev-kpis">

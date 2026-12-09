@@ -10,7 +10,7 @@ import { filtresPrev, type SPPrev } from "../commun";
 export default async function DetailsPrev({ searchParams }: { searchParams: Promise<SPPrev> }) {
   const { tenant } = await requireUser();
   const sp = await searchParams;
-  const { annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
+  const { scenarios, annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
   const axe = sp.axe === "vendeur" ? "vendeur" : sp.axe === "semaine" ? "semaine" : "famille";
   const cfg = configPrev(tenant.settings);
   const [R, { b }] = await Promise.all([realise(tenant, annee), lireBudgets(tenant.id, annee, scenario, etab, cfg)]);
@@ -78,7 +78,7 @@ export default async function DetailsPrev({ searchParams }: { searchParams: Prom
     <>
       <h1>Prévisionnel détaillé {annee} · {nomEtab}</h1>
       <PrevOnglets zone="statistiques" actif="details" qs={qs} />
-      <PrevFiltres annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={<input type="hidden" name="axe" value={axe} />} />
+      <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={<input type="hidden" name="axe" value={axe} />} />
       {onglets}
       {corps}
       <p className="muted" style={{ fontSize: ".85rem", marginTop: ".6rem" }}>Mois écoulés : réalisé (couleur selon l&apos;objectif du mois) ; mois à venir en gris : objectif. Objectifs par famille et par vendeur à saisir dans Paramètres › Prévisionnel.</p>

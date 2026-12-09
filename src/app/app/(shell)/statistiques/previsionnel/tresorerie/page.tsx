@@ -9,7 +9,7 @@ import { filtresPrev, type SPPrev } from "../commun";
 export default async function TresoPrev({ searchParams }: { searchParams: Promise<SPPrev> }) {
   const { tenant } = await requireUser();
   const sp = await searchParams;
-  const { annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
+  const { scenarios, annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
   const S = await synthese(tenant, annee, scenario, etab);
   const T = S.treso;
   const row = (label: string, s: Serie, fort = false, signe = 1) => (
@@ -23,7 +23,7 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
     <>
       <h1>Trésorerie prévisionnelle {annee} · {nomEtab}</h1>
       <PrevOnglets zone="statistiques" actif="tresorerie" qs={qs} />
-      <PrevFiltres annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
+      <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
       <div className="prev-kpis">
         <div className="prev-kpi"><small>Trésorerie au 1er janvier</small><div className="v">{eur(T.debut[0])}</div><small>{etab ? "par établissement : départ à 0" : "réglage du Prévisionnel"}</small></div>
         <div className="prev-kpi"><small>Trésorerie fin d&apos;année</small><div className={`v ${T.fin[11] >= 0 ? "prev-ok" : "prev-ko"}`}>{eur(T.fin[11])}</div><small>flux net {eur(somme(T.encaissements) - somme(T.decaissements))}</small></div>

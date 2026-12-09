@@ -15,13 +15,27 @@ export const zero = (): Serie => Array(12).fill(0);
 export const somme = (s: Serie) => s.reduce((a, b) => a + (b || 0), 0);
 export const plus = (a: Serie, b: Serie) => a.map((x, i) => (x || 0) + (b[i] || 0));
 
-export type Scenario = "prudent" | "realiste" | "optimiste";
+export type Scenario = string; // prudent | realiste | optimiste | scénario personnalisé (s_…)
 export const SCENARIOS: { key: Scenario; label: string }[] = [
   { key: "prudent", label: "Prudent" },
   { key: "realiste", label: "Réaliste" },
   { key: "optimiste", label: "Optimiste" },
 ];
-export const estScenario = (s: string | undefined): s is Scenario => s === "prudent" || s === "realiste" || s === "optimiste";
+/** Scénario personnalisé (GYL : « comparer plusieurs scénarios ») : part d'un scénario de base, avec ses hypothèses. */
+export type ScenarioPerso = {
+  key: string; label: string; base: string; coefCa: number; coefAchats: number; coefCharges: number;
+  categorie: string; coefCategorie: number; suppLibelle: string; suppCategorie: string; suppCents: number; suppDebut: string; note: string;
+};
+export function scenariosPerso(s: TenantSettings): ScenarioPerso[] {
+  return ((s.company?.previsionnelScenarios ?? []) as ScenarioPerso[]).filter((x) => x && x.key && x.label);
+}
+/** Tous les scénarios : les trois de base puis les personnalisés. */
+export function scenariosDe(s: TenantSettings): { key: string; label: string; perso?: ScenarioPerso }[] {
+  return [...SCENARIOS, ...scenariosPerso(s).map((p) => ({ key: p.key, label: p.label, perso: p }))];
+}
+export const libScenario = (s: TenantSettings, k: string) => scenariosDe(s).find((x) => x.key === k)?.label ?? k;
+export const estScenario = (sc: string | undefined, s?: TenantSettings): sc is Scenario =>
+  sc === "prudent" || sc === "realiste" || sc === "optimiste" || (!!sc && !!s && scenariosPerso(s).some((p) => p.key === sc));
 
 /** Indicateurs objectivables. « stock » est un niveau (fin de mois), pas un cumul. */
 export const INDICATEURS = [
@@ -275,24 +289,59 @@ export function sousReel(R: Reel, axe: "famille" | "vendeur", etab: string) {
 
 // ---------- Objectifs ----------
 export type Budgets = Map<string, Serie>; // clé « axe|cle|indicateur »
-export async function lireBudgets(tenantId: string, annee: number, scenario: Scenario, etab: string, cfg: ConfigPrev): Promise<{ b: Budgets; derive: boolean }> {
+export async function lireBudgets(tenantId: string, annee: number, scenario: Scenario, etab: string, cfg: ConfigPrev, settings?: TenantSettings): Promise<{ b: Budgets; derive: boolean; base?: string }> {
   const rows = await db.query.budgets.findMany({ where: and(eq(schema.budgets.tenantId, tenantId), eq(schema.budgets.annee, annee)) });
   const filtre = (sc: string) => rows.filter((r) => r.scenario === sc && (!etab || r.etablissement === etab));
-  let src = filtre(scenario);
-  let coef = 1;
+  const perso = settings ? scenariosPerso(settings) : [];
+  // Remonte la chaîne des scénarios de base jusqu'à trouver des objectifs saisis ; les coefficients se cumulent.
+  let sc = scenario;
+  const coefs: Record<string, number> = {};
+  const facteur = (k: string, x: number) => (coefs[k] = (coefs[k] ?? 1) * x);
+  let src = filtre(sc);
   let derive = false;
-  if (!src.length && scenario !== "realiste") {
-    src = filtre("realiste");
-    coef = 1 + (scenario === "prudent" ? cfg.coefPrudent : cfg.coefOptimiste) / 100;
+  const vus = new Set<string>();
+  while (!src.length && sc !== "realiste" && !vus.has(sc)) {
+    vus.add(sc);
+    const p = perso.find((x) => x.key === sc);
+    if (p) {
+      facteur("*", 1 + (p.coefCa || 0) / 100);
+      facteur("achats_ht", (1 + (p.coefAchats ?? p.coefCa ?? 0) / 100) / (1 + (p.coefCa || 0) / 100));
+      sc = p.base || "realiste";
+    } else {
+      facteur("*", 1 + (sc === "prudent" ? cfg.coefPrudent : cfg.coefOptimiste) / 100);
+      sc = "realiste";
+    }
+    src = filtre(sc);
     derive = src.length > 0;
   }
   const b: Budgets = new Map();
   for (const r of src) {
     const k = `${r.axe}|${r.cle}|${r.indicateur}`;
-    const v = Array.from({ length: 12 }, (_, i) => Math.round((r.mois[i] ?? 0) * coef)); // tout suit le scénario
+    const c = derive ? (coefs["*"] ?? 1) * (coefs[r.indicateur] ?? 1) : 1;
+    const v = Array.from({ length: 12 }, (_, i) => Math.round((r.mois[i] ?? 0) * c));
     b.set(k, plus(b.get(k) ?? zero(), v));
   }
-  return { b, derive };
+  return { b, derive, base: derive ? sc : undefined };
+}
+/** Charges du scénario : % sur les charges fixes, % sur une catégorie, charge supplémentaire à partir d'un mois. */
+export function chargesScenario(charges: Charge[], s: TenantSettings, scenario: string): Charge[] {
+  const chaine: ScenarioPerso[] = [];
+  const perso = scenariosPerso(s);
+  let k = scenario;
+  const vus = new Set<string>();
+  while (!vus.has(k)) { vus.add(k); const p = perso.find((x) => x.key === k); if (!p) break; chaine.push(p); k = p.base; }
+  if (!chaine.length) return charges;
+  let out = charges.map((c) => ({ ...c }));
+  for (const p of chaine) {
+    out = out.map((c) => {
+      if (c.nature !== "fixe") return c;
+      let m = c.montantCents * (1 + (p.coefCharges || 0) / 100);
+      if (p.categorie && c.categorie === p.categorie) m *= 1 + (p.coefCategorie || 0) / 100;
+      return { ...c, montantCents: Math.round(m) };
+    });
+    if (p.suppCents) out.push({ id: `supp-${p.key}`, tenantId: "", libelle: p.suppLibelle || `Charge du scénario ${p.label}`, categorie: p.suppCategorie || "Autres charges", nature: "fixe", montantCents: p.suppCents, pct: 0, periodicite: "mensuel", moisDebut: p.suppDebut || null, moisFin: null, tvaRate: 0, etablissement: "", actif: true, note: null, createdAt: new Date() });
+  }
+  return out;
 }
 export const obj = (b: Budgets, indic: string, axe = "global", cle = "") => b.get(`${axe}|${cle}|${indic}`) ?? zero();
 export const aDesObjectifs = (b: Budgets, indic: string) => somme(obj(b, indic)) !== 0;
@@ -469,7 +518,9 @@ export type LigneComp = { key: string; label: string; unite: string; obj: Serie;
 export async function synthese(t: { id: string; settings: TenantSettings }, annee: number, scenario: Scenario, etab: string) {
   const cfg = configPrev(t.settings);
   const { principal } = etabsDe(t.settings);
-  const [R, { b, derive }, { list: charges, reel: chargesReel }, pa] = await Promise.all([realise(t, annee), lireBudgets(t.id, annee, scenario, etab, cfg), lireCharges(t.id, annee), piecesAchatEngagees(t, annee)]);
+  const [R, lb, { list: charges, reel: chargesReel }, pa] = await Promise.all([realise(t, annee), lireBudgets(t.id, annee, scenario, etab, cfg, t.settings), lireCharges(t.id, annee), piecesAchatEngagees(t, annee)]);
+  const { b, derive } = lb;
+  const chargesSc = chargesScenario(charges, t.settings, scenario);
   // Les achats sont portés par l'établissement du dépôt principal.
   const achatsVisibles = !etab || etab === principal;
   const ecoules = moisEcoules(annee);
@@ -487,11 +538,11 @@ export async function synthese(t: { id: string; settings: TenantSettings }, anne
     return { key: i.key, label: i.label, unite: i.unite, obj: o, reel: r, objCumul: Math.round(objCumul), reelCumul, objAnnuel: total(i.key, o), atterrissage, atteinte: objCumul ? (reelCumul / objCumul) * 100 : null };
   });
   const L = (k: string) => lignes.find((l) => l.key === k)!;
-  const prev = bilan("prevu", L("ca_ht").obj, L("marge").obj, charges, chargesReel, annee, etab);
+  const prev = bilan("prevu", L("ca_ht").obj, L("marge").obj, chargesSc, chargesReel, annee, etab);
   const reel = bilan("reel", L("ca_ht").reel, L("marge").reel, charges, chargesReel, annee, etab, ecoules);
   // Mixte « atterrissage » : réel sur les mois écoulés, prévu ensuite.
   const mixte = (a: Serie, p: Serie) => a.map((x, m) => (m < ecoules ? x : p[m]));
-  const proj = bilan("prevu", mixte(L("ca_ht").reel, L("ca_ht").obj), mixte(L("marge").reel, L("marge").obj), charges, chargesReel, annee, etab);
+  const proj = bilan("prevu", mixte(L("ca_ht").reel, L("ca_ht").obj), mixte(L("marge").reel, L("marge").obj), chargesSc, chargesReel, annee, etab);
   proj.fixes = mixte(reel.fixes, prev.fixes); proj.variables = mixte(reel.variables, prev.variables);
   proj.resultat = proj.marge.map((x, i) => x - proj.fixes[i] - proj.variables[i]);
   const treso = tresorerie(cfg, annee, ecoules,
@@ -548,7 +599,7 @@ export async function synthese(t: { id: string; settings: TenantSettings }, anne
     }
   }
   const piecesAchat = achatsVisibles ? pa : { ...pa, pieces: [], parMois: zero(), livraisons: zero(), total: 0, enRetard: 0 };
-  return { piecesAchat, cfg, R, b, derive, ecoules, prorata, lignes, prev, reel, proj, treso, alertes, pmP, pmA, charges, chargesReel };
+  return { piecesAchat, cfg, R, b, derive, base: lb.base, ecoules, prorata, lignes, prev, reel, proj, treso, alertes, pmP, pmA, charges, chargesReel };
 }
 
 // ---------- Pièces d'achat engagées (GYL : « inclure les pièces d'achat nécessaires dans le prévisionnel ») ----------

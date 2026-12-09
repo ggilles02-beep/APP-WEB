@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { PrevOnglets } from "@/components/PrevOnglets";
 import { BarresPrev, PrevFiltres } from "@/components/PrevFiltres";
-import { INDICATEURS, MOIS, SCENARIOS, eur, fmt, somme, synthese } from "@/lib/previsionnel";
+import { INDICATEURS, MOIS, eur, fmt, libScenario, somme, synthese } from "@/lib/previsionnel";
 import { couleur, ecartTxt, pctTxt } from "@/lib/previsionnel-ui";
 import { filtresPrev, type SPPrev } from "./commun";
 
@@ -10,7 +10,7 @@ import { filtresPrev, type SPPrev } from "./commun";
 export default async function TableauPrev({ searchParams }: { searchParams: Promise<SPPrev> }) {
   const { tenant } = await requireUser();
   const sp = await searchParams;
-  const { annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
+  const { scenarios, annee, scenario, etab, etabs, nomEtab, qs } = filtresPrev(sp, tenant.settings);
   const S = await synthese(tenant, annee, scenario, etab);
   const indic = INDICATEURS.some((i) => i.key === sp.indic) ? sp.indic! : "ca_ht";
   const L = (k: string) => S.lignes.find((l) => l.key === k)!;
@@ -23,8 +23,8 @@ export default async function TableauPrev({ searchParams }: { searchParams: Prom
     <>
       <div className="row"><h1>Prévisionnel {annee} · {nomEtab}</h1><span className="spacer" /><a className="btn no-print" href={`/app/statistiques/previsionnel/export?${qs}`}>Export CSV</a></div>
       <PrevOnglets zone="statistiques" actif="bord" qs={qs} />
-      <PrevFiltres annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
-      {S.derive && <p className="muted">Scénario {SCENARIOS.find((s) => s.key === scenario)?.label.toLowerCase()} calculé à partir du réaliste ({scenario === "prudent" ? S.cfg.coefPrudent : `+${S.cfg.coefOptimiste}`} %).</p>}
+      <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
+      {S.derive && <p className="muted">Scénario « {libScenario(tenant.settings, scenario)} » calculé à partir des objectifs du scénario « {libScenario(tenant.settings, S.base ?? "realiste")} » et de ses hypothèses.</p>}
       <div className="prev-kpis">
         {kpi("CA HT cumulé", eur(ca.reelCumul), `objectif à date ${eur(ca.objCumul)} · ${pctTxt(ca.atteinte)}`, couleur(ca.atteinte))}
         {kpi("Atterrissage CA fin d'année", eur(ca.atterrissage), `objectif annuel ${eur(ca.objAnnuel)}`, couleur(ca.objAnnuel ? (ca.atterrissage / ca.objAnnuel) * 100 : null))}

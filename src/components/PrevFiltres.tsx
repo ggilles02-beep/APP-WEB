@@ -1,11 +1,10 @@
-import { SCENARIOS } from "@/lib/previsionnel";
 
 /** Filtres communs des écrans Statistics › Prévisionnel. */
-export function PrevFiltres({ annee, scenario, etab, etabs, extra }: { annee: number; scenario: string; etab: string; etabs: { code: string; name: string }[]; extra?: React.ReactNode }) {
+export function PrevFiltres({ annee, scenario, etab, etabs, extra, scenarios }: { annee: number; scenario: string; etab: string; etabs: { code: string; name: string }[]; extra?: React.ReactNode; scenarios: { key: string; label: string }[] }) {
   return (
     <form className="row card no-print" style={{ gap: ".8rem", alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".8rem" }}>
       <div className="field" style={{ margin: 0 }}><label htmlFor="pf-annee">Année</label><select id="pf-annee" name="annee" defaultValue={annee}>{[annee - 2, annee - 1, annee, annee + 1].map((a) => <option key={a}>{a}</option>)}</select></div>
-      <div className="field" style={{ margin: 0 }}><label htmlFor="pf-sc">Scénario</label><select id="pf-sc" name="scenario" defaultValue={scenario}>{SCENARIOS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
+      <div className="field" style={{ margin: 0 }}><label htmlFor="pf-sc">Scénario</label><select id="pf-sc" name="scenario" defaultValue={scenario}>{scenarios.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
       <div className="field" style={{ margin: 0 }}><label htmlFor="pf-etab">Établissement</label><select id="pf-etab" name="etab" defaultValue={etab}><option value="">Consolidé (tous)</option>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
       {extra}
       <button className="btn">Afficher</button>

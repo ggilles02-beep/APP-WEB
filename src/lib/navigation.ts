@@ -403,7 +403,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Objectifs", href: "/app/parametres/previsionnel", icon: "dashboard" },
             { label: "Charges prévues", href: "/app/parametres/previsionnel/charges", icon: "valorisation" },
             { label: "Charges réelles (suivi)", href: "/app/parametres/previsionnel/charges-reelles", icon: "reglements" },
-            { label: "Réglages du prévisionnel", href: "/app/parametres/previsionnel/reglages", icon: "parametres" },
+            { label: "Scénarios et réglages", href: "/app/parametres/previsionnel/reglages", icon: "parametres" },
           ],
         },
         {

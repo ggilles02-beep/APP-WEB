@@ -3,7 +3,7 @@ import { requireManager } from "@/lib/auth";
 import { GrilleMois, type LigneGrille } from "@/components/GrilleMois";
 import { PrevOnglets } from "@/components/PrevOnglets";
 import {
-  INDICATEURS, INDIC_AXE, SCENARIOS, baseHistorique, configPrev, estNiveau, estScenario, etabsDe, lireBudgets, obj, realise, saisonnalite, serieReel, sousReel, zero, libIndic,
+  INDICATEURS, INDIC_AXE, scenariosDe, libScenario, baseHistorique, configPrev, estNiveau, estScenario, etabsDe, lireBudgets, obj, realise, saisonnalite, serieReel, sousReel, zero, libIndic,
 } from "@/lib/previsionnel";
 import { copierEtablissement, deriverScenarios, effacerObjectifs, enregistrerObjectifs, genererObjectifs } from "./actions";
 
@@ -14,12 +14,12 @@ export default async function ObjectifsPrev({ searchParams }: { searchParams: Pr
   const { tenant } = await requireManager();
   const sp = await searchParams;
   const annee = Number(sp.annee) || new Date().getFullYear();
-  const scenario = estScenario(sp.scenario) ? sp.scenario : "realiste";
+  const scenario = estScenario(sp.scenario, tenant.settings) ? sp.scenario! : "realiste";
   const { list } = etabsDe(tenant.settings);
   const etab = list.some((e) => e.code === sp.etab) ? sp.etab! : list[0]?.code ?? "E01";
   const axe = sp.axe === "famille" || sp.axe === "vendeur" ? sp.axe : "global";
   const cfg = configPrev(tenant.settings);
-  const [{ b, derive }, n1, n] = await Promise.all([lireBudgets(tenant.id, annee, scenario, etab, cfg), realise(tenant, annee - 1), realise(tenant, annee)]);
+  const [{ b, derive }, n1, n] = await Promise.all([lireBudgets(tenant.id, annee, scenario, etab, cfg, tenant.settings), realise(tenant, annee - 1), realise(tenant, annee)]);
   const qs = (o: Partial<SP>) => new URLSearchParams({ annee: String(annee), scenario, etab, axe, ...o } as Record<string, string>).toString();
   const histoCa = baseHistorique(serieReel(n1, "ca_ht", etab), serieReel(n, "ca_ht", etab), "ca_ht", annee);
   const poids = saisonnalite(histoCa, annee);
@@ -49,7 +49,7 @@ export default async function ObjectifsPrev({ searchParams }: { searchParams: Pr
       {sp.ok && <p className="ok">✅ {sp.ok === "1" ? "Objectifs enregistrés." : sp.ok}</p>}
       <form className="row card" style={{ gap: ".8rem", alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".8rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="pv-annee">Année</label><select id="pv-annee" name="annee" defaultValue={annee}>{[annee - 1, annee, annee + 1, annee + 2].map((a) => <option key={a}>{a}</option>)}</select></div>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="pv-sc">Scénario</label><select id="pv-sc" name="scenario" defaultValue={scenario}>{SCENARIOS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor="pv-sc">Scénario</label><select id="pv-sc" name="scenario" defaultValue={scenario}>{scenariosDe(tenant.settings).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="pv-etab">Établissement</label><select id="pv-etab" name="etab" defaultValue={etab}>{list.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
         <input type="hidden" name="axe" value={axe} />
         <button className="btn">Afficher</button>
@@ -57,7 +57,7 @@ export default async function ObjectifsPrev({ searchParams }: { searchParams: Pr
       <div className="tabs" style={{ marginBottom: ".6rem" }}>
         {[["global", "Indicateurs généraux"], ["famille", "Par famille d'articles"], ["vendeur", "Par vendeur"]].map(([k, l]) => <Link key={k} className={`tab${axe === k ? " on" : ""}`} href={`/app/parametres/previsionnel?${qs({ axe: k })}`}>{l}</Link>)}
       </div>
-      {derive && <p className="muted">Ce scénario n&apos;a pas d&apos;objectifs propres : la grille montre le réaliste {scenario === "prudent" ? cfg.coefPrudent : `+${cfg.coefOptimiste}`} %. Enregistre pour le figer.</p>}
+      {derive && <p className="muted">Ce scénario n&apos;a pas d&apos;objectifs propres : la grille montre « {libScenario(tenant.settings, "realiste")} » corrigé des hypothèses du scénario (<Link href="/app/parametres/previsionnel/reglages#scenarios">scénarios</Link>). Enregistre pour le figer.</p>}
       <p className="muted" style={{ fontSize: ".85rem" }}>Montants HT en euros. En gris : l&apos;historique (année précédente, complétée des derniers mois connus). « Répartir » ventile un total annuel selon la saisonnalité de l&apos;historique{poids.every((p) => Math.abs(p - poids[0]) < 0.01) ? " (linéaire, l'historique est trop court)" : ""}. La consolidation additionne les établissements dans Statistics.</p>
       <form action={enregistrerObjectifs}>
         <input type="hidden" name="annee" value={annee} /><input type="hidden" name="scenario" value={scenario} /><input type="hidden" name="etab" value={etab} /><input type="hidden" name="axe" value={axe} />

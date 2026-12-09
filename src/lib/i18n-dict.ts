@@ -161,7 +161,7 @@ export const DICT: Record<string, [string, string, string]> = {
   "Objectifs": ["Targets", "Objetivos", "الأهداف"],
   "Charges prévues": ["Planned expenses", "Gastos previstos", "المصاريف المتوقعة"],
   "Charges réelles (suivi)": ["Actual expenses", "Gastos reales", "المصاريف الفعلية"],
-  "Réglages du prévisionnel": ["Forecast settings", "Ajustes de previsión", "إعدادات التوقعات"],
+  "Scénarios et réglages": ["Scenarios and settings", "Escenarios y ajustes", "السيناريوهات والإعدادات"],
   "Factures fournisseurs": ["Supplier invoices", "Facturas de proveedores", "فواتير الموردين"],
   "Liste des transferts": ["Transfer list", "Lista de transferencias", "قائمة التحويلات"],
   "Transferts entre dépôts": ["Transfers between warehouses", "Transferencias entre almacenes", "التحويلات بين المستودعات"],

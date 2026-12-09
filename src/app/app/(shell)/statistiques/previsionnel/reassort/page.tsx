@@ -10,7 +10,7 @@ import { commandesPrevision } from "../actions";
 export default async function ReassortPrev({ searchParams }: { searchParams: Promise<SPPrev & { ok?: string }> }) {
   const { tenant, ecrire } = await requireUser();
   const sp = await searchParams;
-  const { annee, scenario, etab, etabs, qs } = filtresPrev(sp, tenant.settings);
+  const { scenarios, annee, scenario, etab, etabs, qs } = filtresPrev(sp, tenant.settings);
   const cfg = configPrev(tenant.settings);
   const [R, { b }] = await Promise.all([realise(tenant, annee), lireBudgets(tenant.id, annee, scenario, etab, cfg)]);
   // Tendance : objectif CA du mois à venir / CA moyen des 3 derniers mois écoulés (borné 0,5 – 3).
@@ -28,7 +28,7 @@ export default async function ReassortPrev({ searchParams }: { searchParams: Pro
     <>
       <h1>Besoins de réassort prévisionnels</h1>
       <PrevOnglets zone="statistiques" actif="reassort" qs={qs} />
-      <PrevFiltres annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
+      <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <p className="muted">Couverture visée : <b>{cfg.couverture} jours</b> de vente. Tendance des objectifs : <b>×{coef.toFixed(2)}</b> {moy && prochain ? `(objectif du mois prochain ${eur(prochain)} / moyenne des 3 derniers mois ${eur(Math.round(moy))})` : "(pas d'objectif ou d'historique : ventes récentes reprises telles quelles)"}. Achats à prévoir : <b>{eur(total)} HT</b>.</p>
       {besoins.length ? (
