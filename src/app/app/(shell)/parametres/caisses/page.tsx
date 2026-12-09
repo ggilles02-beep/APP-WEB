@@ -14,9 +14,6 @@ export default async function Caisses() {
         <span className="spacer" />
         <form action={createCaisse}><button className="btn btn-primary">+ Nouvelle caisse</button></form>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>
-        Chaque appareil choisit sa caisse en haut de l&apos;écran de vente. Une caisse indisponible n&apos;y est plus proposée, mais ses ventes restent consultables.
-      </p>
       <table className="list">
         <thead>
           <tr><th>Code</th><th>Rang</th><th>Intitulé</th><th>Dépôt</th><th className="num">Fonds de caisse</th><th>Écran de vente</th><th>État</th><th /></tr>

@@ -37,7 +37,6 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
         <span className="spacer" />
         <Link className="btn" href="/app/stock/transferts">Transferts</Link>
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Stock de chaque dépôt (dépôt central et magasins), en lecture seule. Le lien « Demander » prépare une demande de transfert vers ton dépôt.{!autres && " Ton profil ne permet pas de voir le stock des autres établissements."}</p>
       <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="mien">Mon dépôt</label><select id="mien" name="mien" defaultValue={mien?.code}>{tous.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name} ({x.etabName})</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 220 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="Code, nom, dimension…" /></div>

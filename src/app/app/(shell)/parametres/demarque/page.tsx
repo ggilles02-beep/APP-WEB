@@ -13,7 +13,6 @@ export default async function Demarque({ searchParams }: { searchParams: Promise
       <h1>Motifs de mouvements</h1>
       {ok && <p className="ok">✅ Enregistré</p>}
       <form action={saveDemarque} className="card" style={{ maxWidth: 820 }}>
-        <p className="muted">Un motif par ligne. Ils sont proposés à la saisie d&apos;un mouvement exceptionnel, selon le sens choisi.</p>
         <div className="grid2">
           <div className="field"><label htmlFor="reasons">Motifs de sortie (casse, démarque, don…)</label><textarea id="reasons" name="reasons" rows={9} defaultValue={reasons.join("\n")} /></div>
           <div className="field"><label htmlFor="entrees">Motifs d&apos;entrée (retour, correction…)</label><textarea id="entrees" name="entrees" rows={9} defaultValue={entrees.join("\n")} /></div>

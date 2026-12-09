@@ -17,7 +17,6 @@ export default async function Salles({ searchParams }: { searchParams: Promise<{
       {m.salle && (
         <form action={saveSalles} className="card soc-card">
           <h2 style={{ marginTop: 0 }}>Plan de salle</h2>
-          <p className="muted">Les salles apparaissent en onglets sur le plan de salle de l&apos;écran de caisse. Une table occupée garde son ticket jusqu&apos;à l&apos;encaissement, même si on change de caisse.</p>
           <SallesEditor initial={sallesFor(tenant.settings)} />
           <button className="btn btn-primary" style={{ marginTop: "1rem" }}>Enregistrer le plan de salle</button>
         </form>

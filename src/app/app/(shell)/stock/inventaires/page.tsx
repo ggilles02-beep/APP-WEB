@@ -25,7 +25,6 @@ export default async function Inventaires({ searchParams }: { searchParams: Prom
       <h1>Inventaires</h1>
       {sp.ok === "abandon" && <p className="ok">Inventaire abandonné : aucun stock n&apos;a été modifié.</p>}
       {sp.err === "vide" && <p className="error">Aucun article suivi en stock pour cet inventaire.</p>}
-      <p className="muted" style={{ marginTop: 0 }}>Inventaire total (tous les articles suivis en stock) ou partiel : par catégorie, fournisseur, famille ou dimension. Les articles dimensionnés suivent le fournisseur et la famille de leur générique.</p>
       <form action={creerInventaire} className="card row" style={{ alignItems: "flex-end", marginBottom: "1.5rem", flexWrap: "wrap" }}>
         <div className="field" style={{ margin: 0, flex: 1, minWidth: 220 }}><label htmlFor="label">Nouvel inventaire</label><input id="label" name="label" placeholder="Ex. Inventaire annuel" /></div>
         <div className="field" style={{ margin: 0 }}>

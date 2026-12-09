@@ -30,7 +30,6 @@ export default async function VentesPage() {
   return (
     <>
       <h1>Consultation des tickets</h1>
-      <p className="muted">Une vente validée ne peut plus être modifiée ni supprimée (obligation légale anti-fraude).</p>
       <table className="list">
         <thead>
           <tr><th>Ticket</th><th>Date</th><th>Vendeur</th>{tenant.settings.modules.clients && <th>Client</th>}<th>Statut</th><th className="num">Montant TTC</th></tr>

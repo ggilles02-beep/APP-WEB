@@ -37,7 +37,6 @@ export default async function Statistiques({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>Analyses</h1>
-      <p className="muted">Choisis une analyse prête à l&apos;emploi, puis adapte-la si besoin : période, filtres, regroupements, colonnes et graphique.</p>
       {sp.supprime && <p className="ok">Modèle supprimé.</p>}
       <table className="list an-liste">
         <thead><tr><th>Analyse</th><th>Description</th><th>Période</th><th /></tr></thead>

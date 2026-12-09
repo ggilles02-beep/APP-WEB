@@ -34,7 +34,6 @@ export default async function EcranVente({ searchParams }: { searchParams: Promi
         <input type="hidden" name="caisse" value={caisse?.code ?? ""} />
         <div className="card" style={{ marginBottom: "1rem" }}>
           <h2 style={{ marginTop: 0 }}>Boutons de fonction</h2>
-          <p className="muted">Coche les boutons à afficher sous les articles. Change leur ordre (1 = en premier), leur libellé et leur couleur.</p>
           <table className="list">
             <thead><tr><th>Afficher</th><th>Ordre</th><th>Libellé</th><th>Couleur</th></tr></thead>
             <tbody>
@@ -94,7 +93,6 @@ export default async function EcranVente({ searchParams }: { searchParams: Promi
 
       <div className="card" id="logo" style={{ marginTop: "1.5rem" }}>
         <h2 style={{ marginTop: 0 }}>Logo de l&apos;entreprise en fond d&apos;écran</h2>
-        <p className="muted">Affiché en filigrane sur toutes les caisses : derrière les articles et/ou dans le ticket quand il est vide. PNG, JPG ou WebP, 500 Ko maximum (un PNG à fond transparent rend le mieux).</p>
         {logoErr === "taille" && <p className="error">Fichier trop lourd : 500 Ko maximum.</p>}
         {logoErr === "format" && <p className="error">Format non reconnu : choisis une image PNG, JPG ou WebP.</p>}
         {logoErr === "fichier" && <p className="error">Choisis d&apos;abord un fichier image.</p>}

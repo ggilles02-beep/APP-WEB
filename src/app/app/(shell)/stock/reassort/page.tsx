@@ -24,9 +24,6 @@ export default async function Reassort({ searchParams }: { searchParams: Promise
   return (
     <>
       <h1>Propositions de réassort</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>
-        Articles dont le stock (plus ce qui est déjà en commande) est au seuil d&apos;alerte ou en dessous ({seuil}). La quantité proposée ramène le stock à {target}. Le seuil se règle dans Paramètres société › Stock, ou article par article dans sa fiche. Les articles cochés « Exclure du réassort » ne sont jamais proposés.
-      </p>
       {err === "vide" && <p className="error">Coche au moins un article avec une quantité.</p>}
       <form action={commandeDepuisReassort}>
         <table className="list">

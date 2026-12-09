@@ -29,9 +29,6 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="se-page dr-page">
       <div className="row"><h1>Droits et autorisations</h1></div>
-      <p className="muted" style={{ margin: "-.3rem 0 .3rem", fontSize: ".84rem" }}>
-        Chaque utilisateur a un profil. Le profil donne un niveau par module, que chaque rubrique peut changer : <b>Aucun</b> (rubrique masquée, page refusée), <b>Voir</b> (consultation seule), <b>Modifier</b> (créer et modifier), <b>Tout</b> (y compris supprimer). Le gérant a toujours tous les droits.
-      </p>
       {sp.ok && <p className="ok">Enregistré.</p>}
       {sp.err && ERR[sp.err] && <p className="error">{ERR[sp.err]}</p>}
 

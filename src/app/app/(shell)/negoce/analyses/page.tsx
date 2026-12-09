@@ -10,7 +10,6 @@ export default async function AnalysesNegoce() {
   return (
     <>
       <h1>Analyses des ventes négoce</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Calculées sur les factures négoce (date de facture), en hors taxes, avec la marge au prix d&apos;achat actuel. Chaque analyse se règle (période, regroupements, filtres) ; le résultat s&apos;exporte en Excel.</p>
       {!stats && <p className="error">Ton profil n&apos;a pas accès au module Statistics : demande au gérant d&apos;ouvrir ce droit.</p>}
       <table className="list an-liste">
         <thead><tr><th>Analyse</th><th>Description</th><th>Période</th></tr></thead>

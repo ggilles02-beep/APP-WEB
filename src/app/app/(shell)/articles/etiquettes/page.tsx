@@ -28,9 +28,6 @@ export default async function EtiquettesPage() {
   return (
     <>
       <div className="row"><h1>Étiquettes articles</h1></div>
-      <p className="muted" style={{ margin: "-.3rem 0 .5rem", fontSize: ".84rem" }}>
-        Choisis les articles à la demande, par famille ou par fournisseur, règle les quantités et le modèle, vérifie l&apos;aperçu puis imprime.
-      </p>
       <EtiquettesForm rows={rows} commerce={tenant.name} />
     </>
   );

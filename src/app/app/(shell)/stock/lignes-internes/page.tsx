@@ -33,7 +33,6 @@ export default async function LignesInternes({ searchParams }: { searchParams: P
         <span className="spacer" />
         <a className="btn" href={`/app/stock-lignes-export${qs({})}`}>⬇ Export CSV</a>
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Chaque article des <Link href="/app/stock/exceptionnels?liste=1">mouvements exceptionnels</Link> (casse, perte, vol, usage interne, entrée hors commande). Les ventes et réceptions sont dans <Link href="/app/stock/mouvements">Mouvements de stock</Link>.</p>
       <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={f.from} /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={f.to} /></div>

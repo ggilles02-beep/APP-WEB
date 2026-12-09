@@ -17,10 +17,6 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Modèles de documents</h1>
-      <p className="muted" style={{ marginTop: "-.4rem" }}>
-        Choisis une nature de pièce, puis personnalise un modèle fourni (il est copié, l&apos;original reste disponible) ou l&apos;un de tes modèles.
-        Le modèle par défaut sert à l&apos;impression ; un autre peut être choisi au moment d&apos;imprimer. Le ticket de caisse a son propre <Link href="/app/parametres/ticket">modèle de ticket</Link>.
-      </p>
       {sp.ok && <p className="ok">✅ Modèles mis à jour.</p>}
       <div className="docm">
         <nav className="docm-natures">

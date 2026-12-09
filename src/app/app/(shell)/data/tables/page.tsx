@@ -17,7 +17,6 @@ export default async function Tables({ searchParams }: { searchParams: Promise<S
     return (
       <>
         <h1>Tables de la base de données</h1>
-        <p className="muted" style={{ marginTop: "-.5rem" }}>Toutes les données de l&apos;application sont dans une base PostgreSQL. Chaque table s&apos;affiche ici en lecture seule, limitée aux données de ton entreprise, avec recherche, tri et export.</p>
         <table className="list an-liste">
           <thead><tr><th>Table</th><th>Nom technique</th><th>Contenu</th><th className="num">Lignes</th></tr></thead>
           <tbody>

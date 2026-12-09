@@ -45,7 +45,6 @@ export default async function ReglagesPrev({ searchParams }: { searchParams: Pro
         <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>
       </form>
       <h2 id="scenarios" style={{ marginTop: "1.4rem" }}>Scénarios</h2>
-      <p className="muted">Les trois scénarios de base (prudent, réaliste, optimiste) sont toujours là. Crée tes propres scénarios (ex. « Nouveau magasin », « Hausse des loyers ») : chacun part d&apos;un scénario de base, avec ses hypothèses sur le CA, les achats et les charges. Tu peux aussi saisir ses propres objectifs dans l&apos;onglet Objectifs. Compare-les côte à côte dans <Link href="/app/statistiques/previsionnel/scenarios">Statistics › Scénarios</Link>.</p>
       <table className="list">
         <thead><tr><th>Scénario</th><th>Base</th><th className="num">CA</th><th className="num">Achats</th><th className="num">Charges fixes</th><th>Catégorie ajustée</th><th>Charge en plus</th><th /></tr></thead>
         <tbody>

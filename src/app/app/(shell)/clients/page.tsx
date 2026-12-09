@@ -35,9 +35,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         <span className="spacer" />
         <Link className="btn btn-primary" href="/app/clients/fiche">+ Nouveau client</Link>
       </div>
-      {!tenant.settings.modules.clients && (
-        <p className="muted">Astuce : active le module « Fichier clients » dans Paramètres pour choisir un client directement à la caisse.</p>
-      )}
       <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end" }}>
         <div style={{ flex: 1 }}><label>Nom, téléphone, e-mail ou carte</label><input name="q" defaultValue={q} placeholder="Rechercher…" /></div>
         <div>

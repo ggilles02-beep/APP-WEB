@@ -17,10 +17,6 @@ export default async function Postes({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1>Postes de travail</h1>
-      <p className="muted" style={{ marginTop: "-.6rem", maxWidth: 760 }}>
-        Un poste est un appareil (ordinateur, tablette, téléphone) qui encaisse. Le gérant y fixe la caisse utilisée : sur l&apos;écran de vente,
-        un vendeur ne peut plus en changer. Seul un gérant peut modifier l&apos;affectation.
-      </p>
       {ok && <p className="ok">✅ Enregistré</p>}
 
       <div className="card" style={{ marginBottom: "1.2rem" }}>

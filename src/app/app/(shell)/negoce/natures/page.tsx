@@ -16,7 +16,6 @@ export default async function NaturesNegoce({ searchParams }: { searchParams: Pr
   return (
     <>
       <h1>Natures de pièces</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Coche les natures que l&apos;entreprise utilise : les autres disparaissent des saisies, de la génération et des traitements. Chaque nature a sa propre numérotation, continue et sans trou. Devis, commande, livraison et facture sont toujours actives.</p>
       {sp.ok && <p className="ok">✅ Enregistré</p>}
       {sp.refus && <p className="error">Seul le gérant choisit les natures de pièces.</p>}
       <form action={enregistrerNatures}>

@@ -10,7 +10,6 @@ export default async function Etablissement({ searchParams }: { searchParams: Pr
       <h1>Établissement</h1>
       {ok && <p className="ok">✅ Enregistré</p>}
       <form action={saveEtablissement} className="card" style={{ maxWidth: 760 }}>
-        <p className="muted">Ces informations apparaissent en haut des tickets (mentions obligatoires : raison sociale, adresse, SIRET, n° de TVA).</p>
         <div className="grid2">
           <div className="field"><label>Nom commercial (enseigne)</label><input name="name" defaultValue={tenant.name} required /></div>
           <div className="field"><label>Raison sociale</label><input name="legalName" defaultValue={s.legalName} /></div>

@@ -58,7 +58,6 @@ export default async function Exceptionnels({ searchParams }: { searchParams: Pr
         {vueListe ? (ecrire && <Link className="btn btn-primary" href="/app/stock/exceptionnels">+ Saisir un mouvement</Link>) : <Link className="btn" href="/app/stock/exceptionnels?liste=1">Liste des pièces</Link>}
         <Link className="btn" href="/app/stock/lignes-internes">Lignes des mouvements</Link>
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Sortie (casse, démarque, don, usage interne…) ou entrée (retour, correction, entrée exceptionnelle…) hors vente et hors réception. Les motifs se règlent dans Paramètres › Motifs de mouvements. Les réceptions de commandes se font dans <Link href="/app/stock/receptions">Réceptions</Link>.</p>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
       {!vueListe && ecrire && (

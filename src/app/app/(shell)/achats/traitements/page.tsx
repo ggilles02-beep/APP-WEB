@@ -15,7 +15,6 @@ export default async function Traitements({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>Traitements des achats</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Coche les commandes en cours puis choisis le traitement. « Solder » clôt une commande reçue en partie : le reliquat n&apos;est plus attendu. « Réceptionner le reste » fait entrer en stock toutes les quantités encore attendues.</p>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err === "vide" && <p className="error">Coche au moins une commande.</p>}
       <form action={traiterCommandes}>

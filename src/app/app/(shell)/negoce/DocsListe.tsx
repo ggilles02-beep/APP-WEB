@@ -27,7 +27,6 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
         <span className="spacer" />
         <Link className="btn btn-primary" href="/app/negoce/saisie">+ Nouvelle pièce</Link>
       </div>
-      {mode === "modification" && <p className="muted" style={{ marginTop: "-.5rem" }}>Se modifient : les devis non transformés et les commandes pas encore livrées. Une livraison ou une facture validée ne se modifie plus.</p>}
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <div className="chips">
         <Link className={`chip ${!sp.type ? "on" : ""}`} href={base}>Toutes</Link>

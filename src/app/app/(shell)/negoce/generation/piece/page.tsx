@@ -44,7 +44,6 @@ export default async function GenererPiece({ searchParams }: { searchParams: Pro
       <p className="muted" style={{ marginTop: "-.5rem" }}>
         {pieces[0].customerName} · {pieces.map((d) => { const st = statut(d.type, d.status); return <span key={d.id} style={{ marginRight: ".6rem" }}><Link href={`/app/negoce/fiche?id=${d.id}`}>{refDoc(d.type, d.number)}</Link> <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span> {euros(d.totalHtCents)} HT</span>; })}
       </p>
-      <p className="muted">Affecte les quantités à reprendre dans la nouvelle pièce ({TYPES[o.vers].label.toLowerCase()}) (toutes, ou ligne par ligne). La pièce n&apos;est générée qu&apos;à la validation ; le reste pourra être généré plus tard.</p>
       {sp.err === "vide" && <p className="error">Affecte au moins une quantité.</p>}
       {sp.err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée.</p>}
       {autres.length > 0 && <p className="muted">Autres pièces de ce client à regrouper : {autres.map((d) => <Link key={d.id} href={`/app/negoce/generation/piece?op=${sp.op}&ids=${[...ids, d.id].join(",")}`} style={{ marginRight: ".5rem" }}>+ {refDoc(d.type, d.number)}</Link>)}</p>}

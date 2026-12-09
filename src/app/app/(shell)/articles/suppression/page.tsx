@@ -28,9 +28,6 @@ export default async function SuppressionSeriePage() {
   return (
     <>
       <div className="row"><h1>Suppression en série des articles</h1></div>
-      <p className="muted" style={{ margin: "-.3rem 0 .5rem", fontSize: ".84rem" }}>
-        Seuls les articles jamais mouvementés (aucune vente, commande, réception, inventaire, mouvement de stock, table ni rendez-vous) peuvent être supprimés. Les autres peuvent être désactivés.
-      </p>
       <SuppressionForm rows={rows} categories={cats.map((c) => c.name)} />
     </>
   );

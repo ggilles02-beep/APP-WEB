@@ -25,7 +25,6 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
   return (
     <>
       <h1>{M.titre}</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>{M.aide}</p>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
         {mode !== "modification" && (

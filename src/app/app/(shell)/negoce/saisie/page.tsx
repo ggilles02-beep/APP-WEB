@@ -12,7 +12,6 @@ export default async function SaisieNegoce({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>Saisie d&apos;une vente négoce</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Ventes aux professionnels, hors caisse, en prix hors taxes. Parcours : devis → commande → préparation → livraison → facture ; retours et avoirs pour corriger. Bons de préparation et factures d&apos;acompte se créent depuis la commande.</p>
       {err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée.</p>}
       <div className="tiles">
         {DIRECTES.filter((t) => actives.includes(t)).map((t) => (

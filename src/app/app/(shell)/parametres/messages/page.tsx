@@ -10,9 +10,6 @@ export default async function Messages({ searchParams }: { searchParams: Promise
       <h1>Messages du jour</h1>
       {ok && <p className="ok">✅ Enregistré</p>}
       <form action={saveMessages} className="card" style={{ maxWidth: 640 }}>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Ce message s&apos;affiche en haut de l&apos;écran de vente de toutes les caisses (ex. : « Plat du jour : blanquette », « Promo -20 % sur les pulls »).
-        </p>
         <div className="field">
           <label htmlFor="text">Message</label>
           <textarea id="text" name="text" rows={3} maxLength={300} defaultValue={m.text} />

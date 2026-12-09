@@ -124,9 +124,6 @@ export default async function ParametresPage() {
   return (
     <>
       <h1>Paramètres</h1>
-      <p className="muted">
-        Profil de départ : {METIERS[tenant.metier]?.icon} {METIERS[tenant.metier]?.label}. Tout est ajustable ci-dessous.
-      </p>
 
       <form action={saveGeneral} className="card" style={{ marginBottom: "1.5rem" }}>
         <h2 style={{ marginTop: 0 }}>Activité et modules</h2>

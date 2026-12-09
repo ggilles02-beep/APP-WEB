@@ -1412,3 +1412,12 @@ tr.ligne-clic:hover td { background: #f5f8ff; }
 @media (max-width: 760px) { .fw-resize { display: none; } }
 .lines-dim-pli > summary { font-size: .8rem; cursor: pointer; color: #0c3558; font-weight: 600; margin: 0 0 .3rem; width: max-content; }
 .lines-dim-pli[open] > summary { margin-bottom: .35rem; }
+
+/* ---- Écrans remontés (GYL 9 déc. : « faire remonter », phrases d'aide retirées sur tous les écrans) ---- */
+h1 { margin: 0 0 .6rem; }
+.compact main h1 { margin: 0 0 .4rem; }
+main .row:has(> h1) { margin-bottom: .4rem; }
+main .row > h1 { margin: 0; }
+main form.card.row, main .card.row:has(> .field) { padding: .5rem .8rem; gap: .5rem .6rem; margin-bottom: .6rem !important; }
+main form.card.row .field, main .card.row:has(> .field) .field { margin: 0; }
+main form.card.row .field label, main .card.row:has(> .field) .field label { font-size: .78rem; margin-bottom: .1rem; }

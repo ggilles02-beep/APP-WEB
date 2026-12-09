@@ -12,7 +12,6 @@ export default async function Especes({ searchParams }: { searchParams: Promise<
       <h1>Pièces et billets</h1>
       {ok && <p className="ok">✅ Enregistré</p>}
       <form action={saveEspeces} className="card" style={{ maxWidth: 560 }}>
-        <p className="muted">Pièces et billets proposés pour le comptage du fond de caisse lors de la clôture.</p>
         <div className="grid2">
           {DEFAULT_DENOMINATIONS.map((d) => (
             <label key={d} className="row" style={{ fontWeight: 400 }}>

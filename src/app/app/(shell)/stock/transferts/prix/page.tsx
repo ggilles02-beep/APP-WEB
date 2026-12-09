@@ -19,7 +19,6 @@ export default async function PrixTransferts({ searchParams }: { searchParams: P
   return (
     <>
       <h1>Prix et facturation des transferts</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Le prix de cession est calculé à la création de chaque transfert et gardé sur ses lignes (valorisation, analyses, facture). Il reste modifiable ligne par ligne dans la fiche du transfert tant qu&apos;il n&apos;est pas facturé.</p>
       {sp.ok && <p className="ok">✅ Enregistré</p>}
       <form action={enregistrerPrixTransferts} className="card" style={{ maxWidth: 980 }}>
         <fieldset disabled={!ecrire} style={{ border: 0, padding: 0, margin: 0 }}>

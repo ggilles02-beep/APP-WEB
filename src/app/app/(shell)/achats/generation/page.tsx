@@ -27,7 +27,6 @@ export default async function Generation({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Génération de pièces d&apos;achat</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Clique sur une ligne pour ouvrir la pièce : tu affectes les quantités (toutes d&apos;un coup ou ligne par ligne) et la nouvelle pièce n&apos;est générée qu&apos;à la validation.</p>
       <h2 id="commandes">Commandes → réceptions</h2>
       {cdes.length ? (
         <table className="list">

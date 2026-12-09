@@ -33,7 +33,7 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
         <a className="btn" href={`/app/stock-local-export?${qs}`}>⬇ Export CSV</a>
         {autres && <Link className="btn" href="/app/stock/etablissements">Tous les établissements</Link>}
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Disponible des dépôts rattachés à l&apos;établissement (fiche établissement › Informations › Dépôts). Ton établissement de travail : <b>{etablissements.find((x) => x.code === mien)?.name}</b>.</p>
+      <p className="muted" style={{ marginTop: "-.5rem" }}>Établissement de travail : <b>{etablissements.find((x) => x.code === mien)?.name}</b>.</p>
       <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="etab">Établissement</label><select id="etab" name="etab" defaultValue={etab} disabled={choix.length < 2}>{choix.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name}{x.profile?.type === "Dépôt central" ? " (dépôt central)" : ""}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="famille">Famille</label><select id="famille" name="famille" defaultValue={sp.famille ?? ""}><option value="">Toutes</option>{familles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>

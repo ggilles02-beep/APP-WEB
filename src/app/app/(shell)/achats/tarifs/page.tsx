@@ -28,7 +28,6 @@ export default async function TarifsAchat({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>Tarifs d&apos;achat par fournisseur</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Un même article peut avoir un prix d&apos;achat et une référence propres à chaque fournisseur. Ce tarif est repris quand on génère les commandes de ce fournisseur.</p>
       {sp.ok && <p className="ok">✅ {sp.ok} article(s) mis à jour</p>}
       {sp.err === "fournisseur" && <p className="error">Choisis un fournisseur.</p>}
       <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>

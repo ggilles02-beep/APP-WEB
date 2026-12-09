@@ -23,7 +23,6 @@ export default async function Annonces({ searchParams }: { searchParams: Promise
         {ecrire && actif && <Link className="btn btn-primary" href="/app/achats/annonces/fiche">+ Nouvelle annonce</Link>}
         {ecrire && actif && <Link className="btn" href="/app/achats/import?cible=annonce">Importer (CSV, Excel)</Link>}
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Avis d&apos;expédition du fournisseur : la marchandise est attendue mais le stock ne bouge qu&apos;à la réception, générée depuis l&apos;annonce avec contrôle des écarts.</p>
       {!actif && <p className="error">La nature « Annonce de livraison » est désactivée (Gestion › Vente négoce › Natures de pièces).</p>}
       <form className="row" style={{ gap: ".5rem", marginBottom: "1rem", flexWrap: "wrap" }}>
         <select name="statut" defaultValue={sp.statut ?? ""} aria-label="Statut"><option value="">Tous les statuts</option>{Object.entries(STATUTS_AL).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>

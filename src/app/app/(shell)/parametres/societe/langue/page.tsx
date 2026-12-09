@@ -14,9 +14,6 @@ export default async function LanguePage({ searchParams }: { searchParams: Promi
   return (
     <div className="se-page">
       <div className="row"><h1>Langue</h1></div>
-      <p className="muted" style={{ margin: "-.3rem 0 .3rem", fontSize: ".84rem" }}>
-        Chaque utilisateur voit le logiciel dans sa langue : celle choisie ici, ou celle de l&apos;espace s&apos;il n&apos;en a pas. « Automatique » suit la langue du navigateur de la personne. Chacun peut aussi changer sa langue en bas du menu.
-      </p>
       {ok && <p className="ok">Enregistré.</p>}
       <form action={enregistrerLangues} className="card">
         <div className="se-actions" style={{ marginTop: 0 }}>

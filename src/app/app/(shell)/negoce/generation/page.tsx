@@ -27,7 +27,6 @@ export default async function GenerationNegoce({ searchParams }: { searchParams:
   return (
     <>
       <h1>Génération des ventes négoce</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Clique sur une ligne pour ouvrir la pièce : tu affectes les quantités (toutes d&apos;un coup ou ligne par ligne) et la nouvelle pièce n&apos;est générée qu&apos;à la validation. Le bouton du bas génère en une fois tout le reste des pièces cochées.</p>
       {err === "vide" && <p className="error">Coche au moins une pièce.</p>}
       {err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée.</p>}
       {blocs.map((b) => (

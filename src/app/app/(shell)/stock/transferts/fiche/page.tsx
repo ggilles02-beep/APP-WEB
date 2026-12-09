@@ -27,7 +27,6 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
     return (
       <>
         <h1>{sp.de ? "Demande de transfert" : "Nouveau transfert"}</h1>
-        <p className="muted" style={{ marginTop: "-.5rem" }}>« Émettre » sort tout de suite la marchandise du dépôt de départ (en transit jusqu&apos;à la réception). « Demander » enregistre une demande que le dépôt de départ émettra.</p>
         {sp.err && <p className="error">{sp.err}</p>}
         {ecrire ? (
           <form action={creerTransfert} className="card">

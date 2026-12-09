@@ -18,7 +18,6 @@ export default async function EditionsAchats() {
   return (
     <>
       <h1>Éditions des achats</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Le document s&apos;ouvre dans un nouvel onglet, prêt à imprimer ou à enregistrer en PDF.</p>
       <div className="ach-editions">
         <form className="card" action="/app/achats/imprimer" target="_blank">
           <h3>Bon de commande</h3>

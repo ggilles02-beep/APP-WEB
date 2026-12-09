@@ -81,7 +81,6 @@ export default async function DetailsPrev({ searchParams }: { searchParams: Prom
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={<input type="hidden" name="axe" value={axe} />} />
       {onglets}
       {corps}
-      <p className="muted" style={{ fontSize: ".85rem", marginTop: ".6rem" }}>Mois écoulés : réalisé (couleur selon l&apos;objectif du mois) ; mois à venir en gris : objectif. Objectifs par famille et par vendeur à saisir dans Paramètres › Prévisionnel.</p>
     </>
   );
 }

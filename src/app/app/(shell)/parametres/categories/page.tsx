@@ -19,10 +19,6 @@ export default async function Categories({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Catégories d&apos;articles</h1>
-      <p className="muted" style={{ marginTop: "-.6rem", maxWidth: 760 }}>
-        Les catégories forment la rangée d&apos;onglets de l&apos;écran de vente, dans l&apos;ordre ci-dessous. Une catégorie désactivée n&apos;apparaît plus
-        en caisse (ses articles restent dans « Tout »). On ne peut supprimer qu&apos;une catégorie sans article.
-      </p>
       {ok && <p className="ok">✅ Enregistré</p>}
       {err === "utilisee" && <p className="error">Cette catégorie contient des articles : déplace-les ou désactive-la plutôt.</p>}
       {err === "nom" && <p className="error">Donne un nom à la catégorie.</p>}
