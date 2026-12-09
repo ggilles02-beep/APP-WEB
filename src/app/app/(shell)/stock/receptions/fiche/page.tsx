@@ -4,6 +4,7 @@ import { requireManager } from "@/lib/auth";
 import { knownSuppliers, productsForLines, ref } from "@/lib/achats";
 import { dimOptions } from "@/lib/dimfiltre";
 import { LinesEditor } from "@/components/LinesEditor";
+import { AffectationLignes } from "@/components/AffectationLignes";
 import { receptionner } from "../../achats-actions";
 
 export default async function FicheReception({ searchParams }: { searchParams: Promise<{ commande?: string; annonce?: string; err?: string }> }) {
@@ -13,8 +14,10 @@ export default async function FicheReception({ searchParams }: { searchParams: P
   const an = sp.annonce ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, sp.annonce), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
   const o = !an && sp.commande ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.commande), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
   const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
-  const annonce = (an?.lines ?? []).filter((l) => l.qty > l.recu).map((l) => ({ productId: l.productId, qty: Math.round((l.qty - l.recu) * 1000) / 1000, costCents: l.unitCostCents, info: `${Math.round((l.qty - l.recu) * 1000) / 1000}` }));
-  const remaining = (o?.lines ?? []).map((l) => ({ productId: l.productId, qty: Math.max(0, Math.round((l.qty - l.received) * 1000) / 1000), costCents: l.unitCostCents, info: `${l.qty}` }));
+  // Génération depuis une commande ou une annonce : rien n'est affecté d'office, l'utilisateur affecte tout ou ligne par ligne.
+  const sku = new Map(products.map((p) => [p.id, p.sku ?? null]));
+  const source = an ? an.lines.map((l) => ({ ...l, deja: l.recu })) : o ? o.lines.map((l) => ({ ...l, deja: l.received })) : [];
+  const lignesAff = source.map((l, i) => ({ cle: String(i), code: sku.get(l.productId) ?? null, designation: l.name, source: l.qty, deja: l.deja ?? 0, prixCents: l.unitCostCents }));
   return (
     <>
       <h1>{an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : o ? `Réception de la commande ${ref("C", o.number)}` : "Réception sans commande"}</h1>
@@ -30,10 +33,20 @@ export default async function FicheReception({ searchParams }: { searchParams: P
           </div>
           <div className="field"><label htmlFor="deliveryNote">N° du bon de livraison</label><input id="deliveryNote" name="deliveryNote" defaultValue={an?.reference ?? ""} /></div>
         </div>
-        <h3>{an ? "Quantités reçues : corrige les écarts avec l'annonce" : o ? "Quantités reçues (le reste à recevoir est proposé)" : "Articles reçus"}</h3>
-        <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={an ? annonce : o ? remaining : []} readOnly={Boolean(o)} qtyLabel="Reçu" infoLabel={an ? "Annoncé" : o ? "Commandé" : undefined} />
-        <label className="chk" style={{ marginTop: ".8rem" }}><input type="checkbox" name="majPrixAchat" defaultChecked /><span>Mettre à jour le prix d&apos;achat des articles<small>Le prix saisi devient le prix d&apos;achat de la fiche article (valorisation du stock).</small></span></label>
-        <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Valider la réception</button></div>
+        <label className="chk" style={{ margin: ".4rem 0 .8rem" }}><input type="checkbox" name="majPrixAchat" defaultChecked /><span>Mettre à jour le prix d&apos;achat des articles<small>Le prix saisi devient le prix d&apos;achat de la fiche article (valorisation du stock).</small></span></label>
+        {an || o ? (
+          <>
+            <input type="hidden" name="mode" value="affectation" />
+            <h3>Affecte les quantités reçues (toutes ou ligne par ligne) : la réception n&apos;est générée qu&apos;à la validation</h3>
+            <AffectationLignes lignes={lignesAff} nomQte="aff" libelleSource={an ? "Annoncé" : "Commandé"} libelleDeja="Déjà reçu" libelleValider="Valider et générer la réception" prixModifiable depasser />
+          </>
+        ) : (
+          <>
+            <h3>Articles reçus</h3>
+            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" />
+            <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Valider la réception</button></div>
+          </>
+        )}
         <p className="muted" style={{ fontSize: ".85rem" }}>La validation entre les quantités en stock (mouvements « Entrée ») et ne peut pas être annulée : en cas d&apos;erreur, fais un mouvement exceptionnel.</p>
       </form>
     </>

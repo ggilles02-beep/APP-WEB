@@ -150,6 +150,8 @@ export const DICT: Record<string, [string, string, string]> = {
   "Annonces de livraison": ["Shipping notices", "Avisos de envío", "إشعارات الشحن"],
   "Nouvelle annonce de livraison": ["New shipping notice", "Nuevo aviso de envío", "إشعار شحن جديد"],
   "Commandes, annonces et réceptions": ["Orders, notices and receipts", "Pedidos, avisos y recepciones", "الطلبات والإشعارات والاستلامات"],
+  "Commandes, réceptions et factures": ["Orders, receipts and invoices", "Pedidos, recepciones y facturas", "الطلبات والاستلامات والفواتير"],
+  "Factures fournisseurs": ["Supplier invoices", "Facturas de proveedores", "فواتير الموردين"],
   "Liste des transferts": ["Transfer list", "Lista de transferencias", "قائمة التحويلات"],
   "Transferts entre dépôts": ["Transfers between warehouses", "Transferencias entre almacenes", "التحويلات بين المستودعات"],
   "Saisir un mouvement exceptionnel": ["Enter an exceptional movement", "Registrar un movimiento excepcional", "إدخال حركة استثنائية"],

@@ -43,6 +43,7 @@ export default async function NaturesNegoce({ searchParams }: { searchParams: Pr
             <tr><td><input type="checkbox" checked disabled aria-label="Commande fournisseur" /></td><td><b>Commande fournisseur</b></td><td>C</td><td className="muted">Commande passée au fournisseur.</td><td>—</td></tr>
             <tr><td><input type="checkbox" name="n_annonce" defaultChecked={annoncesActives(tenant.settings.company)} disabled={!d.gerant} aria-label="Activer : Annonce de livraison" /></td><td><b>Annonce de livraison</b></td><td>AL</td><td className="muted">Avis d&apos;expédition du fournisseur : marchandise attendue, la réception se génère depuis l&apos;annonce.</td><td>Attendu</td></tr>
             <tr><td><input type="checkbox" checked disabled aria-label="Réception" /></td><td><b>Réception</b></td><td>R</td><td className="muted">Entrée en stock de la marchandise livrée.</td><td>Entrée</td></tr>
+            <tr><td><input type="checkbox" checked disabled aria-label="Facture fournisseur" /></td><td><b>Facture fournisseur</b></td><td>FF</td><td className="muted">Générée depuis une ou plusieurs réceptions, en affectant les quantités facturées.</td><td>—</td></tr>
           </tbody>
         </table>
         {d.gerant && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>}

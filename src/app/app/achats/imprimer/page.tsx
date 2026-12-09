@@ -35,6 +35,26 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       return <DocImpression company={tenant.settings.company} nature="annonce" data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
     }
   }
+  if (sp.doc === "facture" && sp.id) {
+    const ff = await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, sp.id), eq(schema.facturesFournisseurs.tenantId, tenant.id)) });
+    if (ff) {
+      const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, sku: true, profile: true } });
+      const pm = new Map(prods.map((p) => [p.id, p]));
+      const { emetteur, logoUrl } = emetteurDe(tenant);
+      const taux = new Map<number, { baseCents: number; tvaCents: number }>();
+      for (const l of ff.lines) { const b = Math.round(l.qty * l.unitCostCents); const t = taux.get(l.vatRate) ?? { baseCents: 0, tvaCents: 0 }; t.baseCents += b; taux.set(l.vatRate, t); }
+      for (const [r, t] of taux) t.tvaCents = Math.round((t.baseCents * r) / 10000);
+      const data: DocData = {
+        nature: "achat_facture", numero: "FF" + String(ff.number).padStart(5, "0"), date: ff.date.split("-").reverse().join("/"),
+        echeance: ff.dueDate ? ff.dueDate.split("-").reverse().join("/") : undefined, reference: ff.supplierRef || undefined, emetteur,
+        destinataire: { titre: "Fournisseur", nom: ff.supplier, adresse: [] },
+        lignes: ff.lines.map((l) => { const p = pm.get(l.productId); const m = Math.round(l.qty * l.unitCostCents); return { code: p?.sku ?? "", ref: (p && tarifsDe(p.profile)[ff.supplier]?.ref) || "", designation: l.name, qte: l.qty, puCents: l.unitCostCents, tvaRate: l.vatRate, htCents: m, ttcCents: m + Math.round((m * l.vatRate) / 10000) }; }),
+        totaux: { htCents: ff.totalHtCents, tvaCents: ff.totalTvaCents, ttcCents: ff.totalTtcCents, parTaux: [...taux].map(([t, v]) => ({ taux: t, ...v })) },
+        notes: ff.note ? [`Remarque : ${ff.note}`] : [],
+      };
+      return <DocImpression company={tenant.settings.company} nature="achat_facture" data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
+    }
+  }
   // Bon de commande et bon de réception : mis en page avec le modèle de document choisi (Paramètres › Documents).
   if ((sp.doc === "commande" || sp.doc === "reception") && sp.id) {
     const piece = sp.doc === "commande"

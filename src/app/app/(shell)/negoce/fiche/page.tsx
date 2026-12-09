@@ -49,6 +49,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
   const gen = (op: string, label: string, cls = "btn btn-primary") => (
     <form action={generer}><input type="hidden" name="id" value={d!.id} /><input type="hidden" name="op" value={op} /><input type="hidden" name="back" value={back} /><button className={cls}>{label}</button></form>
   );
+  const aff = (op: string, label: string, cls = "btn btn-primary") => <Link className={cls} href={`/app/negoce/generation/piece?op=${op}&ids=${d!.id}`}>{label}</Link>;
   const vers = (t: TypeDoc, label: string, cls = "btn") => on(t) && <Link className={cls} href={`/app/negoce/fiche?type=${t}&depuis=${d!.id}`}>{label}</Link>;
   const titre = d ? `${TYPES[type].label} ${refDoc(type, d.number)}` : depuis ? `${TYPES[type].label} depuis ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : `Nouveau : ${TYPES[type].label.toLowerCase()}`;
   return (
@@ -99,28 +100,28 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
       </form>
       {d && ecrire && (
         <div className="soc-actions" style={{ marginTop: "1rem", flexWrap: "wrap" }}>
-          {d.type === "devis" && ["brouillon", "envoye", "accepte"].includes(d.status) && gen("devis_commande", "Transformer en commande")}
-          {d.type === "proforma" && ["brouillon", "envoye"].includes(d.status) && <>{gen("proforma_commande", "Transformer en commande")}{gen("proforma_facture", "Transformer en facture", "btn")}</>}
+          {d.type === "devis" && ["brouillon", "envoye", "accepte"].includes(d.status) && <>{aff("devis_commande", "Transformer en commande…")}{gen("devis_commande", "Tout transformer", "btn")}</>}
+          {d.type === "proforma" && ["brouillon", "envoye"].includes(d.status) && <>{aff("proforma_commande", "Transformer en commande…")}{aff("proforma_facture", "Transformer en facture…", "btn")}</>}
           {(d.type === "devis" || d.type === "proforma") && d.status === "brouillon" && lot("envoyer", "Marquer comme envoyé")}
           {d.type === "devis" && ["brouillon", "envoye"].includes(d.status) && lot("accepter", "Accepté par le client")}
           {(d.type === "devis" || d.type === "proforma") && ["brouillon", "envoye", "accepte"].includes(d.status) && lot("refuser", "Refusé", "btn btn-danger")}
           {d.type === "commande" && ["en_cours", "partielle"].includes(d.status) && (
             <>
-              {vers("livraison", "Livrer…", "btn btn-primary")}
+              {aff("commande_livraison", "Livrer…")}
               {gen("commande_livraison", "Livrer tout le reste", "btn")}
-              {vers("preparation", "Préparer…")}
+              {on("preparation") && aff("commande_preparation", "Préparer…", "btn")}
               {on("preparation") && gen("commande_preparation", "Préparer tout le reste", "btn")}
             </>
           )}
-          {d.type === "commande" && d.status === "en_cours" && d.lines.every((l) => !l.done) && gen("commande_facture", "Facturer directement", "btn")}
+          {d.type === "commande" && ["en_cours", "partielle"].includes(d.status) && aff("commande_facture", "Facturer directement…", "btn")}
           {d.type === "commande" && d.status === "partielle" && lot("solder", "Solder (reliquat abandonné)")}
           {d.type === "commande" && d.status === "en_cours" && d.lines.every((l) => !l.done) && lot("annuler", "Annuler la commande", "btn btn-danger")}
           {d.type === "preparation" && d.status === "a_preparer" && lot("preparee", "Marquer préparé")}
-          {d.type === "preparation" && d.status !== "livree" && <>{vers("livraison", "Livrer…", "btn btn-primary")}{gen("preparations_livraison", "Livrer tel quel", "btn")}</>}
-          {d.type === "livraison" && d.status === "livree" && gen("livraisons_facture", "Facturer cette livraison")}
+          {d.type === "preparation" && d.status !== "livree" && <>{aff("preparations_livraison", "Livrer…")}{gen("preparations_livraison", "Livrer tel quel", "btn")}</>}
+          {d.type === "livraison" && d.status === "livree" && <>{aff("livraisons_facture", "Facturer…")}{gen("livraisons_facture", "Facturer cette livraison", "btn")}</>}
           {(d.type === "livraison" || d.type === "facture") && vers("retour", "Retour de marchandise…")}
           {d.type === "facture" && vers("avoir", "Faire un avoir…")}
-          {d.type === "retour" && d.status === "recu" && <>{gen("retours_avoir", "Créer l'avoir")}{vers("avoir", "Avoir partiel…")}</>}
+          {d.type === "retour" && d.status === "recu" && <>{aff("retours_avoir", "Créer l'avoir…")}{gen("retours_avoir", "Tout créditer", "btn")}</>}
           {(d.type === "facture" || d.type === "acompte") && d.status === "a_regler" && lot("regler", "Marquer réglée", "btn btn-primary", true)}
           {d.type === "avoir" && d.status === "a_rembourser" && lot("rembourser", "Remboursé ou imputé", "btn btn-primary", true)}
           {d.paidAt && <span className="muted">Soldé le {d.paidAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} ({MODES_REGLEMENT[d.paymentMethod ?? ""] ?? d.paymentMethod})</span>}

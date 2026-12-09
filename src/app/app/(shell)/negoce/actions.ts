@@ -10,6 +10,7 @@ import { parseEuros } from "@/lib/money";
 import { MODES_REGLEMENT, TYPES, estType, modifiable, naturesActives, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
 import { creerDoc, lireLignes, type Doc } from "@/lib/negoce-serveur";
 import type { NegoceLine } from "@/db/schema";
+import { lireAffectation } from "@/lib/affectation";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const date = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
@@ -120,75 +121,124 @@ export async function creerAcompte(f: FormData) {
   fini(`/app/negoce/fiche?id=${d.id}&ok=1`);
 }
 
-/** Génération : transforme des pièces en pièces suivantes. */
+/** Quantités prises sur une pièce d'origine : tout le reste (aff = null) ou les quantités affectées par ligne (clé « id:rang »). */
+type Affect = Map<string, { qte: number }> | null;
+function prises(d: Doc, aff: Affect) {
+  const lines: NegoceLine[] = [];
+  const nv = d.lines.map((l, i) => {
+    const reste = arrondi(l.qty - (l.done ?? 0));
+    const q = arrondi(Math.max(0, Math.min(reste, aff ? aff.get(`${d.id}:${i}`)?.qte ?? 0 : reste)));
+    if (q > 0) lines.push({ ...l, qty: q });
+    return { ...l, done: arrondi((l.done ?? 0) + q) };
+  });
+  return { lines, nv, complet: nv.every((l) => (l.done ?? 0) >= l.qty) };
+}
+
+const CIBLE: Record<string, TypeDoc> = { devis_commande: "commande", proforma_commande: "commande", proforma_facture: "facture", commande_preparation: "preparation", preparations_livraison: "livraison", commande_livraison: "livraison", livraisons_facture: "facture", commande_facture: "facture", retours_avoir: "avoir" };
+
+/** Pièces d'origine acceptées par chaque génération. */
+const sourcesOk = async (op: string, d: { type: string; status: string }) =>
+  ((op === "devis_commande" && d.type === "devis") || ((op === "proforma_commande" || op === "proforma_facture") && d.type === "proforma")) ? ["brouillon", "envoye", "accepte"].includes(d.status)
+  : op === "commande_preparation" || op === "commande_livraison" || op === "commande_facture" ? d.type === "commande" && ["en_cours", "partielle"].includes(d.status)
+  : op === "preparations_livraison" ? d.type === "preparation" && d.status !== "livree"
+  : op === "livraisons_facture" ? d.type === "livraison" && d.status === "livree"
+  : op === "retours_avoir" ? d.type === "retour" && d.status === "recu" : false;
+
+/** Cœur de la génération : sur un lot (tout le reste) ou sur des quantités affectées. */
+async function genererPieces(tenant: { id: string }, user: { id: string; name: string }, op: string, liste: Doc[], aff: Affect) {
+  const crees: Doc[] = [];
+  const base = (d: Doc) => ({ tenantId: tenant.id, user, customerId: d.customerId, customerName: d.customerName, customerRef: d.customerRef });
+  const ok: Doc[] = [];
+  for (const d of liste) if (await sourcesOk(op, d)) ok.push(d);
+  if (op === "devis_commande" || op === "proforma_commande" || op === "proforma_facture") {
+    for (const d of ok) {
+      const p = prises(d, aff);
+      if (!p.lines.length) continue;
+      crees.push(await creerDoc({ ...base(d), type: CIBLE[op], lines: p.lines, sourceIds: [d.id], note: d.note, stock: op === "proforma_facture" }));
+      await maj(d.id, { lines: p.nv, status: p.complet ? "transforme" : d.status });
+    }
+  } else if (op === "commande_preparation" || op === "commande_livraison") {
+    for (const d of ok) {
+      const p = prises(d, aff);
+      if (!p.lines.length) continue;
+      crees.push(await creerDoc({ ...base(d), type: CIBLE[op], lines: p.lines, sourceIds: [d.id], stock: true }));
+      await maj(d.id, { lines: p.nv, status: p.complet ? "livree" : "partielle" });
+    }
+  } else if (op === "preparations_livraison") {
+    for (const d of ok) {
+      const p = prises(d, aff);
+      if (!p.lines.length) continue;
+      crees.push(await creerDoc({ ...base(d), type: "livraison", lines: p.lines, sourceIds: [d.id], stock: true }));
+      await maj(d.id, { lines: p.nv, status: p.complet ? "livree" : d.status });
+    }
+  } else if (op === "livraisons_facture" || op === "retours_avoir") {
+    // Une pièce par client, regroupant ses pièces d'origine ; acomptes déduits sur la facture.
+    const parClient = new Map<string, Doc[]>();
+    for (const d of ok) { const k = d.customerId ?? d.customerName; parClient.set(k, [...(parClient.get(k) ?? []), d]); }
+    const facture = op === "livraisons_facture";
+    for (const groupe of parClient.values()) {
+      const ps = groupe.map((d) => ({ d, p: prises(d, aff) })).filter((x) => x.p.lines.length);
+      if (!ps.length) continue;
+      const cdes = facture ? await commandesDe(tenant.id, ps.map((x) => x.d)) : [];
+      const lines = [...ps.flatMap((x) => x.p.lines), ...(facture ? await deductionsAcomptes(tenant.id, cdes) : [])];
+      const t: TypeDoc = facture ? "facture" : "avoir";
+      const src: TypeDoc = facture ? "livraison" : "retour";
+      crees.push(await creerDoc({ ...base(ps[0].d), type: t, lines, sourceIds: ps.map((x) => x.d.id), note: `${facture ? "Livraisons" : "Retours"} ${ps.map((x) => refDoc(src, x.d.number)).join(", ")}`, stock: false }));
+      for (const { d, p } of ps) await maj(d.id, { lines: p.nv, status: p.complet ? (facture ? "facturee" : "credite") : d.status });
+      if (facture) {
+        const tout = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id) });
+        for (const c of cdes) {
+          const frais = tout.find((x) => x.id === c.id);
+          if (frais?.status !== "livree") continue;
+          const preps = tout.filter((p) => p.type === "preparation" && p.sourceIds.includes(c.id)).map((p) => p.id);
+          const lies = tout.filter((b) => b.type === "livraison" && (b.sourceIds.includes(c.id) || b.sourceIds.some((s) => preps.includes(s))));
+          if (lies.every((b) => b.status === "facturee")) await maj(c.id, { status: "facturee" });
+        }
+      }
+    }
+  } else if (op === "commande_facture") {
+    // Facture directe d'une commande (sans bon de livraison) : le stock sort à la facturation.
+    for (const d of ok) {
+      const p = prises(d, aff);
+      if (!p.lines.length) continue;
+      const lines = [...p.lines, ...(await deductionsAcomptes(tenant.id, [d]))];
+      crees.push(await creerDoc({ ...base(d), type: "facture", lines, sourceIds: [d.id], note: `Commande ${refDoc("commande", d.number)}`, stock: true }));
+      const dejaLivree = d.lines.some((l) => l.done);
+      await maj(d.id, { lines: p.nv, status: p.complet ? (dejaLivree ? "livree" : "facturee") : "partielle" });
+    }
+  }
+  if (crees.length) await journal(tenant.id, user, `Génération (${op}) : ${crees.map((d) => refDoc(d.type, d.number)).join(", ")}`);
+  return crees;
+}
+
+function finGeneration(crees: Doc[]) {
+  const refs = crees.map((d) => refDoc(d.type, d.number)).join(", ");
+  if (crees.length === 1) fini(`/app/negoce/fiche?id=${crees[0].id}&ok=1`);
+  fini(`/app/negoce/consultation?ok=${encodeURIComponent(crees.length ? `${crees.length} pièce(s) créée(s) : ${refs}` : "Aucune pièce à générer")}`);
+}
+
+/** Génération en lot : chaque pièce cochée passe à l'étape suivante pour tout son reste. */
 export async function generer(f: FormData) {
   const op = str(f, "op");
   const back = str(f, "back") || "/app/negoce/generation";
   const { user, tenant } = await ecriture(back);
-  const ids = f.getAll("id").map(String).filter(Boolean);
-  const liste = await docs(tenant.id, ids);
+  const liste = await docs(tenant.id, f.getAll("id").map(String).filter(Boolean));
   if (!liste.length) redirect(`${back}${back.includes("?") ? "&" : "?"}err=vide`);
-  const actives = naturesActives(tenant.settings.company);
-  const crees: Doc[] = [];
-  const base = (d: Doc) => ({ tenantId: tenant.id, user, customerId: d.customerId, customerName: d.customerName, customerRef: d.customerRef });
-  const cible: Record<string, TypeDoc> = { devis_commande: "commande", proforma_commande: "commande", proforma_facture: "facture", commande_preparation: "preparation", preparations_livraison: "livraison", commande_livraison: "livraison", livraisons_facture: "facture", commande_facture: "facture", retours_avoir: "avoir" };
-  if (!cible[op] || !actives.includes(cible[op])) redirect(`${back}${back.includes("?") ? "&" : "?"}err=nature`);
+  if (!CIBLE[op] || !naturesActives(tenant.settings.company).includes(CIBLE[op])) redirect(`${back}${back.includes("?") ? "&" : "?"}err=nature`);
+  finGeneration(await genererPieces(tenant, user, op, liste, null));
+}
 
-  if (op === "devis_commande" || op === "proforma_commande" || op === "proforma_facture") {
-    const t = op === "devis_commande" ? "devis" : "proforma";
-    for (const d of liste.filter((x) => x.type === t && ["brouillon", "envoye", "accepte"].includes(x.status))) {
-      crees.push(await creerDoc({ ...base(d), type: cible[op], lines: d.lines, sourceIds: [d.id], note: d.note, stock: op === "proforma_facture" }));
-      await maj(d.id, { status: "transforme" });
-    }
-  } else if (op === "commande_preparation" || op === "commande_livraison") {
-    for (const d of liste.filter((x) => x.type === "commande" && (x.status === "en_cours" || x.status === "partielle"))) {
-      const reste: NegoceLine[] = d.lines.map((l) => ({ ...l, qty: arrondi(l.qty - (l.done ?? 0)) })).filter((l) => l.qty > 0);
-      if (!reste.length) continue;
-      crees.push(await creerDoc({ ...base(d), type: cible[op], lines: reste, sourceIds: [d.id], stock: true }));
-      await avancerCommande(d, reste);
-    }
-  } else if (op === "preparations_livraison") {
-    for (const d of liste.filter((x) => x.type === "preparation" && x.status !== "livree")) {
-      crees.push(await creerDoc({ ...base(d), type: "livraison", lines: d.lines, sourceIds: [d.id], stock: true }));
-      await maj(d.id, { status: "livree" });
-    }
-  } else if (op === "livraisons_facture") {
-    // Une facture par client, regroupant ses bons de livraison cochés, acomptes déduits.
-    const parClient = new Map<string, Doc[]>();
-    for (const d of liste.filter((x) => x.type === "livraison" && x.status === "livree")) { const k = d.customerId ?? d.customerName; parClient.set(k, [...(parClient.get(k) ?? []), d]); }
-    for (const bls of parClient.values()) {
-      const cdes = await commandesDe(tenant.id, bls);
-      const lines = [...bls.flatMap((b) => b.lines), ...(await deductionsAcomptes(tenant.id, cdes))];
-      crees.push(await creerDoc({ ...base(bls[0]), type: "facture", lines, sourceIds: bls.map((b) => b.id), note: `Livraisons ${bls.map((b) => refDoc("livraison", b.number)).join(", ")}`, stock: false }));
-      await db.update(schema.salesDocs).set({ status: "facturee", ...maintenant() }).where(inArray(schema.salesDocs.id, bls.map((b) => b.id)));
-      const tout = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id) });
-      for (const c of cdes) {
-        const frais = tout.find((x) => x.id === c.id);
-        if (frais?.status !== "livree") continue;
-        const preps = tout.filter((p) => p.type === "preparation" && p.sourceIds.includes(c.id)).map((p) => p.id);
-        const lies = tout.filter((b) => b.type === "livraison" && (b.sourceIds.includes(c.id) || b.sourceIds.some((s) => preps.includes(s))));
-        if (lies.every((b) => b.status === "facturee")) await maj(c.id, { status: "facturee" });
-      }
-    }
-  } else if (op === "commande_facture") {
-    // Facture directe d'une commande pas encore livrée : le stock sort à la facturation.
-    for (const d of liste.filter((x) => x.type === "commande" && x.status === "en_cours" && x.lines.every((l) => !l.done))) {
-      const lines = [...d.lines, ...(await deductionsAcomptes(tenant.id, [d]))];
-      crees.push(await creerDoc({ ...base(d), type: "facture", lines, sourceIds: [d.id], note: `Commande ${refDoc("commande", d.number)}`, stock: true }));
-      await maj(d.id, { status: "facturee", lines: d.lines.map((l) => ({ ...l, done: l.qty })) });
-    }
-  } else if (op === "retours_avoir") {
-    const parClient = new Map<string, Doc[]>();
-    for (const d of liste.filter((x) => x.type === "retour" && x.status === "recu")) { const k = d.customerId ?? d.customerName; parClient.set(k, [...(parClient.get(k) ?? []), d]); }
-    for (const rs of parClient.values()) {
-      crees.push(await creerDoc({ ...base(rs[0]), type: "avoir", lines: rs.flatMap((r) => r.lines), sourceIds: rs.map((r) => r.id), note: `Retours ${rs.map((r) => refDoc("retour", r.number)).join(", ")}`, stock: false }));
-      await db.update(schema.salesDocs).set({ status: "credite", ...maintenant() }).where(inArray(schema.salesDocs.id, rs.map((r) => r.id)));
-    }
-  }
-  const refs = crees.map((d) => refDoc(d.type, d.number)).join(", ");
-  if (crees.length) await journal(tenant.id, user, `Génération (${op}) : ${refs}`);
-  if (crees.length === 1) fini(`/app/negoce/fiche?id=${crees[0].id}&ok=1`);
-  fini(`/app/negoce/consultation?ok=${encodeURIComponent(crees.length ? `${crees.length} pièce(s) créée(s) : ${refs}` : "Aucune pièce à générer")}`);
+/** Génération pièce par pièce : seules les quantités affectées (toutes ou ligne par ligne) passent dans la nouvelle pièce, à la validation. */
+export async function genererPiece(f: FormData) {
+  const op = str(f, "op");
+  const ids = str(f, "ids").split(",").filter(Boolean);
+  const back = `/app/negoce/generation/piece?op=${op}&ids=${ids.join(",")}`;
+  const { user, tenant } = await ecriture(back);
+  if (!CIBLE[op] || !naturesActives(tenant.settings.company).includes(CIBLE[op])) redirect(`${back}&err=nature`);
+  const aff = lireAffectation(f, "aff");
+  if (!aff.size) redirect(`${back}&err=vide`);
+  const liste = await docs(tenant.id, ids);
+  finGeneration(await genererPieces(tenant, user, op, liste, aff));
 }
 
 /** Changements de statut, sur une pièce ou un lot. */

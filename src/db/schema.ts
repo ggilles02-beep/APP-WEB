@@ -306,7 +306,7 @@ export const purchaseOrders = pgTable(
   (t) => [uniqueIndex("po_tenant_number_idx").on(t.tenantId, t.number)],
 );
 
-export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null };
+export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null; facture?: number };
 export const receptions = pgTable(
   "receptions",
   {
@@ -531,4 +531,31 @@ export const numerosSerie = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("numeros_serie_unq").on(t.tenantId, t.productId, t.numero), index("numeros_serie_num_idx").on(t.tenantId, t.numero)],
+);
+
+// ---- Factures fournisseurs (générées depuis les réceptions) ----
+export type FactureFournLine = { productId: string; name: string; qty: number; unitCostCents: number; vatRate: number; receptionId: string };
+export const facturesFournisseurs = pgTable(
+  "factures_fournisseurs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    supplier: text("supplier").notNull(),
+    supplierRef: text("supplier_ref"), // n° de la facture chez le fournisseur
+    date: text("date").notNull(),
+    dueDate: text("due_date"),
+    status: text("status").notNull().default("a_payer"), // a_payer | payee | annulee
+    lines: jsonb("lines").$type<FactureFournLine[]>().notNull().default([]),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    totalTvaCents: integer("total_tva_cents").notNull().default(0),
+    totalTtcCents: integer("total_ttc_cents").notNull().default(0),
+    sourceIds: jsonb("source_ids").$type<string[]>().notNull().default([]),
+    note: text("note"),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("factfourn_tenant_number_idx").on(t.tenantId, t.number)],
 );

@@ -55,7 +55,7 @@ export const refDoc = (type: string, n: number) => `${estType(type) ? TYPES[type
 
 /** Une pièce se modifie tant qu'elle n'a rien déclenché (pas de livraison, pas de facture). */
 export const modifiable = (d: { type: string; status: string; lines: NegoceLine[] }) =>
-  ((d.type === "devis" || d.type === "proforma") && (d.status === "brouillon" || d.status === "envoye" || d.status === "accepte")) ||
+  ((d.type === "devis" || d.type === "proforma") && (d.status === "brouillon" || d.status === "envoye" || d.status === "accepte") && d.lines.every((l) => !l.done)) ||
   (d.type === "commande" && d.status === "en_cours" && d.lines.every((l) => !l.done));
 
 /** Montant HT d'une ligne (remise déduite). */

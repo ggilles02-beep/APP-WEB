@@ -1,0 +1,80 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import type { FactureFournLine } from "@/db/schema";
+import { requireManager } from "@/lib/auth";
+import { logEvent } from "@/lib/events";
+import { lireAffectation } from "@/lib/affectation";
+import { refFf, resteAFacturer } from "@/lib/factures-fournisseurs";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const jour = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+const plus30 = (d: string) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 30); return x.toISOString().slice(0, 10); };
+
+/** Génère la facture fournisseur avec les quantités affectées des réceptions (la pièce n'existe qu'à la validation). */
+export async function genererFactureFournisseur(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const ids = str(f, "receptions").split(",").filter(Boolean);
+  const back = `/app/achats/factures/fiche?receptions=${ids.join(",")}`;
+  const recs = ids.length ? await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, tenant.id), inArray(schema.receptions.id, ids)) }) : [];
+  if (!recs.length) redirect("/app/achats/generation");
+  const supplier = recs[0].supplier;
+  if (recs.some((r) => r.supplier !== supplier)) redirect(`${back}&err=${encodeURIComponent("Les réceptions doivent être du même fournisseur.")}`);
+  const aff = lireAffectation(f, "aff", "prix");
+  const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, [...new Set(recs.flatMap((r) => r.lines.map((l) => l.productId)))])), columns: { id: true, vatRate: true } });
+  const tva = new Map(prods.map((p) => [p.id, p.vatRate]));
+  const lines: FactureFournLine[] = [];
+  const majRecs = new Map<string, typeof recs[number]["lines"]>();
+  for (const r of recs) {
+    const nv = r.lines.map((l, i) => {
+      const a = aff.get(`${r.id}:${i}`);
+      if (!a) return l;
+      const q = Math.min(a.qte, resteAFacturer(l));
+      if (q <= 0) return l;
+      lines.push({ productId: l.productId, name: l.name, qty: q, unitCostCents: a.prixCents ?? l.unitCostCents ?? 0, vatRate: tva.get(l.productId) ?? 2000, receptionId: r.id });
+      return { ...l, facture: Math.round(((l.facture ?? 0) + q) * 1000) / 1000 };
+    });
+    majRecs.set(r.id, nv);
+  }
+  if (!lines.length) redirect(`${back}&err=${encodeURIComponent("Affecte au moins une quantité.")}`);
+  const parTaux = new Map<number, number>();
+  for (const l of lines) parTaux.set(l.vatRate, (parTaux.get(l.vatRate) ?? 0) + Math.round(l.qty * l.unitCostCents));
+  const ht = [...parTaux.values()].reduce((a, b) => a + b, 0);
+  const tvaC = [...parTaux.entries()].reduce((a, [t, b]) => a + Math.round((b * t) / 10000), 0);
+  const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const [c] = await db.select({ n: sql<number>`coalesce(max(${schema.facturesFournisseurs.number}), 0)::int` }).from(schema.facturesFournisseurs).where(eq(schema.facturesFournisseurs.tenantId, tenant.id));
+  const number = (c?.n ?? 0) + 1;
+  const [ff] = await db.insert(schema.facturesFournisseurs).values({
+    tenantId: tenant.id, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
+    lines, totalHtCents: ht, totalTvaCents: tvaC, totalTtcCents: ht + tvaC, sourceIds: recs.map((r) => r.id), note: str(f, "note").slice(0, 300) || null, createdBy: user.name,
+  }).returning();
+  for (const [id, l] of majRecs) await db.update(schema.receptions).set({ lines: l }).where(eq(schema.receptions.id, id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facture fournisseur ${refFf(number)} générée (${supplier}, ${lines.length} ligne(s))` });
+  revalidatePath("/app/achats", "layout");
+  redirect(`/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`Facture ${refFf(number)} générée.`)}`);
+}
+
+/** Facture payée, ou annulée (les quantités redeviennent à facturer sur les réceptions). */
+export async function traiterFactureFournisseur(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const ff = await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, str(f, "id")), eq(schema.facturesFournisseurs.tenantId, tenant.id)) });
+  if (!ff || ff.status === "annulee") redirect("/app/achats/factures");
+  const op = str(f, "op");
+  if (op === "payee" && ff.status === "a_payer") await db.update(schema.facturesFournisseurs).set({ status: "payee" }).where(eq(schema.facturesFournisseurs.id, ff.id));
+  if (op === "annuler" && ff.status === "a_payer") {
+    const recs = await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, tenant.id), inArray(schema.receptions.id, ff.sourceIds.length ? ff.sourceIds : ["00000000-0000-0000-0000-000000000000"])) });
+    for (const r of recs) {
+      const aRendre = new Map<string, number>();
+      for (const l of ff.lines.filter((x) => x.receptionId === r.id)) aRendre.set(l.productId, (aRendre.get(l.productId) ?? 0) + l.qty);
+      const nv = r.lines.map((l) => { const q = Math.min(l.facture ?? 0, aRendre.get(l.productId) ?? 0); aRendre.set(l.productId, (aRendre.get(l.productId) ?? 0) - q); return { ...l, facture: Math.round(((l.facture ?? 0) - q) * 1000) / 1000 }; });
+      await db.update(schema.receptions).set({ lines: nv }).where(eq(schema.receptions.id, r.id));
+    }
+    await db.update(schema.facturesFournisseurs).set({ status: "annulee" }).where(eq(schema.facturesFournisseurs.id, ff.id));
+  }
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facture fournisseur ${refFf(ff.number)} : ${op === "payee" ? "payée" : "annulée"}` });
+  revalidatePath("/app/achats", "layout");
+  redirect(`/app/achats/factures/fiche?id=${ff.id}&ok=1`);
+}

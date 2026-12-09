@@ -1,5 +1,6 @@
 "use server";
 
+import { lireAffectation } from "@/lib/affectation";
 import { dimCritFrom, dimInfos, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 
 import { revalidatePath } from "next/cache";
@@ -41,6 +42,15 @@ async function readLines(f: FormData, tenantId: string) {
       const p = byId.get(l.id)!;
       return { productId: p.id, name: p.name, qty: l.qty, unitCostCents: l.cost ? parseEuros(l.cost) : p.costCents };
     });
+}
+
+/** Lignes de réception d'après l'affectation (clé = rang de la ligne de commande ou d'annonce). */
+function lignesAffectees(f: FormData, source: { productId: string; name: string; unitCostCents: number | null }[]) {
+  const aff = lireAffectation(f, "aff", "prix");
+  return source.flatMap((l, i) => {
+    const a = aff.get(String(i));
+    return a ? [{ productId: l.productId, name: l.name, qty: a.qte, unitCostCents: a.prixCents ?? l.unitCostCents }] : [];
+  });
 }
 
 // ---------- Commandes fournisseurs ----------
@@ -109,7 +119,7 @@ export async function receptionner(f: FormData) {
   const supplier = (annonce?.supplier ?? order?.supplier ?? str(f, "supplier")).slice(0, 80);
   const back = `/app/stock/receptions/fiche${annonce ? `?annonce=${annonce.id}&` : orderId ? `?commande=${orderId}&` : "?"}`;
   if (!supplier) redirect(`${back}err=fournisseur`);
-  const lines = await readLines(f, tenant.id);
+  const lines = str(f, "mode") === "affectation" ? lignesAffectees(f, annonce?.lines ?? order?.lines ?? []) : await readLines(f, tenant.id);
   if (!lines.length) redirect(`${back}err=vide`);
   const deliveryNote = str(f, "deliveryNote").slice(0, 60) || null;
   const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce });

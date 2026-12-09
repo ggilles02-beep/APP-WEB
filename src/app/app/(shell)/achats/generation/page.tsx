@@ -2,16 +2,66 @@ import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { propositionsParFournisseur } from "@/lib/achats";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { ref } from "@/lib/achats";
+import { resteAFacturer } from "@/lib/factures-fournisseurs";
+import { LigneClic } from "@/components/LigneClic";
 import { genererCommandes } from "../actions";
+
+const dateFr = (d: Date | string | null | undefined) => (d ? (typeof d === "string" ? d.split("-").reverse().join("/") : d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })) : "—");
 
 /** Génération des commandes fournisseurs : propositions de réassort regroupées par fournisseur principal. */
 export default async function Generation({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const { err } = await searchParams;
   const groupes = await propositionsParFournisseur(tenant);
+  const [cdes, ans, recs] = await Promise.all([
+    db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, tenant.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle"])), orderBy: desc(schema.purchaseOrders.number), limit: 200 }),
+    db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 }),
+    db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 300 }),
+  ]);
+  const aFacturer = recs.map((r) => ({ r, reste: r.lines.reduce((s, l) => s + resteAFacturer(l), 0), montant: r.lines.reduce((s, l) => s + Math.round(resteAFacturer(l) * (l.unitCostCents ?? 0)), 0) })).filter((x) => x.reste > 0);
+  const resteCde = (l: { qty: number; received: number }) => Math.max(0, l.qty - (l.received ?? 0));
+  const resteAn = (l: { qty: number; recu: number }) => Math.max(0, l.qty - (l.recu ?? 0));
   return (
     <>
-      <h1>Génération des commandes fournisseurs</h1>
+      <h1>Génération de pièces d&apos;achat</h1>
+      <p className="muted" style={{ marginTop: "-.5rem" }}>Clique sur une ligne pour ouvrir la pièce : tu affectes les quantités (toutes d&apos;un coup ou ligne par ligne) et la nouvelle pièce n&apos;est générée qu&apos;à la validation.</p>
+      <h2 id="commandes">Commandes → réceptions</h2>
+      {cdes.length ? (
+        <table className="list">
+          <thead><tr><th>Commande</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
+          <tbody>{cdes.map((c) => (
+            <LigneClic key={c.id} href={`/app/stock/receptions/fiche?commande=${c.id}`}>
+              <td><b>{ref("C", c.number)}</b></td><td>{dateFr(c.createdAt)}</td><td>{c.supplier}</td><td>{dateFr(c.expectedDate)}</td><td className="num">{c.lines.length}</td><td className="num">{c.lines.reduce((s, l) => s + resteCde(l), 0).toLocaleString("fr-FR")}</td>
+            </LigneClic>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Aucune commande envoyée en attente de réception.</p>}
+      <h2 id="annonces">Annonces de livraison → réceptions</h2>
+      {ans.length ? (
+        <table className="list">
+          <thead><tr><th>Annonce</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
+          <tbody>{ans.map((a) => (
+            <LigneClic key={a.id} href={`/app/stock/receptions/fiche?annonce=${a.id}`}>
+              <td><b>{ref("AL", a.number)}</b></td><td>{dateFr(a.createdAt)}</td><td>{a.supplier}</td><td>{dateFr(a.expectedDate)}</td><td className="num">{a.lines.length}</td><td className="num">{a.lines.reduce((s, l) => s + resteAn(l), 0).toLocaleString("fr-FR")}</td>
+            </LigneClic>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Aucune annonce de livraison en attente.</p>}
+      <h2 id="receptions">Réceptions → factures fournisseurs</h2>
+      {aFacturer.length ? (
+        <table className="list">
+          <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th className="num">Lignes</th><th className="num">Qté à facturer</th><th className="num">Montant HT à facturer</th></tr></thead>
+          <tbody>{aFacturer.map(({ r, reste, montant }) => (
+            <LigneClic key={r.id} href={`/app/achats/factures/fiche?receptions=${r.id}`}>
+              <td><b>{ref("R", r.number)}</b></td><td>{dateFr(r.createdAt)}</td><td>{r.supplier}</td><td className="num">{r.lines.length}</td><td className="num">{reste.toLocaleString("fr-FR")}</td><td className="num">{euros(montant)}</td>
+            </LigneClic>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Toutes les réceptions sont facturées.</p>}
+      <h2 id="reassort">Réassort → commandes fournisseurs</h2>
       <p className="muted" style={{ marginTop: "-.5rem" }}>
         Les articles au seuil d&apos;alerte ou en dessous (en tenant compte de ce qui est déjà commandé) sont regroupés par fournisseur principal de la fiche article. Coche les fournisseurs : une commande brouillon est créée pour chacun, au tarif d&apos;achat du fournisseur. Pour ajuster les quantités article par article, passe par les <Link href="/app/stock/reassort">propositions de réassort</Link>.
       </p>
