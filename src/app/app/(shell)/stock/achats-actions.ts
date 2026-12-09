@@ -36,7 +36,8 @@ async function readLines(f: FormData, tenantId: string) {
   const ids = f.getAll("line_product").map(String);
   const qtys = f.getAll("line_qty");
   const costs = f.getAll("line_cost");
-  const valid = ids.map((id, i) => ({ id, qty: num(qtys[i]), cost: String(costs[i] ?? "").trim() })).filter((l) => l.id && l.qty > 0);
+  const ecos = f.getAll("line_eco");
+  const valid = ids.map((id, i) => ({ id, qty: num(qtys[i]), cost: String(costs[i] ?? "").trim(), eco: String(ecos[i] ?? "").trim() })).filter((l) => l.id && l.qty > 0);
   if (!valid.length) return [];
   const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, valid.map((l) => l.id))) });
   const byId = new Map(prods.map((p) => [p.id, p]));
@@ -44,16 +45,17 @@ async function readLines(f: FormData, tenantId: string) {
     .filter((l) => byId.has(l.id))
     .map((l) => {
       const p = byId.get(l.id)!;
-      return { productId: p.id, name: p.name, qty: l.qty, unitCostCents: l.cost ? parseEuros(l.cost) : p.costCents };
+      const eco = l.eco ? parseEuros(l.eco) : 0;
+      return { productId: p.id, name: p.name, qty: l.qty, unitCostCents: l.cost ? parseEuros(l.cost) : p.costCents, ...(eco > 0 ? { ecoCents: eco } : {}) };
     });
 }
 
 /** Lignes de réception d'après l'affectation (clé = rang de la ligne de commande ou d'annonce). */
-function lignesAffectees(f: FormData, source: { productId: string; name: string; unitCostCents: number | null }[]) {
+function lignesAffectees(f: FormData, source: { productId: string; name: string; unitCostCents: number | null; ecoCents?: number }[]) {
   const aff = lireAffectation(f, "aff", "prix");
   return source.flatMap((l, i) => {
     const a = aff.get(String(i));
-    return a ? [{ productId: l.productId, name: l.name, qty: a.qte, unitCostCents: a.prixCents ?? l.unitCostCents }] : [];
+    return a ? [{ productId: l.productId, name: l.name, qty: a.qte, unitCostCents: a.prixCents ?? l.unitCostCents, ...(l.ecoCents ? { ecoCents: l.ecoCents } : {}) }] : [];
   });
 }
 

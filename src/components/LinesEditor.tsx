@@ -10,8 +10,8 @@ import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 import { DimSelects } from "@/components/DimSelects";
 import { hasDimCrit, matchDims, type DimCrit, type DimInfo, type DimOpts } from "@/lib/dimcrit";
 
-type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo };
-type L = { key: number; productId: string; qty: string; cost: string; info?: string };
+type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo; ecoCents?: number | null };
+type L = { key: number; productId: string; qty: string; cost: string; info?: string; eco?: string };
 /** Lignes vides de la grille de saisie : on en propose beaucoup d'emblée, et on en rajoute quand la dernière est remplie. */
 const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", cost: "" }));
 const money = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
@@ -23,14 +23,16 @@ export function LinesEditor({
   pied?: PiedOptions;
   dimOpts?: DimOpts;
   products: P[];
-  initial: { productId: string; qty: number; costCents: number | null; info?: string }[];
+  initial: { productId: string; qty: number; costCents: number | null; info?: string; ecoCents?: number | null }[];
   readOnly?: boolean;
   qtyLabel?: string;
   infoLabel?: string;
 }) {
   const zone = useHauteurDispo<HTMLDivElement>(96);
+  // Éco-participation à la ligne (GYL 9 déc.) : colonne affichée si la nature de pièce l'active ; montant unitaire repris de la fiche article.
+  const ecoCol = !!pied?.zones?.eco.actif && !!pied.zones.eco.ligne;
   const [lines, setLines] = useState<L[]>(() => {
-    const l = initial.map((x, i) => ({ key: i, productId: x.productId, qty: x.qty ? String(x.qty).replace(".", ",") : "", cost: money(x.costCents), info: x.info }));
+    const l = initial.map((x, i) => ({ key: i, productId: x.productId, qty: x.qty ? String(x.qty).replace(".", ",") : "", cost: money(x.costCents), info: x.info, eco: x.ecoCents ? money(x.ecoCents) : "" }));
     if (readOnly) return l;
     return [...l, ...vides(l.length, l.length ? 10 : 40)];
   });
@@ -52,6 +54,8 @@ export function LinesEditor({
   const plus = (n: number) => setLines((ls) => [...ls, ...vides(Math.max(0, ...ls.map((x) => x.key)) + 1, n)]);
   const bases = new Map<number, number>();
   for (const l of lines) { const p = byId.get(l.productId); if (!p) continue; const m = Math.round((Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0) * 100); bases.set(p.vatRate ?? 2000, (bases.get(p.vatRate ?? 2000) ?? 0) + m); }
+  const ecoLigne = (l: L) => Math.round((Number(l.qty.replace(",", ".")) || 0) * (Number((l.eco ?? "").replace(",", ".")) || 0) * 100);
+  const ecoTotal = ecoCol ? lines.reduce((s, l) => s + (l.productId ? ecoLigne(l) : 0), 0) : 0;
   const total = lines.reduce((s, l) => s + (Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0), 0);
 
   return (
@@ -68,7 +72,7 @@ export function LinesEditor({
       <div className="grille-scroll" ref={zone}>
       <table className="list grille-saisie tableur" onKeyDown={navTableur}>
         <thead>
-          <tr><th className="tb-ind" /><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">PA HT</th><th className="num">Montant HT</th>{!readOnly && <th className="tb-del" />}</tr>
+          <tr><th className="tb-ind" /><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">PA HT</th>{ecoCol && <><th className="num" title="Éco-participation unitaire HT">Éco unit.</th><th className="num">Éco total</th></>}<th className="num">Montant HT</th>{!readOnly && <th className="tb-del" />}</tr>
         </thead>
         <tbody>
           {lines.map((l, idx) => {
@@ -83,13 +87,19 @@ export function LinesEditor({
                   ) : (
                     <><input type="hidden" name="line_product" value={l.productId} />
                     <ArticleCell code autoFocus={idx === 0 && !initial.length} products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
-                      onChange={(id) => set(l.key, { productId: id, cost: id ? l.cost || money(byId.get(id)?.costCents ?? null) : "" })} /></>
+                      onChange={(id) => set(l.key, { productId: id, cost: id ? l.cost || money(byId.get(id)?.costCents ?? null) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" })} /></>
                   )}
                 </td>
                 <td className="tb-desc">{l.productId ? p?.name ?? "Article supprimé" : ""}</td>
                 {infoLabel && <td className="num muted">{l.info}</td>}
                 <td className="num"><input name="line_qty" inputMode="decimal" value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} className="qty-in" /></td>
                 <td className="num"><input name="line_cost" inputMode="decimal" value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} className="qty-in" /></td>
+                {ecoCol && (
+                  <>
+                    <td className="num"><input name="line_eco" inputMode="decimal" value={l.eco ?? ""} onChange={(e) => set(l.key, { eco: e.target.value })} className="qty-in" aria-label="Éco-participation unitaire" /></td>
+                    <td className="num muted">{ecoLigne(l) ? (ecoLigne(l) / 100).toFixed(2).replace(".", ",") : ""}</td>
+                  </>
+                )}
                 <td className="num">{amount ? amount.toFixed(2).replace(".", ",") + " €" : ""}</td>
                 {!readOnly && (
                   <td className="num tb-del">
@@ -100,10 +110,10 @@ export function LinesEditor({
             );
           })}
         </tbody>
-        {!pied && <tfoot><tr><td colSpan={infoLabel ? 6 : 5} className="num"><b>Total HT</b></td><td className="num"><b>{total.toFixed(2).replace(".", ",")} €</b></td>{!readOnly && <td />}</tr></tfoot>}
+        {!pied && <tfoot><tr><td colSpan={(infoLabel ? 6 : 5) + (ecoCol ? 2 : 0)} className="num"><b>Total HT</b></td><td className="num"><b>{total.toFixed(2).replace(".", ",")} €</b></td>{!readOnly && <td />}</tr></tfoot>}
       </table>
       </div>
-      {pied && <PiedPiece bases={[...bases.entries()]} opts={pied} readOnly={readOnly} />}
+      {pied && <PiedPiece bases={[...bases.entries()]} opts={pied} readOnly={readOnly} ecoLignes={ecoTotal} />}
       {!readOnly && !pied && (
         <div className="grille-actions">
           <button type="button" className="btn btn-sm" onClick={() => plus(10)}>+ 10 lignes</button>

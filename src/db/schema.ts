@@ -288,8 +288,10 @@ export const assets = pgTable(
 /** Pied de pièce (GYL, 9 déc.) : remise globale %, port HT et son taux de TVA, acompte versé (centimes). */
 /** En-tête de pièce (GYL, 9 déc.) : commercial, référence interne, devise. */
 export type InfosPiece = { etablissement?: string; commercial?: string; refInterne?: string; devise?: string };
-export type Pied = { remisePct?: number; portCents?: number; portTva?: number; acompteCents?: number };
-export type OrderLine = { productId: string; name: string; qty: number; received: number; unitCostCents: number | null };
+/** Frais du pied (GYL 9 déc. : « port et frais autres taxe et éco-participation ») : montant ou % du HT après remise ; tva < 0 = non soumis à TVA. */
+export type PiedFrais = { montantCents?: number; pct?: number; tva: number };
+export type Pied = { remisePct?: number; portCents?: number; portTva?: number; portPct?: number; acompteCents?: number; frais?: Partial<Record<"frais" | "taxes" | "eco", PiedFrais>> };
+export type OrderLine = { productId: string; name: string; qty: number; received: number; unitCostCents: number | null; ecoCents?: number };
 export const purchaseOrders = pgTable(
   "purchase_orders",
   {
@@ -312,7 +314,8 @@ export const purchaseOrders = pgTable(
   (t) => [uniqueIndex("po_tenant_number_idx").on(t.tenantId, t.number)],
 );
 
-export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null; facture?: number };
+export type RevientReception = { date: string; par: string; frais: { label: string; cents: number; methode: string }[]; lignes: { productId: string; qty: number; paNetCents: number; fraisCents: number; ecoCents: number; revientUnitCents: number }[]; remisePct?: number };
+export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null; facture?: number; ecoCents?: number };
 export const receptions = pgTable(
   "receptions",
   {
@@ -329,6 +332,8 @@ export const receptions = pgTable(
     createdBy: text("created_by").notNull().default(""),
     infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
     pied: jsonb("pied").$type<Pied>().notNull().default({}),
+    // Dernier calcul du prix de revient (Achat › Traitements) : frais répartis et revient par ligne.
+    revient: jsonb("revient").$type<RevientReception | null>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("rec_tenant_number_idx").on(t.tenantId, t.number)],
@@ -499,7 +504,7 @@ export const transferts = pgTable(
 );
 
 // ---- Annonces de livraison (avis d'expédition fournisseur) : aucun effet sur le stock avant la réception ----
-export type AnnonceLine = { productId: string; name: string; qty: number; unitCostCents: number | null; recu: number };
+export type AnnonceLine = { productId: string; name: string; qty: number; unitCostCents: number | null; recu: number; ecoCents?: number };
 export const annonces = pgTable(
   "annonces",
   {
@@ -547,7 +552,7 @@ export const numerosSerie = pgTable(
 );
 
 // ---- Factures fournisseurs (générées depuis les réceptions) ----
-export type FactureFournLine = { productId: string; name: string; qty: number; unitCostCents: number; vatRate: number; receptionId: string };
+export type FactureFournLine = { productId: string; name: string; qty: number; unitCostCents: number; vatRate: number; receptionId: string; ecoCents?: number };
 export const facturesFournisseurs = pgTable(
   "factures_fournisseurs",
   {

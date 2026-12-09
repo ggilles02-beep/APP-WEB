@@ -740,7 +740,9 @@ export function ArticleForm({
               <legend>Prix de revient</legend>
               <div className="cf-grid">
                 <div className="field"><label htmlFor="a-rev">Prix de revient de base HT (€)</label><input id="a-rev" name="revient" inputMode="decimal" value={revient} onChange={(e) => setRevient(e.target.value)} placeholder="Achat + frais (transport…)" /></div>
-                <div className="field"><label>Dernier prix de revient</label><input value={p.dernierAchatCents != null ? `${eur(p.dernierAchatCents as number)} €` : "—"} disabled /></div>
+                <div className="field"><label>Dernier prix de revient calculé</label><input value={p.dernierRevientCents != null ? `${eur(p.dernierRevientCents as number)} €` : "—"} disabled />
+                  {p.dernierRevientCents != null && <small className="muted">Le {String(p.revientDate ?? "").split("-").reverse().join("/")}{p.revientRef ? `, réception ${String(p.revientRef)}` : ""}{p.revientDetail ? ` (${String(p.revientDetail)})` : ""}</small>}</div>
+                <div className="field"><label htmlFor="a-eco">Éco-participation HT (€)</label><input id="a-eco" name="eco" inputMode="decimal" defaultValue={eur(p.ecoCents as number | undefined)} /></div>
               </div>
             </fieldset>
             <fieldset style={{ marginTop: "1rem" }} className={sousMin ? "af-alert" : ""}>

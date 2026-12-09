@@ -1,3 +1,4 @@
+import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
@@ -43,10 +44,10 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
         <LinesEditor
           dimOpts={dimOptions(tenant.settings, tenant.metier)}
           products={products}
-          initial={(o?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, info: l.received ? `${l.received}` : "" }))}
+          initial={(o?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, info: l.received ? `${l.received}` : "", ecoCents: l.ecoCents }))}
           readOnly={!editable}
           infoLabel={o && o.lines.some((l) => l.received) ? "Déjà reçu" : undefined}
-          pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, initial: o?.pied, tauxTva: tenant.settings.vatRates, imprimer: o ? `/app/achats/imprimer?doc=commande&id=${o.id}` : undefined, fermer: "/app/stock/commandes" }}
+          pied={{ zones: taxesNature(tenant.settings.company, "achat_commande"), remise: true, port: true, acompte: true, tva: true, valider: true, initial: o?.pied, tauxTva: tenant.settings.vatRates, imprimer: o ? `/app/achats/imprimer?doc=commande&id=${o.id}` : undefined, fermer: "/app/stock/commandes" }}
         />
       </form>
       {o && (

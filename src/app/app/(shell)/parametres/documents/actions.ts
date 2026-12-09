@@ -60,3 +60,25 @@ export async function actionModele(f: FormData) {
   await sauver(tenant, r);
   redirect(`${BASE}?nature=${nature}&ok=1`);
 }
+
+/** Frais et taxes du pied par nature de document (GYL 9 déc.) : zones actives, mode de calcul, TVA, prix de revient. */
+export async function enregistrerTaxes(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const nature = String(f.get("nature") ?? "") as NatureDoc;
+  if (!natureDoc(nature)) redirect(BASE);
+  const conf: Record<string, unknown> = {};
+  for (const cle of ["port", "frais", "taxes", "eco"]) {
+    const tva = Math.round(Number(f.get(`${cle}_tva`) ?? 2000));
+    conf[cle] = {
+      actif: f.get(`${cle}_actif`) === "on", mode: f.get(`${cle}_mode`) === "pourcent" ? "pourcent" : "montant",
+      tva: Number.isFinite(tva) ? tva : 2000, revient: f.get(`${cle}_revient`) === "on", ...(cle === "eco" ? { ligne: f.get("eco_ligne") === "on" } : {}),
+    };
+  }
+  const s = structuredClone(tenant.settings) as Record<string, unknown> & { company?: Record<string, unknown> };
+  const tp = { ...((s.company?.taxesPieces as Record<string, unknown>) ?? {}), [nature]: conf };
+  s.company = { ...(s.company ?? {}), taxesPieces: tp };
+  await db.update(schema.tenants).set({ settings: s as never }).where(eq(schema.tenants.id, tenant.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Frais et taxes du pied : ${natureDoc(nature)!.label}` });
+  revalidatePath("/app", "layout");
+  redirect(`${BASE}?nature=${nature}&taxes=1`);
+}

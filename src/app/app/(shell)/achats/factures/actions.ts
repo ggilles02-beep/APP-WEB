@@ -109,12 +109,12 @@ export async function creerFactureDirecte(f: FormData) {
   const supplier = str(f, "supplier").slice(0, 80);
   if (!supplier) redirect(`${back}&err=${encodeURIComponent("Indique le fournisseur.")}`);
   const num = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return Number.isFinite(x) ? x : 0; };
-  const ids = f.getAll("line_product").map(String), qtys = f.getAll("line_qty"), costs = f.getAll("line_cost");
-  const brutes = ids.map((id, i) => ({ id, qty: Math.round(num(qtys[i]) * 1000) / 1000, cost: Math.round(num(costs[i]) * 100) })).filter((l) => l.id && l.qty > 0);
+  const ids = f.getAll("line_product").map(String), qtys = f.getAll("line_qty"), costs = f.getAll("line_cost"), ecos = f.getAll("line_eco");
+  const brutes = ids.map((id, i) => ({ id, qty: Math.round(num(qtys[i]) * 1000) / 1000, cost: Math.round(num(costs[i]) * 100), eco: Math.round(num(ecos[i]) * 100) })).filter((l) => l.id && l.qty > 0);
   if (!brutes.length) redirect(`${back}&err=${encodeURIComponent("Indique au moins un article et une quantité.")}`);
   const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, brutes.map((l) => l.id))), columns: { id: true, name: true, vatRate: true } });
   const by = new Map(prods.map((p) => [p.id, p]));
-  const lines: FactureFournLine[] = brutes.filter((l) => by.has(l.id)).map((l) => ({ productId: l.id, name: by.get(l.id)!.name, qty: l.qty, unitCostCents: l.cost, vatRate: by.get(l.id)!.vatRate, receptionId: "" }));
+  const lines: FactureFournLine[] = brutes.filter((l) => by.has(l.id)).map((l) => ({ productId: l.id, name: by.get(l.id)!.name, qty: l.qty, unitCostCents: l.cost, vatRate: by.get(l.id)!.vatRate, receptionId: "", ...(l.eco > 0 ? { ecoCents: l.eco } : {}) }));
   const parTaux = new Map<number, number>();
   for (const l of lines) parTaux.set(l.vatRate, (parTaux.get(l.vatRate) ?? 0) + Math.round(l.qty * l.unitCostCents));
   const pied = lirePied(f);

@@ -32,7 +32,9 @@ export async function productsForLines(tenantId: string) {
   // Une référence déclinée se commande et se reçoit par déclinaison (taille, couleur…).
   const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
   const di = await dimInfos(tenantId);
-  return rows.filter((r) => !parents.has(r.id)).map(({ parentId: _p, profile, attributes, ...r }) => ({ ...r, ...codesArticle(profile, attributes), dim: di.get(r.id) }));
+  const ecoDe = (pr: unknown) => { const v = (pr as Record<string, unknown> | null)?.ecoCents; return typeof v === "number" && v > 0 ? v : null; };
+  const par = new Map(rows.map((r) => [r.id, r]));
+  return rows.filter((r) => !parents.has(r.id)).map(({ parentId, profile, attributes, ...r }) => ({ ...r, ...codesArticle(profile, attributes), dim: di.get(r.id), ecoCents: ecoDe(profile) ?? (parentId ? ecoDe(par.get(parentId)?.profile) : null) }));
 }
 
 /** Fournisseurs déjà utilisés (pour la saisie). */

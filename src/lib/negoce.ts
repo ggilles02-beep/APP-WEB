@@ -72,7 +72,7 @@ export function totaux(lines: NegoceLine[], pied?: Pied) {
   const bases = new Map<number, number>();
   for (const l of lines) bases.set(l.vatRate, (bases.get(l.vatRate) ?? 0) + ligneHt(l));
   const c = calculPied([...bases.entries()], pied);
-  return { ht: c.htNet, tva: c.tva, ttc: c.ttc, brut: c.brut, remise: c.remiseCents, port: c.port, acompte: c.acompte, net: c.net, parTaux: c.parTaux.map((t) => [t.taux, { base: t.base, tva: t.tva }] as [number, { base: number; tva: number }]) };
+  return { ht: c.htNet, tva: c.tva, ttc: c.ttc, brut: c.brut, remise: c.remiseCents, port: c.port, frais: c.frais, acompte: c.acompte, net: c.net, parTaux: c.parTaux.map((t) => [t.taux, { base: t.base, tva: t.tva }] as [number, { base: number; tva: number }]) };
 }
 
 export const MODES_REGLEMENT: Record<string, string> = { virement: "Virement", cheque: "Chèque", carte: "Carte", especes: "Espèces", lcr: "Traite / LCR", prelevement: "Prélèvement" };

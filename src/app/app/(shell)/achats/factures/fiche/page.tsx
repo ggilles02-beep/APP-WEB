@@ -1,3 +1,4 @@
+import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
@@ -99,8 +100,8 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
           {nature === "avoir_stock" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir sur stock : la marchandise rendue au fournisseur sort du stock à la validation.</p>}
           {nature === "avoir" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir financier : remise ou correction de prix, sans mouvement de stock.</p>}
           <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} qtyLabel={nature === "avoir_stock" ? "Rendu" : "Quantité"}
-            initial={(src?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents }))}
-            pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, fermer: "/app/achats/factures" }} />
+            initial={(src?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents }))}
+            pied={{ zones: taxesNature(tenant.settings.company, nature === "facture" ? "achat_facture" : "achat_avoir"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, fermer: "/app/achats/factures" }} />
         </form>
       </>
     );

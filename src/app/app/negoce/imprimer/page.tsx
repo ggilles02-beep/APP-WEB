@@ -27,6 +27,7 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
   if ((d.type === "avoir" || d.type === "avoir_stock") && d.paidAt) notes.push(`Remboursé le ${jour(d.paidAt)}.`);
   if (t.remise) notes.push(`Remise globale ${(d.pied.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(t.remise)} HT (déduite des totaux).`);
   if (t.port) notes.push(`Port : ${euros(t.port)} HT (inclus dans les totaux).`);
+  for (const [k, l] of [["frais", "Frais"], ["taxes", "Taxes"], ["eco", "Éco-participation"]] as const) if (t.frais[k]) notes.push(`${l} : ${euros(t.frais[k])} (inclus dans les totaux).`);
   if (t.acompte) notes.push(`Acompte versé : ${euros(t.acompte)} · Net à payer : ${euros(t.net)}.`);
   const ti = texteInfos(d.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name);
   if (ti) notes.unshift(ti);

@@ -155,6 +155,13 @@
       "when": 1796853454216,
       "tag": "0021_avoirs_pied",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796854401350,
+      "tag": "0022_revient_reception",
+      "breakpoints": true
     }
   ]
 }

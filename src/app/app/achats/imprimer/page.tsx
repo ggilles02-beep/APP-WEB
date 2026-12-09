@@ -15,6 +15,7 @@ import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
 
 type SP = { doc?: string; id?: string; du?: string; au?: string; fournisseur?: string; modele?: string };
+const notesFrais = (f: Record<string, number>) => [["frais", "Frais"], ["taxes", "Taxes"], ["eco", "Éco-participation"]].filter(([k]) => f[k]).map(([k, l]) => `${l} : ${(f[k] / 100).toFixed(2).replace(".", ",")} €.`);
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /** Documents d'achat imprimables : bon de commande, journal des achats, reliquats. */
@@ -52,6 +53,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       const pn: string[] = [];
       if (pf.remiseCents) pn.push(`Remise ${ff.pied.remisePct} % : −${(pf.remiseCents / 100).toFixed(2).replace(".", ",")} € HT`);
       if (pf.port) pn.push(`Port : ${(pf.port / 100).toFixed(2).replace(".", ",")} € HT`);
+      pn.push(...notesFrais(pf.frais));
       if (pf.acompte) pn.push(`Acompte : ${(pf.acompte / 100).toFixed(2).replace(".", ",")} € · Net à payer : ${(pf.net / 100).toFixed(2).replace(".", ",")} €`);
       if (ff.type !== "facture") pn.unshift(`${TYPES_FF[ff.type as "avoir"].label}${ff.type === "avoir_stock" ? " : marchandise retournée" : " : sans retour de marchandise"}.`);
       const data: DocData = {
@@ -100,6 +102,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
         notes: [
           ...(piedCmd?.remiseCents ? [`Remise globale ${(piedPiece.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(piedCmd.remiseCents)} HT.`] : []),
           ...(piedCmd?.port ? [`Port : ${euros(piedCmd.port)} HT.`] : []),
+          ...notesFrais(piedCmd.frais),
           ...(piedCmd?.acompte ? [`Acompte versé : ${euros(piedCmd.acompte)} · Net à payer : ${euros(piedCmd.net)}.`] : []),
           ...(texteInfos(piece.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name) ? [texteInfos(piece.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name)!] : []),
           ...(commande?.note ? [`Remarque : ${commande.note}`] : []),

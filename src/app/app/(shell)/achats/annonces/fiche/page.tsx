@@ -1,3 +1,4 @@
+import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
@@ -62,7 +63,7 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
   const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
   const cmds = await db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, tenant.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle", "brouillon"])), orderBy: desc(schema.purchaseOrders.number), limit: 200 });
   const o = sp.commande ? cmds.find((c) => c.id === sp.commande) : undefined;
-  const reste = (o?.lines ?? []).map((l) => ({ productId: l.productId, qty: Math.max(0, Math.round((l.qty - l.received) * 1000) / 1000), costCents: l.unitCostCents, info: `${l.qty}` })).filter((l) => l.qty > 0);
+  const reste = (o?.lines ?? []).map((l) => ({ productId: l.productId, qty: Math.max(0, Math.round((l.qty - l.received) * 1000) / 1000), costCents: l.unitCostCents, info: `${l.qty}`, ecoCents: l.ecoCents })).filter((l) => l.qty > 0);
   return (
     <>
       <h1>Nouvelle annonce de livraison</h1>
@@ -85,7 +86,7 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
               <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
             </div>
             <h3 className="titre-lignes">Articles annoncés</h3>
-            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={reste} qtyLabel="Annoncé" infoLabel={o ? "Commandé" : undefined} pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/achats/annonces" }} />
+            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={reste} qtyLabel="Annoncé" infoLabel={o ? "Commandé" : undefined} pied={{ zones: taxesNature(tenant.settings.company, "annonce"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/achats/annonces" }} />
           </form>
         </>
       ) : <p className="muted">Lecture seule.</p>}

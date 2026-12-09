@@ -41,12 +41,13 @@ export async function saveProduct(form: FormData) {
 
   // Fiche détaillée : on garde les valeurs calculées (dernier prix d'achat, PMP) déjà connues.
   const profile: Record<string, string | boolean | number | null> = {};
-  for (const k of ["dernierAchatCents", "pmpCents"]) if (before?.profile[k] != null) profile[k] = before.profile[k];
+  for (const k of ["dernierAchatCents", "pmpCents", "dernierRevientCents", "revientDate", "revientRef", "revientDetail"]) if (before?.profile[k] != null) profile[k] = before.profile[k];
   for (const k of TEXTES) { const v = txt(k).slice(0, k === "commentaire" ? 1000 : 200); if (v) profile[k] = v; }
   for (const k of NOMBRES) { const v = txt(k).replace(",", "."); if (v !== "" && Number.isFinite(Number(v))) profile[k] = Number(v); }
   for (const c of CASES) if (c.key !== "tenuStock") profile[c.key] = form.get(c.key) === "on";
   for (const k of ["suspendu", "ferme", "invisibleWeb", "recalcAuto"]) profile[k] = form.get(k) === "on";
   if (txt("revient")) profile.revientCents = parseEuros(txt("revient"));
+  if (txt("eco")) { const e = parseEuros(txt("eco")); if (e > 0) profile.ecoCents = e; }
   const codeBarre = txt("codeBarre").replace(/\s/g, "").slice(0, 40);
   const typeCB = BARCODE_TYPES.includes(txt("typeCodeBarre")) ? txt("typeCodeBarre") : "EAN 13";
   if (codeBarre) {
