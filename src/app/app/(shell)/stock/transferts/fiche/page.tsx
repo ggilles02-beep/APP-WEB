@@ -36,7 +36,7 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
               <div className="field large"><label htmlFor="note">Commentaire</label><input id="note" name="note" placeholder="Ex. : réassort de la vitrine" /></div>
             </div>
             <h3 className="titre-lignes">Articles à transférer</h3>
-            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={initial} qtyLabel="Quantité" />
+            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={initial} qtyLabel="Quantité" pied={{ tva: false, enregistrer: false, fermer: "/app/stock/transferts" }} />
             <div className="row" style={{ gap: ".5rem" }}>
               <button className="btn btn-primary" name="mode" value="emettre">Émettre le transfert</button>
               <button className="btn" name="mode" value="demande">Enregistrer comme demande</button>

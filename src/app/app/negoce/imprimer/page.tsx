@@ -1,3 +1,4 @@
+import { euros } from "@/lib/money";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -17,11 +18,14 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
   const client = d.customerId ? await db.query.customers.findFirst({ where: eq(schema.customers.id, d.customerId) }) : undefined;
   const pr = client?.profile ?? {};
   const adresse = [pr.address1, pr.address2, pr.address3, [pr.zip, pr.city].filter(Boolean).join(" "), pr.country].filter((x): x is string => typeof x === "string" && !!x);
-  const t = totaux(d.lines);
+  const t = totaux(d.lines, d.pied);
   const { emetteur, logoUrl } = emetteurDe(tenant);
   const notes: string[] = [];
   if ((d.type === "facture" || d.type === "acompte") && d.paidAt) notes.push(`Réglée le ${jour(d.paidAt)} (${MODES_REGLEMENT[d.paymentMethod ?? ""] ?? ""}).`);
   if (d.type === "avoir" && d.paidAt) notes.push(`Remboursé le ${jour(d.paidAt)}.`);
+  if (t.remise) notes.push(`Remise globale ${(d.pied.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(t.remise)} HT (déduite des totaux).`);
+  if (t.port) notes.push(`Port : ${euros(t.port)} HT (inclus dans les totaux).`);
+  if (t.acompte) notes.push(`Acompte versé : ${euros(t.acompte)} · Net à payer : ${euros(t.net)}.`);
   if (d.note) notes.push(`Remarque : ${d.note}`);
   const data: DocData = {
     nature: d.type as TypeDoc,

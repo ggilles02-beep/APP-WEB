@@ -2,7 +2,7 @@ import "server-only";
 import { codesArticle } from "./achats";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { NegoceLine } from "@/db/schema";
+import type { NegoceLine, Pied } from "@/db/schema";
 import { addMovement } from "@/lib/stock";
 import { STOCK, TYPES, refDoc, statutInitial, totaux, type TypeDoc } from "@/lib/negoce";
 
@@ -35,15 +35,15 @@ export const plusJours = (d: string, n: number) => { const x = new Date(d + "T12
 /** Crée une pièce. Avec stock = true, une livraison ou une facture fait sortir le stock, un retour le fait entrer. */
 export async function creerDoc(p: {
   tenantId: string; user: { id: string; name: string }; type: TypeDoc; customerId: string | null; customerName: string; customerRef?: string | null;
-  date?: string; dueDate?: string | null; lines: NegoceLine[]; sourceIds?: string[]; note?: string | null; stock: boolean;
+  date?: string; dueDate?: string | null; lines: NegoceLine[]; sourceIds?: string[]; note?: string | null; stock: boolean; pied?: Pied;
 }) {
   const number = await prochainNumero(p.tenantId, p.type);
-  const t = totaux(p.lines);
+  const t = totaux(p.lines, p.pied);
   const date = p.date || aujourdhui();
   const [d] = await db.insert(schema.salesDocs).values({
     tenantId: p.tenantId, type: p.type, number, status: statutInitial[p.type], customerId: p.customerId, customerName: p.customerName, customerRef: p.customerRef ?? null,
     date, dueDate: p.type === "facture" || p.type === "acompte" ? p.dueDate || plusJours(date, 30) : p.dueDate ?? null, lines: p.lines.map((l) => ({ ...l, done: 0 })),
-    totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: p.sourceIds ?? [], note: p.note ?? null, createdBy: p.user.name,
+    totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: p.sourceIds ?? [], note: p.note ?? null, createdBy: p.user.name, pied: p.pied ?? {},
   }).returning();
   const sens = STOCK[p.type];
   if (p.stock && sens) await mouvementStock(p.tenantId, p.user.id, p.lines, sens, `${TYPES[p.type].court} ${refDoc(p.type, number)} — ${p.customerName}`);

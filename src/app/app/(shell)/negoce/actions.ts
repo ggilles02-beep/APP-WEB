@@ -1,5 +1,7 @@
 "use server";
 
+import { lirePied } from "@/lib/pied";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
@@ -79,14 +81,16 @@ export async function enregistrerDoc(f: FormData) {
   if (!client) redirect(`${back}&err=client`);
   const lines = await lireLignes(f, tenant.id);
   if (!lines.length) redirect(`${back}&err=lignes`);
+  const pied = lirePied(f);
+  const fermer = str(f, "apres") === "fermer";
   const champs = { customerId: client.id, customerName: client.name, customerRef: str(f, "customerRef").slice(0, 60) || null, date: date(str(f, "date")), dueDate: date(str(f, "dueDate")) || null, note: str(f, "note").slice(0, 1000) || null };
   if (id) {
     const [d] = await docs(tenant.id, [id]);
     if (!d) redirect("/app/negoce/consultation");
     if (!modifiable(d)) redirect(`/app/negoce/fiche?id=${id}&err=statut`);
-    const t = totaux(lines);
-    await maj(id, { ...champs, date: champs.date || d.date, lines: lines.map((l) => ({ ...l, done: 0 })), totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc });
-    fini(`/app/negoce/fiche?id=${id}&ok=1`);
+    const t = totaux(lines, pied);
+    await maj(id, { ...champs, date: champs.date || d.date, lines: lines.map((l) => ({ ...l, done: 0 })), pied, totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc });
+    fini(fermer ? "/app/negoce/consultation" : `/app/negoce/fiche?id=${id}&ok=1`);
   }
   const [src] = depuisId ? await docs(tenant.id, [depuisId]) : [];
   const permis: Record<string, string[]> = { livraison: ["commande", "preparation"], preparation: ["commande"], retour: ["livraison", "facture"], avoir: ["facture", "retour"] };
@@ -94,12 +98,12 @@ export async function enregistrerDoc(f: FormData) {
   if (src?.type === "commande" && !["en_cours", "partielle"].includes(src.status)) redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
   if (src?.type === "preparation" && src.status === "livree") redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
   // Livraison, facture directe : sortie de stock ; retour : entrée en stock.
-  const d = await creerDoc({ tenantId: tenant.id, user, type, ...champs, date: champs.date || undefined, lines, sourceIds: src ? [src.id] : [], stock: true });
+  const d = await creerDoc({ tenantId: tenant.id, user, type, ...champs, date: champs.date || undefined, lines, sourceIds: src ? [src.id] : [], stock: true, pied });
   if (src?.type === "commande") await avancerCommande(src, lines);
   if (src?.type === "preparation") await maj(src.id, { status: "livree" });
   if (src?.type === "retour" && type === "avoir") await maj(src.id, { status: "credite" });
   await journal(tenant.id, user, `${TYPES[type].label} ${refDoc(type, d.number)} créé(e) pour ${client.name}${src ? ` depuis ${refDoc(src.type, src.number)}` : ""}`);
-  fini(`/app/negoce/fiche?id=${d.id}&ok=1`);
+  fini(fermer ? "/app/negoce/consultation" : `/app/negoce/fiche?id=${d.id}&ok=1`);
 }
 
 /** Facture d'acompte sur une commande : pourcentage ou montant TTC. */

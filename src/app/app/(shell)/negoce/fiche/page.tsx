@@ -58,7 +58,6 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
         <h1>{titre}</h1>
         {st && <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>}
         <span className="spacer" />
-        {d && <a className="btn" href={`/app/negoce/imprimer?id=${d.id}`} target="_blank" rel="noreferrer">Imprimer</a>}
       </div>
       {sp.ok && <p className="ok">✅ Enregistré</p>}
       {sp.err === "client" && <p className="error">Choisis le client.</p>}
@@ -93,8 +92,8 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
           <div className="field"><label htmlFor="n-ref">Référence du client</label><input id="n-ref" name="customerRef" defaultValue={d?.customerRef ?? depuis?.customerRef ?? ""} disabled={!edit} /></div>
           <div className="field large"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
         </div>
-        <NegoceLines products={products} initial={initial} readOnly={!edit} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined} />
-        {edit && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">{d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer"}</button></div>}
+        <NegoceLines products={products} initial={initial} readOnly={!edit} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined}
+          pied={{ remise: true, port: true, acompte: true, tva: true, valider: true, initial: d?.pied, tauxTva: tenant.settings.vatRates, enregistrer: d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer", imprimer: d ? `/app/negoce/imprimer?id=${d.id}` : undefined, fermer: "/app/negoce/consultation" }} />
         {!d && STOCK[type] && <p className="muted">À la validation, les quantités {STOCK[type] === "sortie" ? "sortent du" : "entrent en"} stock.</p>}
         {!d && (type === "facture" || type === "avoir") && <p className="muted">Une fois validée, la pièce ne se modifie plus : on la corrige par un avoir.</p>}
       </form>

@@ -1421,3 +1421,60 @@ main .row > h1 { margin: 0; }
 main form.card.row, main .card.row:has(> .field) { padding: .5rem .8rem; gap: .5rem .6rem; margin-bottom: .6rem !important; }
 main form.card.row .field, main .card.row:has(> .field) .field { margin: 0; }
 main form.card.row .field label, main .card.row:has(> .field) .field label { font-size: .78rem; margin-bottom: .1rem; }
+
+/* ---- Grilles de saisie façon tableur (GYL 9 déc. : « mes grilles de saisie doivent ressembler à ça ») ---- */
+.grille-scroll:has(> table.tableur) { border: 1px solid #a9a9a9; border-radius: 0; background: #fff; }
+table.list.grille-saisie.tableur { border-collapse: collapse; width: 100%; background: #fff; }
+table.list.grille-saisie.tableur th, table.list.grille-saisie.tableur td,
+.compact main table.list.grille-saisie.tableur th, .compact main table.list.grille-saisie.tableur td {
+  border: 1px solid #c9c9c9; padding: 0 .3rem; height: 21px; font-size: .8rem; line-height: 1.15; background: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+table.list.grille-saisie.tableur tbody tr:nth-child(even) td { background: #fff; }
+table.list.grille-saisie.tableur thead th, .compact main table.list.grille-saisie.tableur thead th {
+  background: #f0f0f0; color: #222; font-weight: 400; text-transform: none; letter-spacing: 0; font-size: .78rem; padding: .1rem .3rem; text-align: left; border-color: #b5b5b5;
+}
+table.list.grille-saisie.tableur thead th.num { text-align: left; }
+table.list.grille-saisie.tableur td:has(> input), table.list.grille-saisie.tableur td.tb-code { padding: 0; }
+table.list.grille-saisie.tableur input:not([type=checkbox]):not([type=radio]),
+.compact main table.list.grille-saisie.tableur input:not([type=checkbox]):not([type=radio]) {
+  border: 0; border-radius: 0; background: transparent; height: 20px; min-height: 0; width: 100%; padding: 0 .3rem; font-size: .8rem; box-shadow: none;
+}
+table.list.grille-saisie.tableur input:focus { outline: 1px dotted #333; outline-offset: -2px; background: #fffef0; }
+table.list.grille-saisie.tableur .qty-in { width: 100%; min-width: 4.5rem; }
+table.list.grille-saisie.tableur .tb-ind { width: 14px; min-width: 14px; padding: 0; background: #f0f0f0; text-align: center; font-size: .6rem; color: #222; }
+table.list.grille-saisie.tableur tbody tr:focus-within .tb-ind::before { content: "▶"; }
+table.list.grille-saisie.tableur .tb-code { width: 9rem; }
+table.list.grille-saisie.tableur .tb-code .art-cell { min-width: 0; }
+table.list.grille-saisie.tableur .art-loupe { display: none; }
+table.list.grille-saisie.tableur .art-cell input.art-err { background: #fef2f2; }
+table.list.grille-saisie.tableur .tb-desc { min-width: 14rem; max-width: 26rem; }
+table.list.grille-saisie.tableur .tb-del { width: 22px; padding: 0; text-align: center; }
+table.list.grille-saisie.tableur .tb-del .icon-btn { width: 20px; height: 20px; min-height: 0; }
+table.list.grille-saisie.tableur tfoot td { background: #f7f7f7; font-size: .8rem; }
+table.list.grille-saisie.tableur th.num, table.list.grille-saisie.tableur td.num { width: 6.8rem; }
+table.list.grille-saisie.tableur th.num.tb-del, table.list.grille-saisie.tableur td.num.tb-del { width: 22px; }
+table.list.grille-saisie.tableur tfoot td { position: sticky; bottom: 0; z-index: 1; }
+table.list.grille-saisie.tableur tfoot tr:nth-last-child(2) td { bottom: 21px; }
+table.list.grille-saisie.tableur tfoot tr:nth-last-child(3) td { bottom: 42px; }
+
+/* ---- Pied de pièce (GYL 9 déc.) : bande compacte sous la grille, fixée en bas ---- */
+.pied-piece { position: sticky; bottom: 0; z-index: 3; background: #f0f0f0; border: 1px solid #a9a9a9; border-top: 0; font-size: .8rem; }
+.pp-zones { display: flex; flex-wrap: wrap; gap: .2rem 1.6rem; padding: .35rem .6rem .3rem; align-items: start; position: relative; }
+.pp-col { display: grid; grid-template-columns: auto auto; gap: 2px .6rem; align-items: center; padding-right: 1.4rem; border-right: 1px solid #c9c9c9; }
+.pp-col:last-of-type { border-right: 0; }
+.pp-col > label { margin: 0; font-size: .8rem; font-weight: 400; color: #222; white-space: nowrap; }
+.pied-piece input:not([type=hidden]), .compact main .pied-piece input:not([type=checkbox]):not([type=radio]) { height: 22px; min-height: 0; width: 6.5rem; padding: 0 .3rem; text-align: right; font-size: .8rem; border: 1px solid #a9a9a9; border-radius: 0; background: #fff; }
+.pied-piece input.pp-ro, .compact main .pied-piece input.pp-ro { background: #e6e6e6; color: #555; }
+.pied-piece select, .compact main .pied-piece select { height: 22px; min-height: 0; padding: 0 .2rem; font-size: .78rem; border-radius: 0; border: 1px solid #a9a9a9; width: auto; }
+.pp-pair { display: inline-flex; align-items: center; gap: .35rem; }
+.pp-pair input:first-child { width: 4.5rem !important; }
+.pp-tva { border-collapse: collapse; font-size: .78rem; background: #fff; align-self: start; }
+.pp-tva th, .pp-tva td { border: 1px solid #c9c9c9; padding: 0 .5rem; text-align: right; }
+.pp-tva th { background: #f0f0f0; font-weight: 400; }
+.pp-boutons { display: flex; gap: .3rem; align-items: center; padding: .25rem .4rem; border-top: 1px solid #c9c9c9; background: #ececec; }
+.pp-btn { display: inline-flex; align-items: center; gap: .3rem; height: 26px; padding: 0 .8rem; border: 1px solid #a9a9a9; border-radius: 2px; background: #f7f7f7; color: #222; font: inherit; font-size: .8rem; cursor: pointer; text-decoration: none; }
+.pp-btn:hover { background: #fff; }
+.pp-btn[aria-pressed=true] { background: #dde7f3; }
+.pp-btn.pp-principal { background: #e7eefb; border-color: #7d97c4; font-weight: 600; }
+.sans-compl .entete > .field.large, .sans-compl .lines-dim-pli { display: none; }
+@media (max-width: 760px) { .pp-col { border-right: 0; padding-right: 0; } .pp-boutons { flex-wrap: wrap; } }

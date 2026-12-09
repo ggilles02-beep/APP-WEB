@@ -65,8 +65,7 @@ export default async function Exceptionnels({ searchParams }: { searchParams: Pr
           <h2 className="titre-lignes" style={{ marginTop: 0 }}>Saisir un mouvement exceptionnel</h2>
           <SensMotif sorties={sorties} entrees={entrees} etablissements={etablissements.filter((e) => !e.closed)} sens0={sens0} />
           <h3 className="titre-lignes">Articles</h3>
-          <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Quantité" />
-          <button className="btn btn-primary">Enregistrer la pièce</button>
+          <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Quantité" pied={{ tva: false, enregistrer: "Enregistrer la pièce", fermer: "/app/stock/exceptionnels?liste=1" }} />
         </form>
       )}
       <PeriodFilter base="/app/stock/exceptionnels" from={f.from} to={f.to}>

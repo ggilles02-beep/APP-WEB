@@ -1,3 +1,4 @@
+import { calculPied } from "@/lib/pied";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -61,12 +62,17 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.id), eq(schema.purchaseOrders.tenantId, tenant.id)) })
       : await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, sp.id), eq(schema.receptions.tenantId, tenant.id)) });
     if (piece) {
-      const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, sku: true, profile: true } });
+      const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, sku: true, profile: true, vatRate: true } });
       const pm = new Map(prods.map((p) => [p.id, p]));
       const { emetteur, logoUrl } = emetteurDe(tenant);
       const ht = piece.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
       const commande = sp.doc === "commande" && "expectedDate" in piece ? piece : null;
       const reception = sp.doc === "reception" && "deliveryNote" in piece ? piece : null;
+      // Commande : pied de pièce (remise globale, port, acompte) et TVA par taux des articles.
+      const tvaDe = new Map(prods.map((p) => [p.id, p.vatRate]));
+      const basesCmd = new Map<number, number>();
+      if (commande) for (const l of commande.lines) { const t = tvaDe.get(l.productId) ?? 2000; basesCmd.set(t, (basesCmd.get(t) ?? 0) + Math.round(l.qty * (l.unitCostCents ?? 0))); }
+      const piedCmd = commande ? calculPied([...basesCmd.entries()], commande.pied) : null;
       const data: DocData = {
         nature: commande ? "achat_commande" : "reception",
         numero: ref(commande ? "C" : "R", piece.number),
@@ -80,8 +86,13 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
           const m = Math.round(l.qty * (l.unitCostCents ?? 0));
           return { code: p?.sku ?? "", ref: (p && tarifsDe(p.profile)[piece.supplier]?.ref) || "", designation: l.name, qte: l.qty, puCents: l.unitCostCents, htCents: m, ttcCents: m };
         }),
-        totaux: { htCents: ht, tvaCents: 0, ttcCents: ht, parTaux: [] },
-        notes: commande?.note ? [`Remarque : ${commande.note}`] : [],
+        totaux: piedCmd ? { htCents: piedCmd.htNet, tvaCents: piedCmd.tva, ttcCents: piedCmd.ttc, parTaux: piedCmd.parTaux.map((t) => ({ taux: t.taux, baseCents: t.base, tvaCents: t.tva })) } : { htCents: ht, tvaCents: 0, ttcCents: ht, parTaux: [] },
+        notes: [
+          ...(piedCmd?.remiseCents ? [`Remise globale ${(commande!.pied.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(piedCmd.remiseCents)} HT.`] : []),
+          ...(piedCmd?.port ? [`Port : ${euros(piedCmd.port)} HT.`] : []),
+          ...(piedCmd?.acompte ? [`Acompte versé : ${euros(piedCmd.acompte)} · Net à payer : ${euros(piedCmd.net)}.`] : []),
+          ...(commande?.note ? [`Remarque : ${commande.note}`] : []),
+        ],
       };
       return <DocImpression company={tenant.settings.company} nature={data.nature} data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
     }

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
 import { ArticleCell } from "@/components/ArticleCell";
+import { navTableur } from "@/components/tableur";
+import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 
 type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; prixHtCents: number; vatRate: number; stock: number | null };
 type L = { key: number; productId: string; name?: string; qty: string; price: string; remise: string; info?: string };
@@ -13,7 +15,8 @@ const n = (v: string) => Number(v.replace(",", ".").replace(/\s/g, "")) || 0;
 const fmt = (x: number) => x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 
 /** Lignes d'une pièce de vente négoce : article, quantité, prix unitaire HT, remise %, TVA. */
-export function NegoceLines({ products, initial, readOnly = false, infoLabel }: {
+export function NegoceLines({ products, initial, readOnly = false, infoLabel, pied }: {
+  pied?: PiedOptions;
   products: P[];
   initial: { productId: string; name?: string; qty: number; priceCents: number; remisePct: number; info?: string }[];
   readOnly?: boolean;
@@ -23,7 +26,7 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
   const [lines, setLines] = useState<L[]>(() => {
     const l = initial.map((x, i) => ({ key: i, productId: x.productId, name: x.name, qty: String(x.qty).replace(".", ","), price: money(x.priceCents), remise: x.remisePct ? String(x.remisePct).replace(".", ",") : "", info: x.info }));
     if (readOnly) return l;
-    return [...l, ...vides(l.length, l.length ? 5 : 12)];
+    return [...l, ...vides(l.length, l.length ? 10 : 40)];
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   const set = (key: number, patch: Partial<L>) => setLines((ls) => {
@@ -37,50 +40,53 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
   const totalHt = [...parTaux.values()].reduce((a, b) => a + b, 0);
   const totalTva = [...parTaux.entries()].reduce((a, [r, b]) => a + (b * r) / 10000, 0);
   const offre = products;
-  const cols = 6 + (infoLabel ? 1 : 0);
+  const cols = 8 + (infoLabel ? 1 : 0);
 
   return (
     <div className="lines-ed">
       <div className="grille-scroll" ref={zone}>
-      <table className="list an-liste grille-saisie">
+      <table className="list an-liste grille-saisie tableur" onKeyDown={navTableur}>
         <thead>
-          <tr><th>Article</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">Quantité</th><th className="num">PU HT (€)</th><th className="num">Remise %</th><th className="num">TVA</th><th className="num">Montant HT</th>{!readOnly && <th />}</tr>
+          <tr><th className="tb-ind" /><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">Quantité</th><th className="num">PV HT</th><th className="num">% Remise</th><th className="num">Montant net HT</th><th className="num">TVA</th>{!readOnly && <th className="tb-del" />}</tr>
         </thead>
         <tbody>
-          {lines.map((l) => {
+          {lines.map((l, idx) => {
             const p = byId.get(l.productId);
             return (
               <tr key={l.key}>
-                <td>
+                <td className="tb-ind" />
+                <td className="tb-code">
                   {readOnly ? (
-                    <><input type="hidden" name="line_product" value={l.productId} />{p?.name ?? l.name ?? "Article supprimé"}</>
+                    <><input type="hidden" name="line_product" value={l.productId} />{p ? p.sku || p.ean || "" : ""}</>
                   ) : (
                     <><input type="hidden" name="line_product" value={l.productId} />
-                    <ArticleCell products={[...offre, ...(p && !offre.includes(p) ? [p] : [])]} value={l.productId}
+                    <ArticleCell code autoFocus={idx === 0 && !initial.length} products={[...offre, ...(p && !offre.includes(p) ? [p] : [])]} value={l.productId}
                       onChange={(id) => { const np = byId.get(id); set(l.key, { productId: id, price: id ? l.price || money(np?.prixHtCents) : "", qty: id ? l.qty || "1" : l.qty }); }} /></>
                   )}
                 </td>
+                <td className="tb-desc">{l.productId ? p?.name ?? l.name ?? "Article supprimé" : ""}</td>
                 {infoLabel && <td className="num muted">{l.info}</td>}
                 <td className="num"><input name="line_qty" inputMode="decimal" value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} className="qty-in" aria-label="Quantité" readOnly={readOnly} /></td>
                 <td className="num"><input name="line_price" inputMode="decimal" value={l.price} onChange={(e) => set(l.key, { price: e.target.value })} className="qty-in" aria-label="Prix unitaire HT" readOnly={readOnly} /></td>
-                <td className="num"><input name="line_remise" inputMode="decimal" value={l.remise} onChange={(e) => set(l.key, { remise: e.target.value })} className="qty-in" style={{ width: "4.5rem" }} aria-label="Remise %" readOnly={readOnly} /></td>
+                <td className="num"><input name="line_remise" inputMode="decimal" value={l.remise} onChange={(e) => set(l.key, { remise: e.target.value })} className="qty-in" aria-label="Remise %" readOnly={readOnly} /></td>
+                <td className="num">{ht(l) ? fmt(ht(l)) : ""}</td>
                 <td className="num muted">{p ? `${(p.vatRate / 100).toLocaleString("fr-FR")} %` : ""}</td>
-                <td className="num">{ht(l) ? fmt(ht(l)) : "—"}</td>
                 {!readOnly && (
-                  <td className="num"><button type="button" className="icon-btn" aria-label="Retirer la ligne" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Trash2 size={17} /></button></td>
+                  <td className="num tb-del">{l.productId && <button type="button" className="icon-btn" aria-label="Retirer la ligne" tabIndex={-1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Trash2 size={14} /></button>}</td>
                 )}
               </tr>
             );
           })}
         </tbody>
-        <tfoot>
-          <tr><td colSpan={cols - 1} className="num">Total HT</td><td className="num"><b>{fmt(totalHt)}</b></td>{!readOnly && <td />}</tr>
-          <tr><td colSpan={cols - 1} className="num">TVA</td><td className="num">{fmt(totalTva)}</td>{!readOnly && <td />}</tr>
-          <tr><td colSpan={cols - 1} className="num"><b>Total TTC</b></td><td className="num"><b>{fmt(totalHt + totalTva)}</b></td>{!readOnly && <td />}</tr>
-        </tfoot>
+        {!pied && <tfoot>
+          <tr><td colSpan={cols - 2} className="num">Total HT</td><td className="num"><b>{fmt(totalHt)}</b></td><td />{!readOnly && <td />}</tr>
+          <tr><td colSpan={cols - 2} className="num">TVA</td><td className="num">{fmt(totalTva)}</td><td />{!readOnly && <td />}</tr>
+          <tr><td colSpan={cols - 2} className="num"><b>Total TTC</b></td><td className="num"><b>{fmt(totalHt + totalTva)}</b></td><td />{!readOnly && <td />}</tr>
+        </tfoot>}
       </table>
       </div>
-      {!readOnly && (
+      {pied && <PiedPiece bases={[...parTaux.entries()].map(([t, b]) => [t, Math.round(b * 100)] as [number, number])} opts={pied} readOnly={readOnly} />}
+      {!readOnly && !pied && (
         <div className="grille-actions">
           <button type="button" className="btn btn-sm" onClick={() => plus(10)}>+ 10 lignes</button>
           <span className="muted">{lines.filter((l) => l.productId).length} article(s) saisi(s)</span>

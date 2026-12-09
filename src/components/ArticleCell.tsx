@@ -7,16 +7,19 @@ export type ArticleChoix = { id: string; name: string; sku: string | null; ean?:
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const libelle = (p: ArticleChoix) => `${p.sku ? `${p.sku} · ` : ""}${p.name}`;
+const codeDe = (p: ArticleChoix) => p.sku || p.ean || p.name;
 
 /**
  * Zone article d'une ligne de pièce (saisie à la ligne, GYL) : on tape le code article ou le code-barres puis Entrée
  * (ou Tab), ou on clique dans la zone pour rechercher l'article par code, code-barres ou libellé.
  * Après le choix, le curseur passe à la quantité de la même ligne.
  */
-export function ArticleCell({ products, value, onChange, label = "Article" }: { products: ArticleChoix[]; value: string; onChange: (id: string) => void; label?: string }) {
+export function ArticleCell({ products, value, onChange, label = "Article", code = false, autoFocus = false }: { products: ArticleChoix[]; value: string; onChange: (id: string) => void; label?: string; code?: boolean; autoFocus?: boolean }) {
+  // Grille tableur : la cellule montre le code article (la désignation est dans la colonne suivante).
+  const aff = (p: ArticleChoix) => (code ? codeDe(p) : libelle(p));
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const courant = byId.get(value);
-  const [txt, setTxt] = useState(courant ? libelle(courant) : "");
+  const [txt, setTxt] = useState(courant ? aff(courant) : "");
   const [ouvert, setOuvert] = useState(false);
   const [sel, setSel] = useState(0);
   const [err, setErr] = useState(false);
@@ -24,7 +27,8 @@ export function ArticleCell({ products, value, onChange, label = "Article" }: { 
   const ref = useRef<HTMLInputElement>(null);
   const tape = useRef(false);
   const ambigu = useRef(false);
-  useEffect(() => { if (!tape.current) setTxt(courant ? libelle(courant) : ""); }, [courant]);
+  useEffect(() => { if (!tape.current) setTxt(courant ? aff(courant) : ""); }, [courant]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoFocus) ref.current?.focus(); }, [autoFocus]);
 
   const q = norm(tape.current ? txt : "");
   const liste = useMemo(() => {
@@ -45,7 +49,7 @@ export function ArticleCell({ products, value, onChange, label = "Article" }: { 
   };
   const choisir = (p: ArticleChoix) => {
     tape.current = false; ambigu.current = false;
-    setTxt(libelle(p)); setOuvert(false); setErr(false);
+    setTxt(aff(p)); setOuvert(false); setErr(false);
     onChange(p.id);
     // Curseur sur la quantité de la même ligne.
     setTimeout(() => { const q = ref.current?.closest("tr")?.querySelector<HTMLInputElement>("input[name=line_qty]"); q?.focus(); q?.select(); }, 0);
@@ -67,9 +71,9 @@ export function ArticleCell({ products, value, onChange, label = "Article" }: { 
   return (
     <span className="art-cell">
       <input
-        ref={ref} value={txt} aria-label={label} placeholder="Code, code-barres ou recherche…" autoComplete="off"
+        ref={ref} value={txt} aria-label={label} placeholder={code ? undefined : "Code, code-barres ou recherche…"} autoComplete="off"
         className={err ? "art-err" : undefined}
-        onFocus={(e) => { e.target.select(); placer(); setOuvert(true); setSel(0); }}
+        onFocus={(e) => { e.target.select(); setSel(0); if (!code) { placer(); setOuvert(true); } }}
         onClick={() => { placer(); setOuvert(true); }}
         onChange={(e) => { tape.current = true; ambigu.current = false; setTxt(e.target.value); setSel(0); setErr(false); placer(); setOuvert(true); }}
         onKeyDown={(e) => {

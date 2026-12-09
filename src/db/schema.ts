@@ -285,6 +285,8 @@ export const assets = pgTable(
 );
 
 // ---- Achats et inventaires (module Gestion) ----
+/** Pied de pièce (GYL, 9 déc.) : remise globale %, port HT et son taux de TVA, acompte versé (centimes). */
+export type Pied = { remisePct?: number; portCents?: number; portTva?: number; acompteCents?: number };
 export type OrderLine = { productId: string; name: string; qty: number; received: number; unitCostCents: number | null };
 export const purchaseOrders = pgTable(
   "purchase_orders",
@@ -299,6 +301,7 @@ export const purchaseOrders = pgTable(
     expectedDate: text("expected_date"),
     note: text("note"),
     lines: jsonb("lines").$type<OrderLine[]>().notNull().default([]),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
     createdBy: text("created_by").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
@@ -364,6 +367,7 @@ export const salesDocs = pgTable(
     totalTvaCents: integer("total_tva_cents").notNull().default(0),
     totalTtcCents: integer("total_ttc_cents").notNull().default(0),
     sourceIds: jsonb("source_ids").$type<string[]>().notNull().default([]),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
     note: text("note"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     paymentMethod: text("payment_method"),

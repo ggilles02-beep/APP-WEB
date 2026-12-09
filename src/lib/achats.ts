@@ -26,7 +26,7 @@ export const ref = (prefix: string, n: number) => `${prefix}${String(n).padStart
 export async function productsForLines(tenantId: string) {
   const rows = await db.query.products.findMany({
     where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
-    columns: { id: true, name: true, sku: true, costCents: true, stock: true, parentId: true, profile: true, attributes: true },
+    columns: { id: true, name: true, sku: true, costCents: true, vatRate: true, stock: true, parentId: true, profile: true, attributes: true },
     orderBy: asc(schema.products.name),
   });
   // Une référence déclinée se commande et se reçoit par déclinaison (taille, couleur…).

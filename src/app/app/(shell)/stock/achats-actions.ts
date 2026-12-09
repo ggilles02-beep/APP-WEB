@@ -1,5 +1,7 @@
 "use server";
 
+import { lirePied } from "@/lib/pied";
+
 import { lireAffectation } from "@/lib/affectation";
 import { dimCritFrom, dimInfos, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 
@@ -60,7 +62,7 @@ export async function saveCommande(f: FormData) {
   const supplier = str(f, "supplier").slice(0, 80);
   if (!supplier) redirect(`/app/stock/commandes/fiche?${id ? `id=${id}&` : ""}err=fournisseur`);
   const lines = await readLines(f, tenant.id);
-  const values = { supplier, expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 500) || null };
+  const values = { supplier, expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 500) || null, pied: lirePied(f) };
   let orderId = id;
   if (id) {
     const o = await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.tenantId, tenant.id)) });
@@ -79,7 +81,7 @@ export async function saveCommande(f: FormData) {
     await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Commande fournisseur C${pad(number)} créée (${supplier})` });
   }
   revalidatePath("/app/stock", "layout");
-  redirect(`/app/stock/commandes/fiche?id=${orderId}&ok=1`);
+  redirect(str(f, "apres") === "fermer" ? "/app/stock/commandes" : `/app/stock/commandes/fiche?id=${orderId}&ok=1`);
 }
 
 export async function statutCommande(f: FormData) {

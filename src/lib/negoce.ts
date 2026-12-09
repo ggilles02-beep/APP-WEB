@@ -1,3 +1,4 @@
+import { calculPied, type Pied } from "@/lib/pied";
 // Vente négoce : devis, commandes clients, bons de livraison, factures (pièces de vente hors caisse, prix HT).
 import type { NegoceLine } from "@/db/schema";
 
@@ -61,19 +62,12 @@ export const modifiable = (d: { type: string; status: string; lines: NegoceLine[
 /** Montant HT d'une ligne (remise déduite). */
 export const ligneHt = (l: Pick<NegoceLine, "qty" | "priceCents" | "remisePct">) => Math.round(l.qty * l.priceCents * (1 - (l.remisePct || 0) / 100));
 
-/** Totaux HT, TVA (par taux) et TTC. */
-export function totaux(lines: NegoceLine[]) {
-  const parTaux = new Map<number, { base: number; tva: number }>();
-  for (const l of lines) {
-    const ht = ligneHt(l);
-    const t = parTaux.get(l.vatRate) ?? { base: 0, tva: 0 };
-    t.base += ht;
-    parTaux.set(l.vatRate, t);
-  }
-  let tva = 0;
-  for (const [rate, t] of parTaux) { t.tva = Math.round((t.base * rate) / 10000); tva += t.tva; }
-  const ht = [...parTaux.values()].reduce((a, t) => a + t.base, 0);
-  return { ht, tva, ttc: ht + tva, parTaux: [...parTaux.entries()].sort((a, b) => a[0] - b[0]) };
+/** Totaux HT, TVA (par taux) et TTC, pied de pièce compris (remise globale, port). */
+export function totaux(lines: NegoceLine[], pied?: Pied) {
+  const bases = new Map<number, number>();
+  for (const l of lines) bases.set(l.vatRate, (bases.get(l.vatRate) ?? 0) + ligneHt(l));
+  const c = calculPied([...bases.entries()], pied);
+  return { ht: c.htNet, tva: c.tva, ttc: c.ttc, brut: c.brut, remise: c.remiseCents, port: c.port, acompte: c.acompte, net: c.net, parTaux: c.parTaux.map((t) => [t.taux, { base: t.base, tva: t.tva }] as [number, { base: number; tva: number }]) };
 }
 
 export const MODES_REGLEMENT: Record<string, string> = { virement: "Virement", cheque: "Chèque", carte: "Carte", especes: "Espèces", lcr: "Traite / LCR", prelevement: "Prélèvement" };
