@@ -548,6 +548,7 @@ export const facturesFournisseurs = pgTable(
     date: text("date").notNull(),
     dueDate: text("due_date"),
     status: text("status").notNull().default("a_payer"), // a_payer | payee | annulee
+    paidAt: timestamp("paid_at", { withTimezone: true }),
     lines: jsonb("lines").$type<FactureFournLine[]>().notNull().default([]),
     totalHtCents: integer("total_ht_cents").notNull().default(0),
     totalTvaCents: integer("total_tva_cents").notNull().default(0),
@@ -558,4 +559,57 @@ export const facturesFournisseurs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("factfourn_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// ---------- Prévisionnel (objectifs, charges, suivi du réel) ----------
+// Objectifs : une ligne par année, scénario, établissement, axe (global, famille, vendeur), clé et indicateur ; 12 valeurs mensuelles.
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    annee: integer("annee").notNull(),
+    scenario: text("scenario").notNull().default("realiste"), // prudent | realiste | optimiste
+    etablissement: text("etablissement").notNull().default(""),
+    axe: text("axe").notNull().default("global"), // global | famille | vendeur
+    cle: text("cle").notNull().default(""),
+    indicateur: text("indicateur").notNull(),
+    mois: jsonb("mois").$type<number[]>().notNull().default([]),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("budgets_unq").on(t.tenantId, t.annee, t.scenario, t.etablissement, t.axe, t.cle, t.indicateur)],
+);
+
+// Charges prévues : fixes (montant par période) ou variables (% du CA).
+export const charges = pgTable("charges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  libelle: text("libelle").notNull(),
+  categorie: text("categorie").notNull(),
+  nature: text("nature").notNull().default("fixe"), // fixe | variable
+  montantCents: integer("montant_cents").notNull().default(0), // montant HT par échéance (fixe)
+  pct: doublePrecision("pct").notNull().default(0), // % du CA HT (variable)
+  periodicite: text("periodicite").notNull().default("mensuel"), // mensuel | trimestriel | semestriel | annuel | ponctuel
+  moisDebut: text("mois_debut"), // AAAA-MM
+  moisFin: text("mois_fin"),
+  tvaRate: integer("tva_rate").notNull().default(0),
+  etablissement: text("etablissement").notNull().default(""),
+  actif: boolean("actif").notNull().default(true),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Suivi du réel : montant HT constaté par charge et par mois.
+export const chargesReelles = pgTable(
+  "charges_reelles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    chargeId: uuid("charge_id").notNull().references(() => charges.id, { onDelete: "cascade" }),
+    mois: text("mois").notNull(), // AAAA-MM
+    montantCents: integer("montant_cents").notNull(),
+    note: text("note"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("charges_reelles_unq").on(t.tenantId, t.chargeId, t.mois)],
 );

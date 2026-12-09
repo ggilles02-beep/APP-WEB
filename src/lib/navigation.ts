@@ -211,6 +211,19 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           ],
         },
         {
+          // Prévisionnel (GYL, 9 déc.) : comparatif objectifs / réalisé ; le paramétrage est dans Paramètres.
+          title: "Prévisionnel",
+          icon: "dashboard",
+          items: [
+            { label: "Tableau de bord prévisionnel", href: "/app/statistiques/previsionnel", icon: "dashboard" },
+            { label: "Résultat et point mort", href: "/app/statistiques/previsionnel/resultat", icon: "valorisation" },
+            { label: "Trésorerie prévisionnelle", href: "/app/statistiques/previsionnel/tresorerie", icon: "reglements" },
+            { label: "Familles, vendeurs, semaines", href: "/app/statistiques/previsionnel/details", icon: "liste" },
+            { label: "Comparaison des scénarios", href: "/app/statistiques/previsionnel/scenarios", icon: "stats" },
+            { label: "Besoins de réassort", href: "/app/statistiques/previsionnel/reassort", icon: "achats" },
+          ],
+        },
+        {
           title: "Ventes",
           icon: "ventes",
           items: [
@@ -381,6 +394,16 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             href: `#dossier-${g.key}`,
             children: g.items.filter((r) => !DANS_DATA.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
           })),
+          ],
+        },
+        {
+          title: "Prévisionnel",
+          icon: "dashboard",
+          items: [
+            { label: "Objectifs", href: "/app/parametres/previsionnel", icon: "dashboard" },
+            { label: "Charges prévues", href: "/app/parametres/previsionnel/charges", icon: "valorisation" },
+            { label: "Charges réelles (suivi)", href: "/app/parametres/previsionnel/charges-reelles", icon: "reglements" },
+            { label: "Réglages du prévisionnel", href: "/app/parametres/previsionnel/reglages", icon: "parametres" },
           ],
         },
         {

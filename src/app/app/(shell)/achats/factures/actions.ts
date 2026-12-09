@@ -63,7 +63,7 @@ export async function traiterFactureFournisseur(f: FormData) {
   const ff = await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, str(f, "id")), eq(schema.facturesFournisseurs.tenantId, tenant.id)) });
   if (!ff || ff.status === "annulee") redirect("/app/achats/factures");
   const op = str(f, "op");
-  if (op === "payee" && ff.status === "a_payer") await db.update(schema.facturesFournisseurs).set({ status: "payee" }).where(eq(schema.facturesFournisseurs.id, ff.id));
+  if (op === "payee" && ff.status === "a_payer") await db.update(schema.facturesFournisseurs).set({ status: "payee", paidAt: new Date() }).where(eq(schema.facturesFournisseurs.id, ff.id));
   if (op === "annuler" && ff.status === "a_payer") {
     const recs = await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, tenant.id), inArray(schema.receptions.id, ff.sourceIds.length ? ff.sourceIds : ["00000000-0000-0000-0000-000000000000"])) });
     for (const r of recs) {

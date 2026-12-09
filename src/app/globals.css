@@ -1363,3 +1363,15 @@ table.list.grille-saisie input:not([type=checkbox]):not([type=radio]), table.lis
 .aff-on td { background: #f0fdf4; }
 tr.ligne-clic { cursor: pointer; }
 tr.ligne-clic:hover td { background: #f5f8ff; }
+/* Prévisionnel */
+.prev-grille td:first-child { min-width: 190px; position: sticky; left: 0; background: var(--card); z-index: 1; }
+.prev-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .7rem; margin-bottom: 1rem; }
+.prev-kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: .7rem .9rem; }
+.prev-kpi .v { font-size: 1.35rem; font-weight: 700; }
+.prev-kpi small { color: #667085; display: block; }
+.prev-ok { color: #047857; } .prev-moyen { color: #b45309; } .prev-ko { color: #b91c1c; }
+.prev-alertes { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .35rem; }
+.prev-alertes li { padding: .45rem .7rem; border-radius: 8px; border-left: 4px solid; }
+.prev-alertes .rouge { background: #fef2f2; border-color: #dc2626; } .prev-alertes .orange { background: #fffbeb; border-color: #f59e0b; } .prev-alertes .info { background: #eff6ff; border-color: #3b82f6; }
+.prev-table td.futur { color: #98a2b3; }
+.lien-btn { background: none; border: 0; padding: 0; color: var(--primary, #1d4ed8); cursor: pointer; font-size: .75rem; }
