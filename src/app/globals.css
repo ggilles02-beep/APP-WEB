@@ -1005,7 +1005,7 @@ button.pos-bar-btn { border: 0; font: inherit; font-weight: 600; cursor: pointer
   .compact .topbar { min-height: 52px; padding-top: .35rem; padding-bottom: .35rem; }
   .compact main.main { padding-top: .9rem; padding-bottom: 1rem; }
   .compact main label { font-size: .84rem; margin-bottom: .15rem; }
-  .compact main input:not([type=checkbox]):not([type=radio]), .compact main select { padding: .2rem .5rem; min-height: 30px; height: 30px; font-size: .88rem; }
+  .compact main input:not([type=checkbox]):not([type=radio]), .compact main select { padding: .05rem .4rem; min-height: 0; height: 26px; font-size: .86rem; border-radius: 4px; }
   .compact main textarea { padding: .35rem .5rem; font-size: .88rem; }
   .compact main .btn { min-height: 34px; padding-top: .3rem; padding-bottom: .3rem; }
   .compact main .grid2 { gap: 0 1.6rem; }
@@ -1497,3 +1497,12 @@ table.list.grille-saisie.tableur tfoot tr:nth-last-child(3) td { bottom: 42px; }
 .entete > .field input.info-num { width: 6.5rem; }
 .entete > .field.large input { width: 100% !important; }
 .entete { gap: .3rem .8rem; }
+
+/* ---- Champs plus fins (GYL 9 déc. « réduire l'épaisseur ») ---- */
+.entete > .field input:not([type="radio"]):not([type="checkbox"]), .entete > .field select,
+.compact main .entete > .field input:not([type="radio"]):not([type="checkbox"]), .compact main .entete > .field select {
+  min-height: 0; height: 24px; padding: 0 .4rem; font-size: .85rem; border-radius: 3px; line-height: 1.2;
+}
+.entete .mx-sens-btn { min-height: 0; height: 24px; padding: 0 .5rem; }
+/* N° de pièce en tête de l'en-tête (GYL 9 déc.) */
+.entete > .field.field-num { order: -1; }

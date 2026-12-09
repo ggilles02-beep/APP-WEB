@@ -22,7 +22,7 @@ export async function EnteteInfos({ tenant, numero, infos, utilisateur, disabled
   const dep = (code: string) => depots.filter((d) => d.etablissement === code).map((d) => `${d.code} ${d.name}`).join(", ");
   return (
     <>
-      <div className="field"><label htmlFor="info-num">N°</label><input id="info-num" className="info-num" value={numero || "à la validation"} readOnly tabIndex={-1} /></div>
+      <div className="field field-num"><label htmlFor="info-num">N°</label><input id="info-num" className="info-num" value={numero || "à la validation"} readOnly tabIndex={-1} /></div>
       {ouverts.length > 0 && (
         <div className="field"><label htmlFor="info-etab">Établissement</label>
           <select id="info-etab" name="info_etab" defaultValue={etab} disabled={disabled}>
