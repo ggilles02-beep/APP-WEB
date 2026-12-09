@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -9,7 +10,7 @@ import { LinesEditor } from "@/components/LinesEditor";
 import { saveCommande, statutCommande } from "../../achats-actions";
 
 export default async function FicheCommande({ searchParams }: { searchParams: Promise<{ id?: string; ok?: string; err?: string }> }) {
-  const { tenant } = await requireManager();
+  const { tenant, user } = await requireManager();
   const sp = await searchParams;
   const o = sp.id ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.id), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
   const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
@@ -35,6 +36,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
             <datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
           </div>
           <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" defaultValue={o?.expectedDate ?? ""} disabled={!editable} /></div>
+          <EnteteInfos tenant={tenant} numero={o ? ref("C", o.number) : null} infos={o?.infos} utilisateur={user.name} disabled={!editable} />
           <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={o?.note ?? ""} disabled={!editable} /></div>
         </div>
         <h3 className="titre-lignes">Articles commandés</h3>

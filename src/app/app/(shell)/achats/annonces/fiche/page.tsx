@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq, desc, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -12,7 +13,7 @@ import { annulerAnnonce, creerAnnonce } from "../../../stock/achats-actions";
 
 /** Fiche annonce de livraison : saisie (libre ou depuis une commande), consultation, génération de la réception. */
 export default async function FicheAnnonce({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { tenant, ecrire } = await requireRight("gestion");
+  const { tenant, ecrire, user } = await requireRight("gestion");
   const sp = await searchParams;
   const a = sp.id ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, sp.id), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
   if (a) {
@@ -80,6 +81,7 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
               <div className="field"><label htmlFor="supplier">Fournisseur</label>{o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></>}</div>
               <div className="field"><label htmlFor="reference">N° d&apos;expédition du fournisseur</label><input id="reference" name="reference" /></div>
               <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" /></div>
+              <EnteteInfos tenant={tenant} infos={o?.infos} utilisateur={user.name} />
               <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
             </div>
             <h3 className="titre-lignes">Articles annoncés</h3>

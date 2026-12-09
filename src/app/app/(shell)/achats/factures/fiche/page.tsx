@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -13,7 +14,7 @@ const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Par
 
 /** Facture fournisseur : génération depuis une ou plusieurs réceptions (affectation des quantités), puis consultation. */
 export default async function FicheFactureFournisseur({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { tenant, ecrire } = await requireRight("gestion");
+  const { tenant, ecrire, user } = await requireRight("gestion");
   const sp = await searchParams;
   const ff = sp.id ? await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, sp.id), eq(schema.facturesFournisseurs.tenantId, tenant.id)) }) : undefined;
   if (ff) {
@@ -78,6 +79,7 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
             <div className="field"><label htmlFor="supplierRef">N° de facture du fournisseur</label><input id="supplierRef" name="supplierRef" /></div>
             <div className="field"><label htmlFor="date">Date de facture</label><input id="date" name="date" type="date" defaultValue={auj()} /></div>
             <div className="field"><label htmlFor="dueDate">Échéance</label><input id="dueDate" name="dueDate" type="date" /></div>
+            <EnteteInfos tenant={tenant} infos={recs[0]?.infos} utilisateur={user.name} />
             <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
           </div>
           <AffectationLignes

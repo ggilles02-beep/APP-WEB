@@ -1,5 +1,7 @@
 "use server";
 
+import { lireInfos } from "@/lib/infos";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -49,7 +51,7 @@ export async function genererFactureFournisseur(f: FormData) {
   const number = (c?.n ?? 0) + 1;
   const [ff] = await db.insert(schema.facturesFournisseurs).values({
     tenantId: tenant.id, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
-    lines, totalHtCents: ht, totalTvaCents: tvaC, totalTtcCents: ht + tvaC, sourceIds: recs.map((r) => r.id), note: str(f, "note").slice(0, 300) || null, createdBy: user.name,
+    lines, totalHtCents: ht, totalTvaCents: tvaC, totalTtcCents: ht + tvaC, sourceIds: recs.map((r) => r.id), note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f),
   }).returning();
   for (const [id, l] of majRecs) await db.update(schema.receptions).set({ lines: l }).where(eq(schema.receptions.id, id));
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facture fournisseur ${refFf(number)} générée (${supplier}, ${lines.length} ligne(s))` });

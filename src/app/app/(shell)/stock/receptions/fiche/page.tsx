@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
@@ -9,7 +10,7 @@ import { AffectationLignes } from "@/components/AffectationLignes";
 import { receptionner } from "../../achats-actions";
 
 export default async function FicheReception({ searchParams }: { searchParams: Promise<{ commande?: string; annonce?: string; err?: string }> }) {
-  const { tenant } = await requireManager();
+  const { tenant, user } = await requireManager();
   const sp = await searchParams;
   // Génération depuis une annonce de livraison : quantités annoncées restant à recevoir, modifiables (contrôle des écarts).
   const an = sp.annonce ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, sp.annonce), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
@@ -34,6 +35,7 @@ export default async function FicheReception({ searchParams }: { searchParams: P
             {an ? <input id="supplier" value={an.supplier} disabled /> : o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></>}
           </div>
           <div className="field"><label htmlFor="deliveryNote">N° du bon de livraison</label><input id="deliveryNote" name="deliveryNote" defaultValue={an?.reference ?? ""} /></div>
+          <EnteteInfos tenant={tenant} infos={o?.infos ?? an?.infos} utilisateur={user.name} />
           <label className="chk entete-chk" title="Le prix saisi devient le prix d'achat de la fiche article (valorisation du stock)."><input type="checkbox" name="majPrixAchat" defaultChecked /><span>Mettre à jour le prix d&apos;achat des articles</span></label>
         </div>
         {an || o ? (

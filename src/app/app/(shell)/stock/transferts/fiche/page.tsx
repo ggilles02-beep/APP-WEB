@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -15,7 +16,7 @@ const dt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europ
 
 /** Fiche transfert : saisie (émission directe ou demande), puis émission, réception avec écarts, annulation. */
 export default async function FicheTransfert({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { tenant, ecrire } = await requireRight("gestion");
+  const { tenant, ecrire, user } = await requireRight("gestion");
   const sp = await searchParams;
   const depots = depotsInfo(tenant.settings);
   const nom = (c: string) => { const d = depots.find((x) => x.code === c); return d ? `${d.code} · ${d.name} (${d.etabName})` : c; };
@@ -34,6 +35,7 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
             <div className="entete">
               <div className="field"><label htmlFor="de">Dépôt de départ</label><select id="de" name="de" defaultValue={sp.de ?? ""} required><option value="">— Choisir —</option>{ouverts.map((d) => <option key={d.code} value={d.code}>{nom(d.code)}{d.central ? " · dépôt central" : ""}</option>)}</select></div>
               <div className="field"><label htmlFor="vers">Dépôt d&apos;arrivée</label><select id="vers" name="vers" defaultValue={sp.vers ?? ""} required><option value="">— Choisir —</option>{ouverts.map((d) => <option key={d.code} value={d.code}>{nom(d.code)}{d.central ? " · dépôt central" : ""}</option>)}</select></div>
+              <EnteteInfos tenant={tenant} utilisateur={user.name} />
               <div className="field large"><label htmlFor="note">Commentaire</label><input id="note" name="note" placeholder="Ex. : réassort de la vitrine" /></div>
             </div>
             <h3 className="titre-lignes">Articles à transférer</h3>

@@ -1,3 +1,5 @@
+import { texteInfos } from "@/lib/infos";
+import { etablissementsFor } from "@/lib/societe";
 import { euros } from "@/lib/money";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -26,6 +28,8 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
   if (t.remise) notes.push(`Remise globale ${(d.pied.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(t.remise)} HT (déduite des totaux).`);
   if (t.port) notes.push(`Port : ${euros(t.port)} HT (inclus dans les totaux).`);
   if (t.acompte) notes.push(`Acompte versé : ${euros(t.acompte)} · Net à payer : ${euros(t.net)}.`);
+  const ti = texteInfos(d.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name);
+  if (ti) notes.unshift(ti);
   if (d.note) notes.push(`Remarque : ${d.note}`);
   const data: DocData = {
     nature: d.type as TypeDoc,

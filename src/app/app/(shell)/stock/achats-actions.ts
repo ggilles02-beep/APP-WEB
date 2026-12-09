@@ -1,5 +1,7 @@
 "use server";
 
+import { lireInfos } from "@/lib/infos";
+
 import { lirePied } from "@/lib/pied";
 
 import { lireAffectation } from "@/lib/affectation";
@@ -62,7 +64,7 @@ export async function saveCommande(f: FormData) {
   const supplier = str(f, "supplier").slice(0, 80);
   if (!supplier) redirect(`/app/stock/commandes/fiche?${id ? `id=${id}&` : ""}err=fournisseur`);
   const lines = await readLines(f, tenant.id);
-  const values = { supplier, expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 500) || null, pied: lirePied(f) };
+  const values = { supplier, expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 500) || null, pied: lirePied(f), infos: lireInfos(f) };
   let orderId = id;
   if (id) {
     const o = await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.tenantId, tenant.id)) });
@@ -124,7 +126,7 @@ export async function receptionner(f: FormData) {
   const lines = str(f, "mode") === "affectation" ? lignesAffectees(f, annonce?.lines ?? order?.lines ?? []) : await readLines(f, tenant.id);
   if (!lines.length) redirect(`${back}err=vide`);
   const deliveryNote = str(f, "deliveryNote").slice(0, 60) || null;
-  const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce });
+  const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce, infos: lireInfos(f) });
   revalidatePath("/app/stock", "layout");
   // Articles suivis par numéro de série : on enchaîne sur la saisie des numéros.
   if (seriesActives(tenant.settings) && (await articlesSuivis(db, tenant.id, lines.map((l) => l.productId))).size) {
@@ -234,7 +236,7 @@ export async function creerAnnonce(f: FormData) {
   const number = (r?.n ?? 0) + 1;
   const [a] = await db.insert(schema.annonces).values({
     tenantId: tenant.id, number, orderId: order?.id ?? null, supplier, reference: str(f, "reference").slice(0, 60) || null,
-    expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 300) || null, createdBy: user.name,
+    expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f),
     lines: lines.map((l) => ({ ...l, recu: 0 })),
   }).returning();
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(number)} : ${supplier}, ${lines.length} article(s)` });

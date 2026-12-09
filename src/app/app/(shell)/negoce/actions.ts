@@ -1,5 +1,7 @@
 "use server";
 
+import { lireInfos } from "@/lib/infos";
+
 import { lirePied } from "@/lib/pied";
 
 import { revalidatePath } from "next/cache";
@@ -83,7 +85,7 @@ export async function enregistrerDoc(f: FormData) {
   if (!lines.length) redirect(`${back}&err=lignes`);
   const pied = lirePied(f);
   const fermer = str(f, "apres") === "fermer";
-  const champs = { customerId: client.id, customerName: client.name, customerRef: str(f, "customerRef").slice(0, 60) || null, date: date(str(f, "date")), dueDate: date(str(f, "dueDate")) || null, note: str(f, "note").slice(0, 1000) || null };
+  const champs = { customerId: client.id, customerName: client.name, customerRef: str(f, "customerRef").slice(0, 60) || null, date: date(str(f, "date")), dueDate: date(str(f, "dueDate")) || null, note: str(f, "note").slice(0, 1000) || null, infos: lireInfos(f) };
   if (id) {
     const [d] = await docs(tenant.id, [id]);
     if (!d) redirect("/app/negoce/consultation");
@@ -151,7 +153,7 @@ const sourcesOk = async (op: string, d: { type: string; status: string }) =>
 /** Cœur de la génération : sur un lot (tout le reste) ou sur des quantités affectées. */
 async function genererPieces(tenant: { id: string }, user: { id: string; name: string }, op: string, liste: Doc[], aff: Affect) {
   const crees: Doc[] = [];
-  const base = (d: Doc) => ({ tenantId: tenant.id, user, customerId: d.customerId, customerName: d.customerName, customerRef: d.customerRef });
+  const base = (d: Doc) => ({ tenantId: tenant.id, user, customerId: d.customerId, customerName: d.customerName, customerRef: d.customerRef, infos: d.infos, pied: d.pied.remisePct ? { remisePct: d.pied.remisePct } : undefined });
   const ok: Doc[] = [];
   for (const d of liste) if (await sourcesOk(op, d)) ok.push(d);
   if (op === "devis_commande" || op === "proforma_commande" || op === "proforma_facture") {

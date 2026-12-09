@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -16,7 +17,7 @@ const BOUTON: Partial<Record<TypeDoc, string>> = { livraison: "Valider la livrai
 
 /** Fiche d'une pièce de vente négoce : saisie, modification ou consultation, avec les suites possibles. */
 export default async function FicheNegoce({ searchParams }: { searchParams: Promise<SP> }) {
-  const { tenant, ecrire } = await requireRight("gestion");
+  const { tenant, ecrire, user } = await requireRight("gestion");
   const sp = await searchParams;
   const actives = naturesActives(tenant.settings.company);
   const on = (t: TypeDoc) => actives.includes(t);
@@ -92,6 +93,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
             <div className="field"><label htmlFor="n-ech">{ECHEANCE[type]}</label><input id="n-ech" type="date" name="dueDate" defaultValue={d ? d.dueDate ?? "" : ["devis", "proforma", "facture", "acompte"].includes(type) ? plusJours(aujourdhui(), 30) : ""} disabled={!edit} /></div>
           )}
           <div className="field"><label htmlFor="n-ref">Référence du client</label><input id="n-ref" name="customerRef" defaultValue={d?.customerRef ?? depuis?.customerRef ?? ""} disabled={!edit} /></div>
+          <EnteteInfos tenant={tenant} numero={d ? refDoc(type, d.number) : null} infos={d?.infos ?? depuis?.infos} utilisateur={user.name} disabled={!edit} />
           <div className="field large"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
         </div>
         <NegoceLines products={products} initial={initial} readOnly={!edit} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined}

@@ -1,5 +1,7 @@
 "use server";
 
+import { lireInfos } from "@/lib/infos";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -57,7 +59,7 @@ export async function creerTransfert(f: FormData) {
   const number = (r?.n ?? 0) + 1;
   const [t] = await db.insert(schema.transferts).values({
     tenantId: tenant.id, number, depotFrom: de, depotTo: vers, status: emettre ? "emis" : "demande", lines,
-    note: String(f.get("note") ?? "").trim() || null, createdBy: user.name,
+    note: String(f.get("note") ?? "").trim() || null, createdBy: user.name, infos: lireInfos(f),
     ...(emettre ? { emisLe: new Date(), emisPar: user.name } : {}),
   }).returning();
   if (emettre) await emettreLignes(tenant.id, principalDe(tenant.settings), de, lines);

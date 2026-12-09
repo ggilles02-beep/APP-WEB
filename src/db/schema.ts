@@ -286,6 +286,8 @@ export const assets = pgTable(
 
 // ---- Achats et inventaires (module Gestion) ----
 /** Pied de pièce (GYL, 9 déc.) : remise globale %, port HT et son taux de TVA, acompte versé (centimes). */
+/** En-tête de pièce (GYL, 9 déc.) : commercial, référence interne, devise. */
+export type InfosPiece = { etablissement?: string; commercial?: string; refInterne?: string; devise?: string };
 export type Pied = { remisePct?: number; portCents?: number; portTva?: number; acompteCents?: number };
 export type OrderLine = { productId: string; name: string; qty: number; received: number; unitCostCents: number | null };
 export const purchaseOrders = pgTable(
@@ -303,6 +305,7 @@ export const purchaseOrders = pgTable(
     lines: jsonb("lines").$type<OrderLine[]>().notNull().default([]),
     pied: jsonb("pied").$type<Pied>().notNull().default({}),
     createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
   },
@@ -324,6 +327,7 @@ export const receptions = pgTable(
     deliveryNote: text("delivery_note"),
     lines: jsonb("lines").$type<ReceptionLine[]>().notNull().default([]),
     createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("rec_tenant_number_idx").on(t.tenantId, t.number)],
@@ -372,6 +376,7 @@ export const salesDocs = pgTable(
     paidAt: timestamp("paid_at", { withTimezone: true }),
     paymentMethod: text("payment_method"),
     createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
   },
@@ -486,6 +491,7 @@ export const transferts = pgTable(
     factureNumber: integer("facture_number"),
     factureLe: timestamp("facture_le", { withTimezone: true }),
     facturePar: text("facture_par"),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("transferts_tenant_number_idx").on(t.tenantId, t.number)],
@@ -509,6 +515,7 @@ export const annonces = pgTable(
     lines: jsonb("lines").$type<AnnonceLine[]>().notNull().default([]),
     note: text("note"),
     createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("annonces_tenant_number_idx").on(t.tenantId, t.number)],
@@ -560,6 +567,7 @@ export const facturesFournisseurs = pgTable(
     sourceIds: jsonb("source_ids").$type<string[]>().notNull().default([]),
     note: text("note"),
     createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("factfourn_tenant_number_idx").on(t.tenantId, t.number)],

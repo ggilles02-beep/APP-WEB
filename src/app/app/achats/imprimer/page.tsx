@@ -1,3 +1,5 @@
+import { texteInfos } from "@/lib/infos";
+import { etablissementsFor } from "@/lib/societe";
 import { calculPied } from "@/lib/pied";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -91,6 +93,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
           ...(piedCmd?.remiseCents ? [`Remise globale ${(commande!.pied.remisePct ?? 0).toLocaleString("fr-FR")} % : −${euros(piedCmd.remiseCents)} HT.`] : []),
           ...(piedCmd?.port ? [`Port : ${euros(piedCmd.port)} HT.`] : []),
           ...(piedCmd?.acompte ? [`Acompte versé : ${euros(piedCmd.acompte)} · Net à payer : ${euros(piedCmd.net)}.`] : []),
+          ...(texteInfos(piece.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name) ? [texteInfos(piece.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name)!] : []),
           ...(commande?.note ? [`Remarque : ${commande.note}`] : []),
         ],
       };
