@@ -207,7 +207,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           icon: "stats",
           items: [
             { label: "Catalogue des analyses", href: "/app/statistiques", icon: "stats" },
-            { label: "Mes modèles d'analyse", href: "/app/statistiques?mes=1", icon: "liste" },
           ],
         },
         {

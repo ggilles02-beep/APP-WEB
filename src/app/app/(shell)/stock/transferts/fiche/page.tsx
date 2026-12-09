@@ -31,12 +31,12 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
         {sp.err && <p className="error">{sp.err}</p>}
         {ecrire ? (
           <form action={creerTransfert} className="card">
-            <div className="grid2">
+            <div className="entete">
               <div className="field"><label htmlFor="de">Dépôt de départ</label><select id="de" name="de" defaultValue={sp.de ?? ""} required><option value="">— Choisir —</option>{ouverts.map((d) => <option key={d.code} value={d.code}>{nom(d.code)}{d.central ? " · dépôt central" : ""}</option>)}</select></div>
               <div className="field"><label htmlFor="vers">Dépôt d&apos;arrivée</label><select id="vers" name="vers" defaultValue={sp.vers ?? ""} required><option value="">— Choisir —</option>{ouverts.map((d) => <option key={d.code} value={d.code}>{nom(d.code)}{d.central ? " · dépôt central" : ""}</option>)}</select></div>
-              <div className="field" style={{ gridColumn: "1 / -1" }}><label htmlFor="note">Commentaire</label><input id="note" name="note" placeholder="Ex. : réassort de la vitrine" /></div>
+              <div className="field large"><label htmlFor="note">Commentaire</label><input id="note" name="note" placeholder="Ex. : réassort de la vitrine" /></div>
             </div>
-            <h3>Articles à transférer</h3>
+            <h3 className="titre-lignes">Articles à transférer</h3>
             <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={initial} qtyLabel="Quantité" />
             <div className="row" style={{ gap: ".5rem" }}>
               <button className="btn btn-primary" name="mode" value="emettre">Émettre le transfert</button>
@@ -71,8 +71,8 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
       </div>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      <div className="card" style={{ marginBottom: "1rem" }}>
-        <div className="grid2">
+      <div className="card" style={{ marginBottom: ".6rem" }}>
+        <div className="entete-info">
           <div><div className="muted">De</div><b>{nom(t.depotFrom)}</b></div>
           <div><div className="muted">Vers</div><b>{nom(t.depotTo)}</b></div>
           <div><div className="muted">Créé</div>{dt(t.createdAt)}{t.createdBy ? ` par ${t.createdBy}` : ""}</div>

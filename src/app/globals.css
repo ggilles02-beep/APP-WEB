@@ -715,7 +715,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   position: fixed; left: 50%; top: 4vh; transform: translateX(-50%);
   width: min(1040px, 94vw); height: 90vh; min-width: 360px; min-height: 300px;
   background: var(--bg); border-radius: 14px; box-shadow: 0 24px 60px rgba(16, 24, 40, .35);
-  display: flex; flex-direction: column; overflow: hidden; resize: both;
+  display: flex; flex-direction: column; overflow: hidden;
 }
 .fw.moved { transform: none; }
 .fw-bar { display: flex; align-items: center; gap: .6rem; padding: .45rem .5rem .45rem 1rem; background: #0c3558; color: #fff; cursor: move; user-select: none; touch-action: none; }
@@ -1385,3 +1385,30 @@ tr.ligne-clic:hover td { background: #f5f8ff; }
 .art-liste li.on { background: #eef4ff; }
 .art-liste li b { display: inline-block; min-width: 5.5rem; }
 .prev-table td:first-child, .prev-table th:first-child { white-space: nowrap; min-width: 190px; }
+
+/* ---- En-têtes de pièces serrés (GYL : « serrer les entêtes de document ») : une ligne, libellés à gauche ---- */
+.entete, .mx-entete.entete { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; margin: 0 0 .4rem; }
+.entete > .field, .compact main .entete > .field { display: flex; align-items: center; gap: .4rem; margin: 0; flex: 0 1 auto; min-width: 0; }
+.entete > .field > label, .compact main .entete > .field > label { margin: 0; font-size: .8rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.entete > .field input:not([type="radio"]):not([type="checkbox"]), .entete > .field select { height: 30px; padding: .15rem .45rem; font-size: .88rem; width: auto; min-width: 0; }
+.entete > .field input[type="date"] { width: 9.2rem; }
+.entete > .field:first-child input, .entete > .field:first-child select { width: 15rem; }
+.entete .mx-sens-btn { flex: 0 0 auto; }
+.entete > .field.large { flex: 1 1 220px; }
+.entete > .field.large input { width: 100%; }
+.entete .mx-sens-btn { padding: .2rem .5rem; font-size: .82rem; }
+.entete-chk { margin: 0 !important; font-size: .82rem; }
+.entete-info { display: flex; flex-wrap: wrap; gap: .25rem 1.4rem; font-size: .88rem; }
+.entete-info > div { display: flex; gap: .35rem; align-items: baseline; }
+.entete-info .muted { font-size: .78rem; }
+.titre-lignes { font-size: .9rem; margin: .35rem 0 .3rem; }
+@media (max-width: 760px) { .entete > .field, .entete > .field.large { flex: 1 1 100%; } .entete > .field input, .entete > .field select, .entete > .field:first-child input { width: 100%; flex: 1; } }
+
+/* ---- Zones et fenêtres ajustables ---- */
+.grille-scroll { resize: vertical; }
+.fw-resize { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; z-index: 2;
+  background: linear-gradient(135deg, transparent 50%, rgba(12, 53, 88, .45) 50%, rgba(12, 53, 88, .45) 60%, transparent 60%, transparent 72%, rgba(12, 53, 88, .45) 72%, rgba(12, 53, 88, .45) 82%, transparent 82%); }
+.fw.drag iframe { pointer-events: none; }
+@media (max-width: 760px) { .fw-resize { display: none; } }
+.lines-dim-pli > summary { font-size: .8rem; cursor: pointer; color: #0c3558; font-weight: 600; margin: 0 0 .3rem; width: max-content; }
+.lines-dim-pli[open] > summary { margin-bottom: .35rem; }

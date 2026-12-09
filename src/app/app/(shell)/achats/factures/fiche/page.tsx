@@ -29,8 +29,8 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
           <Link className="btn" href="/app/achats/factures">Factures fournisseurs</Link>
         </div>
         {sp.ok && <p className="ok">✅ {sp.ok === "1" ? "Enregistré." : sp.ok}</p>}
-        <div className="card" style={{ marginBottom: "1rem" }}>
-          <div className="grid2">
+        <div className="card" style={{ marginBottom: ".6rem" }}>
+          <div className="entete-info">
             <div><div className="muted">Fournisseur</div><b>{ff.supplier}</b></div>
             <div><div className="muted">N° de facture du fournisseur</div>{ff.supplierRef ?? "—"}</div>
             <div><div className="muted">Date</div>{ff.date.split("-").reverse().join("/")}</div>
@@ -71,11 +71,11 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
       {ecrire ? (
         <form action={genererFactureFournisseur} className="card">
           <input type="hidden" name="receptions" value={ids.join(",")} />
-          <div className="grid2">
+          <div className="entete">
             <div className="field"><label htmlFor="supplierRef">N° de facture du fournisseur</label><input id="supplierRef" name="supplierRef" /></div>
             <div className="field"><label htmlFor="date">Date de facture</label><input id="date" name="date" type="date" defaultValue={auj()} /></div>
             <div className="field"><label htmlFor="dueDate">Échéance</label><input id="dueDate" name="dueDate" type="date" /></div>
-            <div className="field"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
+            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
           </div>
           <AffectationLignes
             nomQte="aff" prixModifiable libelleSource="Reçu" libelleDeja="Déjà facturé" libelleValider="Valider et générer la facture"

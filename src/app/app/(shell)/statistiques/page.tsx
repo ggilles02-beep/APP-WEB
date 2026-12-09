@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { DOMAINES, PERIODES, modelesPour, type Modele } from "@/lib/analyses-modeles";
+import { DOMAINES, MES_MODELES, PERIODES, modelesPour, type Modele } from "@/lib/analyses-modeles";
 import { Icon } from "@/components/Icon";
 
 const ICONES: Record<string, string> = { Ventes: "ventes", "Palmarès": "stats", "Panier moyen": "ventes", Articles: "articles", Dimensions: "stats", Marges: "valorisation", Clients: "clients", "Caisse et règlements": "reglements", Personnel: "vendeur", Restauration: "salle", Stock: "stock" };
@@ -13,7 +13,7 @@ function Ligne({ m }: { m: Modele }) {
       <td className="an-l-per">{PERIODES[m.periode]}</td>
       <td className="an-l-act">
         <Link className="btn btn-primary" href={`/app/statistiques/analyse?modele=${m.id}`}>Ouvrir</Link>
-        <Link className="btn" href={`/app/statistiques/analyse?modele=${m.id}&adapter=1`}>{m.perso ? "Modifier" : "Créer mon modèle"}</Link>
+        <Link className="btn" href={`/app/statistiques/analyse?modele=${m.id}&adapter=1`}>{m.perso ? "Modifier" : MES_MODELES ? "Créer mon modèle" : "Adapter"}</Link>
       </td>
     </tr>
   );
@@ -33,18 +33,18 @@ export default async function Statistiques({ searchParams }: { searchParams: Pro
   const { tenant } = await requireUser();
   const sp = await searchParams;
   const all = modelesPour(tenant.metier, tenant.settings.modules);
-  const mes = tenant.settings.analyses ?? [];
+  const mes = MES_MODELES ? tenant.settings.analyses ?? [] : [];
   return (
     <>
       <h1>Analyses</h1>
-      <p className="muted">Choisis une analyse prête à l&apos;emploi, ou crée ton propre modèle à partir de l&apos;une d&apos;elles : période, filtres, regroupements, colonnes et graphique, puis enregistre-le.</p>
+      <p className="muted">Choisis une analyse prête à l&apos;emploi, puis adapte-la si besoin : période, filtres, regroupements, colonnes et graphique.</p>
       {sp.supprime && <p className="ok">Modèle supprimé.</p>}
       <table className="list an-liste">
         <thead><tr><th>Analyse</th><th>Description</th><th>Période</th><th /></tr></thead>
-        {mes.length ? <Liste id="mes-modeles" titre="Mes modèles" icone="stats" list={mes} /> : (
+        {!MES_MODELES ? null : mes.length ? <Liste id="mes-modeles" titre="Mes modèles" icone="stats" list={mes} /> : (
           <tbody id="mes-modeles"><tr className="an-l-dom"><th colSpan={4}><Icon name="stats" /> Mes modèles</th></tr><tr><td colSpan={4} className="muted">Aucun pour l&apos;instant : ouvre un modèle, adapte-le et clique sur « Enregistrer comme mon modèle ».</td></tr></tbody>
         )}
-        {!sp.mes && DOMAINES.map((d) => {
+        {(!sp.mes || !MES_MODELES) && DOMAINES.map((d) => {
           const list = all.filter((m) => m.domaine === d);
           return list.length ? <Liste key={d} titre={d} icone={ICONES[d] ?? "stats"} list={list} /> : null;
         })}

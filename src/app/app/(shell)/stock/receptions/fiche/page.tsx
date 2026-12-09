@@ -26,23 +26,23 @@ export default async function FicheReception({ searchParams }: { searchParams: P
       <form action={receptionner} className="card">
         <input type="hidden" name="orderId" value={o?.id ?? ""} />
         <input type="hidden" name="annonceId" value={an?.id ?? ""} />
-        <div className="grid2">
+        <div className="entete">
           <div className="field">
             <label htmlFor="supplier">Fournisseur</label>
             {an ? <input id="supplier" value={an.supplier} disabled /> : o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></>}
           </div>
           <div className="field"><label htmlFor="deliveryNote">N° du bon de livraison</label><input id="deliveryNote" name="deliveryNote" defaultValue={an?.reference ?? ""} /></div>
+          <label className="chk entete-chk" title="Le prix saisi devient le prix d'achat de la fiche article (valorisation du stock)."><input type="checkbox" name="majPrixAchat" defaultChecked /><span>Mettre à jour le prix d&apos;achat des articles</span></label>
         </div>
-        <label className="chk" style={{ margin: ".4rem 0 .8rem" }}><input type="checkbox" name="majPrixAchat" defaultChecked /><span>Mettre à jour le prix d&apos;achat des articles<small>Le prix saisi devient le prix d&apos;achat de la fiche article (valorisation du stock).</small></span></label>
         {an || o ? (
           <>
             <input type="hidden" name="mode" value="affectation" />
-            <h3>Affecte les quantités reçues (toutes ou ligne par ligne) : la réception n&apos;est générée qu&apos;à la validation</h3>
+            <h3 className="titre-lignes">Affecte les quantités reçues (toutes ou ligne par ligne) : la réception n&apos;est générée qu&apos;à la validation</h3>
             <AffectationLignes lignes={lignesAff} nomQte="aff" libelleSource={an ? "Annoncé" : "Commandé"} libelleDeja="Déjà reçu" libelleValider="Valider et générer la réception" prixModifiable depasser />
           </>
         ) : (
           <>
-            <h3>Articles reçus</h3>
+            <h3 className="titre-lignes">Articles reçus</h3>
             <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" />
             <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Valider la réception</button></div>
           </>

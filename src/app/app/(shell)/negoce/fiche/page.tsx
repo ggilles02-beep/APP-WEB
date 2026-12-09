@@ -76,7 +76,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
         <input type="hidden" name="id" value={d?.id ?? ""} />
         <input type="hidden" name="type" value={type} />
         <input type="hidden" name="depuis" value={depuis?.id ?? ""} />
-        <div className="form-grid">
+        <div className="entete">
           <div className="field">
             <label htmlFor="n-client">Client</label>
             <select id="n-client" name="customerId" defaultValue={clientId} required disabled={!edit || !!depuis}>
@@ -91,7 +91,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
             <div className="field"><label htmlFor="n-ech">{ECHEANCE[type]}</label><input id="n-ech" type="date" name="dueDate" defaultValue={d ? d.dueDate ?? "" : ["devis", "proforma", "facture", "acompte"].includes(type) ? plusJours(aujourdhui(), 30) : ""} disabled={!edit} /></div>
           )}
           <div className="field"><label htmlFor="n-ref">Référence du client</label><input id="n-ref" name="customerRef" defaultValue={d?.customerRef ?? depuis?.customerRef ?? ""} disabled={!edit} /></div>
-          <div className="field span2"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
+          <div className="field large"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
         </div>
         <NegoceLines products={products} initial={initial} readOnly={!edit} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined} />
         {edit && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">{d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer"}</button></div>}

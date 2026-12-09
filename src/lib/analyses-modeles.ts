@@ -1,5 +1,8 @@
 // Catalogue des modèles d'analyse (module STATISTICS) : définitions pures, utilisables côté client et serveur.
 
+/** « Mes modèles » d'analyse masqués pour l'instant (GYL, 9 déc. : « pour l'instant supprimer mes modèles d'analyses ») ; les modèles déjà enregistrés restent en base. */
+export const MES_MODELES = false;
+
 export type Source = "ventes" | "reglements" | "stock" | "achats" | "negoce";
 
 export type AxeDef = { key: string; label: string; temps?: boolean; sources: Source[] };

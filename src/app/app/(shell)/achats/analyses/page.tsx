@@ -10,7 +10,7 @@ export default async function AnalysesAchats() {
   return (
     <>
       <h1>Analyses des achats</h1>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Calculées sur les réceptions fournisseurs (ce qui est réellement entré en stock). Chaque analyse se règle (période, regroupements, filtres) et peut être enregistrée dans « Mes modèles » du module Statistics.</p>
+      <p className="muted" style={{ marginTop: "-.5rem" }}>Calculées sur les réceptions fournisseurs (ce qui est réellement entré en stock). Chaque analyse se règle (période, regroupements, filtres) ; le résultat s&apos;exporte en Excel.</p>
       {!stats && <p className="error">Ton profil n&apos;a pas accès au module Statistics : demande au gérant d&apos;ouvrir ce droit.</p>}
       <table className="list an-liste">
         <thead><tr><th>Analyse</th><th>Description</th><th>Période</th></tr></thead>

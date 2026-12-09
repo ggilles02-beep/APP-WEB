@@ -25,6 +25,18 @@ export function ficheTitle(href: string) {
 }
 
 type Win = { href: string; title: string };
+type Geo = { x: number; y: number; w?: number; h?: number };
+
+/** Position et taille retenues par type de fiche (GYL : « permettre d'ajuster les fenêtres »). */
+const geoCle = (t: string) => `fw-geo:${t}`;
+function lireGeo(t: string): Geo | null {
+  try {
+    const g = JSON.parse(localStorage.getItem(geoCle(t)) ?? "null") as Geo | null;
+    if (!g || window.innerWidth < 760) return null;
+    const w = Math.min(g.w ?? 1040, window.innerWidth), h = Math.min(g.h ?? window.innerHeight * 0.9, window.innerHeight);
+    return { w, h, x: Math.max(0, Math.min(window.innerWidth - w, g.x)), y: Math.max(0, Math.min(window.innerHeight - 60, g.y)) };
+  } catch { return null; }
+}
 
 /**
  * Fenêtre de fiche : la page s'affiche dans un cadre, sans menu. Après un enregistrement qui
@@ -32,7 +44,16 @@ type Win = { href: string; title: string };
  */
 export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (changed: boolean, lastHref: string) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [pos, setPos] = useState<Geo | null>(null);
+  const [actif, setActif] = useState(false);
+  const boite = useRef<HTMLDivElement>(null);
+  const taille = useRef<{ x0: number; y0: number; w0: number; h0: number } | null>(null);
+  useEffect(() => { setPos(lireGeo(win.title)); }, [win.title]);
+  function retenir() {
+    const r = boite.current?.getBoundingClientRect();
+    if (!r || window.innerWidth < 760) return;
+    try { localStorage.setItem(geoCle(win.title), JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) })); } catch {}
+  }
   const [title, setTitle] = useState(win.title);
   const loads = useRef(0);
   const last = useRef(win.href);
@@ -71,16 +92,52 @@ export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (chang
     const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
     drag.current = { dx: e.clientX - box.left, dy: e.clientY - box.top };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setActif(true);
+    setPos({ x: box.left, y: box.top, w: box.width, h: box.height });
   }
   function moveDrag(e: React.PointerEvent) {
     if (!drag.current) return;
-    setPos({ x: Math.max(0, Math.min(window.innerWidth - 120, e.clientX - drag.current.dx)), y: Math.max(0, Math.min(window.innerHeight - 50, e.clientY - drag.current.dy)) });
+    const d = drag.current;
+    setPos((p) => ({ ...p, x: Math.max(0, Math.min(window.innerWidth - 120, e.clientX - d.dx)), y: Math.max(0, Math.min(window.innerHeight - 50, e.clientY - d.dy)) }));
+  }
+  function endDrag() {
+    if (drag.current) retenir();
+    drag.current = null;
+    setActif(false);
+  }
+  // Coin bas droit : on tire pour agrandir ou réduire la fenêtre.
+  function startSize(e: React.PointerEvent) {
+    const r = boite.current!.getBoundingClientRect();
+    taille.current = { x0: e.clientX, y0: e.clientY, w0: r.width, h0: r.height };
+    setActif(true);
+    setPos({ x: r.left, y: r.top, w: r.width, h: r.height });
+    e.preventDefault();
+    const mv = (ev: PointerEvent) => moveSize(ev);
+    const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); endSize(); };
+    window.addEventListener("pointermove", mv);
+    window.addEventListener("pointerup", up);
+  }
+  function moveSize(e: PointerEvent) {
+    const t = taille.current;
+    if (!t) return;
+    setPos((p) => p && ({ ...p, w: Math.max(360, Math.min(window.innerWidth - p.x, t.w0 + e.clientX - t.x0)), h: Math.max(300, Math.min(window.innerHeight - p.y, t.h0 + e.clientY - t.y0)) }));
+  }
+  function endSize() {
+    if (taille.current) setTimeout(retenir, 0);
+    taille.current = null;
+    setActif(false);
+  }
+  // Double-clic sur la barre : taille et place d'origine.
+  function reinit(e: React.MouseEvent) {
+    if ((e.target as HTMLElement).closest("button,a")) return;
+    try { localStorage.removeItem(geoCle(win.title)); } catch {}
+    setPos(null);
   }
 
   return (
     <div className="fw-bg" onMouseDown={(e) => e.target === e.currentTarget && fermer()}>
-      <div className={`fw ${pos ? "moved" : ""}`} style={pos ? { left: pos.x, top: pos.y } : undefined} role="dialog" aria-label={title}>
-        <div className="fw-bar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => (drag.current = null)}>
+      <div ref={boite} className={`fw ${pos ? "moved" : ""}${actif ? " drag" : ""}`} style={pos ? { left: pos.x, top: pos.y, width: pos.w, height: pos.h } : undefined} role="dialog" aria-label={title}>
+        <div className="fw-bar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onDoubleClick={reinit} title="Glisser pour déplacer · double-clic : taille d'origine">
           <button className="fw-back" onClick={() => fermer()}><ArrowLeft size={20} /> Retour</button>
           <b>{title}</b>
           <span className="spacer" />
@@ -88,6 +145,7 @@ export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (chang
           <button className="icon-btn fw-close" onClick={() => fermer()} title="Fermer (Échap)" aria-label="Fermer"><X size={19} /></button>
         </div>
         <iframe ref={frame} src={win.href} title={title} onLoad={onLoad} />
+        <div className="fw-resize" onPointerDown={startSize} title="Tirer pour ajuster la taille" />
       </div>
     </div>
   );

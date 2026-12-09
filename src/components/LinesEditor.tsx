@@ -52,11 +52,13 @@ export function LinesEditor({
   return (
     <div className="lines-ed">
       {!readOnly && dimOpts?.actif && (
-        <div className="lines-dim">
-          <b>Par dimension</b>
+        <details className="lines-dim-pli" open={dimOn || undefined}>
+          <summary>Ajouter par dimension</summary>
+          <div className="lines-dim">
           <DimSelects opts={dimOpts} values={dc} idPrefix="ld" onChange={(k, v) => setDc((x) => ({ ...x, [k]: v }))} />
           {dimOn && <button type="button" className="btn btn-sm" onClick={ajouterTous} disabled={!offer.length}>Ajouter les {offer.length} article(s) correspondant(s)</button>}
-        </div>
+          </div>
+        </details>
       )}
       <div className="grille-scroll" ref={zone}>
       <table className="list grille-saisie">

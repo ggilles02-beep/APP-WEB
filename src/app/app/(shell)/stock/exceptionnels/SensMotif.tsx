@@ -7,7 +7,7 @@ export function SensMotif({ sorties, entrees, etablissements, sens0 = "sortie" }
   const [sens, setSens] = useState<"sortie" | "entree">(sens0);
   const motifs = sens === "sortie" ? sorties : entrees;
   return (
-    <div className="mx-entete">
+    <div className="mx-entete entete">
       <div className="field">
         <label>Sens du mouvement</label>
         <div className="mx-sens" role="radiogroup">

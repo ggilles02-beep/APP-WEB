@@ -28,8 +28,8 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
           <Link className="btn" href="/app/achats/annonces">Liste des annonces</Link>
         </div>
         {sp.ok && <p className="ok">✅ {sp.ok}</p>}
-        <div className="card" style={{ marginBottom: "1rem" }}>
-          <div className="grid2">
+        <div className="card" style={{ marginBottom: ".6rem" }}>
+          <div className="entete-info">
             <div><div className="muted">Fournisseur</div><b>{a.supplier}</b></div>
             <div><div className="muted">N° d&apos;expédition</div>{a.reference ?? "—"}</div>
             <div><div className="muted">Commande</div>{cmd ? <Link href={`/app/stock/commandes/fiche?id=${cmd.id}`}>{ref("C", cmd.number)}</Link> : "—"}</div>
@@ -74,13 +74,13 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
           </form>
           <form action={creerAnnonce} className="card">
             <input type="hidden" name="orderId" value={o?.id ?? ""} />
-            <div className="grid2">
+            <div className="entete">
               <div className="field"><label htmlFor="supplier">Fournisseur</label>{o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></>}</div>
               <div className="field"><label htmlFor="reference">N° d&apos;expédition du fournisseur</label><input id="reference" name="reference" /></div>
               <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" /></div>
-              <div className="field"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
+              <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
             </div>
-            <h3>Articles annoncés</h3>
+            <h3 className="titre-lignes">Articles annoncés</h3>
             <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={reste} qtyLabel="Annoncé" infoLabel={o ? "Commandé" : undefined} />
             <button className="btn btn-primary">Enregistrer l&apos;annonce</button>
           </form>

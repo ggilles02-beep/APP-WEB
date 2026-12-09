@@ -26,16 +26,16 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
       {sp.err === "statut" && <p className="error">Cette commande ne peut plus être modifiée.</p>}
       <form action={saveCommande} className="card">
         <input type="hidden" name="id" value={o?.id ?? ""} />
-        <div className="grid2">
+        <div className="entete">
           <div className="field">
             <label htmlFor="supplier">Fournisseur</label>
             <input id="supplier" name="supplier" defaultValue={o?.supplier === "À préciser" ? "" : o?.supplier} list="suppliers" required disabled={!editable} />
             <datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
           </div>
           <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" defaultValue={o?.expectedDate ?? ""} disabled={!editable} /></div>
-          <div className="field" style={{ gridColumn: "1 / -1" }}><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={o?.note ?? ""} disabled={!editable} /></div>
+          <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={o?.note ?? ""} disabled={!editable} /></div>
         </div>
-        <h3>Articles commandés</h3>
+        <h3 className="titre-lignes">Articles commandés</h3>
         <LinesEditor
           dimOpts={dimOptions(tenant.settings, tenant.metier)}
           products={products}
