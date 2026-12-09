@@ -80,3 +80,32 @@ export async function traiterFactureFournisseur(f: FormData) {
   revalidatePath("/app/achats", "layout");
   redirect(`/app/achats/factures/fiche?id=${ff.id}&ok=1`);
 }
+
+/** Facture fournisseur saisie directement à la ligne (GYL, 9 déc. : « je ne peux pas saisir une facture fournisseur »). */
+export async function creerFactureDirecte(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const back = "/app/achats/saisie?type=facture";
+  const supplier = str(f, "supplier").slice(0, 80);
+  if (!supplier) redirect(`${back}&err=${encodeURIComponent("Indique le fournisseur.")}`);
+  const num = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return Number.isFinite(x) ? x : 0; };
+  const ids = f.getAll("line_product").map(String), qtys = f.getAll("line_qty"), costs = f.getAll("line_cost");
+  const brutes = ids.map((id, i) => ({ id, qty: Math.round(num(qtys[i]) * 1000) / 1000, cost: Math.round(num(costs[i]) * 100) })).filter((l) => l.id && l.qty > 0);
+  if (!brutes.length) redirect(`${back}&err=${encodeURIComponent("Indique au moins un article et une quantité.")}`);
+  const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, brutes.map((l) => l.id))), columns: { id: true, name: true, vatRate: true } });
+  const by = new Map(prods.map((p) => [p.id, p]));
+  const lines: FactureFournLine[] = brutes.filter((l) => by.has(l.id)).map((l) => ({ productId: l.id, name: by.get(l.id)!.name, qty: l.qty, unitCostCents: l.cost, vatRate: by.get(l.id)!.vatRate, receptionId: "" }));
+  const parTaux = new Map<number, number>();
+  for (const l of lines) parTaux.set(l.vatRate, (parTaux.get(l.vatRate) ?? 0) + Math.round(l.qty * l.unitCostCents));
+  const ht = [...parTaux.values()].reduce((a, b) => a + b, 0);
+  const tvaC = [...parTaux.entries()].reduce((a, [t, b]) => a + Math.round((b * t) / 10000), 0);
+  const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const [c] = await db.select({ n: sql<number>`coalesce(max(${schema.facturesFournisseurs.number}), 0)::int` }).from(schema.facturesFournisseurs).where(eq(schema.facturesFournisseurs.tenantId, tenant.id));
+  const number = (c?.n ?? 0) + 1;
+  const [ff] = await db.insert(schema.facturesFournisseurs).values({
+    tenantId: tenant.id, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
+    lines, totalHtCents: ht, totalTvaCents: tvaC, totalTtcCents: ht + tvaC, sourceIds: [], note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f),
+  }).returning();
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facture fournisseur ${refFf(number)} saisie (${supplier}, ${lines.length} ligne(s))` });
+  revalidatePath("/app/achats", "layout");
+  redirect(str(f, "apres") === "fermer" ? "/app/achats/factures" : `/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`Facture ${refFf(number)} enregistrée.`)}`);
+}

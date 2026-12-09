@@ -8,7 +8,10 @@ import { ref } from "@/lib/achats";
 import { euros } from "@/lib/money";
 import { AffectationLignes } from "@/components/AffectationLignes";
 import { STATUTS_FF, refFf, resteAFacturer } from "@/lib/factures-fournisseurs";
-import { genererFactureFournisseur, traiterFactureFournisseur } from "../actions";
+import { creerFactureDirecte, genererFactureFournisseur, traiterFactureFournisseur } from "../actions";
+import { LinesEditor } from "@/components/LinesEditor";
+import { productsForLines, knownSuppliers } from "@/lib/achats";
+import { dimOptions } from "@/lib/dimfiltre";
 
 const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 
@@ -57,7 +60,28 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
   }
   const ids = (sp.receptions ?? "").split(",").filter(Boolean);
   const recs = ids.length ? await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, tenant.id), inArray(schema.receptions.id, ids)), orderBy: schema.receptions.number }) : [];
-  if (!recs.length) return <p className="error">Choisis une réception dans <Link href="/app/achats/generation">Génération</Link>.</p>;
+  if (!recs.length) {
+    // Saisie directe à la ligne (sans réception).
+    if (!ecrire) return <p className="muted">Lecture seule.</p>;
+    const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
+    return (
+      <>
+        <h1>Nouvelle facture fournisseur</h1>
+        {sp.err && <p className="error">{sp.err}</p>}
+        <form action={creerFactureDirecte} className="card">
+          <div className="entete">
+            <div className="field"><label htmlFor="supplier">Fournisseur</label><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist></div>
+            <div className="field"><label htmlFor="supplierRef">N° facture fournisseur</label><input id="supplierRef" name="supplierRef" /></div>
+            <div className="field"><label htmlFor="date">Date</label><input id="date" name="date" type="date" defaultValue={auj()} /></div>
+            <div className="field"><label htmlFor="dueDate">Échéance</label><input id="dueDate" name="dueDate" type="date" /></div>
+            <EnteteInfos tenant={tenant} utilisateur={user.name} />
+            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" /></div>
+          </div>
+          <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} pied={{ tva: true, valider: true, fermer: "/app/achats/factures" }} />
+        </form>
+      </>
+    );
+  }
   const supplier = recs[0].supplier;
   const autres = (await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.supplier, supplier)), orderBy: desc(schema.receptions.number), limit: 100 }))
     .filter((r) => !ids.includes(r.id) && r.lines.some((l) => resteAFacturer(l) > 0));

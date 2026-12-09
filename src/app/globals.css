@@ -1491,3 +1491,9 @@ table.list.grille-saisie.tableur tfoot tr:nth-last-child(3) td { bottom: 42px; }
 .crumb-extra { display: contents; }
 .entete input.info-num { width: 7.5rem; background: #e6e6e6; color: #555; }
 .entete > .field input.info-ref { width: 8rem; }
+/* En-tête plus dense avec les champs communs (établissement, N°, commercial, réf., devise). */
+.entete > .field input:not([type="radio"]):not([type="checkbox"]):not([type="date"]) { width: 9rem; }
+.entete > .field:first-child input, .entete > .field:first-child select { width: 12rem; }
+.entete > .field input.info-num { width: 6.5rem; }
+.entete > .field.large input { width: 100% !important; }
+.entete { gap: .3rem .8rem; }

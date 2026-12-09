@@ -56,7 +56,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       ) : <p className="card muted">Aucune annonce de livraison en attente.</p>}
       </>}
       {voir("receptions") && <>
-      <h2 id="receptions">Réceptions → factures fournisseurs</h2>
+      <h2 id="receptions">{bloc === "receptions" ? "Ou générer la facture depuis des réceptions" : "Réceptions → factures fournisseurs"}</h2>
       {aFacturer.length ? (
         <table className="list">
           <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th className="num">Lignes</th><th className="num">Qté à facturer</th><th className="num">Montant HT à facturer</th></tr></thead>

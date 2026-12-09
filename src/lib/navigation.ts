@@ -118,7 +118,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Nouvelle annonce de livraison", href: "/app/achats/annonces/fiche", icon: "nouveau" },
                 { label: "Réceptions", href: "/app/stock/receptions", icon: "liste" },
                 { label: "Réception sans commande", href: "/app/stock/receptions/fiche", icon: "nouveau" },
-                { label: "Import de réceptions (CSV, Excel)", href: "/app/achats/import", icon: "import" },
                 { label: "Factures fournisseurs", href: "/app/achats/factures", icon: "fiche" },
               ],
             },

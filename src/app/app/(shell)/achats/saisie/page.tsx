@@ -4,7 +4,7 @@ import { annoncesActives } from "@/lib/annonces";
 import FicheCommande from "../../stock/commandes/fiche/page";
 import FicheReception from "../../stock/receptions/fiche/page";
 import FicheAnnonce from "../annonces/fiche/page";
-import ImportReceptions from "../import/page";
+import FicheFacture from "../factures/fiche/page";
 import Generation from "../generation/page";
 
 const TYPES = [
@@ -12,8 +12,6 @@ const TYPES = [
   { cle: "reception", label: "Réception" },
   { cle: "annonce", label: "Annonce de livraison" },
   { cle: "facture", label: "Facture fournisseur" },
-  { cle: "import", label: "Import de réceptions" },
-  { cle: "reassort", label: "Commandes depuis le réassort" },
 ];
 
 /** Saisie d'un achat : choix du type de pièce en haut, pièce prête à saisir dessous (GYL, 9 déc.). */
@@ -30,9 +28,12 @@ export default async function SaisieAchat({ searchParams }: { searchParams: Prom
       {type === "commande" && <FicheCommande searchParams={sp} />}
       {type === "reception" && <FicheReception searchParams={sp} />}
       {type === "annonce" && <FicheAnnonce searchParams={sp} />}
-      {type === "facture" && <Generation searchParams={Promise.resolve({ ...reste, bloc: "receptions" })} />}
-      {type === "import" && <ImportReceptions searchParams={sp} />}
-      {type === "reassort" && <Generation searchParams={Promise.resolve({ ...reste, bloc: "reassort" })} />}
+      {type === "facture" && (
+        <>
+          <FicheFacture searchParams={sp} />
+          <Generation searchParams={Promise.resolve({ ...reste, bloc: "receptions" })} />
+        </>
+      )}
     </div>
   );
 }
