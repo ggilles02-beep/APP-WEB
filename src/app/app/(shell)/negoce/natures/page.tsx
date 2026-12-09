@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { STOCK, TYPES, naturesActives, type TypeDoc } from "@/lib/negoce";
 import { enregistrerNatures } from "../actions";
+import { annoncesActives } from "@/lib/annonces";
 
 /** Natures de pièces de vente négoce utilisées par l'entreprise. */
 export default async function NaturesNegoce({ searchParams }: { searchParams: Promise<{ ok?: string; refus?: string }> }) {
@@ -33,6 +34,15 @@ export default async function NaturesNegoce({ searchParams }: { searchParams: Pr
                 <td className="num">{dernier(t) ? `${TYPES[t].prefixe}${String(dernier(t)).padStart(5, "0")}` : "—"}</td>
               </tr>
             ))}
+          </tbody>
+        </table>
+        <h2>Achat</h2>
+        <table className="list an-liste">
+          <thead><tr><th>Active</th><th>Nature</th><th>Préfixe</th><th>Rôle</th><th>Stock</th></tr></thead>
+          <tbody>
+            <tr><td><input type="checkbox" checked disabled aria-label="Commande fournisseur" /></td><td><b>Commande fournisseur</b></td><td>C</td><td className="muted">Commande passée au fournisseur.</td><td>—</td></tr>
+            <tr><td><input type="checkbox" name="n_annonce" defaultChecked={annoncesActives(tenant.settings.company)} disabled={!d.gerant} aria-label="Activer : Annonce de livraison" /></td><td><b>Annonce de livraison</b></td><td>AL</td><td className="muted">Avis d&apos;expédition du fournisseur : marchandise attendue, la réception se génère depuis l&apos;annonce.</td><td>Attendu</td></tr>
+            <tr><td><input type="checkbox" checked disabled aria-label="Réception" /></td><td><b>Réception</b></td><td>R</td><td className="muted">Entrée en stock de la marchandise livrée.</td><td>Entrée</td></tr>
           </tbody>
         </table>
         {d.gerant && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Enregistrer</button></div>}

@@ -108,12 +108,14 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Tarifs articles", href: "/app/achats/tarifs", icon: "tarifs" },
             { label: "Éditions", href: "/app/achats/editions", icon: "fiche" },
             {
-              label: "Commandes et réceptions",
+              label: "Commandes, annonces et réceptions",
               href: "#dossier-commandes-receptions",
               icon: "document",
               children: [
                 { label: "Commandes fournisseurs", href: "/app/stock/commandes", icon: "document" },
                 { label: "Nouvelle commande", href: "/app/stock/commandes/fiche", icon: "nouveau" },
+                { label: "Annonces de livraison", href: "/app/achats/annonces", icon: "livraison" },
+                { label: "Nouvelle annonce de livraison", href: "/app/achats/annonces/fiche", icon: "nouveau" },
                 { label: "Réceptions", href: "/app/stock/receptions", icon: "liste" },
                 { label: "Réception sans commande", href: "/app/stock/receptions/fiche", icon: "nouveau" },
                 { label: "Import de réceptions (CSV, Excel)", href: "/app/achats/import", icon: "import" },

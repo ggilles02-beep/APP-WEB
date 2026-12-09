@@ -65,6 +65,7 @@ export async function verifierLignes(tenantId: string, lignes: string[][], c: Co
     if (!Number.isFinite(qte) || qte <= 0) return { ...out, productId: p.id, article: p.name, erreur: "Quantité invalide" };
     if (prixTxt && out.prixCents == null) return { ...out, productId: p.id, article: p.name, erreur: "Prix invalide" };
     if (!out.fournisseur) return { ...out, productId: p.id, article: p.name, erreur: "Fournisseur manquant" };
-    return { ...out, productId: p.id, article: p.name + ((p.variant?.values ?? []).length ? ` ${(p.variant!.values).join(" / ")}` : "") };
+    const dims = (p.variant?.values ?? []).join(" / ");
+    return { ...out, productId: p.id, article: dims && !p.name.includes(dims) ? `${p.name} ${dims}` : p.name };
   });
 }

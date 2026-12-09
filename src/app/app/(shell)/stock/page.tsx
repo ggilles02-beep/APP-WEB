@@ -3,6 +3,7 @@ import { requireRight } from "@/lib/auth";
 import { socNum } from "@/lib/societe";
 import { euros } from "@/lib/money";
 import { stockList } from "@/lib/stock";
+import { stockAttendu } from "@/lib/annonces";
 import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 import { DimSelects } from "@/components/DimSelects";
 
@@ -14,6 +15,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
   const dc = dimCritFrom(sp);
   const dopts = dimOptions(tenant.settings, tenant.metier);
   let rows = await stockList(tenant.id);
+  const attendu = await stockAttendu(tenant.id);
   if (hasDimCrit(dc)) { const di = await dimInfos(tenant.id); rows = rows.filter((r) => matchDims(di.get(r.id), dc)); }
   if (q) rows = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) || r.sku?.toLowerCase().includes(q.toLowerCase()));
   if (filtre === "rupture") rows = rows.filter((r) => (r.stock ?? 0) <= 0);
@@ -40,7 +42,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
       </form>
       <table className="list">
         <thead>
-          <tr><th>Article</th><th>Catégorie</th><th>Réf.</th><th className="num">Stock</th><th className="num">Prix vente TTC</th><th className="num">Prix d&apos;achat HT</th><th className="num">Valeur (achat)</th><th></th></tr>
+          <tr><th>Article</th><th>Catégorie</th><th>Réf.</th><th className="num">Stock</th><th className="num" title="Annoncé par les fournisseurs, pas encore reçu">Attendu</th><th className="num">Prix vente TTC</th><th className="num">Prix d&apos;achat HT</th><th className="num">Valeur (achat)</th><th></th></tr>
         </thead>
         <tbody>
           {rows.map((r) => {
@@ -52,6 +54,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
                 <td>{r.category ?? "—"}</td>
                 <td className="muted">{r.sku}</td>
                 <td className="num"><b style={{ color }}>{s.toLocaleString("fr-FR")}</b></td>
+                <td className="num muted">{attendu.get(r.id) ? <Link href="/app/achats/annonces?statut=annoncee">{attendu.get(r.id)!.toLocaleString("fr-FR")}</Link> : ""}</td>
                 <td className="num">{euros(r.price)}</td>
                 <td className="num">{r.cost != null ? euros(r.cost) : <span className="muted">—</span>}</td>
                 <td className="num">{r.valueCost != null ? euros(r.valueCost) : <span className="muted">—</span>}</td>
@@ -60,7 +63,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
             );
           })}
           {!rows.length && (
-            <tr><td colSpan={8} className="muted">Aucun article suivi en stock. Renseigne un stock dans la fiche d&apos;un article pour commencer.</td></tr>
+            <tr><td colSpan={9} className="muted">Aucun article suivi en stock. Renseigne un stock dans la fiche d&apos;un article pour commencer.</td></tr>
           )}
         </tbody>
       </table>

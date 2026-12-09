@@ -3,10 +3,11 @@
 // Module sans accès serveur : utilisé par l'éditeur (aperçu en direct) et par les pages d'impression.
 import { TYPES, type TypeDoc } from "./negoce";
 
-export type NatureDoc = TypeDoc | "achat_commande" | "reception" | "transfert" | "transfert_facture";
+export type NatureDoc = TypeDoc | "achat_commande" | "reception" | "transfert" | "transfert_facture" | "annonce";
 export const NATURES_DOC: { key: NatureDoc; label: string; groupe: "Vente négoce" | "Achat" | "Stock"; prix: boolean }[] = [
   ...(Object.keys(TYPES) as TypeDoc[]).map((k) => ({ key: k as NatureDoc, label: TYPES[k].label, groupe: "Vente négoce" as const, prix: !["preparation", "livraison", "retour"].includes(k) })),
   { key: "achat_commande", label: "Bon de commande fournisseur", groupe: "Achat", prix: true },
+  { key: "annonce", label: "Annonce de livraison", groupe: "Achat", prix: true },
   { key: "reception", label: "Bon de réception", groupe: "Achat", prix: true },
   { key: "transfert", label: "Bon de transfert", groupe: "Stock", prix: true },
   { key: "transfert_facture", label: "Facture de transfert", groupe: "Stock", prix: true },
@@ -98,6 +99,7 @@ const TITRES: Record<NatureDoc, Record<Langue, string>> = {
   avoir: { fr: "Avoir", en: "Credit note", es: "Nota de crédito" },
   achat_commande: { fr: "Bon de commande", en: "Purchase order", es: "Orden de compra" },
   reception: { fr: "Bon de réception", en: "Goods received note", es: "Albarán de recepción" },
+  annonce: { fr: "Annonce de livraison", en: "Advance shipping notice", es: "Aviso de envío" },
   transfert: { fr: "Bon de transfert", en: "Transfer note", es: "Albarán de traspaso" },
   transfert_facture: { fr: "Facture de transfert", en: "Transfer invoice", es: "Factura de traspaso" },
 };
@@ -116,11 +118,11 @@ const CONDITIONS: Partial<Record<NatureDoc, string>> = {
   transfert_facture: "Facturation interne entre établissements, au prix de cession.",
 };
 
-const SANS_TVA: NatureDoc[] = ["achat_commande", "reception", "transfert"];
+const SANS_TVA: NatureDoc[] = ["achat_commande", "reception", "transfert", "annonce"];
 
 export function colonnesPar(nature: NatureDoc, l: Langue = "fr"): Colonne[] {
   const prix = natureDoc(nature)?.prix ?? true;
-  const achat = nature === "achat_commande" || nature === "reception" || nature === "transfert";
+  const achat = nature === "achat_commande" || nature === "reception" || nature === "transfert" || nature === "annonce";
   const c = (key: ColKey, visible: boolean): Colonne => ({ key, label: lib(key, l), visible });
   return [c("code", true), c("ref", achat), c("designation", true), c("qte", true), c("pu", prix), c("remise", prix && !achat), c("tva", prix && !achat), c("ht", prix), c("ttc", false)];
 }
@@ -211,7 +213,7 @@ export function exemple(nature: NatureDoc, emetteur: DocData["emetteur"]): DocDa
   const ht = parTaux.reduce((s, x) => s + x.baseCents, 0), tva = parTaux.reduce((s, x) => s + x.tvaCents, 0);
   const achat = nature === "achat_commande" || nature === "reception";
   return {
-    nature, numero: `${nature === "achat_commande" ? "C" : nature === "reception" ? "R" : nature === "transfert" ? "TR" : nature === "transfert_facture" ? "FT" : TYPES[nature as TypeDoc]?.prefixe ?? ""}00042`, date: "08/12/2026", echeance: "07/01/2027", reference: "REF-CLIENT-12",
+    nature, numero: `${nature === "achat_commande" ? "C" : nature === "reception" ? "R" : nature === "transfert" ? "TR" : nature === "transfert_facture" ? "FT" : nature === "annonce" ? "AL" : TYPES[nature as TypeDoc]?.prefixe ?? ""}00042`, date: "08/12/2026", echeance: "07/01/2027", reference: "REF-CLIENT-12",
     emetteur,
     destinataire: achat ? { nom: "Fournisseur exemple", adresse: ["12 rue des Artisans", "69000 Lyon"] } : { nom: "Client exemple SARL", code: "C0012", adresse: ["5 avenue du Port", "13002 Marseille"] },
     lignes, totaux: { htCents: ht, tvaCents: tva, ttcCents: ht + tva, parTaux }, notes: [],

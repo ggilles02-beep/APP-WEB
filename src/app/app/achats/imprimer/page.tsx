@@ -17,6 +17,24 @@ const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Pari
 export default async function ImprimerAchats({ searchParams }: { searchParams: Promise<SP> }) {
   const { tenant, d: droits } = await requireRight("gestion");
   const sp = await searchParams;
+  if (sp.doc === "annonce" && sp.id) {
+    const a = await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, sp.id), eq(schema.annonces.tenantId, tenant.id)) });
+    if (a) {
+      const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, sku: true, profile: true } });
+      const pm = new Map(prods.map((p) => [p.id, p]));
+      const { emetteur, logoUrl } = emetteurDe(tenant);
+      const ht = a.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
+      const data: DocData = {
+        nature: "annonce", numero: "AL" + String(a.number).padStart(5, "0"), date: jour(a.createdAt),
+        echeance: a.expectedDate ? a.expectedDate.split("-").reverse().join("/") : undefined, reference: a.reference || undefined, emetteur,
+        destinataire: { titre: "Fournisseur", nom: a.supplier, adresse: [] },
+        lignes: a.lines.map((l) => { const p = pm.get(l.productId); const m = Math.round(l.qty * (l.unitCostCents ?? 0)); return { code: p?.sku ?? "", ref: (p && tarifsDe(p.profile)[a.supplier]?.ref) || "", designation: l.name, qte: l.qty, puCents: l.unitCostCents, htCents: m, ttcCents: m }; }),
+        totaux: { htCents: ht, tvaCents: 0, ttcCents: ht, parTaux: [] },
+        notes: a.note ? [`Remarque : ${a.note}`] : [],
+      };
+      return <DocImpression company={tenant.settings.company} nature="annonce" data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
+    }
+  }
   // Bon de commande et bon de réception : mis en page avec le modèle de document choisi (Paramètres › Documents).
   if ((sp.doc === "commande" || sp.doc === "reception") && sp.id) {
     const piece = sp.doc === "commande"

@@ -49,6 +49,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
         <div className="soc-actions" style={{ marginTop: "1rem" }}>
           {canReceive && <Link className="btn btn-primary" href={`/app/stock/receptions/fiche?commande=${o.id}`}>Réceptionner</Link>}
           <a className="btn" href={`/app/achats/imprimer?doc=commande&id=${o.id}`} target="_blank" rel="noreferrer">Imprimer le bon de commande</a>
+          {(o.status === "envoyee" || o.status === "partielle") && <Link className="btn" href={`/app/achats/annonces/fiche?commande=${o.id}`}>Saisir une annonce de livraison</Link>}
           {o.status === "brouillon" && (
             <form action={statutCommande}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="statut" value="envoyee" /><button className="btn">Marquer comme envoyée</button></form>
           )}

@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { eq, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { lireTableur } from "@/lib/tableur";
@@ -30,7 +32,7 @@ export async function verifierImportReceptions(lignes: string[][], c: Correspond
 }
 
 /** Étape 3 : une réception par fournisseur et n° de bon, avec les lignes valides. */
-export async function creerReceptionsImport(lignes: string[][], c: Correspondance, defauts: { fournisseur: string; bon: string }, majPrixAchat: boolean, nom: string): Promise<{ erreur: string } | { receptions: string[]; lignes: number; ignorees: number }> {
+export async function creerReceptionsImport(lignes: string[][], c: Correspondance, defauts: { fournisseur: string; bon: string }, majPrixAchat: boolean, nom: string, cible: "reception" | "annonce" = "reception"): Promise<{ erreur: string } | { receptions: string[]; lignes: number; ignorees: number }> {
   const { user, tenant } = await requireManager();
   const v = await verifierLignes(tenant.id, lignes.slice(0, 5000), c, defauts);
   const ok = v.filter((l) => !l.erreur && l.productId);
@@ -47,10 +49,19 @@ export async function creerReceptionsImport(lignes: string[][], c: Correspondanc
       if (x) { x.qty = Math.round((x.qty + l.qte) * 1000) / 1000; if (l.prixCents != null) x.unitCostCents = l.prixCents; }
       else parArticle.set(l.productId!, { productId: l.productId!, name: l.article ?? l.code, qty: l.qte, unitCostCents: l.prixCents });
     }
+    if (cible === "annonce") {
+      // Annonce de livraison : marchandise attendue, aucun mouvement de stock.
+      const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.annonces.number}), 0)::int` }).from(schema.annonces).where(eq(schema.annonces.tenantId, tenant.id));
+      const n = (r?.n ?? 0) + 1;
+      await db.insert(schema.annonces).values({ tenantId: tenant.id, number: n, supplier: supplier.slice(0, 80), reference: bon.slice(0, 60) || null, createdBy: user.name, lines: [...parArticle.values()].map((l) => ({ ...l, recu: 0 })) });
+      nums.push("AL" + String(n).padStart(5, "0"));
+      continue;
+    }
     const n = await enregistrerReception({ tenantId: tenant.id, user, supplier: supplier.slice(0, 80), deliveryNote: bon.slice(0, 60) || null, lines: [...parArticle.values()], majPrixAchat });
     nums.push("R" + String(n).padStart(5, "0"));
   }
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import de réceptions « ${nom.slice(0, 80)} » : ${nums.join(", ")} (${ok.length} ligne(s), ${v.length - ok.length} ignorée(s))` });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import ${cible === "annonce" ? "d'annonces de livraison" : "de réceptions"} « ${nom.slice(0, 80)} » : ${nums.join(", ")} (${ok.length} ligne(s), ${v.length - ok.length} ignorée(s))` });
   revalidatePath("/app/stock", "layout");
+  revalidatePath("/app/achats", "layout");
   return { receptions: nums, lignes: ok.length, ignorees: v.length - ok.length };
 }

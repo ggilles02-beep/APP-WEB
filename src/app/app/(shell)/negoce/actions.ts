@@ -232,6 +232,7 @@ export async function enregistrerNatures(f: FormData) {
   s.company ??= {};
   const choix = (Object.keys(TYPES) as TypeDoc[]).filter((t) => TYPES[t].obligatoire || f.get(`n_${t}`) === "on");
   s.company.negoceNatures = choix;
+  s.company.annoncesLivraison = f.get("n_annonce") === "on";
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   await journal(tenant.id, user, `Natures de pièces négoce : ${choix.map((t) => TYPES[t].court).join(", ")}`);
   revalidatePath("/app", "layout");

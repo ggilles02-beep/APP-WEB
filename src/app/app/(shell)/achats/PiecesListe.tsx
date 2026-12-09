@@ -6,7 +6,7 @@ import { dupliquerPiece } from "./actions";
 
 type SP = { type?: string; fournisseur?: string; statut?: string; du?: string; au?: string; ok?: string };
 const MODES = {
-  consultation: { titre: "Consultation des achats", base: "/app/achats/consultation", aide: "Commandes et réceptions fournisseurs, toutes ensemble. Clique sur une pièce pour l'ouvrir." },
+  consultation: { titre: "Consultation des achats", base: "/app/achats/consultation", aide: "Commandes, annonces et réceptions fournisseurs, toutes ensemble. Clique sur une pièce pour l'ouvrir." },
   modification: { titre: "Modification des achats", base: "/app/achats/modification", aide: "Seules les commandes en brouillon ou envoyées se modifient. Une réception enregistrée ne se modifie pas : passe un mouvement exceptionnel pour corriger le stock." },
   duplication: { titre: "Duplication d'un achat", base: "/app/achats/duplication", aide: "Copie une commande ou une réception en nouvelle commande brouillon (mêmes articles, quantités et prix), pour renouveler un achat." },
 };

@@ -9,7 +9,8 @@ type Champ = { key: string; label: string; requis: boolean };
 const eur = (c: number | null) => (c == null ? "" : (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" }));
 
 /** Import de réceptions : fichier → correspondance des colonnes → aperçu avec erreurs → création. */
-export function ImportReceptions({ champs, fournisseurs }: { champs: Champ[]; fournisseurs: string[] }) {
+export function ImportReceptions({ champs, fournisseurs, cible = "reception" }: { champs: Champ[]; fournisseurs: string[]; cible?: "reception" | "annonce" }) {
+  const nomPiece = cible === "annonce" ? "annonce(s) de livraison" : "réception(s)";
   const [pending, start] = useTransition();
   const [erreur, setErreur] = useState("");
   const [fichier, setFichier] = useState<{ entetes: string[]; lignes: string[][]; nom: string } | null>(null);
@@ -28,7 +29,7 @@ export function ImportReceptions({ champs, fournisseurs }: { champs: Champ[]; fo
   });
   const verifier = () => fichier && start(async () => { setErreur(""); setVerif(await verifierImportReceptions(fichier.lignes, corr, defauts)); });
   const creer = () => fichier && start(async () => {
-    const r = await creerReceptionsImport(fichier.lignes, corr, defauts, majPrix, fichier.nom);
+    const r = await creerReceptionsImport(fichier.lignes, corr, defauts, majPrix, fichier.nom, cible);
     if ("erreur" in r) setErreur(r.erreur); else { setFini(r); setVerif(null); setFichier(null); }
   });
   const manque = champs.filter((c) => c.requis && corr[c.key as keyof Correspondance] === undefined);
@@ -38,7 +39,7 @@ export function ImportReceptions({ champs, fournisseurs }: { champs: Champ[]; fo
   return (
     <div className="imp-rec">
       {fini && (
-        <p className="ok">✅ {fini.receptions.length} réception(s) créée(s) : {fini.receptions.join(", ")} ({fini.lignes} ligne(s), {fini.ignorees} ignorée(s)). Le stock est à jour. <Link href="/app/stock/receptions">Voir les réceptions</Link></p>
+        <p className="ok">✅ {fini.receptions.length} {nomPiece} créée(s) : {fini.receptions.join(", ")} ({fini.lignes} ligne(s), {fini.ignorees} ignorée(s)). {cible === "annonce" ? <>Le stock bougera à la réception. <Link href="/app/achats/annonces">Voir les annonces</Link></> : <>Le stock est à jour. <Link href="/app/stock/receptions">Voir les réceptions</Link></>}</p>
       )}
       {erreur && <p className="error">{erreur}</p>}
       <form action={lire} className="card">
@@ -48,7 +49,7 @@ export function ImportReceptions({ champs, fournisseurs }: { champs: Champ[]; fo
           <button className="btn btn-primary" disabled={pending}>Lire le fichier</button>
           <a className="btn" href="/app/achats-import-modele">⬇ Modèle de fichier (CSV)</a>
         </div>
-        <p className="muted" style={{ marginBottom: 0 }}>CSV (séparateur ; , ou tabulation) ou Excel .xlsx, première feuille, une ligne d&apos;en-tête. Une réception est créée par fournisseur et n° de bon.</p>
+        <p className="muted" style={{ marginBottom: 0 }}>CSV (séparateur ; , ou tabulation) ou Excel .xlsx, première feuille, une ligne d&apos;en-tête. Une {cible === "annonce" ? "annonce" : "réception"} est créée par fournisseur et n° de bon.</p>
       </form>
 
       {fichier && (
@@ -74,7 +75,7 @@ export function ImportReceptions({ champs, fournisseurs }: { champs: Champ[]; fo
               <input id="d-bon" value={defauts.bon} onChange={(e) => { setVerif(null); setDefauts((d) => ({ ...d, bon: e.target.value })); }} />
             </div>
           </div>
-          <label className="chk" style={{ marginTop: ".6rem" }}><input type="checkbox" checked={majPrix} onChange={(e) => setMajPrix(e.target.checked)} /><span>Mettre à jour le prix d&apos;achat des articles avec le prix du fichier</span></label>
+          {cible === "reception" && <label className="chk" style={{ marginTop: ".6rem" }}><input type="checkbox" checked={majPrix} onChange={(e) => setMajPrix(e.target.checked)} /><span>Mettre à jour le prix d&apos;achat des articles avec le prix du fichier</span></label>}
           <div className="grille-scroll" style={{ maxHeight: 180, marginTop: ".6rem" }}>
             <table className="list grille-saisie"><thead><tr>{fichier.entetes.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
               <tbody>{fichier.lignes.slice(0, 5).map((l, i) => <tr key={i}>{fichier.entetes.map((_, j) => <td key={j}>{l[j] ?? ""}</td>)}</tr>)}</tbody></table>
@@ -90,7 +91,7 @@ export function ImportReceptions({ champs, fournisseurs }: { champs: Champ[]; fo
           <div className="stats">
             <div className="card stat"><div className="muted">Lignes valides</div><div className="value">{verif.length - nbErr}</div></div>
             <div className="card stat"><div className="muted">Lignes en erreur (ignorées)</div><div className="value" style={{ color: nbErr ? "#dc2626" : undefined }}>{nbErr}</div></div>
-            <div className="card stat"><div className="muted">Réceptions à créer</div><div className="value">{groupes.size}</div><div className="muted" style={{ fontSize: ".8rem" }}>{[...groupes].slice(0, 4).join(" ; ")}</div></div>
+            <div className="card stat"><div className="muted">{cible === "annonce" ? "Annonces à créer" : "Réceptions à créer"}</div><div className="value">{groupes.size}</div><div className="muted" style={{ fontSize: ".8rem" }}>{[...groupes].slice(0, 4).join(" ; ")}</div></div>
           </div>
           {nbErr > 0 && <label className="chk"><input type="checkbox" checked={seulErreurs} onChange={(e) => setSeulErreurs(e.target.checked)} /><span>Afficher seulement les lignes en erreur</span></label>}
           <div className="grille-scroll" style={{ maxHeight: 360 }}>
@@ -108,7 +109,7 @@ export function ImportReceptions({ champs, fournisseurs }: { champs: Champ[]; fo
             </table>
           </div>
           <button type="button" className="btn btn-primary" style={{ marginTop: ".6rem" }} disabled={pending || verif.length === nbErr} onClick={creer}>
-            Créer {groupes.size} réception(s) avec {verif.length - nbErr} ligne(s)
+            Créer {groupes.size} {nomPiece} avec {verif.length - nbErr} ligne(s)
           </button>
         </div>
       )}

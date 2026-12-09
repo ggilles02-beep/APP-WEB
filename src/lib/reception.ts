@@ -12,6 +12,7 @@ const pad = (n: number) => String(n).padStart(5, "0");
 export async function enregistrerReception(p: {
   tenantId: string; user: { id: string; name: string }; order?: typeof schema.purchaseOrders.$inferSelect;
   supplier: string; deliveryNote: string | null; lines: ReceptionLine[]; majPrixAchat: boolean;
+  annonce?: typeof schema.annonces.$inferSelect;
 }) {
   const { tenantId, user, order, supplier, deliveryNote, lines } = p;
   const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.receptions.number}), 0)::int` }).from(schema.receptions).where(eq(schema.receptions.tenantId, tenantId));
@@ -37,7 +38,15 @@ export async function enregistrerReception(p: {
       await db.update(schema.products).set(set).where(eq(schema.products.id, prod.id));
     }
   }
-  await db.insert(schema.receptions).values({ tenantId, number, orderId: order?.id ?? null, supplier, deliveryNote, lines, createdBy: user.name });
+  await db.insert(schema.receptions).values({ tenantId, number, orderId: order?.id ?? null, annonceId: p.annonce?.id ?? null, supplier, deliveryNote, lines, createdBy: user.name });
+  if (p.annonce) {
+    // Annonce de livraison : quantités reçues et statut (partiellement reçue / reçue).
+    const got = new Map<string, number>();
+    for (const l of lines) got.set(l.productId, (got.get(l.productId) ?? 0) + l.qty);
+    const maj = p.annonce.lines.map((l) => { const g = Math.min(got.get(l.productId) ?? 0, Math.max(0, l.qty - l.recu)); got.set(l.productId, (got.get(l.productId) ?? 0) - g); return { ...l, recu: Math.round((l.recu + g) * 1000) / 1000 }; });
+    const toutRecu = maj.every((l) => l.recu >= l.qty);
+    await db.update(schema.annonces).set({ lines: maj, status: toutRecu ? "recue" : "partielle" }).where(eq(schema.annonces.id, p.annonce.id));
+  }
   if (order) {
     const got = new Map<string, number>();
     for (const l of lines) got.set(l.productId, (got.get(l.productId) ?? 0) + l.qty);

@@ -3,12 +3,12 @@ import {
   ArrowLeftRight, BadgeEuro, BarChart3, Boxes, CalendarDays, ChartLine, ClipboardList, Coins, CreditCard, FileDown,
   FileText, Gift, Home, LayoutDashboard, ListOrdered, type LucideIcon, Monitor, Package, PackageSearch, Pencil,
   Percent, Plus, Printer, Receipt, RotateCcw, ScrollText, Search, Settings, ShoppingBag, Store, Tag, Target, TrendingDown,
-  UserCog, UserRound, Users, Wallet, Lock, SlidersHorizontal, Contact, Banknote,
+  UserCog, UserRound, Users, Wallet, Lock, SlidersHorizontal, Contact, Banknote, Truck,
 } from "lucide-react";
 
 // Jeu d'icônes unique pour toute l'application (traits fins, même style partout).
 const ICONS: Record<string, LucideIcon> = {
-  home: Home, caisse: CreditCard, ticket: Receipt, search: Search, lignes: ListOrdered, annuler: RotateCcw,
+  livraison: Truck, home: Home, caisse: CreditCard, ticket: Receipt, search: Search, lignes: ListOrdered, annuler: RotateCcw,
   client: UserRound, clients: Users, vendeur: UserCog, editer: Pencil, articles: Package, reglements: Wallet,
   modifier: ArrowLeftRight, journee: CalendarDays, cloture: Lock, tarifs: Tag, editions: Printer, export: FileDown,
   gestion: BarChart3, dashboard: LayoutDashboard, ventes: ChartLine, stock: Boxes, mouvements: ArrowLeftRight,

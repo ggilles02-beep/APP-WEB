@@ -316,6 +316,7 @@ export const receptions = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
     orderId: uuid("order_id").references(() => purchaseOrders.id, { onDelete: "set null" }),
+    annonceId: uuid("annonce_id"),
     supplier: text("supplier").notNull(),
     deliveryNote: text("delivery_note"),
     lines: jsonb("lines").$type<ReceptionLine[]>().notNull().default([]),
@@ -484,4 +485,27 @@ export const transferts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("transferts_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// ---- Annonces de livraison (avis d'expédition fournisseur) : aucun effet sur le stock avant la réception ----
+export type AnnonceLine = { productId: string; name: string; qty: number; unitCostCents: number | null; recu: number };
+export const annonces = pgTable(
+  "annonces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    orderId: uuid("order_id").references(() => purchaseOrders.id, { onDelete: "set null" }),
+    supplier: text("supplier").notNull(),
+    reference: text("reference"), // n° d'expédition ou de bon du fournisseur
+    expectedDate: text("expected_date"),
+    status: text("status").notNull().default("annoncee"), // annoncee | partielle | recue | annulee
+    lines: jsonb("lines").$type<AnnonceLine[]>().notNull().default([]),
+    note: text("note"),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("annonces_tenant_number_idx").on(t.tenantId, t.number)],
 );

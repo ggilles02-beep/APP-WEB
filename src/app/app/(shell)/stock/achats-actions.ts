@@ -101,15 +101,17 @@ export async function commandeDepuisReassort(f: FormData) {
 // ---------- Réceptions ----------
 export async function receptionner(f: FormData) {
   const { user, tenant } = await requireManager();
-  const orderId = str(f, "orderId");
+  const annonceId = str(f, "annonceId");
+  const annonce = annonceId ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, annonceId), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
+  const orderId = annonce ? annonce.orderId ?? "" : str(f, "orderId");
   const order = orderId ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, orderId), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
-  const supplier = (order?.supplier ?? str(f, "supplier")).slice(0, 80);
-  const back = `/app/stock/receptions/fiche${orderId ? `?commande=${orderId}&` : "?"}`;
+  const supplier = (annonce?.supplier ?? order?.supplier ?? str(f, "supplier")).slice(0, 80);
+  const back = `/app/stock/receptions/fiche${annonce ? `?annonce=${annonce.id}&` : orderId ? `?commande=${orderId}&` : "?"}`;
   if (!supplier) redirect(`${back}err=fournisseur`);
   const lines = await readLines(f, tenant.id);
   if (!lines.length) redirect(`${back}err=vide`);
   const deliveryNote = str(f, "deliveryNote").slice(0, 60) || null;
-  const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote, lines, majPrixAchat: f.get("majPrixAchat") === "on" });
+  const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce });
   revalidatePath("/app/stock", "layout");
   redirect(`/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}`);
 }
@@ -197,4 +199,37 @@ export async function saisirInventaire(f: FormData) {
   }
   await db.update(schema.inventories).set({ lines }).where(eq(schema.inventories.id, id));
   redirect(`/app/stock/inventaires/fiche?id=${id}&ok=1`);
+}
+
+// ---------- Annonces de livraison ----------
+/** Enregistre une annonce de livraison (avis d'expédition) : aucun mouvement de stock avant la réception. */
+export async function creerAnnonce(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const orderId = str(f, "orderId");
+  const order = orderId ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, orderId), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
+  const supplier = (order?.supplier ?? str(f, "supplier")).slice(0, 80);
+  const back = `/app/achats/annonces/fiche?${orderId ? `commande=${orderId}&` : ""}`;
+  if (!supplier) redirect(`${back}err=fournisseur`);
+  const lines = await readLines(f, tenant.id);
+  if (!lines.length) redirect(`${back}err=vide`);
+  const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.annonces.number}), 0)::int` }).from(schema.annonces).where(eq(schema.annonces.tenantId, tenant.id));
+  const number = (r?.n ?? 0) + 1;
+  const [a] = await db.insert(schema.annonces).values({
+    tenantId: tenant.id, number, orderId: order?.id ?? null, supplier, reference: str(f, "reference").slice(0, 60) || null,
+    expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 300) || null, createdBy: user.name,
+    lines: lines.map((l) => ({ ...l, recu: 0 })),
+  }).returning();
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(number)} : ${supplier}, ${lines.length} article(s)` });
+  revalidatePath("/app/achats", "layout");
+  redirect(`/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent(`Annonce AL${pad(number)} enregistrée : le stock bougera à la réception.`)}`);
+}
+
+export async function annulerAnnonce(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const a = await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, str(f, "id")), eq(schema.annonces.tenantId, tenant.id)) });
+  if (!a || a.status !== "annoncee") redirect("/app/achats/annonces");
+  await db.update(schema.annonces).set({ status: "annulee" }).where(eq(schema.annonces.id, a.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(a.number)} annulée` });
+  revalidatePath("/app/achats", "layout");
+  redirect(`/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent("Annonce annulée.")}`);
 }
