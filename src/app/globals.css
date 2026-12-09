@@ -1506,3 +1506,9 @@ table.list.grille-saisie.tableur tfoot tr:nth-last-child(3) td { bottom: 42px; }
 .entete .mx-sens-btn { min-height: 0; height: 24px; padding: 0 .5rem; }
 /* N° de pièce en tête de l'en-tête (GYL 9 déc.) */
 .entete > .field.field-num { order: -1; }
+/* Poignée sous la grille et bords de colonnes ajustables (GYL 9 déc.) */
+.grille-poignee { height: 8px; margin: 0 0 .2rem; cursor: ns-resize; touch-action: none; background: #e4e4e4; border: 1px solid #c9c9c9; border-top: 0;
+  background-image: linear-gradient(#888, #888), linear-gradient(#888, #888); background-size: 36px 1px; background-repeat: no-repeat; background-position: center 2px, center 5px; }
+.grille-poignee:hover, .grille-poignee.actif { background-color: #cfe0ef; }
+table.list thead th .col-bord { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 3; touch-action: none; }
+table.list thead th .col-bord:hover { background: rgba(12, 53, 88, .35); }
