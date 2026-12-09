@@ -16,6 +16,7 @@ export const CASES: { key: string; label: string; def: boolean; applied: boolean
   { key: "fidelite", label: "Utilisable pour la fidélité", def: true, applied: true, hint: "Rapporte des points au client." },
   { key: "indices", label: "Compté dans les indices", def: true, applied: false, hint: "Panier moyen, articles par ticket." },
   { key: "exclureReassort", label: "Exclure du réassort", def: false, applied: true, hint: "Jamais proposé au réassortiment." },
+  { key: "suiviSerie", label: "Suivi par numéro de série", def: false, applied: true, hint: "Numéro saisi à la réception, au transfert et à la vente (module Numéros de série)." },
   { key: "temporaire", label: "Article temporaire", def: false, applied: false },
   { key: "gratuitCaisse", label: "Article gratuit en caisse", def: false, applied: false },
   { key: "gratuitHors", label: "Article gratuit hors encaissement", def: false, applied: false },

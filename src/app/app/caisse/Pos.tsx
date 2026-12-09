@@ -33,9 +33,10 @@ type Product = {
   parentId?: string | null;
   values?: string[];
   hasVariants?: boolean;
+  serie?: boolean;
 };
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string };
-type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string };
+type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string };
 type Payment = { method: string; amountCents: number };
 type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
 
@@ -218,6 +219,17 @@ export default function Pos(props: {
       setSelected(key);
       return;
     }
+    if (p.serie) {
+      // Article suivi par numéro de série : une ligne par numéro, saisi ou scanné.
+      const v = window.prompt(`Numéro de série de « ${p.name} » (saisis ou scanne)`, "");
+      const num = String(v ?? "").trim().toUpperCase();
+      if (!num) { setFlash(`Numéro de série obligatoire pour « ${p.name} ».`); return; }
+      if (lines.some((l) => l.product.id === p.id && l.serie === num)) { setFlash(`Le numéro ${num} est déjà sur le ticket.`); return; }
+      const key = Date.now();
+      setLines((ls) => [...ls, { key, product: p, quantity: 1, discountCents: 0, serie: num }]);
+      setSelected(key);
+      return;
+    }
     const q = n ? Math.max(1, Math.round(n)) : 1;
     setLines((ls) => {
       const i = SALE.autoNewLine ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
@@ -232,6 +244,7 @@ export default function Pos(props: {
     setLines((ls) =>
       ls.flatMap((l) => {
         if (l.key !== key) return [l];
+        if (l.serie && delta > 0) return [l];
         const q = l.quantity + delta;
         return q <= 0 ? [] : [{ ...l, quantity: q }];
       }),
@@ -242,6 +255,7 @@ export default function Pos(props: {
   function setQtyFromBuffer() {
     const n = takeBuffer();
     if (!sel || !n) return;
+    if (sel.serie) { setFlash("Article suivi par numéro de série : une ligne par numéro."); return; }
     setLines((ls) => ls.map((l) => (l.key === sel.key ? { ...l, quantity: l.product.type === "poids" ? n : Math.max(1, Math.round(n)) } : l)));
   }
 
@@ -337,7 +351,7 @@ export default function Pos(props: {
     startTransition(async () => {
       const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined };
       const r = await createSale({
-        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note })),
+        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}) })),
         discountCents: globalDiscount,
         payments,
         customerId: customerId || null,
@@ -566,7 +580,7 @@ export default function Pos(props: {
                       {SALE.showBasePrice && <>{euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}</>}
                       {l.discountCents > 0 && <span className="disc"> · {l.discountCents >= gross ? "offert" : `remise ${euros(l.discountCents)}`}</span>}
                     </small>
-                    {l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}
+                    {l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
                   </span>
                   <b className="r">{euros(gross - l.discountCents)}</b>
                   {selected === l.key && (

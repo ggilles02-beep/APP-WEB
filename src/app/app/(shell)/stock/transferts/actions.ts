@@ -8,6 +8,7 @@ import type { TransfertLine } from "@/db/schema";
 import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
 import { logEvent } from "@/lib/events";
+import { deplacerNumeros, evt } from "@/lib/series";
 import { ajusterDepot, depotsInfo, prixCession, principalDe, reglagesTransferts, refTr } from "@/lib/transferts";
 
 const num = (v: unknown) => {
@@ -23,9 +24,10 @@ async function charger(tenantId: string, id: string) {
 }
 
 /** Sortie du dépôt de départ : le stock passe « en transit ». */
-async function emettreLignes(tenantId: string, principal: string, depot: string, lines: TransfertLine[]) {
+async function emettreLignes(tenantId: string, principal: string, depot: string, lines: TransfertLine[], ref = "", par = "") {
   await db.transaction(async (tx) => {
     for (const l of lines) await ajusterDepot(tx, tenantId, principal, l.productId, depot, -l.qty);
+    for (const l of lines) if (l.series?.length) await deplacerNumeros(tx, tenantId, l.productId, l.series, { statut: "transit", depot }, evt("transfert", ref, par, `Transfert ${ref} : départ de ${depot}`));
   });
 }
 
@@ -70,7 +72,7 @@ export async function emettreTransfert(f: FormData) {
   const t = await charger(tenant.id, String(f.get("id")));
   if (t.status !== "demande") redirect(fiche(t.id));
   await db.update(schema.transferts).set({ status: "emis", emisLe: new Date(), emisPar: user.name }).where(eq(schema.transferts.id, t.id));
-  await emettreLignes(tenant.id, principalDe(tenant.settings), t.depotFrom, t.lines);
+  await emettreLignes(tenant.id, principalDe(tenant.settings), t.depotFrom, t.lines, refTr(t.number), user.name);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Transfert ${refTr(t.number)} émis` });
   revalidatePath("/app/stock", "layout");
   redirect(fiche(t.id, "ok=" + encodeURIComponent("Transfert émis : la marchandise est en transit.")));
@@ -88,6 +90,7 @@ export async function recevoirTransfert(f: FormData) {
   await db.update(schema.transferts).set({ status: ecart ? "ecart" : "recu", lines, recuLe: new Date(), recuPar: user.name }).where(eq(schema.transferts.id, t.id));
   await db.transaction(async (tx) => {
     for (const l of lines) await ajusterDepot(tx, tenant.id, principal, l.productId, t.depotTo, l.recu);
+    for (const l of lines) if (l.series?.length) await deplacerNumeros(tx, tenant.id, l.productId, l.series, { statut: "stock", depot: t.depotTo }, evt("reception_transfert", refTr(t.number), user.name, `Transfert ${refTr(t.number)} : arrivée à ${t.depotTo}`));
   });
   for (const l of lines) {
     const d = Math.round((l.recu - l.qty) * 1000) / 1000;
@@ -109,6 +112,7 @@ export async function annulerTransfert(f: FormData) {
     const principal = principalDe(tenant.settings);
     await db.transaction(async (tx) => {
       for (const l of t.lines) await ajusterDepot(tx, tenant.id, principal, l.productId, t.depotFrom, l.qty);
+      for (const l of t.lines) if (l.series?.length) await deplacerNumeros(tx, tenant.id, l.productId, l.series, { statut: "stock", depot: t.depotFrom }, evt("correction", refTr(t.number), user.name, `Transfert ${refTr(t.number)} annulé : retour à ${t.depotFrom}`));
     });
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Transfert ${refTr(t.number)} annulé` });
@@ -164,4 +168,26 @@ export async function enregistrerPrixTransferts(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: "Prix de transfert et facturation modifiés" });
   revalidatePath("/app", "layout");
   redirect("/app/stock/transferts/prix?ok=1");
+}
+
+/** Numéros de série transférés, choisis parmi ceux en stock au dépôt de départ (avant la réception). */
+export async function choisirSeriesTransfert(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const t = await charger(tenant.id, String(f.get("id")));
+  if (t.status !== "demande" && t.status !== "emis") redirect(fiche(t.id));
+  const ref = refTr(t.number);
+  const lines: TransfertLine[] = [];
+  for (const l of t.lines) {
+    const choix = [...new Set(f.getAll(`s_${l.productId}`).map(String))].slice(0, Math.max(0, Math.floor(l.qty)));
+    if (t.status === "emis") {
+      const avant = l.series ?? [];
+      const retires = avant.filter((x) => !choix.includes(x)), ajoutes = choix.filter((x) => !avant.includes(x));
+      if (retires.length) await deplacerNumeros(db, tenant.id, l.productId, retires, { statut: "stock", depot: t.depotFrom }, evt("correction", ref, user.name, `Retiré du transfert ${ref}`));
+      if (ajoutes.length) await deplacerNumeros(db, tenant.id, l.productId, ajoutes, { statut: "transit", depot: t.depotFrom }, evt("transfert", ref, user.name, `Transfert ${ref} : départ de ${t.depotFrom}`));
+    }
+    lines.push({ ...l, series: choix });
+  }
+  await db.update(schema.transferts).set({ lines }).where(eq(schema.transferts.id, t.id));
+  revalidatePath("/app/stock", "layout");
+  redirect(fiche(t.id, "ok=" + encodeURIComponent("Numéros de série enregistrés.")));
 }

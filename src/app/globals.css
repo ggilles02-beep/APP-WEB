@@ -1354,3 +1354,8 @@ table.list.grille-saisie input:not([type=checkbox]):not([type=radio]), table.lis
 /* Import de réceptions */
 .imp-corr { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem 1rem; }
 .imp-err td { background: #fef2f2; }
+/* Numéros de série */
+.series-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .8rem; }
+.series-grille textarea { width: 100%; margin-top: .4rem; font-family: ui-monospace, monospace; }
+.series-deja { font-family: ui-monospace, monospace; font-size: .8rem; margin-top: .3rem; color: #475467; word-break: break-all; }
+.series-choix { display: flex; flex-wrap: wrap; gap: .2rem .8rem; margin-top: .3rem; max-height: 180px; overflow: auto; font-family: ui-monospace, monospace; font-size: .85rem; }

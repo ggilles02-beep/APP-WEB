@@ -460,7 +460,7 @@ export const stockDepots = pgTable(
   (t) => [uniqueIndex("stock_depots_unq").on(t.tenantId, t.productId, t.depot)],
 );
 
-export type TransfertLine = { productId: string; name: string; sku: string | null; dimension: string; qty: number; recu?: number; prixCents?: number; vatRate?: number };
+export type TransfertLine = { productId: string; name: string; sku: string | null; dimension: string; qty: number; recu?: number; prixCents?: number; vatRate?: number; series?: string[] };
 export const transferts = pgTable(
   "transferts",
   {
@@ -508,4 +508,27 @@ export const annonces = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("annonces_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// ---- Numéros de série (articles « suivis par numéro de série ») ----
+export type SerieEvenement = { date: string; type: "reception" | "import" | "transfert" | "reception_transfert" | "vente" | "annulation" | "sortie" | "correction"; ref: string; detail?: string; par?: string };
+export const numerosSerie = pgTable(
+  "numeros_serie",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    numero: text("numero").notNull(),
+    statut: text("statut").notNull().default("stock"), // stock | transit | vendu | sorti
+    depot: text("depot"),
+    saleId: uuid("sale_id"),
+    customerId: uuid("customer_id"),
+    historique: jsonb("historique").$type<SerieEvenement[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("numeros_serie_unq").on(t.tenantId, t.productId, t.numero), index("numeros_serie_num_idx").on(t.tenantId, t.numero)],
 );

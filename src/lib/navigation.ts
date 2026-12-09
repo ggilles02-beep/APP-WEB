@@ -157,7 +157,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Flash article (stock)", href: "/app/stock/flash", icon: "fiche" },
                 { label: "Flash article (prix de vente)", href: "/app/stock/flash-prix", icon: "tarifs" },
                 { label: "Stock local", href: "/app/stock/local", icon: "etablissement" },
-                soon("Numéros de série", "liste"),
+                ...(m.series ? [{ label: "Numéros de série", href: "/app/stock/series", icon: "liste" }] : [soon("Numéros de série", "liste")]),
               ],
             },
             {

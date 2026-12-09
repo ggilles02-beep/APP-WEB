@@ -6,8 +6,9 @@ import { productsForLines } from "@/lib/achats";
 import { dimOptions } from "@/lib/dimfiltre";
 import { LinesEditor } from "@/components/LinesEditor";
 import { euros } from "@/lib/money";
+import { articlesSuivis, numerosEnStock, seriesActives } from "@/lib/series";
 import { STATUTS_TR, depotsInfo, refTr, reglagesTransferts, stockParDepot } from "@/lib/transferts";
-import { annulerTransfert, creerTransfert, emettreTransfert, facturerTransfert, modifierPrixTransfert, recevoirTransfert } from "../actions";
+import { choisirSeriesTransfert, annulerTransfert, creerTransfert, emettreTransfert, facturerTransfert, modifierPrixTransfert, recevoirTransfert } from "../actions";
 
 const dt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -55,6 +56,8 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
   const facture = t.factureNumber ? "FT" + String(t.factureNumber).padStart(5, "0") : "";
   const prixLibres = ecrire && !facture && t.status !== "annule";
   const qteFact = (l: (typeof t.lines)[number]) => (recu ? l.recu ?? l.qty : l.qty);
+  const suivis = seriesActives(tenant.settings) ? await articlesSuivis(db, tenant.id, t.lines.map((l) => l.productId)) : new Set<string>();
+  const dispo = await numerosEnStock(tenant.id, [...suivis], t.depotFrom);
   const totalHt = t.lines.reduce((a, l) => a + Math.round(qteFact(l) * (l.prixCents ?? 0)), 0);
   return (
     <>
@@ -114,6 +117,28 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
           </>
         )}
       </form>
+      {suivis.size > 0 && (
+        <form action={choisirSeriesTransfert} className="card" style={{ marginTop: "1rem" }}>
+          <input type="hidden" name="id" value={t.id} />
+          <h3 style={{ marginTop: 0 }}>Numéros de série</h3>
+          <div className="series-grille">
+            {t.lines.filter((l) => suivis.has(l.productId)).map((l) => {
+              const choisis = l.series ?? [];
+              const liste = [...new Set([...choisis, ...dispo.filter((x) => x.productId === l.productId).map((x) => x.numero)])];
+              const modifiable = ecrire && (t.status === "demande" || t.status === "emis");
+              return (
+                <div key={l.productId}>
+                  <b>{l.name}</b> <span className="muted">({choisis.length} / {l.qty})</span>
+                  {modifiable ? (
+                    <div className="series-choix">{liste.map((n) => <label key={n} className="chk"><input type="checkbox" name={`s_${l.productId}`} value={n} defaultChecked={choisis.includes(n)} /><span>{n}</span></label>)}{!liste.length && <span className="muted">Aucun numéro en stock dans le dépôt de départ.</span>}</div>
+                  ) : <div className="series-deja">{choisis.join(" · ") || "—"}</div>}
+                </div>
+              );
+            })}
+          </div>
+          {ecrire && (t.status === "demande" || t.status === "emis") && <button className="btn" style={{ marginTop: ".6rem" }}>Enregistrer les numéros de série</button>}
+        </form>
+      )}
       {prixLibres && <form id="f-prix" action={modifierPrixTransfert} style={{ marginTop: ".6rem" }}><input type="hidden" name="id" value={t.id} /><button className="btn">Enregistrer les prix de cession</button></form>}
       {ecrire && reg.facturation && recu && !facture && (
         <form action={facturerTransfert} style={{ marginTop: ".6rem" }}><input type="hidden" name="id" value={t.id} /><button className="btn btn-primary">Facturer le transfert ({euros(totalHt)} HT)</button></form>

@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { articlesSuivis, seriesActives } from "@/lib/series";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
@@ -32,7 +33,7 @@ export async function verifierImportReceptions(lignes: string[][], c: Correspond
 }
 
 /** Étape 3 : une réception par fournisseur et n° de bon, avec les lignes valides. */
-export async function creerReceptionsImport(lignes: string[][], c: Correspondance, defauts: { fournisseur: string; bon: string }, majPrixAchat: boolean, nom: string, cible: "reception" | "annonce" = "reception"): Promise<{ erreur: string } | { receptions: string[]; lignes: number; ignorees: number }> {
+export async function creerReceptionsImport(lignes: string[][], c: Correspondance, defauts: { fournisseur: string; bon: string }, majPrixAchat: boolean, nom: string, cible: "reception" | "annonce" = "reception"): Promise<{ erreur: string } | { receptions: string[]; lignes: number; ignorees: number; aSaisir?: { id: string; ref: string }[] }> {
   const { user, tenant } = await requireManager();
   const v = await verifierLignes(tenant.id, lignes.slice(0, 5000), c, defauts);
   const ok = v.filter((l) => !l.erreur && l.productId);
@@ -40,6 +41,7 @@ export async function creerReceptionsImport(lignes: string[][], c: Correspondanc
   const groupes = new Map<string, LigneVerifiee[]>();
   for (const l of ok) { const k = `${l.fournisseur}\u0000${l.bon}`; groupes.set(k, [...(groupes.get(k) ?? []), l]); }
   const nums: string[] = [];
+  const aSaisir: { id: string; ref: string }[] = [];
   for (const [k, ls] of groupes) {
     const [supplier, bon] = k.split("\u0000");
     // Lignes identiques (même article) regroupées.
@@ -59,9 +61,13 @@ export async function creerReceptionsImport(lignes: string[][], c: Correspondanc
     }
     const n = await enregistrerReception({ tenantId: tenant.id, user, supplier: supplier.slice(0, 80), deliveryNote: bon.slice(0, 60) || null, lines: [...parArticle.values()], majPrixAchat });
     nums.push("R" + String(n).padStart(5, "0"));
+    if (seriesActives(tenant.settings) && (await articlesSuivis(db, tenant.id, [...parArticle.keys()])).size) {
+      const rec = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, n)), columns: { id: true } });
+      if (rec) aSaisir.push({ id: rec.id, ref: "R" + String(n).padStart(5, "0") });
+    }
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import ${cible === "annonce" ? "d'annonces de livraison" : "de réceptions"} « ${nom.slice(0, 80)} » : ${nums.join(", ")} (${ok.length} ligne(s), ${v.length - ok.length} ignorée(s))` });
   revalidatePath("/app/stock", "layout");
   revalidatePath("/app/achats", "layout");
-  return { receptions: nums, lignes: ok.length, ignorees: v.length - ok.length };
+  return { receptions: nums, lignes: ok.length, ignorees: v.length - ok.length, aSaisir };
 }

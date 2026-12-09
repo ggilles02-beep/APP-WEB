@@ -8,6 +8,7 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
+import { articlesSuivis, seriesActives } from "@/lib/series";
 import { parseEuros } from "@/lib/money";
 import { logEvent } from "@/lib/events";
 import { enregistrerReception } from "@/lib/reception";
@@ -113,6 +114,11 @@ export async function receptionner(f: FormData) {
   const deliveryNote = str(f, "deliveryNote").slice(0, 60) || null;
   const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce });
   revalidatePath("/app/stock", "layout");
+  // Articles suivis par numéro de série : on enchaîne sur la saisie des numéros.
+  if (seriesActives(tenant.settings) && (await articlesSuivis(db, tenant.id, lines.map((l) => l.productId))).size) {
+    const rec = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, number)), columns: { id: true } });
+    if (rec) redirect(`/app/stock/series/saisie?reception=${rec.id}&ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : saisis maintenant les numéros de série.`)}`);
+  }
   redirect(`/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}`);
 }
 

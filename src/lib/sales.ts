@@ -1,3 +1,4 @@
+import { articlesSuivis, deplacerNumeros, evt } from "./series";
 import { flag } from "@/lib/articles";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
@@ -14,6 +15,7 @@ export const saleInput = z.object({
         quantity: z.number().positive().max(100000),
         discountCents: z.number().int().min(0).default(0),
         note: z.string().max(200).optional(),
+        serie: z.string().max(60).optional(),
       }),
     )
     .min(1, "Le panier est vide"),
@@ -57,8 +59,18 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       const gross = Math.round(p.priceCents * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
-      return { p, qty, gross, discount, total: gross - discount, note: l.note?.trim() || null };
+      return { p, qty, gross, discount, total: gross - discount, note: l.note?.trim() || null, serie: l.serie?.trim().toUpperCase() || null };
     });
+    // Numéros de série : obligatoires pour les articles suivis (une ligne par numéro), et pas déjà vendus.
+    const suivis = settings.modules.series ? await articlesSuivis(tx, tenantId, lines.map((l) => l.p.id)) : new Set<string>();
+    for (const l of lines) {
+      if (!suivis.has(l.p.id)) continue;
+      if (!l.serie) throw new Error(`Numéro de série obligatoire pour « ${l.p.name} »`);
+      if (l.qty !== 1) throw new Error(`« ${l.p.name} » : une ligne par numéro de série (quantité 1)`);
+      const [deja] = await tx.select({ statut: schema.numerosSerie.statut }).from(schema.numerosSerie).where(and(eq(schema.numerosSerie.tenantId, tenantId), eq(schema.numerosSerie.productId, l.p.id), eq(schema.numerosSerie.numero, l.serie)));
+      if (deja?.statut === "vendu") throw new Error(`Le numéro de série ${l.serie} est déjà vendu`);
+    }
+    if (new Set(lines.filter((l) => l.serie).map((l) => `${l.p.id}|${l.serie}`)).size !== lines.filter((l) => l.serie).length) throw new Error("Numéro de série en double sur le ticket");
 
     // 2. Remise globale répartie au prorata (pour un calcul de TVA juste),
     //    seulement sur les articles « remisables en pied de ticket ».
@@ -174,10 +186,11 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         vatRate: l.p.vatRate,
         discountCents: l.discount,
         totalCents: l.total,
-        note: l.note,
+        note: l.serie ? [l.note, `N° de série ${l.serie}`].filter(Boolean).join(" — ") : l.note,
       })),
     );
     await tx.insert(schema.payments).values(payments.map((p) => ({ ...p, saleId: sale.id })));
+    for (const l of lines) if (l.serie && suivis.has(l.p.id)) await deplacerNumeros(tx, tenantId, l.p.id, [l.serie], { statut: "vendu", saleId: sale.id, customerId }, evt("vente", `Ticket N° ${sale.number}`, undefined, "Vente en caisse"), true);
 
     if (settings.modules.stock) {
       for (const l of lines) {
@@ -262,6 +275,9 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
         .where(eq(schema.customers.id, original.customerId));
     }
     const pays = await tx.query.payments.findMany({ where: eq(schema.payments.saleId, saleId) });
+    // Numéros de série vendus sur ce ticket : ils reviennent en stock.
+    const vendus = await tx.select().from(schema.numerosSerie).where(and(eq(schema.numerosSerie.tenantId, tenantId), eq(schema.numerosSerie.saleId, saleId)));
+    for (const v of vendus) await deplacerNumeros(tx, tenantId, v.productId, [v.numero], { statut: "stock", saleId: null, customerId: null }, evt("annulation", `Ticket N° ${original.number}`, undefined, reason || "Annulation du ticket"));
 
     const [counter] = await tx
       .update(schema.tenants)

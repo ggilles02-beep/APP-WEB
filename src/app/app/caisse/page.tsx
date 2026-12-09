@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { caissesFor, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
+import { articlesSuivis, seriesActives } from "@/lib/series";
 
 export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string }> }) {
   const { user, tenant, d } = await requireUser();
@@ -45,6 +46,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
     ...kept.filter((p) => p.parentId).sort((a, b) => a.parentId!.localeCompare(b.parentId!) || rank(a) - rank(b)),
   ];
   const sellableIds = new Set(sellable.map((p) => p.id));
+  const suivisSerie = seriesActives(tenant.settings) ? await articlesSuivis(db, tenant.id, [...sellableIds]) : new Set<string>();
   const search = await articleRows(tenant.id, s, tenant.metier);
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
@@ -88,6 +90,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
         parentId: p.parentId,
         values: p.variant?.values,
         hasVariants: withKids.has(p.id),
+        serie: suivisSerie.has(p.id) || undefined,
         barcode: typeof p.profile.codeBarre === "string" ? p.profile.codeBarre : typeof p.attributes.code_barre === "string" ? p.attributes.code_barre : null,
       }))}
       customers={customers.map((c) => {

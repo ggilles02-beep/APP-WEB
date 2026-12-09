@@ -1,7 +1,7 @@
 // Profils métiers : c'est ici que le logiciel s'adapte à chaque activité.
 // Ajouter un métier = ajouter une entrée dans METIERS, sans toucher au reste du code.
 
-export type ModuleKey = "stock" | "clients" | "tables" | "prestataire" | "salle" | "planning" | "data";
+export type ModuleKey = "stock" | "clients" | "tables" | "prestataire" | "salle" | "planning" | "data" | "series";
 export type ProductType = "produit" | "poids" | "formule" | "prestation";
 
 export type CustomField = {
@@ -129,6 +129,7 @@ export const MODULES: Record<ModuleKey, { label: string; description: string }> 
   salle: { label: "Gestion des tables", description: "Plan de salle sur l'écran de caisse : tables libres ou occupées, ticket par table, transfert, fusion, addition (restaurants, bars)." },
   planning: { label: "Planning", description: "Agenda des rendez-vous par prestataire sur l'écran de caisse ; un rendez-vous s'encaisse en un clic (services)." },
   data: { label: "Data", description: "Module des données : import, export, sauvegarde et statistiques (réservé au gérant)." },
+  series: { label: "Numéros de série", description: "Suivi par numéro de série des articles qui le demandent (case de la fiche article) : saisie à la réception, au transfert et à la vente, traçabilité." },
 };
 
 /** Activités précises : chacune préconfigure les modules à la création (tout reste modifiable dans Paramètres). */
@@ -152,8 +153,8 @@ export const ACTIVITES: Record<string, Activite[]> = {
   services: [
     { key: "coiffure", label: "Coiffure", modules: { planning: true, prestataire: true } },
     { key: "institut", label: "Institut de beauté", modules: { planning: true, prestataire: true } },
-    { key: "garage", label: "Garage", modules: { planning: true, prestataire: true, stock: true } },
-    { key: "reparation", label: "Réparation", modules: { planning: true, prestataire: true, stock: true } },
+    { key: "garage", label: "Garage", modules: { planning: true, prestataire: true, stock: true, series: true } },
+    { key: "reparation", label: "Réparation", modules: { planning: true, prestataire: true, stock: true, series: true } },
     { key: "autre_service", label: "Autre service", modules: { planning: true } },
   ],
 };
@@ -199,7 +200,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Boutique, prêt-à-porter, épicerie, cave…",
     icon: "🛍️",
     settings: {
-      modules: { stock: true, clients: true, tables: false, prestataire: false, salle: false, planning: false, data: true },
+      modules: { stock: true, clients: true, tables: false, prestataire: false, salle: false, planning: false, data: true, series: false },
       productTypes: ["produit", "poids"],
       productFields: [
         { key: "marque", label: "Marque", type: "text" },
@@ -246,7 +247,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Restaurant, bar, café, snack, boulangerie…",
     icon: "🍽️",
     settings: {
-      modules: { stock: false, clients: false, tables: true, prestataire: false, salle: true, planning: false, data: true },
+      modules: { stock: false, clients: false, tables: true, prestataire: false, salle: true, planning: false, data: true, series: false },
       productTypes: ["produit", "formule"],
       productFields: [
         { key: "allergenes", label: "Allergènes", type: "text" },
@@ -293,7 +294,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Coiffure, institut, garage, réparation…",
     icon: "✂️",
     settings: {
-      modules: { stock: false, clients: true, tables: false, prestataire: true, salle: false, planning: true, data: true },
+      modules: { stock: false, clients: true, tables: false, prestataire: true, salle: false, planning: true, data: true, series: false },
       productTypes: ["prestation", "produit"],
       productFields: [{ key: "duree", label: "Durée (minutes)", type: "number" }],
       customerFields: [
