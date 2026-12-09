@@ -1,4 +1,5 @@
 import "server-only";
+import { codesArticle } from "./achats";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { NegoceLine } from "@/db/schema";
@@ -11,11 +12,11 @@ export type Doc = typeof schema.salesDocs.$inferSelect;
 export async function produitsNegoce(tenantId: string) {
   const rows = await db.query.products.findMany({
     where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
-    columns: { id: true, name: true, sku: true, priceCents: true, vatRate: true, stock: true, parentId: true },
+    columns: { id: true, name: true, sku: true, priceCents: true, vatRate: true, stock: true, parentId: true, profile: true, attributes: true },
     orderBy: asc(schema.products.name),
   });
   const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
-  return rows.filter((r) => !parents.has(r.id)).map((r) => ({ id: r.id, name: r.name, sku: r.sku, vatRate: r.vatRate, stock: r.stock, prixHtCents: Math.round(r.priceCents / (1 + r.vatRate / 10000)) }));
+  return rows.filter((r) => !parents.has(r.id)).map((r) => ({ id: r.id, name: r.name, sku: r.sku, ...codesArticle(r.profile, r.attributes), vatRate: r.vatRate, stock: r.stock, prixHtCents: Math.round(r.priceCents / (1 + r.vatRate / 10000)) }));
 }
 
 export async function clientsNegoce(tenantId: string) {

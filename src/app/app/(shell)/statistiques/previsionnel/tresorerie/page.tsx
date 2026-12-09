@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { PrevOnglets } from "@/components/PrevOnglets";
 import { PrevFiltres } from "@/components/PrevFiltres";
@@ -35,6 +36,7 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
             {row("Trésorerie début de mois", T.debut, true)}
             {row("+ Encaissements clients", T.encaissements)}
             {row("− Fournisseurs", T.achats)}
+            {row("   dont pièces d'achat engagées", T.engages)}
             {row("− Charges", T.charges)}
             {row("− TVA à reverser", T.tva)}
             {row("Total décaissements", T.decaissements, true)}
@@ -43,7 +45,22 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
           </tbody>
         </table>
       </div>
+      <h2 id="pieces" style={{ marginTop: "1.2rem" }}>Pièces d&apos;achat engagées ({S.piecesAchat.pieces.length}) · {eur(S.piecesAchat.total)} TTC</h2>
+      {S.piecesAchat.pieces.length ? (
+        <table className="list">
+          <thead><tr><th>Pièce</th><th>Fournisseur</th><th>Livraison prévue</th><th>Échéance de paiement</th><th className="num">HT</th><th className="num">TTC</th></tr></thead>
+          <tbody>{S.piecesAchat.pieces.map((x) => (
+            <tr key={x.ref}>
+              <td><Link href={x.lien}>{x.ref}</Link> <span className="muted">{{ commande: "commande en cours", annonce: "annonce de livraison", reception: "réception non facturée", facture: "facture à payer" }[x.type]}</span></td>
+              <td>{x.fournisseur}</td><td>{x.livraison ? x.livraison.split("-").reverse().join("/") : "—"}</td>
+              <td className={x.enRetard ? "prev-ko" : undefined}>{x.echeance.split("-").reverse().join("/")}{x.enRetard ? " (dépassée)" : ""}</td>
+              <td className="num">{eur(x.htCents)}</td><td className="num"><b>{eur(x.ttcCents)}</b></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Aucune pièce d&apos;achat en attente de paiement.</p>}
       <p className="muted" style={{ fontSize: ".85rem", marginTop: ".6rem" }}>
+        Pièces d&apos;achat : factures fournisseurs à payer (à leur échéance), réceptions non facturées, annonces et commandes en cours (livraison prévue + délai fournisseurs) ; une échéance dépassée tombe sur le mois en cours. Pour les mois à venir, la ligne Fournisseurs retient le plus fort entre ces pièces et les achats objectifs.
         Mois écoulés (en noir) : règlements de caisse et factures négoce réglées, factures fournisseurs payées et réceptions non facturées (délai {S.cfg.delaiFournisseurs} j), charges pointées. Mois à venir (·p, en gris) : CA objectif + TVA {S.cfg.tvaVentes / 100} %, achats objectifs + TVA {S.cfg.tvaAchats / 100} % décalés du délai fournisseurs, charges prévues TTC, TVA nette reversée le mois suivant.
       </p>
     </>

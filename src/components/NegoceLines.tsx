@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
+import { ArticleCell } from "@/components/ArticleCell";
 
-type P = { id: string; name: string; sku: string | null; prixHtCents: number; vatRate: number; stock: number | null };
+type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; prixHtCents: number; vatRate: number; stock: number | null };
 type L = { key: number; productId: string; name?: string; qty: string; price: string; remise: string; info?: string };
 const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", price: "", remise: "" }));
 const money = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
@@ -17,12 +19,12 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
   readOnly?: boolean;
   infoLabel?: string;
 }) {
+  const zone = useHauteurDispo<HTMLDivElement>(96);
   const [lines, setLines] = useState<L[]>(() => {
     const l = initial.map((x, i) => ({ key: i, productId: x.productId, name: x.name, qty: String(x.qty).replace(".", ","), price: money(x.priceCents), remise: x.remisePct ? String(x.remisePct).replace(".", ",") : "", info: x.info }));
     if (readOnly) return l;
-    return [...l, ...vides(l.length, l.length ? 5 : 25)];
+    return [...l, ...vides(l.length, l.length ? 5 : 12)];
   });
-  const [q, setQ] = useState("");
   const byId = new Map(products.map((p) => [p.id, p]));
   const set = (key: number, patch: Partial<L>) => setLines((ls) => {
     const next = ls.map((l) => (l.key === key ? { ...l, ...patch } : l));
@@ -34,20 +36,12 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
   for (const l of lines) { const p = byId.get(l.productId); if (p) parTaux.set(p.vatRate, (parTaux.get(p.vatRate) ?? 0) + ht(l)); }
   const totalHt = [...parTaux.values()].reduce((a, b) => a + b, 0);
   const totalTva = [...parTaux.entries()].reduce((a, [r, b]) => a + (b * r) / 10000, 0);
-  const qq = q.trim().toLowerCase();
-  const offre = qq ? products.filter((p) => p.name.toLowerCase().includes(qq) || (p.sku ?? "").toLowerCase().includes(qq)) : products;
+  const offre = products;
   const cols = 6 + (infoLabel ? 1 : 0);
 
   return (
     <div className="lines-ed">
-      {!readOnly && (
-        <div className="lines-dim">
-          <b>Chercher un article</b>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou code" aria-label="Chercher un article" style={{ maxWidth: 260 }} />
-          {qq && <span className="muted">{offre.length} article(s) proposés dans les listes</span>}
-        </div>
-      )}
-      <div className="grille-scroll">
+      <div className="grille-scroll" ref={zone}>
       <table className="list an-liste grille-saisie">
         <thead>
           <tr><th>Article</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">Quantité</th><th className="num">PU HT (€)</th><th className="num">Remise %</th><th className="num">TVA</th><th className="num">Montant HT</th>{!readOnly && <th />}</tr>
@@ -61,11 +55,9 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel }: 
                   {readOnly ? (
                     <><input type="hidden" name="line_product" value={l.productId} />{p?.name ?? l.name ?? "Article supprimé"}</>
                   ) : (
-                    <select name="line_product" value={l.productId} aria-label="Article"
-                      onChange={(e) => { const np = byId.get(e.target.value); set(l.key, { productId: e.target.value, price: l.price || money(np?.prixHtCents), qty: l.qty || "1" }); }}>
-                      <option value="">— Choisir un article —</option>
-                      {[...offre, ...(p && !offre.includes(p) ? [p] : [])].map((x) => <option key={x.id} value={x.id}>{x.sku ? `${x.sku} · ` : ""}{x.name}{x.stock != null ? ` (stock ${x.stock})` : ""}</option>)}
-                    </select>
+                    <><input type="hidden" name="line_product" value={l.productId} />
+                    <ArticleCell products={[...offre, ...(p && !offre.includes(p) ? [p] : [])]} value={l.productId}
+                      onChange={(id) => { const np = byId.get(id); set(l.key, { productId: id, price: id ? l.price || money(np?.prixHtCents) : "", qty: id ? l.qty || "1" : l.qty }); }} /></>
                   )}
                 </td>
                 {infoLabel && <td className="num muted">{l.info}</td>}

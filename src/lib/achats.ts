@@ -26,13 +26,13 @@ export const ref = (prefix: string, n: number) => `${prefix}${String(n).padStart
 export async function productsForLines(tenantId: string) {
   const rows = await db.query.products.findMany({
     where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
-    columns: { id: true, name: true, sku: true, costCents: true, stock: true, parentId: true },
+    columns: { id: true, name: true, sku: true, costCents: true, stock: true, parentId: true, profile: true, attributes: true },
     orderBy: asc(schema.products.name),
   });
   // Une référence déclinée se commande et se reçoit par déclinaison (taille, couleur…).
   const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
   const di = await dimInfos(tenantId);
-  return rows.filter((r) => !parents.has(r.id)).map(({ parentId: _p, ...r }) => ({ ...r, dim: di.get(r.id) }));
+  return rows.filter((r) => !parents.has(r.id)).map(({ parentId: _p, profile, attributes, ...r }) => ({ ...r, ...codesArticle(profile, attributes), dim: di.get(r.id) }));
 }
 
 /** Fournisseurs déjà utilisés (pour la saisie). */
@@ -106,4 +106,12 @@ export async function piecesAchat(tenantId: string): Promise<Piece[]> {
     ...orders.map((o): Piece => ({ id: o.id, type: "commande", ref: ref("C", o.number), date: o.createdAt, supplier: o.supplier, status: o.status, nb: o.lines.length, qty: o.lines.reduce((s, l) => s + l.qty, 0), montant: tot(o.lines), note: o.note })),
     ...recs.map((r): Piece => ({ id: r.id, type: "reception", ref: ref("R", r.number), date: r.createdAt, supplier: r.supplier, status: "recue", nb: r.lines.length, qty: r.lines.reduce((s, l) => s + l.qty, 0), montant: tot(r.lines), orderId: r.orderId, orderRef: r.orderId && num.get(r.orderId) ? ref("C", num.get(r.orderId)!) : undefined, note: r.deliveryNote })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
+}
+
+/** Code-barres et autres codes d'un article (saisie à la ligne par code). */
+export function codesArticle(profile: Record<string, unknown>, attributes?: Record<string, unknown>) {
+  const cb = typeof profile.codeBarre === "string" && profile.codeBarre.trim() ? profile.codeBarre : attributes?.code_barre;
+  const ean = typeof cb === "string" && cb.trim() ? cb.trim() : null;
+  const autres = typeof profile.autresCodes === "string" ? profile.autresCodes.split(/[\s,;]+/).filter(Boolean) : [];
+  return { ean, codes: autres };
 }

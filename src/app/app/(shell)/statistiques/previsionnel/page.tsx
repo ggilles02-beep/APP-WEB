@@ -32,6 +32,7 @@ export default async function TableauPrev({ searchParams }: { searchParams: Prom
         {kpi("Résultat cumulé", eur(resR), `prévu à date ${eur(resP)}`, resR >= resP ? "prev-ok" : resR >= 0 ? "prev-moyen" : "prev-ko")}
         {kpi("Résultat prévu fin d'année", eur(somme(S.proj.resultat)), `budget ${eur(somme(S.prev.resultat))} (atterrissage : réel + prévu)`, somme(S.proj.resultat) >= 0 ? "prev-ok" : "prev-ko")}
         {kpi("Point mort", S.pmA.date ?? (S.pmA.seuil === null ? "—" : "non atteint"), S.pmA.seuil !== null ? `seuil ${eur(S.pmA.seuil)} de CA` : "taux de marge nul", S.pmA.date ? "prev-ok" : "prev-ko")}
+        {kpi("Pièces d'achat engagées", eur(S.piecesAchat.total), S.piecesAchat.enRetard ? `dont ${eur(S.piecesAchat.enRetard)} à échéance dépassée` : `${S.piecesAchat.pieces.length} pièce(s) à payer`, S.piecesAchat.enRetard ? "prev-ko" : "")}
         {kpi("Trésorerie fin d'année", eur(S.treso.fin[11]), `point bas ${eur(Math.min(...S.treso.fin))}`, S.treso.fin[11] >= 0 ? "prev-ok" : "prev-ko")}
       </div>
       {S.alertes.length > 0 && (

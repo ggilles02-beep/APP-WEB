@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useHauteurDispo } from "@/components/useHauteur";
 
 export type LigneAffectation = {
   cle: string;
@@ -24,6 +25,7 @@ const eur = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency"
 export function AffectationLignes({ lignes, nomQte, libelleSource = "Quantité", libelleDeja = "Déjà traité", libelleValider, prixModifiable = false, nomPrix = "prix", afficherPrix = true, depasser = false }: {
   lignes: LigneAffectation[]; nomQte: string; libelleSource?: string; libelleDeja?: string; libelleValider: string; prixModifiable?: boolean; nomPrix?: string; afficherPrix?: boolean; depasser?: boolean;
 }) {
+  const zone = useHauteurDispo<HTMLDivElement>(120);
   const reste = (l: LigneAffectation) => Math.max(0, Math.round((l.source - l.deja) * 1000) / 1000);
   const [qte, setQte] = useState<Record<string, string>>({});
   const [prix, setPrix] = useState<Record<string, string>>(() => Object.fromEntries(lignes.map((l) => [l.cle, l.prixCents == null ? "" : (l.prixCents / 100).toFixed(2).replace(".", ",")])));
@@ -39,7 +41,7 @@ export function AffectationLignes({ lignes, nomQte, libelleSource = "Quantité",
         <button type="button" className="btn" onClick={() => setQte({})}>Tout effacer</button>
         <span className="muted" style={{ alignSelf: "center" }}>{affectees.length} ligne(s) affectée(s) sur {lignes.length}{afficherPrix ? ` · ${eur(total)} HT` : ""}</span>
       </div>
-      <div className="grille-scroll">
+      <div className="grille-scroll" ref={zone}>
         <table className="list grille-saisie">
           <thead><tr><th>Code</th><th>Article</th><th className="num">{libelleSource}</th><th className="num">{libelleDeja}</th><th className="num">Reste</th><th className="num">À affecter</th><th />{afficherPrix && <><th className="num">PU HT</th><th className="num">Montant HT</th></>}</tr></thead>
           <tbody>

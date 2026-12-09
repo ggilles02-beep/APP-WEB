@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
+import { ArticleCell } from "@/components/ArticleCell";
 
 import { DimSelects } from "@/components/DimSelects";
 import { hasDimCrit, matchDims, type DimCrit, type DimInfo, type DimOpts } from "@/lib/dimcrit";
 
-type P = { id: string; name: string; sku: string | null; costCents: number | null; stock: number | null; dim?: DimInfo };
+type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; stock: number | null; dim?: DimInfo };
 type L = { key: number; productId: string; qty: string; cost: string; info?: string };
 /** Lignes vides de la grille de saisie : on en propose beaucoup d'emblée, et on en rajoute quand la dernière est remplie. */
 const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", cost: "" }));
@@ -23,10 +25,11 @@ export function LinesEditor({
   qtyLabel?: string;
   infoLabel?: string;
 }) {
+  const zone = useHauteurDispo<HTMLDivElement>(96);
   const [lines, setLines] = useState<L[]>(() => {
     const l = initial.map((x, i) => ({ key: i, productId: x.productId, qty: x.qty ? String(x.qty).replace(".", ",") : "", cost: money(x.costCents), info: x.info }));
     if (readOnly) return l;
-    return [...l, ...vides(l.length, l.length ? 5 : 25)];
+    return [...l, ...vides(l.length, l.length ? 5 : 12)];
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   // Critère de dimension : restreint la liste des articles et permet d'ajouter d'un coup tous ceux qui répondent.
@@ -55,7 +58,7 @@ export function LinesEditor({
           {dimOn && <button type="button" className="btn btn-sm" onClick={ajouterTous} disabled={!offer.length}>Ajouter les {offer.length} article(s) correspondant(s)</button>}
         </div>
       )}
-      <div className="grille-scroll">
+      <div className="grille-scroll" ref={zone}>
       <table className="list grille-saisie">
         <thead>
           <tr><th>Article</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">Prix d&apos;achat HT (€)</th><th className="num">Montant HT</th>{!readOnly && <th />}</tr>
@@ -70,14 +73,9 @@ export function LinesEditor({
                   {readOnly ? (
                     <><input type="hidden" name="line_product" value={l.productId} />{p?.name ?? "Article supprimé"}</>
                   ) : (
-                    <select
-                      name="line_product"
-                      value={l.productId}
-                      onChange={(e) => set(l.key, { productId: e.target.value, cost: l.cost || money(byId.get(e.target.value)?.costCents ?? null) })}
-                    >
-                      <option value="">— Choisir un article —</option>
-                      {(dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products).map((x) => <option key={x.id} value={x.id}>{x.sku ? `${x.sku} · ` : ""}{x.name}{x.stock != null ? ` (stock ${x.stock})` : ""}</option>)}
-                    </select>
+                    <><input type="hidden" name="line_product" value={l.productId} />
+                    <ArticleCell products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
+                      onChange={(id) => set(l.key, { productId: id, cost: id ? l.cost || money(byId.get(id)?.costCents ?? null) : "" })} /></>
                   )}
                 </td>
                 {infoLabel && <td className="num muted">{l.info}</td>}

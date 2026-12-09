@@ -399,13 +399,13 @@ export function pointMort(b: Bilan, annee: number) {
   return { seuil, taux: taux * 100, date, margeSecurite: seuil !== null ? ca - seuil : null, fixes };
 }
 
-export type Treso = { debut: Serie; encaissements: Serie; achats: Serie; charges: Serie; tva: Serie; fin: Serie; decaissements: Serie };
+export type Treso = { debut: Serie; encaissements: Serie; achats: Serie; engages: Serie; charges: Serie; tva: Serie; fin: Serie; decaissements: Serie };
 /**
  * Plan de trésorerie : mois écoulés = réel (règlements, factures payées, charges pointées), mois à venir = prévu
  * (CA objectif TTC, achats objectifs TTC décalés du délai fournisseurs, charges TTC, TVA à reverser le mois suivant).
  */
-export function tresorerie(cfg: ConfigPrev, annee: number, ecoules: number, reel: { enc: Serie; fourn: Serie; charges: Serie; tvaCol: Serie; achatsTtc: Serie }, prevu: { ca: Serie; achats: Serie; charges: Serie; chargesHt: Serie }, initial: number): Treso {
-  const t: Treso = { debut: zero(), encaissements: zero(), achats: zero(), charges: zero(), tva: zero(), fin: zero(), decaissements: zero() };
+export function tresorerie(cfg: ConfigPrev, annee: number, ecoules: number, reel: { enc: Serie; fourn: Serie; charges: Serie; tvaCol: Serie; achatsTtc: Serie }, prevu: { ca: Serie; achats: Serie; charges: Serie; chargesHt: Serie; engages?: Serie }, initial: number): Treso {
+  const t: Treso = { debut: zero(), encaissements: zero(), achats: zero(), engages: prevu.engages ?? zero(), charges: zero(), tva: zero(), fin: zero(), decaissements: zero() };
   const decal = Math.round(cfg.delaiFournisseurs / 30);
   const tvaCol = (m: number) => (m < ecoules ? reel.tvaCol[m] : Math.round((prevu.ca[m] * cfg.tvaVentes) / 10000));
   const tvaDed = (m: number) => (m < ecoules ? reel.achatsTtc[m] - Math.round(reel.achatsTtc[m] / (1 + cfg.tvaAchats / 10000)) : Math.round((prevu.achats[m] * cfg.tvaAchats) / 10000)) + Math.round(prevu.charges[m] - prevu.chargesHt[m]);
@@ -414,12 +414,14 @@ export function tresorerie(cfg: ConfigPrev, annee: number, ecoules: number, reel
     t.debut[m] = solde;
     if (m < ecoules) {
       t.encaissements[m] = reel.enc[m];
-      t.achats[m] = reel.fourn[m];
+      // Mois en cours : payé + pièces d'achat qui arrivent à échéance (retards compris).
+      t.achats[m] = reel.fourn[m] + (m === ecoules - 1 ? t.engages[m] : 0);
       t.charges[m] = reel.charges[m];
     } else {
       t.encaissements[m] = Math.round(prevu.ca[m] * (1 + cfg.tvaVentes / 10000));
       const src = m - decal;
-      t.achats[m] = src >= 0 ? Math.round(prevu.achats[src] * (1 + cfg.tvaAchats / 10000)) : 0;
+      // Le plus fort entre les pièces d'achat déjà engagées et les achats objectifs décalés du délai.
+      t.achats[m] = Math.max(t.engages[m], src >= 0 ? Math.round(prevu.achats[src] * (1 + cfg.tvaAchats / 10000)) : 0);
       t.charges[m] = prevu.charges[m];
     }
     t.tva[m] = m > 0 ? Math.max(0, tvaCol(m - 1) - tvaDed(m - 1)) : 0;
@@ -466,7 +468,10 @@ export type LigneComp = { key: string; label: string; unite: string; obj: Serie;
 /** Tout ce que les écrans du Prévisionnel affichent, pour une année, un scénario et un établissement (« » = consolidé). */
 export async function synthese(t: { id: string; settings: TenantSettings }, annee: number, scenario: Scenario, etab: string) {
   const cfg = configPrev(t.settings);
-  const [R, { b, derive }, { list: charges, reel: chargesReel }] = await Promise.all([realise(t, annee), lireBudgets(t.id, annee, scenario, etab, cfg), lireCharges(t.id, annee)]);
+  const { principal } = etabsDe(t.settings);
+  const [R, { b, derive }, { list: charges, reel: chargesReel }, pa] = await Promise.all([realise(t, annee), lireBudgets(t.id, annee, scenario, etab, cfg), lireCharges(t.id, annee), piecesAchatEngagees(t, annee)]);
+  // Les achats sont portés par l'établissement du dépôt principal.
+  const achatsVisibles = !etab || etab === principal;
   const ecoules = moisEcoules(annee);
   const prorata = prorataMoisCourant(annee);
   const poidsMois = (m: number) => (m < ecoules - 1 ? 1 : m === ecoules - 1 ? prorata : 0);
@@ -491,7 +496,7 @@ export async function synthese(t: { id: string; settings: TenantSettings }, anne
   proj.resultat = proj.marge.map((x, i) => x - proj.fixes[i] - proj.variables[i]);
   const treso = tresorerie(cfg, annee, ecoules,
     { enc: serieReel(R, "encaissements", etab), fourn: serieReel(R, "decaiss_fourn", etab), charges: reel.chargesTtc, tvaCol: serieReel(R, "tva_collectee", etab), achatsTtc: serieReel(R, "achats_ttc", etab) },
-    { ca: L("ca_ht").obj, achats: L("achats_ht").obj, charges: prev.chargesTtc, chargesHt: plus(prev.fixes, prev.variables) },
+    { ca: L("ca_ht").obj, achats: L("achats_ht").obj, charges: prev.chargesTtc, chargesHt: plus(prev.fixes, prev.variables), engages: achatsVisibles ? pa.parMois : zero() },
     etab ? 0 : cfg.tresoInitialeCents);
   // Alertes d'écart
   const alertes: Alerte[] = [];
@@ -522,6 +527,11 @@ export async function synthese(t: { id: string; settings: TenantSettings }, anne
     if (pf && ecartPct(rf, pf) > seuil) alertes.push({ niveau: "orange", texte: `Charges de ${MOIS_LONG[m]} : ${eur(rf)} pour ${eur(pf)} prévues (+${ecartPct(rf, pf).toFixed(0)} %)` });
   }
   if (reel.nonPointees) alertes.push({ niveau: "info", texte: `${reel.nonPointees} charge(s) des mois écoulés non pointée(s) : le prévu est repris.`, lien: `/app/parametres/previsionnel/charges-reelles?annee=${annee}` });
+  if (achatsVisibles && pa.enRetard > 0) alertes.push({ niveau: "rouge", texte: `${eur(pa.enRetard)} de pièces d'achat à échéance dépassée (factures ou réceptions à payer) : comptées sur le mois en cours.`, lien: `/app/statistiques/previsionnel/tresorerie?${q}#pieces` });
+  if (achatsVisibles) {
+    const livr = pa.livraisons, oa = L("achats_ht").obj;
+    for (let m = Math.max(0, ecoules - 1); m < 12; m++) if (oa[m] && livr[m] > oa[m] * (1 + seuil / 100)) alertes.push({ niveau: "orange", texte: `Achats engagés pour ${MOIS_LONG[m]} (commandes et annonces) : ${eur(livr[m])} HT pour ${eur(oa[m])} d'objectif d'achats.`, lien: `/app/statistiques/previsionnel/tresorerie?${q}#pieces` });
+  }
   const neg = treso.fin.findIndex((x, m) => m >= ecoules - 1 && x < 0);
   if (neg >= 0) alertes.push({ niveau: "rouge", texte: `Trésorerie prévisionnelle négative en ${MOIS_LONG[neg]} (${eur(treso.fin[neg])}).`, lien: `/app/statistiques/previsionnel/tresorerie?${q}` });
   const pmP = pointMort(prev, annee), pmA = pointMort(proj, annee);
@@ -537,5 +547,60 @@ export async function synthese(t: { id: string; settings: TenantSettings }, anne
       if (o && ecartPct(r, o) < -seuil) alertes.push({ niveau: "orange", texte: `${axe === "famille" ? "Famille" : "Vendeur"} ${cle} : CA cumulé ${eur(r)} pour ${eur(Math.round(o))} prévus (${ecartPct(r, o).toFixed(0)} %)`, lien: `/app/statistiques/previsionnel/details?${q}&axe=${axe}` });
     }
   }
-  return { cfg, R, b, derive, ecoules, prorata, lignes, prev, reel, proj, treso, alertes, pmP, pmA, charges, chargesReel };
+  const piecesAchat = achatsVisibles ? pa : { ...pa, pieces: [], parMois: zero(), livraisons: zero(), total: 0, enRetard: 0 };
+  return { piecesAchat, cfg, R, b, derive, ecoules, prorata, lignes, prev, reel, proj, treso, alertes, pmP, pmA, charges, chargesReel };
+}
+
+// ---------- Pièces d'achat engagées (GYL : « inclure les pièces d'achat nécessaires dans le prévisionnel ») ----------
+export type PieceAchat = { type: "commande" | "annonce" | "reception" | "facture"; ref: string; lien: string; fournisseur: string; htCents: number; ttcCents: number; livraison: string | null; echeance: string; mois: number; enRetard: boolean };
+const plusJours = (j: string, n: number) => { const d = new Date(j + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+/**
+ * Décaissements fournisseurs déjà connus par les pièces d'achat : factures à payer (échéance), réceptions non facturées,
+ * annonces et commandes en cours (livraison prévue + délai fournisseurs). Une échéance dépassée tombe sur le mois en cours.
+ */
+export async function piecesAchatEngagees(t: { id: string; settings: TenantSettings }, annee: number) {
+  const cfg = configPrev(t.settings);
+  const tva = 1 + cfg.tvaAchats / 10000;
+  const auj = jourParis(new Date());
+  const [cdes, ans, recs, ffs] = await Promise.all([
+    db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, t.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle"])) }),
+    db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, t.id), inArray(schema.annonces.status, ["annoncee", "partielle"])) }),
+    db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, t.id) }),
+    db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, t.id), eq(schema.facturesFournisseurs.status, "a_payer")) }),
+  ]);
+  const out: PieceAchat[] = [];
+  const ajoute = (p: Omit<PieceAchat, "mois" | "enRetard">) => {
+    if (p.ttcCents <= 0) return;
+    const enRetard = p.echeance < auj;
+    const e = enRetard ? auj : p.echeance;
+    const mois = Number(e.slice(0, 4)) === annee ? Number(e.slice(5, 7)) - 1 : -1;
+    out.push({ ...p, mois, enRetard });
+  };
+  const pad = (n: number) => String(n).padStart(5, "0");
+  for (const f of ffs) ajoute({ type: "facture", ref: `FF${pad(f.number)}`, lien: `/app/achats/factures/fiche?id=${f.id}`, fournisseur: f.supplier, htCents: f.totalHtCents, ttcCents: f.totalTtcCents, livraison: null, echeance: f.dueDate ?? plusJours(f.date, cfg.delaiFournisseurs) });
+  for (const r of recs) {
+    const ht = r.lines.reduce((a, l) => a + Math.round(Math.max(0, l.qty - (l.facture ?? 0)) * (l.unitCostCents ?? 0)), 0);
+    if (!ht) continue;
+    const j = jourParis(r.createdAt);
+    ajoute({ type: "reception", ref: `R${pad(r.number)}`, lien: `/app/achats/factures/fiche?receptions=${r.id}`, fournisseur: r.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: j, echeance: plusJours(j, cfg.delaiFournisseurs) });
+  }
+  const cdesAnnoncees = new Set(ans.map((a) => a.orderId).filter(Boolean));
+  for (const a of ans) {
+    const ht = a.lines.reduce((s, l) => s + Math.round(Math.max(0, l.qty - (l.recu ?? 0)) * (l.unitCostCents ?? 0)), 0);
+    const liv = a.expectedDate ?? jourParis(a.createdAt);
+    ajoute({ type: "annonce", ref: `AL${pad(a.number)}`, lien: `/app/stock/receptions/fiche?annonce=${a.id}`, fournisseur: a.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: liv, echeance: plusJours(liv < auj ? auj : liv, cfg.delaiFournisseurs) });
+  }
+  for (const c of cdes) {
+    if (cdesAnnoncees.has(c.id)) continue; // déjà comptée par son annonce de livraison
+    const ht = c.lines.reduce((s, l) => s + Math.round(Math.max(0, l.qty - (l.received ?? 0)) * (l.unitCostCents ?? 0)), 0);
+    const liv = c.expectedDate ?? plusJours(jourParis(c.createdAt), 15);
+    ajoute({ type: "commande", ref: `C${pad(c.number)}`, lien: `/app/stock/commandes/fiche?id=${c.id}`, fournisseur: c.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: liv, echeance: plusJours(liv < auj ? auj : liv, cfg.delaiFournisseurs) });
+  }
+  out.sort((a, b) => a.echeance.localeCompare(b.echeance));
+  const parMois = zero();
+  for (const p of out) if (p.mois >= 0) parMois[p.mois] += p.ttcCents;
+  // Achats HT attendus (livraisons à venir), par mois de livraison prévue.
+  const livraisons = zero();
+  for (const p of out) if ((p.type === "commande" || p.type === "annonce") && p.livraison && Number(p.livraison.slice(0, 4)) === annee) livraisons[Math.max(Number(p.livraison.slice(5, 7)) - 1, moisEcoules(annee) - 1)] += p.htCents;
+  return { pieces: out, parMois, livraisons, total: out.reduce((a, p) => a + p.ttcCents, 0), enRetard: out.filter((p) => p.enRetard).reduce((a, p) => a + p.ttcCents, 0) };
 }
