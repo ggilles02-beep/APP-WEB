@@ -70,10 +70,10 @@ export function PiedPiece({ bases, opts, readOnly = false }: { bases: [number, n
             </>
           )}
         </div>
-        <div className="pp-col">
-          <label>Total HT net</label>{ro(c.htNet)}
+        {(opts.remise || opts.port || opts.tva !== false) && <div className="pp-col">
+          {(opts.remise || opts.port) && <><label>Total HT net</label>{ro(c.htNet)}</>}
           {opts.tva !== false && <><label>Total TVA</label>{ro(c.tva)}<label><b>Total TTC</b></label>{ro(c.ttc)}</>}
-        </div>
+        </div>}
         {opts.acompte && (
           <div className="pp-col">
             <label htmlFor="pp-acompte">Acompte</label>

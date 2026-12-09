@@ -68,6 +68,7 @@ export default async function Exceptionnels({ searchParams }: { searchParams: Pr
           <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Quantité" pied={{ tva: false, enregistrer: "Enregistrer la pièce", fermer: "/app/stock/exceptionnels?liste=1" }} />
         </form>
       )}
+      {sp.saisie !== "1" && <>
       <PeriodFilter base="/app/stock/exceptionnels" from={f.from} to={f.to}>
         {vueListe && <input type="hidden" name="liste" value="1" />}
         <select name="type" defaultValue={sensF} aria-label="Sens"><option value="">Entrées et sorties</option><option value="sortie">Sorties</option><option value="entree">Entrées</option></select>
@@ -93,6 +94,7 @@ export default async function Exceptionnels({ searchParams }: { searchParams: Pr
           </tbody>
         </table>
       </div>
+      </>}
     </>
   );
 }

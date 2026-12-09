@@ -12,9 +12,11 @@ import { genererCommandes } from "../actions";
 const dateFr = (d: Date | string | null | undefined) => (d ? (typeof d === "string" ? d.split("-").reverse().join("/") : d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })) : "—");
 
 /** Génération des commandes fournisseurs : propositions de réassort regroupées par fournisseur principal. */
-export default async function Generation({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+export default async function Generation({ searchParams }: { searchParams: Promise<{ err?: string; bloc?: string }> }) {
   const { tenant, ecrire } = await requireRight("gestion");
-  const { err } = await searchParams;
+  const { err, bloc } = await searchParams;
+  // Un seul bloc (écran de saisie unique : facture fournisseur, commandes depuis le réassort).
+  const voir = (b: string) => !bloc || bloc === b;
   const groupes = await propositionsParFournisseur(tenant);
   const [cdes, ans, recs] = await Promise.all([
     db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, tenant.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle"])), orderBy: desc(schema.purchaseOrders.number), limit: 200 }),
@@ -26,7 +28,8 @@ export default async function Generation({ searchParams }: { searchParams: Promi
   const resteAn = (l: { qty: number; recu: number }) => Math.max(0, l.qty - (l.recu ?? 0));
   return (
     <>
-      <h1>Génération de pièces d&apos;achat</h1>
+      {!bloc && <h1>Génération de pièces d&apos;achat</h1>}
+      {voir("commandes") && <>
       <h2 id="commandes">Commandes → réceptions</h2>
       {cdes.length ? (
         <table className="list">
@@ -38,6 +41,8 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           ))}</tbody>
         </table>
       ) : <p className="card muted">Aucune commande envoyée en attente de réception.</p>}
+      </>}
+      {voir("annonces") && <>
       <h2 id="annonces">Annonces de livraison → réceptions</h2>
       {ans.length ? (
         <table className="list">
@@ -49,6 +54,8 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           ))}</tbody>
         </table>
       ) : <p className="card muted">Aucune annonce de livraison en attente.</p>}
+      </>}
+      {voir("receptions") && <>
       <h2 id="receptions">Réceptions → factures fournisseurs</h2>
       {aFacturer.length ? (
         <table className="list">
@@ -60,10 +67,9 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           ))}</tbody>
         </table>
       ) : <p className="card muted">Toutes les réceptions sont facturées.</p>}
+      </>}
+      {voir("reassort") && <>
       <h2 id="reassort">Réassort → commandes fournisseurs</h2>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>
-        Les articles au seuil d&apos;alerte ou en dessous (en tenant compte de ce qui est déjà commandé) sont regroupés par fournisseur principal de la fiche article. Coche les fournisseurs : une commande brouillon est créée pour chacun, au tarif d&apos;achat du fournisseur. Pour ajuster les quantités article par article, passe par les <Link href="/app/stock/reassort">propositions de réassort</Link>.
-      </p>
       {err === "vide" && <p className="error">Coche au moins un fournisseur.</p>}
       <form action={genererCommandes}>
         {groupes.map((g) => (
@@ -91,6 +97,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
         {!groupes.length && <p className="card muted">Rien à commander : tous les articles sont au-dessus du seuil d&apos;alerte.</p>}
         {groupes.length > 0 && ecrire && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Générer les commandes cochées</button></div>}
       </form>
+      </>}
     </>
   );
 }

@@ -1478,3 +1478,13 @@ table.list.grille-saisie.tableur tfoot tr:nth-last-child(3) td { bottom: 42px; }
 .pp-btn.pp-principal { background: #e7eefb; border-color: #7d97c4; font-weight: 600; }
 .sans-compl .entete > .field.large, .sans-compl .lines-dim-pli { display: none; }
 @media (max-width: 760px) { .pp-col { border-right: 0; padding-right: 0; } .pp-boutons { flex-wrap: wrap; } }
+
+/* ---- Écran de saisie unique : choix du type de pièce + grille prête (GYL 9 déc.) ---- */
+.types-piece { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin: 0 0 .5rem; padding: .3rem .4rem; background: #f0f0f0; border: 1px solid #c9c9c9; }
+.types-piece > b { font-size: .85rem; margin: 0 .6rem 0 .2rem; color: #0c3558; }
+.types-piece a { display: inline-flex; align-items: center; height: 26px; padding: 0 .7rem; border: 1px solid #b5b5b5; border-radius: 2px; background: #fafafa; color: #222; font-size: .8rem; text-decoration: none; }
+.types-piece a:hover { background: #fff; }
+.types-piece a.on { background: #0c3558; border-color: #0c3558; color: #fff; font-weight: 600; }
+.saisie-unique h1 { display: none; }
+.saisie-unique > .row:has(> h1) { margin-bottom: .3rem; justify-content: flex-end; }
+.saisie-unique > .row:has(> h1):not(:has(> :not(h1))) { display: none; }

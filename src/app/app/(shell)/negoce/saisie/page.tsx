@@ -1,27 +1,22 @@
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { TYPES, naturesActives, type TypeDoc } from "@/lib/negoce";
+import { TypesPiece } from "@/components/TypesPiece";
+import FicheNegoce from "../fiche/page";
 
 const DIRECTES: TypeDoc[] = ["devis", "proforma", "commande", "livraison", "facture", "retour", "avoir"];
 
-/** Saisie d'une pièce de vente négoce (natures activées pour l'entreprise). */
-export default async function SaisieNegoce({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
+/** Saisie d'une vente négoce : choix de la nature de pièce en haut, pièce prête à saisir dessous (GYL, 9 déc.). */
+export default async function SaisieNegoce({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, d } = await requireRight("gestion");
-  const { err } = await searchParams;
-  const actives = naturesActives(tenant.settings.company);
+  const { type: t0, err, ...reste } = await searchParams;
+  const actives = DIRECTES.filter((t) => naturesActives(tenant.settings.company).includes(t));
+  const type = (actives as string[]).includes(t0 ?? "") ? (t0 as TypeDoc) : actives.includes("devis") ? "devis" : actives[0];
   return (
-    <>
-      <h1>Saisie d&apos;une vente négoce</h1>
-      {err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée.</p>}
-      <div className="tiles">
-        {DIRECTES.filter((t) => actives.includes(t)).map((t) => (
-          <Link key={t} href={`/app/negoce/fiche?type=${t}`} className="tile" style={{ minHeight: 0 }}>
-            <b>{TYPES[t].label}</b>
-            <span className="muted">{TYPES[t].aide}</span>
-          </Link>
-        ))}
-      </div>
-      {d.gerant && <p className="muted">Choisir les natures utilisées : <Link href="/app/negoce/natures">Natures de pièces</Link>.</p>}
-    </>
+    <div className="saisie-unique">
+      <TypesPiece titre="Saisie négoce" base="/app/negoce/saisie" types={actives.map((t) => ({ cle: t, label: TYPES[t].label }))} actif={type} />
+      {err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée{d.gerant && <> (<Link href="/app/negoce/natures">Natures de pièces</Link>)</>}.</p>}
+      <FicheNegoce searchParams={Promise.resolve({ ...reste, type })} />
+    </div>
   );
 }

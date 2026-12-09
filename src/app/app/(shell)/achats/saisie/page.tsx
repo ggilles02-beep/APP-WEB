@@ -1,27 +1,38 @@
-import Link from "next/link";
 import { requireRight } from "@/lib/auth";
+import { TypesPiece } from "@/components/TypesPiece";
+import { annoncesActives } from "@/lib/annonces";
+import FicheCommande from "../../stock/commandes/fiche/page";
+import FicheReception from "../../stock/receptions/fiche/page";
+import FicheAnnonce from "../annonces/fiche/page";
+import ImportReceptions from "../import/page";
+import Generation from "../generation/page";
 
-/** Saisie d'un achat : commande fournisseur ou réception directe (bon de livraison sans commande). */
-export default async function SaisieAchat() {
-  await requireRight("gestion");
-  const choix = [
-    { href: "/app/stock/commandes/fiche", titre: "Commande fournisseur", texte: "Préparer et envoyer une commande. Le stock bouge à la réception." },
-    { href: "/app/stock/receptions/fiche", titre: "Réception sans commande", texte: "Saisir un bon de livraison reçu : le stock et le prix d'achat moyen sont mis à jour tout de suite." },
-    { href: "/app/achats/import", titre: "Import de réceptions", texte: "Créer des réceptions à partir d'un fichier CSV ou Excel (bon de livraison électronique)." },
-    { href: "/app/achats/generation#receptions", titre: "Facture fournisseur", texte: "Générer la facture depuis une ou plusieurs réceptions : tu affectes les quantités facturées avant de valider." },
-    { href: "/app/achats/generation#reassort", titre: "Commandes depuis le réassort", texte: "Une commande par fournisseur pour les articles sous le seuil d'alerte." },
-  ];
+const TYPES = [
+  { cle: "commande", label: "Commande fournisseur" },
+  { cle: "reception", label: "Réception" },
+  { cle: "annonce", label: "Annonce de livraison" },
+  { cle: "facture", label: "Facture fournisseur" },
+  { cle: "import", label: "Import de réceptions" },
+  { cle: "reassort", label: "Commandes depuis le réassort" },
+];
+
+/** Saisie d'un achat : choix du type de pièce en haut, pièce prête à saisir dessous (GYL, 9 déc.). */
+export default async function SaisieAchat({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { tenant } = await requireRight("gestion");
+  const { type: t0, ...reste } = await searchParams;
+  const annonces = annoncesActives(tenant.settings.company);
+  const types = TYPES.filter((t) => t.cle !== "annonce" || annonces);
+  const type = types.some((t) => t.cle === t0) ? t0! : "commande";
+  const sp = Promise.resolve(reste);
   return (
-    <>
-      <h1>Saisie d&apos;un achat</h1>
-      <div className="tiles">
-        {choix.map((c) => (
-          <Link key={c.href} href={c.href} className="tile" style={{ minHeight: 0 }}>
-            <b>{c.titre}</b>
-            <span className="muted">{c.texte}</span>
-          </Link>
-        ))}
-      </div>
-    </>
+    <div className="saisie-unique">
+      <TypesPiece titre="Saisie d'un achat" base="/app/achats/saisie" types={types} actif={type} />
+      {type === "commande" && <FicheCommande searchParams={sp} />}
+      {type === "reception" && <FicheReception searchParams={sp} />}
+      {type === "annonce" && <FicheAnnonce searchParams={sp} />}
+      {type === "facture" && <Generation searchParams={Promise.resolve({ ...reste, bloc: "receptions" })} />}
+      {type === "import" && <ImportReceptions searchParams={sp} />}
+      {type === "reassort" && <Generation searchParams={Promise.resolve({ ...reste, bloc: "reassort" })} />}
+    </div>
   );
 }

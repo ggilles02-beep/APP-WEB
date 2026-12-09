@@ -149,6 +149,8 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           description: "Disponibles, mouvements, transferts, inventaires et réassort",
           home: "/app/module/stock",
           sections: [
+            // Écran de saisie unique (GYL, 9 déc.) : choix du type de pièce + grille prête.
+            { title: "Saisie", icon: "nouveau", items: [{ label: "Saisie en stock", href: "/app/stock/saisie", icon: "nouveau" }] },
             {
               title: "Disponibles",
               icon: "stock",
