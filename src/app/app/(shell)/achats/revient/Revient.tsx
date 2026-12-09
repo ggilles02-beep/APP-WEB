@@ -8,9 +8,13 @@ import { RevientForm } from "./RevientForm";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import HistoriqueRevients from "./Historique";
 import { validerRevient } from "./actions";
+import { resteAFacturer } from "@/lib/factures-fournisseurs";
 import { fraisInitiaux, lignesRevient, optionsRevient } from "./donnees";
 
 const pad = (n: number) => String(n).padStart(5, "0");
+type Rec = typeof schema.receptions.$inferSelect;
+/** GYL : la liste propose les réceptions pas encore générées en facture fournisseur. */
+const facturee = (r: Rec) => r.lines.every((l) => resteAFacturer(l) <= 0);
 
 /** Achat › Traitements › Calcul du prix de revient d'une réception (GYL 9 déc.). */
 export default async function Revient({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -24,10 +28,18 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
     </div>
   );
   if (!rec && sp.vue === "articles") return <>{vues}<HistoriqueRevients tenantId={tenant.id} sp={sp} /></>;
+  const q = (sp.q ?? "").trim().toLowerCase();
+  // GYL : la réception ouverte reste dans la liste, même calculée, pour garder ses repères.
+  const recs = (await db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 200 }))
+    .filter((r) => r.id === rec?.id || ((sp.calcules === "1" || !r.revient) && (sp.facturees === "1" || !facturee(r)))).filter((r) => !q || `r${pad(r.number)}`.includes(q) || r.supplier.toLowerCase().includes(q) || (r.deliveryNote ?? "").toLowerCase().includes(q));
+  // Options gardées d'un écran à l'autre : déjà calculées, déjà facturées, recherche.
+  const url = (o: { reception?: string; calcules?: boolean; facturees?: boolean }) => {
+    const c = o.calcules ?? sp.calcules === "1", f = o.facturees ?? sp.facturees === "1";
+    return `/app/achats/traitements?type=revient${o.reception ? `&reception=${o.reception}` : ""}${c ? "&calcules=1" : ""}${f ? "&facturees=1" : ""}${!o.reception && sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`;
+  };
+  const lien = (id: string) => url({ reception: id });
+  const etatFacture = (r: Rec) => { const reste = r.lines.reduce((a, l) => a + resteAFacturer(l), 0); const tot = r.lines.reduce((a, l) => a + l.qty, 0); return reste <= 0 ? "Facturée" : reste < tot ? "Facturée en partie" : "À facturer"; };
   if (!rec) {
-    const q = (sp.q ?? "").trim().toLowerCase();
-    const recs = (await db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 200 }))
-      .filter((r) => sp.calcules === "1" || !r.revient).filter((r) => !q || `r${pad(r.number)}`.includes(q) || r.supplier.toLowerCase().includes(q) || (r.deliveryNote ?? "").toLowerCase().includes(q));
     return (
       <>
         {vues}
@@ -35,26 +47,29 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
         <form className="row" style={{ gap: ".5rem", marginBottom: ".5rem" }}>
           <input type="hidden" name="type" value="revient" />
           {sp.calcules === "1" && <input type="hidden" name="calcules" value="1" />}
-          <Link className="chk" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: ".35rem", color: "inherit", textDecoration: "none" }} href={`/app/achats/traitements?type=revient${sp.calcules === "1" ? "" : "&calcules=1"}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`}>
-            <input type="checkbox" checked={sp.calcules === "1"} readOnly tabIndex={-1} style={{ pointerEvents: "none" }} aria-label="Afficher aussi les réceptions déjà calculées" />
-            <span>Afficher aussi les réceptions déjà calculées (pour relancer un calcul)</span>
-          </Link>
+          {sp.facturees === "1" && <input type="hidden" name="facturees" value="1" />}
+          {([["calcules", "Afficher aussi les réceptions déjà calculées"], ["facturees", "Afficher aussi les réceptions déjà facturées"]] as const).map(([k, t]) => (
+            <Link key={k} className="chk" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: ".35rem", color: "inherit", textDecoration: "none" }} href={url({ [k]: sp[k] !== "1" })}>
+              <input type="checkbox" checked={sp[k] === "1"} readOnly tabIndex={-1} style={{ pointerEvents: "none" }} aria-label={t} />
+              <span>{t}</span>
+            </Link>
+          ))}
           <input name="q" defaultValue={sp.q} placeholder="N° de réception, fournisseur, BL" aria-label="Recherche" style={{ width: "16rem", height: 26, minHeight: 0 }} />
           <button className="btn btn-sm">Afficher</button>
         </form>
         <ZoneAjustee>
         <table className="list grille-saisie">
-          <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th>BL</th><th className="num">Articles</th><th className="num">Montant HT</th><th>Prix de revient</th></tr></thead>
+          <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th>BL</th><th className="num">Articles</th><th className="num">Montant HT</th><th>Facture fournisseur</th><th>Prix de revient</th></tr></thead>
           <tbody>
             {recs.map((r) => (
               <tr key={r.id}>
-                <td><Link href={`/app/achats/traitements?type=revient&reception=${r.id}`}><b>R{pad(r.number)}</b></Link></td>
+                <td><Link href={lien(r.id)}><b>R{pad(r.number)}</b></Link></td>
                 <td>{r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{r.supplier}</td><td>{r.deliveryNote ?? ""}</td>
-                <td className="num">{r.lines.length}</td><td className="num">{euros(r.lines.reduce((a, l) => a + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td>
-                <td>{r.revient ? <>Calculé le {r.revient.date.split("-").reverse().join("/")} · <Link href={`/app/achats/traitements?type=revient&reception=${r.id}`}>Recalculer</Link></> : <span className="muted">À calculer</span>}</td>
+                <td className="num">{r.lines.length}</td><td className="num">{euros(r.lines.reduce((a, l) => a + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td><td>{etatFacture(r)}</td>
+                <td>{r.revient ? <>Calculé le {r.revient.date.split("-").reverse().join("/")} · <Link href={lien(r.id)}>Recalculer</Link></> : <span className="muted">À calculer</span>}</td>
               </tr>
             ))}
-            {!recs.length && <tr><td colSpan={7} className="muted">{sp.calcules === "1" ? "Aucune réception." : "Toutes les réceptions ont leur prix de revient."}</td></tr>}
+            {!recs.length && <tr><td colSpan={8} className="muted">Aucune réception à calculer{sp.calcules === "1" && sp.facturees === "1" ? "." : " : coche les cases ci-dessus pour voir les réceptions déjà calculées ou déjà facturées."}</td></tr>}
           </tbody>
         </table>
         </ZoneAjustee>
@@ -70,7 +85,22 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
       <div className="row" style={{ marginBottom: ".4rem" }}>
         <b>{titre}</b><span className="muted">{rec.supplier}{rec.deliveryNote ? ` · BL ${rec.deliveryNote}` : ""}</span>
         <span className="spacer" />
-        <Link className="btn btn-sm" href="/app/achats/traitements?type=revient">Autre réception</Link>
+        <Link className="btn btn-sm" href={url({})}>Liste complète</Link>
+      </div>
+      <div className="rv-mini" aria-label="Réceptions">
+        <table className="list">
+          <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th>BL</th><th className="num">Montant HT</th><th>Facture fournisseur</th><th>Prix de revient</th></tr></thead>
+          <tbody>
+            {recs.map((r) => (
+              <tr key={r.id} className={r.id === rec.id ? "rv-actif" : undefined}>
+                <td><Link href={lien(r.id)}><b>R{pad(r.number)}</b></Link></td>
+                <td>{r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{r.supplier}</td><td>{r.deliveryNote ?? ""}</td>
+                <td className="num">{euros(r.lines.reduce((a, l) => a + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td><td>{etatFacture(r)}</td>
+                <td>{r.revient ? `Calculé le ${r.revient.date.split("-").reverse().join("/")}` : <span className="muted">À calculer</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {sp.ok && <p className="ok">✅ Prix de revient enregistré sur la réception et sur la fiche des articles.</p>}
       {rec.revient && !sp.ok && <p className="muted" style={{ margin: "0 0 .4rem" }}>Dernier calcul le {rec.revient.date.split("-").reverse().join("/")} par {rec.revient.par}.</p>}

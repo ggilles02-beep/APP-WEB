@@ -1549,3 +1549,9 @@ table.list.rv-frais { width: auto; }
 .in-frame main .hint { display: none; }
 .in-frame main .cf-cols > fieldset, .in-frame main .af-cols > fieldset { margin-bottom: .3rem; }
 .in-frame main .cf-foot { margin-top: .3rem; padding-top: .3rem; gap: .3rem 1rem; } .in-frame main .cf-foot .chk small { display: none; } .in-frame main .cf-foot .chk { margin: 0; }
+
+/* Calcul du prix de revient : liste des réceptions toujours visible au-dessus du calcul (GYL 9 déc.). */
+.rv-mini { max-height: 132px; overflow: auto; border: 1px solid var(--line, #ddd); border-radius: 6px; margin-bottom: .4rem; }
+.rv-mini table.list { margin: 0; }
+.rv-mini thead th { position: sticky; top: 0; z-index: 1; }
+.rv-mini tr.rv-actif td { background: #fff3c4; font-weight: 600; }
