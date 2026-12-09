@@ -1531,3 +1531,21 @@ table.list.rv-frais { width: auto; }
 .main:has(.saisie-unique) { padding-bottom: .35rem !important; }
 .saisie-unique form.card, .saisie-unique > .card { padding-bottom: .35rem; margin-bottom: 0; }
 .saisie-unique .chips { margin-bottom: .4rem; } .saisie-unique .chips .chip { padding: .15rem .7rem; font-size: .82rem; }
+/* Onglets des fiches : un bloc masqué reste masqué même s'il a un display propre (bug : tous les onglets s'affichaient). */
+[hidden] { display: none !important; }
+/* Fiches en fenêtre (GYL 9 déc. « la fiche doit être visible sans scroller ») : titre en double retiré, marges serrées. */
+.in-frame main.main { padding: .5rem .8rem .4rem !important; }
+.in-frame main h1 { display: none; }
+.in-frame main .card { padding: .5rem .8rem; }
+.in-frame main .tabs { margin-bottom: .4rem !important; }
+.in-frame main .tab { min-height: 32px; padding: .35rem .8rem; }
+.in-frame main fieldset { margin: 0 0 .4rem; padding: .2rem .7rem .3rem; }
+.in-frame main .cf-top { margin-bottom: .2rem; }
+.in-frame main .cf-code { display: flex; align-items: center; gap: .5rem; }
+.in-frame main .cf-code > label { margin: 0; }
+.in-frame main .cf-cols { gap: .6rem; }
+.in-frame main legend.sub { margin-top: .2rem; }
+.in-frame main textarea { min-height: 0; height: 2.6rem; }
+.in-frame main .hint { display: none; }
+.in-frame main .cf-cols > fieldset, .in-frame main .af-cols > fieldset { margin-bottom: .3rem; }
+.in-frame main .cf-foot { margin-top: .3rem; padding-top: .3rem; gap: .3rem 1rem; } .in-frame main .cf-foot .chk small { display: none; } .in-frame main .cf-foot .chk { margin: 0; }

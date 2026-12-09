@@ -616,7 +616,6 @@ export function ArticleForm({
                     onAdd={() => setQuick({ kind: "liste", key, field: n, label: l })} />
                 ))}
               </div>
-              <p className="hint">Le bouton + crée une valeur sans quitter la fiche. Listes complètes : Paramètres &gt; Administration &gt; Listes de choix (articles).</p>
             </fieldset>
             <fieldset style={{ marginTop: "1rem" }}>
               <legend>Options de l&apos;article</legend>
