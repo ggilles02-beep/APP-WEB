@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -23,6 +24,7 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
       <>
         <div className="row">
           <h1>Facture fournisseur {refFf(ff.number)}</h1>
+          <CrumbExtra texte={`Facture ${refFf(ff.number)}`} />
           <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
           <span className="spacer" />
           <a className="btn" href={`/app/achats/imprimer?doc=facture&id=${ff.id}`} target="_blank">Imprimer</a>
@@ -63,6 +65,7 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
   return (
     <>
       <h1>Générer une facture fournisseur</h1>
+      <CrumbExtra texte="Nouvelle facture fournisseur" />
       <p className="muted" style={{ marginTop: "-.5rem" }}>{supplier} · réception(s) {recs.map((r) => ref("R", r.number)).join(", ")}. Affecte les quantités facturées (toutes, ou ligne par ligne) : la facture n&apos;est créée qu&apos;à la validation.</p>
       {sp.err && <p className="error">{sp.err}</p>}
       {autres.length > 0 && (

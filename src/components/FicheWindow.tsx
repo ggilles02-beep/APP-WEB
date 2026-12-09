@@ -75,7 +75,9 @@ export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (chang
     loads.current += 1;
     last.current = href;
     const t = ficheTitle(href);
-    if (t) setTitle(t);
+    // Titre précis de la pièce (GYL : « précise que je suis sur une commande ») : titre de la page affichée.
+    const h1 = frame.current?.contentDocument?.querySelector("main h1")?.textContent?.trim();
+    if (t) setTitle(h1 || t);
     else if (loads.current > 1) onClose(true); // enregistré : retour à une liste
   }
   const onLoad = check;

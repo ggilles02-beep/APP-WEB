@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
@@ -22,6 +23,7 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
     <>
       <div className="row">
         <h1>Inventaire {ref("I", inv.number)}</h1>
+        <CrumbExtra texte={`Inventaire ${ref("I", inv.number)}`} />
         <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
       </div>
       <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.label} · commencé le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par ${inv.validatedBy}` : ""}</p>

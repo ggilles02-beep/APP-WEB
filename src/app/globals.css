@@ -1488,3 +1488,4 @@ table.list.grille-saisie.tableur tfoot tr:nth-last-child(3) td { bottom: 42px; }
 .saisie-unique h1 { display: none; }
 .saisie-unique > .row:has(> h1) { margin-bottom: .3rem; justify-content: flex-end; }
 .saisie-unique > .row:has(> h1):not(:has(> :not(h1))) { display: none; }
+.crumb-extra { display: contents; }

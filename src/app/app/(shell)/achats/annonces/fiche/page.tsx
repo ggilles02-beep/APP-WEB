@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq, desc, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -22,6 +23,7 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
       <>
         <div className="row">
           <h1>Annonce de livraison {refAl(a.number)}</h1>
+          <CrumbExtra texte={`Annonce ${refAl(a.number)}`} />
           <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
           <span className="spacer" />
           <a className="btn" href={`/app/achats/imprimer?doc=annonce&id=${a.id}`} target="_blank">Imprimer</a>

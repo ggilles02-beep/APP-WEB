@@ -202,6 +202,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
                   <Icon name={current.icon} size={16} /> {current.label}
                 </Link>
                 {activeItem && <><span className="sep">/</span><b>{activeItem.label}</b></>}
+                <span id="crumb-extra" className="crumb-extra" />
               </>
             )}
           </div>

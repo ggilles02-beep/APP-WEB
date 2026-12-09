@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -62,6 +63,7 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
     <>
       <div className="row">
         <h1>Transfert {refTr(t.number)}</h1>
+        <CrumbExtra texte={`Transfert ${refTr(t.number)}`} />
         <span className="badge" style={{ background: st.bg, color: st.fg }}>{st.label}</span>
         <span className="spacer" />
         <a className="btn" href={`/app/transferts-imprimer?id=${t.id}`} target="_blank">Imprimer le bon</a>

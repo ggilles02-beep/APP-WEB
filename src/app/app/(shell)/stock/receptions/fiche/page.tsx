@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { CrumbExtra } from "@/components/CrumbExtra";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { knownSuppliers, productsForLines, ref } from "@/lib/achats";
@@ -21,6 +22,7 @@ export default async function FicheReception({ searchParams }: { searchParams: P
   return (
     <>
       <h1>{an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : o ? `Réception de la commande ${ref("C", o.number)}` : "Réception sans commande"}</h1>
+      {(an || o) && <CrumbExtra texte={an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : `Réception de la commande ${ref("C", o!.number)}`} />}
       {sp.err === "fournisseur" && <p className="error">Indique le fournisseur.</p>}
       {sp.err === "vide" && <p className="error">Aucune quantité reçue : indique au moins une ligne.</p>}
       <form action={receptionner} className="card">

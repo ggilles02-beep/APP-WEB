@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -56,6 +57,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
     <>
       <div className="row">
         <h1>{titre}</h1>
+        {d && <CrumbExtra texte={titre} />}
         {st && <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>}
         <span className="spacer" />
       </div>

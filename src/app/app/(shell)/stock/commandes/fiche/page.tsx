@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
@@ -19,6 +20,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
     <>
       <div className="row">
         <h1>{o ? `Commande ${ref("C", o.number)}` : "Nouvelle commande fournisseur"}</h1>
+        {o && <CrumbExtra texte={`Commande ${ref("C", o.number)}`} />}
         {st && <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>}
       </div>
       {sp.ok && <p className="ok">✅ Enregistré</p>}
