@@ -27,12 +27,18 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
   if (!rec) {
     const q = (sp.q ?? "").trim().toLowerCase();
     const recs = (await db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 200 }))
-      .filter((r) => !q || `r${pad(r.number)}`.includes(q) || r.supplier.toLowerCase().includes(q) || (r.deliveryNote ?? "").toLowerCase().includes(q));
+      .filter((r) => sp.calcules === "1" || !r.revient).filter((r) => !q || `r${pad(r.number)}`.includes(q) || r.supplier.toLowerCase().includes(q) || (r.deliveryNote ?? "").toLowerCase().includes(q));
     return (
       <>
         {vues}
+        {sp.ok && <p className="ok">✅ Prix de revient de la réception {sp.ok} enregistré sur la fiche des articles.</p>}
         <form className="row" style={{ gap: ".5rem", marginBottom: ".5rem" }}>
           <input type="hidden" name="type" value="revient" />
+          {sp.calcules === "1" && <input type="hidden" name="calcules" value="1" />}
+          <Link className="chk" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: ".35rem", color: "inherit", textDecoration: "none" }} href={`/app/achats/traitements?type=revient${sp.calcules === "1" ? "" : "&calcules=1"}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`}>
+            <input type="checkbox" checked={sp.calcules === "1"} readOnly tabIndex={-1} style={{ pointerEvents: "none" }} aria-label="Afficher aussi les réceptions déjà calculées" />
+            <span>Afficher aussi les réceptions déjà calculées (pour relancer un calcul)</span>
+          </Link>
           <input name="q" defaultValue={sp.q} placeholder="N° de réception, fournisseur, BL" aria-label="Recherche" style={{ width: "16rem", height: 26, minHeight: 0 }} />
           <button className="btn btn-sm">Afficher</button>
         </form>
@@ -48,7 +54,7 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
                 <td>{r.revient ? <>Calculé le {r.revient.date.split("-").reverse().join("/")} · <Link href={`/app/achats/traitements?type=revient&reception=${r.id}`}>Recalculer</Link></> : <span className="muted">À calculer</span>}</td>
               </tr>
             ))}
-            {!recs.length && <tr><td colSpan={7} className="muted">Aucune réception.</td></tr>}
+            {!recs.length && <tr><td colSpan={7} className="muted">{sp.calcules === "1" ? "Aucune réception." : "Toutes les réceptions ont leur prix de revient."}</td></tr>}
           </tbody>
         </table>
         </ZoneAjustee>

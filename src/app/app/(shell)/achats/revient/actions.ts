@@ -45,5 +45,5 @@ export async function validerRevient(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Prix de revient calculé sur la réception ${ref} (${detail}, ${prods.length} article(s))` });
   revalidatePath("/app/achats", "layout");
   revalidatePath("/app/articles", "layout");
-  redirect(`/app/achats/traitements?type=revient&reception=${rec.id}&ok=1`);
+  redirect(`/app/achats/traitements?type=revient&ok=${ref}`);
 }
