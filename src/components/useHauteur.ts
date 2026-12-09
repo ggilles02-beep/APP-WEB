@@ -25,9 +25,16 @@ export function useHauteurDispo<T extends HTMLElement>(reserve = 72, min = 180) 
       const top = el.getBoundingClientRect().top + window.scrollY;
       let h = Math.max(min, window.innerHeight - top - reserve);
       el.style.height = `${h}px`;
-      // Ce qui suit la grille (totaux, boutons) : on ajuste au pixel près pour que la page tienne juste dans la fenêtre.
-      const ecart = document.documentElement.scrollHeight - window.innerHeight;
-      if (ecart !== 0) { h = Math.max(min, h - ecart - 2); el.style.height = `${h}px`; }
+      // Ce qui suit la grille (totaux, boutons) : on ajuste au pixel près pour que le bas de la pièce touche le bas de la fenêtre.
+      const main = el.closest("main");
+      const bloc = el.closest("form") ?? el.closest(".card") ?? el.parentElement;
+      if (main && bloc) {
+        const pad = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+        const ecart = bloc.getBoundingClientRect().bottom + window.scrollY + pad - window.innerHeight;
+        if (Math.abs(ecart) > 1) { h = Math.max(min, h - ecart - 1); el.style.height = `${h}px`; }
+      }
+      const reste = document.documentElement.scrollHeight - window.innerHeight;
+      if (reste > 0) { h = Math.max(min, h - reste - 1); el.style.height = `${h}px`; }
     };
     const dansCoin = (e: PointerEvent | MouseEvent) => {
       const r = el.getBoundingClientRect();

@@ -5,6 +5,7 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { RevientForm } from "./RevientForm";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { validerRevient } from "./actions";
 import { fraisInitiaux, lignesRevient, optionsRevient } from "./donnees";
 
@@ -26,7 +27,8 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
           <input name="q" defaultValue={sp.q} placeholder="N° de réception, fournisseur, BL" aria-label="Recherche" />
           <button className="btn btn-sm">Afficher</button>
         </form>
-        <table className="list">
+        <ZoneAjustee>
+        <table className="list grille-saisie">
           <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th>BL</th><th className="num">Articles</th><th className="num">Montant HT</th><th>Prix de revient</th></tr></thead>
           <tbody>
             {recs.map((r) => (
@@ -40,6 +42,7 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
             {!recs.length && <tr><td colSpan={7} className="muted">Aucune réception.</td></tr>}
           </tbody>
         </table>
+        </ZoneAjustee>
       </>
     );
   }

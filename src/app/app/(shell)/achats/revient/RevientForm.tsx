@@ -10,7 +10,7 @@ type FraisSaisi = { label: string; montant: string; methode: Methode };
 
 /** Saisie des frais d'une réception et calcul en direct du prix de revient par ligne. */
 export function RevientForm({ lignes, fraisInit, remisePct, eco }: { lignes: LigneRevient[]; fraisInit: FraisRevient[]; remisePct: number; eco: boolean }) {
-  const zone = useHauteurDispo<HTMLDivElement>(150, 160);
+  const zone = useHauteurDispo<HTMLDivElement>(60, 140);
   const [frais, setFrais] = useState<FraisSaisi[]>(() => [...fraisInit.map((f) => ({ label: f.label, montant: f.cents ? f2(f.cents).replace(/\s/g, "") : "", methode: f.methode })), { label: "", montant: "", methode: "valeur" as Methode }]);
   const [manuel, setManuel] = useState<Record<string, string>>({});
   const fr: FraisRevient[] = frais.filter((f) => f.label.trim() || lire(f.montant)).map((f) => ({ label: f.label.trim() || "Frais", cents: lire(f.montant), methode: f.methode }));
