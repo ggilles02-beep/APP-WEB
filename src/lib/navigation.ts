@@ -116,6 +116,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Nouvelle commande", href: "/app/stock/commandes/fiche", icon: "nouveau" },
                 { label: "Réceptions", href: "/app/stock/receptions", icon: "liste" },
                 { label: "Réception sans commande", href: "/app/stock/receptions/fiche", icon: "nouveau" },
+                { label: "Import de réceptions (CSV, Excel)", href: "/app/achats/import", icon: "import" },
               ],
             },
           ],

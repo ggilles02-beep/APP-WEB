@@ -1351,3 +1351,6 @@ table.list.grille-saisie input:not([type=checkbox]):not([type=radio]), table.lis
 .mx-sortie.on { border-color: #dc2626; background: #fee2e2; color: #991b1b; }
 .mx-entree.on { border-color: #059669; background: #d1fae5; color: #047857; }
 .mini-lien { font-size: .75rem; padding: 0 .3rem; border: 1px solid currentColor; border-radius: 4px; text-decoration: none; margin-left: .25rem; white-space: nowrap; }
+/* Import de réceptions */
+.imp-corr { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem 1rem; }
+.imp-err td { background: #fef2f2; }

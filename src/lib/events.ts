@@ -11,6 +11,7 @@ export const EVENT_TYPES: Record<string, string> = {
   annulation: "Annulation",
   tiroir: "Tiroir-caisse",
   article: "Articles",
+  stock: "Stock",
 };
 
 /** Ajoute une ligne au journal des évènements. Ne bloque jamais l'action en cas d'erreur. */

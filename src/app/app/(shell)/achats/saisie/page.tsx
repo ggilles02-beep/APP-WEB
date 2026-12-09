@@ -7,6 +7,7 @@ export default async function SaisieAchat() {
   const choix = [
     { href: "/app/stock/commandes/fiche", titre: "Commande fournisseur", texte: "Préparer et envoyer une commande. Le stock bouge à la réception." },
     { href: "/app/stock/receptions/fiche", titre: "Réception sans commande", texte: "Saisir un bon de livraison reçu : le stock et le prix d'achat moyen sont mis à jour tout de suite." },
+    { href: "/app/achats/import", titre: "Import de réceptions", texte: "Créer des réceptions à partir d'un fichier CSV ou Excel (bon de livraison électronique)." },
     { href: "/app/achats/generation", titre: "Commandes depuis le réassort", texte: "Une commande par fournisseur pour les articles sous le seuil d'alerte." },
   ];
   return (
