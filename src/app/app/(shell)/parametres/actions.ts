@@ -11,7 +11,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { POSTE_COOKIE, caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
+import { POSTE_COOKIE, caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 
 const PAGES: Record<string, string> = {
   etablissement: "Établissement", demarque: "Motifs de démarque", especes: "Pièces et billets", ticket: "Modèle de ticket",
@@ -120,7 +120,6 @@ export async function saveCaisseFiche(f: FormData) {
       autoPrint: on(f, "autoPrint"),
       confirmEmpty: on(f, "confirmEmpty"),
       defaultService: ["Sur place", "À emporter", "Livraison"].includes(str(f, "defaultService")) ? str(f, "defaultService") : c.prefs.defaultService || "Sur place",
-      ownLayout: on(f, "ownLayout"),
       printEnabled: on(f, "printEnabled"),
       apercu: str(f, "apercu") === "auto" ? "auto" : "demande",
       copies: Math.max(1, Math.min(5, Number(str(f, "copies")) || 1)),
@@ -216,48 +215,59 @@ export async function saveTicketMises(f: FormData) {
   });
 }
 
-export async function saveEcranVente(f: FormData) {
-  const target = str(f, "caisse");
-  await update(`/app/parametres/ecran-vente${target ? `?caisse=${target}&` : ""}`.replace(/&$/, ""), (s) => {
-    const keys = Object.keys(POS_FUNCTIONS) as PosFunctionKey[];
-    const color = (v: string) => (/^#[0-9a-fA-F]{6}$/.test(v) ? v : "#0c3558");
-    const functions = keys
-      .map((key) => ({
-        key,
-        label: str(f, `label_${key}`).slice(0, 30) || POS_FUNCTIONS[key],
-        color: color(str(f, `color_${key}`)),
-        visible: f.get(`visible_${key}`) === "on",
-        order: Number(str(f, `order_${key}`)) || 99,
-      }))
-      .sort((a, b) => a.order - b.order)
-      .map(({ order: _o, ...rest }) => rest);
+/** Écran de caisse, réglé dans la fiche de la caisse (GYL 10 déc.) : disposition propre à la caisse ou commune. */
+const ecranRetour = (code: string) => `/app/parametres/caisses/fiche?code=${encodeURIComponent(code)}&onglet=ecran`;
+export async function saveEcranCaisse(f: FormData) {
+  const code = str(f, "caisse");
+  const propre = str(f, "portee") === "propre";
+  await update(ecranRetour(code), (s) => {
+    const color = (v: unknown) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : "#0c3558");
+    let brut: unknown[] = [];
+    try { brut = JSON.parse(str(f, "boutons") || "[]"); } catch { brut = []; }
+    const boutons: PosBouton[] = (Array.isArray(brut) ? brut : []).slice(0, 40).flatMap((x): PosBouton[] => {
+      const o = (x ?? {}) as Record<string, unknown>;
+      const type = o.type === "article" || o.type === "vide" ? o.type : "fonction";
+      const label = String(o.label ?? "").trim().slice(0, 30);
+      const base = { label, color: color(o.color), actif: o.actif !== false };
+      if (type === "vide") return [{ type, ...base, label: "" }];
+      if (type === "article") return typeof o.productId === "string" && o.productId ? [{ type, productId: o.productId, ...base }] : [];
+      const key = String(o.key ?? "") as PosFunctionKey;
+      return key in POS_FUNCTIONS ? [{ type, key, ...base, label: label || POS_FUNCTIONS[key] }] : [];
+    });
+    const vus = new Set<PosFunctionKey>();
+    const functions = boutons.flatMap((b) => (b.type === "fonction" && b.key && !vus.has(b.key) ? (vus.add(b.key), [{ key: b.key, label: b.label, color: b.color, visible: b.actif }]) : []));
+    for (const key of Object.keys(POS_FUNCTIONS) as PosFunctionKey[]) if (!vus.has(key)) functions.push({ key, label: POS_FUNCTIONS[key], color: "#0c3558", visible: false });
     const size = str(f, "tileSize");
     const columns = Number(str(f, "columns"));
+    const cb = Number(str(f, "colonnesBoutons"));
     const layout: PosLayout = {
       functions,
+      boutons,
+      colonnesBoutons: cb >= 2 && cb <= 8 ? cb : 3,
       tileSize: size === "xs" || size === "s" || size === "l" ? size : "m",
-      columns: [3, 4, 5, 6].includes(columns) ? columns : 0,
+      columns: [3, 4, 5, 6, 7, 8].includes(columns) ? columns : 0,
       showThumb: f.get("showThumb") === "on",
       blocks: Object.fromEntries((Object.keys(POS_BLOCKS) as PosBlockKey[]).map((k) => [k, f.get(`block_${k}`) === "on"])) as Record<PosBlockKey, boolean>,
     };
-    if (target) {
-      const list = caissesFor(s);
-      const c = list.find((x) => x.code === target);
-      if (c) { c.layout = layout; c.prefs.ownLayout = true; }
-      s.caisses = list;
-    } else s.posLayout = layout;
+    const list = caissesFor(s);
+    const c = list.find((x) => x.code === code);
+    if (c) {
+      if (propre) { c.layout = layout; c.prefs.ownLayout = true; }
+      else { c.prefs.ownLayout = false; s.posLayout = layout; }
+    }
+    s.caisses = list;
   });
 }
 
-export async function resetEcranVente(f: FormData) {
-  const target = str(f, "caisse");
-  await update(`/app/parametres/ecran-vente${target ? `?caisse=${target}` : ""}`, (s) => {
-    if (target) {
-      const list = caissesFor(s);
-      const c = list.find((x) => x.code === target);
-      if (c) { delete c.layout; c.prefs.ownLayout = false; }
-      s.caisses = list;
-    } else delete s.posLayout;
+/** Revient à la disposition commune (caisse) ou à celle par défaut du métier (disposition commune). */
+export async function resetEcranCaisse(f: FormData) {
+  const code = str(f, "caisse");
+  await update(ecranRetour(code), (s) => {
+    const list = caissesFor(s);
+    const c = list.find((x) => x.code === code);
+    if (c?.prefs.ownLayout) { delete c.layout; c.prefs.ownLayout = false; }
+    else delete s.posLayout;
+    s.caisses = list;
   });
 }
 
@@ -376,15 +386,19 @@ function imageMime(b: Buffer): string | null {
   if (b.length > 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return "image/webp";
   return null;
 }
+/** Retour après le logo : l'onglet « Écran de caisse » d'une caisse. */
+const logoRetour = (f: FormData) => { const r = str(f, "retour"); return r.startsWith("/app/parametres/caisses/fiche?") ? r : "/app/parametres/caisses"; };
 export async function saveLogo(f: FormData) {
   const { tenant } = await requireManager();
+  const retour = logoRetour(f);
+  const sep = retour.includes("?") ? "&" : "?";
   const file = f.get("logo");
   let newVersion = 0;
   if (file instanceof File && file.size > 0) {
-    if (file.size > 500_000) redirect("/app/parametres/ecran-vente?logo=taille");
+    if (file.size > 500_000) redirect(`${retour}${sep}logo=taille`);
     const buf = Buffer.from(await file.arrayBuffer());
     const mime = imageMime(buf);
-    if (!mime) redirect("/app/parametres/ecran-vente?logo=format");
+    if (!mime) redirect(`${retour}${sep}logo=format`);
     await db
       .insert(schema.assets)
       .values({ tenantId: tenant.id, kind: "logo", mime, data: buf })
@@ -392,9 +406,9 @@ export async function saveLogo(f: FormData) {
     newVersion = Date.now();
   }
   const has = newVersion || tenant.settings.posLogo;
-  if (!has) redirect("/app/parametres/ecran-vente?logo=fichier");
+  if (!has) redirect(`${retour}${sep}logo=fichier`);
   const pick = <T extends string>(v: string, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d);
-  await update("/app/parametres/ecran-vente", (s) => {
+  await update(retour, (s) => {
     s.posLogo = {
       version: newVersion || s.posLogo!.version,
       opacity: Math.min(60, Math.max(5, Number(str(f, "opacity")) || 12)),
@@ -404,10 +418,10 @@ export async function saveLogo(f: FormData) {
     };
   });
 }
-export async function removeLogo() {
+export async function removeLogo(f: FormData) {
   const { tenant } = await requireManager();
   await db.delete(schema.assets).where(and(eq(schema.assets.tenantId, tenant.id), eq(schema.assets.kind, "logo")));
-  await update("/app/parametres/ecran-vente", (s) => {
+  await update(logoRetour(f), (s) => {
     delete s.posLogo;
   });
 }

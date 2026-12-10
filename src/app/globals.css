@@ -914,6 +914,7 @@ tr.rs-fils td:nth-child(2) { padding-left: 1.4rem; }
 .tk-client-name small { font-weight: 400; color: var(--muted); }
 .tk-client .icon-btn { flex: none; }
 .pos-search-btns { flex-wrap: wrap; }
+@media (min-width: 761px) { .pos-search-btns { margin-bottom: .05rem; } }
 .pos-client-chip { display: none; align-items: center; gap: .35rem; padding: .25rem .3rem .25rem .6rem; border-radius: 10px; background: #eef5fc; border: 1px solid #9cc3e6; color: #0c3558; font-size: .88rem; flex-basis: 100%; }
 .pos-client-chip b { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 @media (max-width: 760px) { .pos-client-chip { display: flex; } }
@@ -1851,3 +1852,57 @@ table.list.rv-frais { width: auto; }
 .promo-art tr.on td { background: #eef6ff; }
 .promo-art td.neg { color: #b91c1c; font-weight: 600; }
 @media (max-width: 1100px) { .promo-g:has(.promo-cible-art) { grid-template-columns: 1fr 1fr; } }
+
+/* Écran de caisse serré (GYL 10 déc.) : bandeaux et boutons plus bas pour agrandir la grille d'articles. */
+@media (min-width: 761px) {
+  .pos-bar { min-height: 50px; padding: .3rem .7rem; }
+  .pos-bar-btn, .pos-bar-close { min-height: 38px; }
+  .pos-bar-select { min-height: 36px; }
+  .pos-left { padding: .55rem .6rem; gap: .45rem; }
+  .pos-left .pos-search input { min-height: 38px; }
+  .pos-search-btns .btn-sm { min-height: 30px; padding-block: .15rem; }
+  .pos-catbar .arrow { width: 40px; height: 40px; }
+  .pos-catbar .pos-cats button { min-height: 40px; padding: .3rem .9rem; }
+  .pos-funcs { gap: .35rem; }
+  .pos-funcs a, .pos-funcs button { min-height: 40px; padding: .3rem .5rem; font-size: .86rem; border-radius: 10px; }
+}
+.pos-func-vide { min-height: 40px; }
+
+/* Onglet « Écran de caisse » de la fiche caisse (GYL 10 déc.) */
+.ec-reglages { display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: end; }
+.ec-reglages .field { margin: 0; }
+.ec-reglages select { width: auto; }
+.chk-inline { display: inline-flex; align-items: center; gap: .3rem; font-weight: 400; white-space: nowrap; }
+.ec-blocs { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin: .45rem 0; padding: .25rem .6rem .35rem; border: 1px solid var(--border); border-radius: 8px; }
+.ec-blocs legend { font-weight: 600; font-size: .82rem; padding: 0 .3rem; }
+.ec-boutons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 34%); gap: .8rem; align-items: start; }
+.ec-table table.list td, .ec-table table.list th { padding: .12rem .3rem; }
+.ec-table input, .ec-table select { min-height: 26px; padding: .1rem .35rem; }
+.ec-table select { width: auto; }
+.ec-table input[type=color] { width: 40px; padding: 1px; }
+.ec-table .ec-art { width: 15rem; }
+.ec-table tr.ec-off td { opacity: .5; }
+.ec-act { white-space: nowrap; }
+.ec-ajout { margin-top: .35rem; gap: .35rem; }
+.ec-apercu { position: sticky; top: .5rem; background: #f4f6f8; border: 1px solid var(--border); border-radius: 8px; padding: .4rem; }
+.ec-apercu-grille { display: grid; gap: .25rem; }
+.ec-apercu-grille span { min-height: 26px; border-radius: 6px; color: #fff; font-size: .72rem; font-weight: 600; display: grid; place-items: center; text-align: center; line-height: 1.05; padding: .1rem .2rem; overflow: hidden; }
+.ec-apercu-grille span.vide { background: transparent; border: 1px dashed #b8c2cc; }
+.ec-logo fieldset { margin-top: .7rem; border: 1px solid var(--border); border-radius: 8px; padding: .3rem .6rem .5rem; }
+.ec-logo legend { font-weight: 600; font-size: .82rem; padding: 0 .3rem; }
+.ec-logo-l { display: flex; flex-wrap: wrap; gap: .4rem .7rem; align-items: end; }
+.ec-logo-l .field { margin: 0; }
+.ec-logo-l select, .ec-logo-l input[type=number] { width: auto; max-width: 12rem; }
+.ec-logo .logo-preview { width: 90px; height: 50px; }
+.ec-logo .logo-preview img { max-height: 46px; }
+.shell main .ec-table table.list input:not([type=checkbox]):not([type=color]), .shell main .ec-table table.list select { min-height: 26px; height: 26px; padding: 0 .35rem; font-size: .86rem; }
+.shell main .ec-table table.list input[aria-label$="libellé"] { width: 11rem; }
+.shell main .ec-table table.list input[type=color] { height: 24px; min-height: 24px; }
+.shell main .ec-table .icon-btn { width: 24px; height: 24px; min-height: 24px; padding: 0; }
+.shell main .ec-table table.list td { vertical-align: middle; }
+.shell main .ec-boutons { grid-template-columns: max-content minmax(220px, 420px); }
+.shell main .ec-table table.list { width: auto; }
+.shell main .ec-table .ec-art { width: 13rem; }
+.shell main .ec-boutons { display: flex; flex-direction: column; gap: .45rem; }
+.shell main .ec-apercu { order: -1; position: static; width: min(100%, 720px); }
+.shell main .ec-table table.list td, .shell main .ec-table table.list th { padding: .1rem .35rem; height: auto; }

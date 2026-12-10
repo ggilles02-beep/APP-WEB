@@ -417,7 +417,7 @@ export default function Pos(props: {
     });
   }
 
-  const funcs = layout.functions.filter((f) => f.visible && (f.key !== "attente" || B.park));
+  const boutons = (layout.boutons ?? []).filter((b) => b.actif && (b.type !== "fonction" || b.key !== "attente" || B.park) && (b.type !== "article" || props.products.some((p) => p.id === b.productId)));
   const keypad = useMemo(() => ["7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", ","], []);
   const payIcon = (m: string, size = 20) => (m === "especes" ? <Banknote size={size} /> : m === "cb" ? <CreditCard size={size} /> : <Wallet size={size} />);
   const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
@@ -555,18 +555,24 @@ export default function Pos(props: {
           <button className="arrow" onClick={() => scrollCats(1)} aria-label="Catégories suivantes"><ChevronRight size={22} /></button>
         </div>
 
-        {funcs.length > 0 && (
-          <div className="pos-funcs">
-            {funcs.map((f) => {
+        {boutons.length > 0 && (
+          <div className="pos-funcs" style={{ gridTemplateColumns: `repeat(${layout.colonnesBoutons ?? 3}, minmax(0, 1fr))` }}>
+            {boutons.map((f, i) => {
               const style = { "--fc": f.color } as React.CSSProperties;
-              const icon = FUNC_ICONS[f.key];
-              const href = FUNC_LINKS[f.key];
-              if (href) return <Link key={f.key} href={href} style={style}>{icon}{f.label}</Link>;
-              if (f.key === "dernier")
-                return <button key={f.key} style={style} onClick={() => lastTicket && setApercu({ id: lastTicket })} disabled={!lastTicket}>{icon}{f.label}</button>;
-              if (f.key === "tiroir")
+              if (f.type === "vide") return <span key={i} className="pos-func-vide" aria-hidden />;
+              if (f.type === "article") {
+                const p = props.products.find((x) => x.id === f.productId)!;
+                return <button key={i} style={style} className="pos-func-art" onClick={() => choose(p)}><ShoppingCart size={18} />{f.label || p.name}</button>;
+              }
+              const key = f.key!;
+              const icon = FUNC_ICONS[key];
+              const href = FUNC_LINKS[key];
+              if (href) return <Link key={i} href={href} style={style}>{icon}{f.label}</Link>;
+              if (key === "dernier")
+                return <button key={i} style={style} onClick={() => lastTicket && setApercu({ id: lastTicket })} disabled={!lastTicket}>{icon}{f.label}</button>;
+              if (key === "tiroir")
                 return (
-                  <button key={f.key} style={style} disabled={!props.canDrawer} title={props.canDrawer ? undefined : "Droit « ouvrir le tiroir » non accordé"}
+                  <button key={i} style={style} disabled={!props.canDrawer} title={props.canDrawer ? undefined : "Droit « ouvrir le tiroir » non accordé"}
                     onClick={async () => {
                       const r = await ouvertureTiroir(caisse.code);
                       if (!r.ok) return setFlash(r.error ?? "");
@@ -574,8 +580,8 @@ export default function Pos(props: {
                       setFlash(m || "Tiroir ouvert (noté dans le journal des évènements).");
                     }}>{icon}{f.label}</button>
                 );
-              if (f.key === "offrir") return <button key={f.key} style={style} onClick={() => offer(selected)} disabled={!sel}>{icon}{f.label}</button>;
-              return <button key={f.key} style={style} onClick={() => setShowParked(true)} disabled={!parked.length}>{icon}{f.label}{parked.length ? ` (${parked.length})` : ""}</button>;
+              if (key === "offrir") return <button key={i} style={style} onClick={() => offer(selected)} disabled={!sel}>{icon}{f.label}</button>;
+              return <button key={i} style={style} onClick={() => setShowParked(true)} disabled={!parked.length}>{icon}{f.label}{parked.length ? ` (${parked.length})` : ""}</button>;
             })}
           </div>
         )}

@@ -4,16 +4,18 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
-import { caissesFor, peripheriquesFor, ticketModelFor } from "@/lib/metiers";
+import { caissesFor, peripheriquesFor, posLayoutFor, ticketModelFor } from "@/lib/metiers";
+import { EcranCaisse } from "./EcranCaisse";
 import { PeripheriquesForm } from "./PeripheriquesForm";
 import { etablissementsFor } from "@/lib/societe";
 import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { DepotsCaisse } from "./DepotsCaisse";
-import { saveCaisseFiche } from "../../actions";
+import { removeLogo, saveCaisseFiche, saveLogo } from "../../actions";
 
 const TABS = [
   { key: "generalites", label: "Généralités" },
   { key: "preferences", label: "Préférences" },
+  { key: "ecran", label: "Écran de caisse" },
   { key: "complements", label: "Compléments", later: true },
   { key: "gestion", label: "Gestion", later: true },
   { key: "remise", label: "Remise", later: true },
@@ -36,7 +38,7 @@ function Check({ name, label, checked, hint }: { name: string; label: string; ch
   );
 }
 
-export default async function FicheCaisse({ searchParams }: { searchParams: Promise<{ code?: string; onglet?: string; ok?: string; new?: string }> }) {
+export default async function FicheCaisse({ searchParams }: { searchParams: Promise<{ code?: string; onglet?: string; ok?: string; new?: string; logo?: string }> }) {
   const { tenant } = await requireManager();
   const sp = await searchParams;
   const c = caissesFor(tenant.settings).find((x) => x.code === sp.code);
@@ -73,6 +75,17 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         )}
       </nav>
 
+      {tab.key === "ecran" ? (
+        <div className="card tab-body">
+          <EcranCaisse
+            caisse={c.code}
+            propre={!!(P.ownLayout && c.layout)}
+            layout={posLayoutFor(tenant.metier, tenant.settings, c)}
+            articles={await articlesBoutons(tenant.id)}
+          />
+          <LogoCaisse logo={tenant.settings.posLogo} retour={`/app/parametres/caisses/fiche?code=${c.code}&onglet=ecran`} err={sp.logo} />
+        </div>
+      ) : (
       <form action={saveCaisseFiche} className="card tab-body">
         <input type="hidden" name="code" value={c.code} />
         <input type="hidden" name="onglet" value={tab.key} />
@@ -186,8 +199,6 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                     </select>
                   </div>
                 )}
-                <Check name="ownLayout" label="Disposition de l'écran de vente propre à cette caisse" checked={P.ownLayout} hint="Sinon, la disposition commune à toutes les caisses est utilisée" />
-                <Link className="btn" href={`/app/parametres/ecran-vente?caisse=${c.code}`} style={{ marginTop: ".6rem" }}>Régler l&apos;écran de vente de cette caisse</Link>
               </div>
             </div>
 
@@ -205,7 +216,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                 </div>
               </div>
               <div>
-                <Check name="t_showLogo" label="Logo de l'entreprise en tête du ticket" checked={M.showLogo} hint={tenant.settings.posLogo ? undefined : "Aucun logo : à ajouter dans Paramètres > Écran de vente"} />
+                <Check name="t_showLogo" label="Logo de l'entreprise en tête du ticket" checked={M.showLogo} hint={tenant.settings.posLogo ? undefined : "Aucun logo : à ajouter dans l'onglet Écran de caisse"} />
                 <Check name="t_showSeller" label="Nom du vendeur" checked={M.showSeller} />
                 <Check name="t_showCustomer" label="Nom du client" checked={M.showCustomer} />
                 <Check name="t_showVatDetail" label="Détail de la TVA" checked={M.showVatDetail} />
@@ -239,6 +250,57 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         </div>
         <p className="muted audit">Créée le {fmt(c.createdAt)} par {c.createdBy} · modifiée le {fmt(c.updatedAt)} par {c.updatedBy}</p>
       </form>
+      )}
     </>
+  );
+}
+
+/** Articles proposés pour les boutons de l'écran de caisse (articles actifs, sans les articles dimensionnés). */
+async function articlesBoutons(tenantId: string) {
+  return db
+    .select({ id: schema.products.id, name: schema.products.name, sku: schema.products.sku, priceCents: schema.products.priceCents })
+    .from(schema.products)
+    .where(and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true), isNull(schema.products.parentId)))
+    .orderBy(asc(schema.products.name))
+    .limit(3000);
+}
+
+type Logo = NonNullable<import("@/lib/metiers").TenantSettings["posLogo"]>;
+/** Logo de l'entreprise en fond de l'écran de caisse (réglage commun à toutes les caisses). */
+function LogoCaisse({ logo, retour, err }: { logo?: Logo; retour: string; err?: string }) {
+  return (
+    <form action={saveLogo} className="ec-logo" id="logo">
+      <input type="hidden" name="retour" value={retour} />
+      <fieldset>
+        <legend>Logo en fond d&apos;écran (toutes les caisses)</legend>
+        {err === "taille" && <p className="error">Fichier trop lourd : 500 Ko maximum.</p>}
+        {err === "format" && <p className="error">Format non reconnu : PNG, JPG ou WebP.</p>}
+        {err === "fichier" && <p className="error">Choisis d&apos;abord un fichier image.</p>}
+        <div className="ec-logo-l">
+          <div className="logo-preview">{logo ? <img src={`/app/fichier/logo?v=${logo.version}`} alt="Logo actuel" /> : <span className="muted">Aucun logo</span>}</div>
+          <div className="field"><label>{logo ? "Remplacer" : "Fichier"}</label><input type="file" name="logo" accept="image/png,image/jpeg,image/webp" /></div>
+          <div className="field"><label>Où</label>
+            <select name="where" defaultValue={logo?.where ?? "both"}>
+              <option value="both">Articles et ticket vide</option>
+              <option value="articles">Derrière les articles</option>
+              <option value="ticket">Dans le ticket vide</option>
+            </select>
+          </div>
+          <div className="field"><label>Place</label>
+            <select name="position" defaultValue={logo?.position ?? "center"}>
+              <option value="center">Centré</option><option value="top">En haut</option><option value="bottom">En bas</option>
+            </select>
+          </div>
+          <div className="field"><label>Taille</label>
+            <select name="size" defaultValue={logo?.size ?? "m"}>
+              <option value="s">Petite</option><option value="m">Moyenne</option><option value="l">Grande</option>
+            </select>
+          </div>
+          <div className="field"><label>Opacité %</label><input type="number" name="opacity" min={5} max={60} step={1} defaultValue={logo?.opacity ?? 12} /></div>
+          <button className="btn btn-primary">Enregistrer le logo</button>
+          {logo && <button className="btn btn-danger" formAction={removeLogo}>Retirer</button>}
+        </div>
+      </fieldset>
+    </form>
   );
 }
