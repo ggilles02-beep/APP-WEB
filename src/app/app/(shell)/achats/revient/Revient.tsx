@@ -7,6 +7,7 @@ import { CrumbExtra } from "@/components/CrumbExtra";
 import { RevientForm } from "./RevientForm";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import HistoriqueRevients from "./Historique";
+import { RevientSelection } from "./Selection";
 import { validerRevient } from "./actions";
 import { resteAFacturer } from "@/lib/factures-fournisseurs";
 import { fraisInitiaux, lignesRevient, optionsRevient } from "./donnees";
@@ -23,10 +24,12 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
   const rec = sp.reception ? await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, sp.reception), eq(schema.receptions.tenantId, tenant.id)) }) : undefined;
   const vues = (
     <div className="chips" style={{ marginBottom: ".4rem" }}>
-      <Link className={`chip ${sp.vue !== "articles" ? "on" : ""}`} href="/app/achats/traitements?type=revient">Par réception</Link>
+      <Link className={`chip ${!sp.vue ? "on" : ""}`} href="/app/achats/traitements?type=revient">Par réception</Link>
       <Link className={`chip ${sp.vue === "articles" ? "on" : ""}`} href="/app/achats/traitements?type=revient&vue=articles">Par article (historique et marges)</Link>
+      <Link className={`chip ${sp.vue === "selection" ? "on" : ""}`} href="/app/achats/traitements?type=revient&vue=selection">Par sélection d&apos;articles</Link>
     </div>
   );
+  if (!rec && sp.vue === "selection") return <>{vues}{sp.ok && <p className="ok">✅ Prix de revient enregistré sur la fiche de {sp.ok} article(s).</p>}<RevientSelection tenantId={tenant.id} company={tenant.settings.company as Record<string, unknown> | undefined} sp={sp} ecrire={ecrire} /></>;
   if (!rec && sp.vue === "articles") return <>{vues}<HistoriqueRevients tenantId={tenant.id} sp={sp} /></>;
   const q = (sp.q ?? "").trim().toLowerCase();
   // GYL : la réception ouverte reste dans la liste, même calculée, pour garder ses repères.
