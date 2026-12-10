@@ -1775,3 +1775,11 @@ table.list.rv-frais { width: auto; }
 .docm-poignee { color: #98a2b3; letter-spacing: -2px; }
 .docm-pos input { width: 4rem; text-align: right; }
 .docm-ordre .icon-btn { width: 22px; height: 22px; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+/* Mises en page du ticket (GYL 10 déc.) */
+.tk-mises { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .7rem; }
+.tk-carte .docm-vignette { height: 260px; border: 0; width: 100%; cursor: pointer; padding: 8px; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; }
+.ticket.tk-mini { zoom: .62; margin: 0; pointer-events: none; }
+.tk-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: start; }
+.tk-apercu { position: sticky; top: 1rem; background: #e5e7eb; border-radius: 8px; padding: .6rem; max-height: calc(100vh - 2rem); overflow: auto; }
+.tk-apercu .ticket { margin: 0 auto; }
+@media (max-width: 1000px) { .tk-edit { grid-template-columns: 1fr; } }

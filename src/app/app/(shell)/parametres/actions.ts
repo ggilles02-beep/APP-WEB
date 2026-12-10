@@ -131,6 +131,7 @@ export async function saveCaisseFiche(f: FormData) {
       ticket: {
         header: str(f, "t_header").slice(0, 60),
         footer: str(f, "t_footer").slice(0, 300),
+        ...(str(f, "t_mise") ? { mise: str(f, "t_mise").slice(0, 40) } : {}),
         showLogo: on(f, "t_showLogo"),
         showSeller: on(f, "t_showSeller"),
         showCustomer: on(f, "t_showCustomer"),
@@ -199,6 +200,19 @@ export async function saveTicket(f: FormData) {
       showCustomer: f.get("showCustomer") === "on",
       showLogo: f.get("showLogo") === "on",
     };
+  });
+}
+
+/** Mises en page du ticket de l'entreprise et mise en page par défaut (GYL 10 déc.). */
+export async function saveTicketMises(f: FormData) {
+  const { lireMise } = await import("@/lib/tickets-modeles");
+  let liste: unknown[] = [];
+  try { liste = JSON.parse(str(f, "mises") || "[]"); } catch { liste = []; }
+  await update(`/app/parametres/ticket${str(f, "ouvrir") ? `?mise=${encodeURIComponent(str(f, "ouvrir"))}` : ""}`, (s) => {
+    s.company ??= {};
+    s.company.ticketMises = (Array.isArray(liste) ? liste : []).map(lireMise).filter((m) => m && !m.fourni).slice(0, 30);
+    const def = str(f, "defaut");
+    if (def) s.company.ticketMise = def;
   });
 }
 

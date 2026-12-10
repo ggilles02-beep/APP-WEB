@@ -116,14 +116,13 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               ],
             },
             {
-              label: "Commandes, réceptions et factures",
+              label: "Annonces et avoirs fournisseurs",
               href: "#dossier-commandes-receptions",
               icon: "document",
               children: [
-                { label: "Commandes fournisseurs", href: "/app/stock/commandes", icon: "document" },
                 { label: "Annonces de livraison", href: "/app/achats/annonces", icon: "livraison" },
-                { label: "Réceptions", href: "/app/stock/receptions", icon: "liste" },
-                { label: "Factures fournisseurs", href: "/app/achats/factures", icon: "fiche" },
+                { label: "Avoirs fournisseurs sur stock", href: "/app/achats/factures?nature=avoir_stock", icon: "fiche" },
+                { label: "Avoirs fournisseurs financiers", href: "/app/achats/factures?nature=avoir", icon: "fiche" },
               ],
             },
           ],
@@ -136,7 +135,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Consultation", href: "/app/negoce/consultation", icon: "liste" },
             { label: "Modification", href: "/app/negoce/modification", icon: "modifier" },
             { label: "Génération", href: "/app/negoce/generation", icon: "achats" },
-            { label: "Traitements", href: "/app/negoce/traitements", icon: "mouvements" },
             { label: "Analyses", href: "/app/negoce/analyses", icon: "dashboard" },
           ],
         },
@@ -153,7 +151,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           home: "/app/module/stock",
           sections: [
             // Écran de saisie unique (GYL, 9 déc.) : choix du type de pièce + grille prête.
-            { title: "Saisie", icon: "nouveau", items: [{ label: "Saisie en stock", href: "/app/stock/saisie", icon: "nouveau" }] },
             {
               title: "Disponibles",
               icon: "stock",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { misesDe } from "@/lib/tickets-modeles";
 import { notFound } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -196,6 +197,12 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
               <div>
                 <div className="field"><label htmlFor="t_header">En-tête</label><input id="t_header" name="t_header" defaultValue={M.header} placeholder={tenant.name} maxLength={60} /></div>
                 <div className="field"><label htmlFor="t_footer">Pied de ticket</label><textarea id="t_footer" name="t_footer" defaultValue={M.footer} rows={3} maxLength={300} /></div>
+                <div className="field"><label htmlFor="t_mise">Mise en page</label>
+                  <select id="t_mise" name="t_mise" defaultValue={M.mise ?? ""}>
+                    <option value="">Celle par défaut de l&apos;entreprise</option>
+                    {misesDe(tenant.settings.company).filter((x) => !x.sansPrix).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}
+                  </select>
+                </div>
               </div>
               <div>
                 <Check name="t_showLogo" label="Logo de l'entreprise en tête du ticket" checked={M.showLogo} hint={tenant.settings.posLogo ? undefined : "Aucun logo : à ajouter dans Paramètres > Écran de vente"} />

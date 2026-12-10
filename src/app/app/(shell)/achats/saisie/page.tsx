@@ -12,8 +12,8 @@ const TYPES = [
   { cle: "reception", label: "Réception" },
   { cle: "annonce", label: "Annonce de livraison" },
   { cle: "facture", label: "Facture fournisseur" },
-  { cle: "avoir_stock", label: "Avoir sur stock" },
-  { cle: "avoir", label: "Avoir financier" },
+  { cle: "avoir_stock", label: "Avoir fournisseur sur stock" },
+  { cle: "avoir", label: "Avoir fournisseur financier" },
 ];
 
 /** Saisie d'un achat : choix du type de pièce en haut, pièce prête à saisir dessous (GYL, 9 déc.). */

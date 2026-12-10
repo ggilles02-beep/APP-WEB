@@ -367,7 +367,7 @@ export type CaissePrefs = {
   ticket?: TicketModel;
 };
 /** Modèle de ticket (général dans Paramètres > Modèle de ticket, ou propre à une caisse). */
-export type TicketModel = { header: string; footer: string; showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean };
+export type TicketModel = { header: string; footer: string; showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean; mise?: string };
 /** Périphériques branchés sur l'appareil de cette caisse (poste de travail). */
 export type Peripheriques = {
   imprimante: { connexion: "systeme" | "usb" | "serie" | "reseau" | "service"; nom: string; adresse: string; largeur: 58 | 80; charset: "pc858" | "pc850" | "wpc1252"; coupe: boolean; vitesse: number };
@@ -396,7 +396,8 @@ export function ticketModelFor(s: TenantSettings, c?: { prefs?: Partial<CaissePr
   const o = { ...DEFAULT_TICKET_OPTIONS, ...s.ticketOptions };
   const general: TicketModel = { header: s.ticketHeader, footer: s.ticketFooter, ...o };
   if (c?.prefs?.ownTicket && c.prefs.ticket) return { ...general, ...c.prefs.ticket };
-  return general;
+  // La mise en page choisie sur la fiche de la caisse vaut même sans modèle de ticket propre.
+  return c?.prefs?.ticket?.mise ? { ...general, mise: c.prefs.ticket.mise } : general;
 }
 export type CaisseFund = {
   amountCents: number; // fonds de caisse habituel
