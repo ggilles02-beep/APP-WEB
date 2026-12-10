@@ -176,6 +176,13 @@
       "when": 1796919200980,
       "tag": "0024_requetes_sql",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796921716767,
+      "tag": "0025_pieces",
+      "breakpoints": true
     }
   ]
 }

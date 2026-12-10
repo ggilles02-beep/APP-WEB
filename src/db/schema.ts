@@ -359,14 +359,15 @@ export const preferences = pgTable(
 
 // ---- Vente négoce (devis, commandes clients, livraisons, factures) ----
 export type NegoceLine = { productId: string; name: string; sku: string | null; qty: number; priceCents: number; vatRate: number; remisePct: number; done?: number };
+// GYL 10 déc. : table mère des pièces de vente, renommée « pieces_vente » (colonne nature).
 export const salesDocs = pgTable(
-  "sales_docs",
+  "pieces_vente",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     tenantId: uuid("tenant_id")
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
-    type: text("type").notNull(), // devis | commande | livraison | facture
+    type: text("nature").notNull(), // devis | proforma | commande | preparation | livraison | facture | acompte | retour | avoir_stock | avoir
     number: integer("number").notNull(),
     status: text("status").notNull(),
     customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
@@ -388,7 +389,7 @@ export const salesDocs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("sales_docs_tenant_type_number_idx").on(t.tenantId, t.type, t.number)],
+  (t) => [uniqueIndex("pieces_vente_tenant_nature_number_idx").on(t.tenantId, t.type, t.number)],
 );
 
 export type InventoryLine = { productId: string; name: string; sku: string | null; category: string | null; expected: number; counted: number | null };
