@@ -138,7 +138,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Génération", href: "/app/negoce/generation", icon: "achats" },
             { label: "Traitements", href: "/app/negoce/traitements", icon: "mouvements" },
             { label: "Analyses", href: "/app/negoce/analyses", icon: "dashboard" },
-            { label: "Natures de pièces", href: "/app/negoce/natures", icon: "liste" },
           ],
         },
       ],
@@ -418,6 +417,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           items: [
             { label: "Modèles d'édition", href: "/app/parametres/documents", icon: "document" },
             { label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" },
+            { label: "Natures de pièces", href: "/app/parametres/natures", icon: "liste" },
           ],
         },
         { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee")] },

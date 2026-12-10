@@ -15,7 +15,7 @@ export default async function SaisieNegoce({ searchParams }: { searchParams: Pro
   return (
     <div className="saisie-unique">
       <TypesPiece titre="Saisie négoce" base="/app/negoce/saisie" types={actives.map((t) => ({ cle: t, label: TYPES[t].label }))} actif={type} />
-      {err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée{d.gerant && <> (<Link href="/app/negoce/natures">Natures de pièces</Link>)</>}.</p>}
+      {err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée{d.gerant && <> (<Link href="/app/parametres/natures">Natures de pièces</Link>)</>}.</p>}
       <FicheNegoce searchParams={Promise.resolve({ ...reste, type })} />
     </div>
   );

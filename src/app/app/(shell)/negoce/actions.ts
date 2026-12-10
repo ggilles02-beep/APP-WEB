@@ -283,7 +283,7 @@ export async function traiter(f: FormData) {
 /** Natures de pièces utilisées par l'entreprise (réservé au gérant). */
 export async function enregistrerNatures(f: FormData) {
   const { user, tenant, d } = await requireUser();
-  if (!d.gerant) redirect("/app/negoce/natures?refus=1");
+  if (!d.gerant) redirect("/app/parametres/natures?refus=1");
   const s = structuredClone(tenant.settings);
   s.company ??= {};
   const choix = (Object.keys(TYPES) as TypeDoc[]).filter((t) => TYPES[t].obligatoire || f.get(`n_${t}`) === "on");
@@ -293,5 +293,5 @@ export async function enregistrerNatures(f: FormData) {
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   await journal(tenant.id, user, `Natures de pièces négoce : ${choix.map((t) => TYPES[t].court).join(", ")}`);
   revalidatePath("/app", "layout");
-  redirect("/app/negoce/natures?ok=1");
+  redirect("/app/parametres/natures?ok=1");
 }
