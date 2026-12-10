@@ -317,7 +317,7 @@ export const purchaseOrders = pgTable(
 );
 
 export type RevientReception = { date: string; par: string; frais: { label: string; cents: number; methode: string }[]; lignes: { productId: string; qty: number; paNetCents: number; fraisCents: number; ecoCents: number; revientUnitCents: number }[]; remisePct?: number };
-export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null; facture?: number; ecoCents?: number };
+export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null; facture?: number; ecoCents?: number; /** Date de péremption du lot (AAAA-MM-JJ), GYL 10 déc. */ dlc?: string };
 export const receptions = pgTable(
   "receptions",
   {

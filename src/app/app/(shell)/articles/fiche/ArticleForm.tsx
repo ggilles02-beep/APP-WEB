@@ -799,6 +799,7 @@ export function ArticleForm({
               {tenuStock && stockModule && !variants.length && !axesInit.length && (
                 <div className="field"><label htmlFor="a-stock">Stock actuel</label><input id="a-stock" name="stock" inputMode="decimal" defaultValue={a?.stock ?? 0} /><small className="muted">Une modification crée un mouvement « ajustement »</small></div>
               )}
+              <T p={p} n="dureeDlc" l="Durée de conservation (jours)" ph="Date de péremption = date d'achat + durée" />
               <T p={p} n="poids" l="Poids net (kg)" />
               <T p={p} n="contenance" l="Contenance / volume" ph="Ex. 75 cl" />
               <T p={p} n="conditionnement" l="Conditionnement (quantité par colis)" />

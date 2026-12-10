@@ -21,11 +21,14 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
   const M = MODES[mode];
   const [all, suppliers] = await Promise.all([piecesAchat(tenant.id), knownSuppliers(tenant.id)]);
   const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  // GYL 10 déc. : par défaut, les dates du filtre sont celles du jour ; « Tout afficher » les vide.
+  const auj = jour(new Date());
+  const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((p) =>
     (mode !== "modification" || (p.type === "commande" && (p.status === "brouillon" || p.status === "envoyee"))) &&
     (mode !== "duplication" || p.type === "commande" || p.type === "reception") &&
     (!sp.type || p.type === sp.type) && (!sp.fournisseur || p.supplier === sp.fournisseur) && (!sp.statut || p.status === sp.statut) &&
-    (!sp.du || jour(p.date) >= sp.du) && (!sp.au || jour(p.date) <= sp.au));
+    (!du || jour(p.date) >= du) && (!au || jour(p.date) <= au));
   // Chaque pièce s'ouvre sur sa propre fiche (la réception : son bon, en lecture).
   const lien = (p: (typeof rows)[number]) =>
     p.type === "commande" ? `/app/stock/commandes/fiche?id=${p.id}`
@@ -47,10 +50,10 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
           <div className="field"><label htmlFor="f-statut">Statut</label>
             <select id="f-statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{Object.entries(ORDER_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
         )}
-        <div className="field"><label htmlFor="f-du">Du</label><input id="f-du" type="date" name="du" defaultValue={sp.du ?? ""} /></div>
-        <div className="field"><label htmlFor="f-au">Au</label><input id="f-au" type="date" name="au" defaultValue={sp.au ?? ""} /></div>
+        <div className="field"><label htmlFor="f-du">Du</label><input id="f-du" type="date" name="du" defaultValue={du} /></div>
+        <div className="field"><label htmlFor="f-au">Au</label><input id="f-au" type="date" name="au" defaultValue={au} /></div>
         <button className="btn">Filtrer</button>
-        <Link className="btn" href={M.base}>Tout afficher</Link>
+        <Link className="btn" href={`${M.base}?du=&au=`}>Tout afficher</Link>
       </form>
       <ZoneAjustee>
       <table className="list an-liste">

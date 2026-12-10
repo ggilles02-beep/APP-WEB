@@ -16,9 +16,12 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
   const all = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id), orderBy: [desc(schema.salesDocs.date), desc(schema.salesDocs.createdAt)] });
   const clients = [...new Set(all.map((d) => d.customerName))].sort((a, b) => a.localeCompare(b, "fr"));
   const q = (sp.q ?? "").trim().toLowerCase();
+  // GYL 10 déc. : par défaut, les dates du filtre sont celles du jour ; « Tout afficher » les vide.
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((d) =>
     (mode !== "modification" || modifiable(d)) && (!sp.type || d.type === sp.type) && (!sp.client || d.customerName === sp.client) &&
-    (!sp.statut || d.status === sp.statut) && (!sp.du || d.date >= sp.du) && (!sp.au || d.date <= sp.au) &&
+    (!sp.statut || d.status === sp.statut) && (!du || d.date >= du) && (!au || d.date <= au) &&
     (!q || refDoc(d.type, d.number).toLowerCase().includes(q) || (d.customerRef ?? "").toLowerCase().includes(q) || d.lines.some((l) => l.name.toLowerCase().includes(q))));
   const statuts = estType(sp.type) ? Object.entries(STATUTS[sp.type]) : [];
   return (
@@ -38,9 +41,10 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
         <div className="field"><label htmlFor="n-q">N°, référence ou article</label><input id="n-q" name="q" defaultValue={sp.q ?? ""} /></div>
         <div className="field"><label htmlFor="n-cl">Client</label><select id="n-cl" name="client" defaultValue={sp.client ?? ""}><option value="">Tous</option>{clients.map((c) => <option key={c}>{c}</option>)}</select></div>
         {statuts.length > 0 && <div className="field"><label htmlFor="n-st">Statut</label><select id="n-st" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{statuts.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>}
-        <div className="field"><label htmlFor="n-du">Du</label><input id="n-du" type="date" name="du" defaultValue={sp.du ?? ""} /></div>
-        <div className="field"><label htmlFor="n-au">Au</label><input id="n-au" type="date" name="au" defaultValue={sp.au ?? ""} /></div>
+        <div className="field"><label htmlFor="n-du">Du</label><input id="n-du" type="date" name="du" defaultValue={du} /></div>
+        <div className="field"><label htmlFor="n-au">Au</label><input id="n-au" type="date" name="au" defaultValue={au} /></div>
         <button className="btn">Filtrer</button>
+        <Link className="btn" href={`${base}?du=&au=${sp.type ? `&type=${sp.type}` : ""}`}>Tout afficher</Link>
       </form>
       <ZoneAjustee>
         <table className="list an-liste">
