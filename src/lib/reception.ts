@@ -7,6 +7,7 @@ import { addMovement } from "@/lib/stock";
 import { logEvent } from "@/lib/events";
 import { prixCalcule } from "@/lib/articles";
 import type { ReceptionLine } from "@/db/schema";
+import { ajouterLotReception } from "@/lib/etiquettes-file";
 
 const pad = (n: number) => String(n).padStart(5, "0");
 
@@ -57,5 +58,7 @@ export async function enregistrerReception(p: {
     await db.update(schema.purchaseOrders).set({ lines: updated, status: done ? "recue" : "partielle", updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, order.id));
   }
   await logEvent({ tenantId, userId: user.id, userName: user.name, type: "import", message: `Réception ${refTxt} : ${lines.length} article(s) entrés en stock` });
+  // Étiquettes des articles reçus, prêtes à imprimer (Data › Étiquettes), si l'option est active.
+  await ajouterLotReception(tenantId, number, supplier, lines).catch(() => false);
   return number;
 }

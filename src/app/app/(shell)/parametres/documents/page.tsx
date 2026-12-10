@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireManager } from "@/lib/auth";
 import { emetteurDe, exemple, modelesDe, natureDoc, NATURES_DOC, reglagesDocs, type NatureDoc } from "@/lib/documents";
 import { DocRendu } from "@/components/DocRendu";
+import { OngletsModeles } from "./OngletsModeles";
 import { actionModele, enregistrerTaxes } from "./actions";
 import { taxesNature, ZONES } from "@/lib/taxes-pieces";
 
@@ -21,7 +22,8 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   const pc = (t: number) => `${(t / 100).toLocaleString("fr-FR")} %`;
   return (
     <>
-      <h1>Modèles de documents</h1>
+      <h1>Modèles d&apos;édition</h1>
+      <OngletsModeles actif="documents" />
       {sp.ok && <p className="ok">✅ Modèles mis à jour.</p>}
       {sp.taxes && <p className="ok">✅ Frais et taxes enregistrés.</p>}
       <div className="docm">

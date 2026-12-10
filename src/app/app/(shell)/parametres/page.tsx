@@ -30,7 +30,7 @@ async function saveGeneral(form: FormData) {
   await updateSettings((s, f) => {
     for (const k of Object.keys(MODULES) as ModuleKey[]) s.modules[k] = f.get(`mod_${k}`) === "on";
     if (f.has("activite")) s.activite = String(f.get("activite"));
-    s.company = { ...(s.company ?? {}), affichageCompact: f.get("compactDefaut") === "on", encaissementBackOffice: f.get("encaissementBO") === "on" };
+    s.company = { ...(s.company ?? {}), affichageCompact: f.get("compactDefaut") === "on", encaissementBackOffice: f.get("encaissementBO") === "on", etiquettesReception: f.get("etqReception") === "on" };
     const types = (Object.keys(PRODUCT_TYPES) as ProductType[]).filter((t) => f.get(`type_${t}`) === "on");
     s.productTypes = types.length ? types : ["produit"];
     const pays = Object.keys(PAYMENT_LABELS).filter((m) => f.get(`pay_${m}`) === "on");
@@ -151,6 +151,11 @@ export default async function ParametresPage() {
         <label className="row" style={{ fontWeight: 400, margin: ".6rem 0" }}>
           <input type="checkbox" name="encaissementBO" defaultChecked={s.company?.encaissementBackOffice === true} />
           <b>Afficher le module Encaissement dans le back office (test)</b> <span className="muted">— la vente se fera dans le front office installé sur les caisses ; cochez pour tester l&apos;écran de vente d&apos;ici en attendant.</span>
+        </label>
+
+        <label className="row" style={{ fontWeight: 400, margin: ".6rem 0" }}>
+          <input type="checkbox" name="etqReception" defaultChecked={s.company?.etiquettesReception !== false} />
+          <b>Générer les étiquettes des articles à chaque réception</b>
         </label>
 
         <h2>Types d&apos;articles</h2>

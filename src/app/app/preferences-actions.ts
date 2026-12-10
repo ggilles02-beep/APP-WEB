@@ -8,7 +8,8 @@ import { currentUser } from "@/lib/auth";
 const CLES: Record<string, "entreprise" | "utilisateur"> = {
   caisse_attente: "entreprise", // tickets mis en attente
   recherches_articles: "utilisateur", // recherches d'articles enregistrées
-  etiquettes_modele: "utilisateur", // mise en page des étiquettes
+  etiquettes_modele: "utilisateur", // modèle d'étiquette choisi et 1re étiquette
+  etiquettes_modeles: "entreprise", // modèles d'étiquettes de l'entreprise
   etablissement: "utilisateur", // établissement de travail (stock local)
 };
 

@@ -3,45 +3,40 @@
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { euros } from "@/lib/money";
-import { ean13Svg, ean13Valide } from "@/lib/barcode";
+import { ean13Valide } from "@/lib/barcode";
+import { MODELES_DEFAUT, cssModele, documentImpression, htmlEtiquette, htmlPlanches, lireModele, marges, type ModeleEtq } from "@/lib/etiquettes-modeles";
+import { marquerImprimes } from "./actions";
 
 export type EtqRow = {
   id: string; sku: string; name: string; dims: string; code: string; priceCents: number; poids: boolean;
   stock: number | null; famille: string; fournisseur: string; marque: string; active: boolean;
+  promoCents?: number | null; dlc?: string | null; contenance?: number | null;
 };
 
-type Format = { key: string; label: string; w: number; h: number; cols: number; rows: number; planche: boolean };
-const FORMATS: Format[] = [
-  { key: "a4-3x8", label: "Planche A4 : 3 × 8 (70 × 37 mm)", w: 70, h: 37, cols: 3, rows: 8, planche: true },
-  { key: "a4-4x10", label: "Planche A4 : 4 × 10 (52,5 × 29,7 mm)", w: 52.5, h: 29.7, cols: 4, rows: 10, planche: true },
-  { key: "a4-2x7", label: "Planche A4 : 2 × 7 (105 × 42,4 mm)", w: 105, h: 42.4, cols: 2, rows: 7, planche: true },
-  { key: "rl-50x30", label: "Rouleau : 50 × 30 mm", w: 50, h: 30, cols: 1, rows: 1, planche: false },
-  { key: "rl-40x25", label: "Rouleau : 40 × 25 mm", w: 40, h: 25, cols: 1, rows: 1, planche: false },
-];
-const CONTENUS = [
-  { key: "commerce", label: "Nom du commerce" },
-  { key: "libelle", label: "Libellé" },
-  { key: "dims", label: "Dimensions (taille, couleur…)" },
-  { key: "sku", label: "Code article" },
-  { key: "marque", label: "Marque" },
-  { key: "prix", label: "Prix" },
-  { key: "barre", label: "Code-barres" },
-];
-type Modele = { format: string; contenu: Record<string, boolean>; debut: number };
-const MODELE_DEF: Modele = { format: "a4-3x8", contenu: { commerce: false, libelle: true, dims: true, sku: true, marque: false, prix: true, barre: true }, debut: 1 };
-const CLE = "etiquettes_modele";
 const s = (n: number) => (n > 1 ? "s" : "");
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const CLE = "etiquettes_modele"; // choix de l'utilisateur : modèle et 1re étiquette
+/** Anciens réglages (format seul) → modèle proposé le plus proche. */
+const ANCIENS: Record<string, string> = { "a4-3x8": "std-codebarre", "a4-4x10": "std-prix", "a4-2x7": "std-rayon", "rl-50x30": "std-rouleau", "rl-40x25": "std-textile" };
+export type LotRow = { reception: number; date: string; fournisseur: string; lignes: { id: string; qte: number }[] };
 
-export function EtiquettesForm({ rows, commerce }: { rows: EtqRow[]; commerce: string }) {
+export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, reception, gerant }: { rows: EtqRow[]; commerce: string; modelesEntreprise: unknown; lots: LotRow[]; reception?: number; gerant: boolean }) {
   // ---- 1. Choix des articles ----
   const [mode, setMode] = useState<"demande" | "famille" | "fournisseur">("demande");
   const [q, setQ] = useState("");
   const [famille, setFamille] = useState("");
   const [fourn, setFourn] = useState("");
   const [inactifs, setInactifs] = useState(false);
-  const [liste, setListe] = useState<{ id: string; qte: number }[]>([]);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const lotInit = reception ? lots.find((l) => l.reception === reception) : undefined;
+  const [liste, setListe] = useState<{ id: string; qte: number }[]>(() => (lotInit ? lotInit.lignes.filter((x) => byId.has(x.id)) : []));
+  const [lotsCharges, setLotsCharges] = useState<number[]>(lotInit ? [lotInit.reception] : []);
+  const [lotsImprimes, setLotsImprimes] = useState<number[]>([]);
+  const chargerLot = (l: LotRow) => {
+    const m = new Map(liste.map((x) => [x.id, x.qte]));
+    for (const x of l.lignes) if (byId.has(x.id)) m.set(x.id, (m.get(x.id) ?? 0) + x.qte);
+    setListe([...m].map(([id, qte]) => ({ id, qte })));
+    setLotsCharges([...new Set([...lotsCharges, l.reception])]);
+  };
   const base = rows.filter((r) => inactifs || r.active);
   const familles = useMemo(() => [...new Set(rows.map((r) => r.famille).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")), [rows]);
   const fournisseurs = useMemo(() => [...new Set(rows.map((r) => r.fournisseur).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")), [rows]);
@@ -62,55 +57,74 @@ export function EtiquettesForm({ rows, commerce }: { rows: EtqRow[]; commerce: s
   const setQte = (id: string, v: string) => setListe(liste.map((x) => (x.id === id ? { ...x, qte: Math.max(0, Math.min(999, Math.round(Number(v) || 0))) } : x)));
   const retirer = (id: string) => setListe(liste.filter((x) => x.id !== id));
 
-  // ---- 3. Modèle (gardé sur ce poste) ----
-  const [modele, setModele] = useState<Modele>(MODELE_DEF);
+  // ---- 3. Modèle ----
+  const [persos] = useState<ModeleEtq[]>(() => (Array.isArray(modelesEntreprise) ? modelesEntreprise.map(lireModele).filter((m): m is ModeleEtq => !!m) : []));
+  const tous = [...MODELES_DEFAUT, ...persos];
+  const [choix, setChoix] = useState<{ modele: string; debut: number }>({ modele: "std-codebarre", debut: 1 });
+  const [travail, setTravail] = useState<ModeleEtq>(MODELES_DEFAUT[0]);
+  const choisir = (id: string, debut = choix.debut) => {
+    const x = tous.find((y) => y.id === id) ?? MODELES_DEFAUT[0];
+    setTravail(x);
+    const c = { modele: x.id, debut };
+    setChoix(c); ecrirePreference(CLE, c).catch(() => {});
+  };
   useEffect(() => {
-    // Mise en page des étiquettes : en base, propre à l'utilisateur.
-    const appliquer = (m: Partial<Modele> | null) => { if (m && typeof m === "object") setModele({ ...MODELE_DEF, ...m, contenu: { ...MODELE_DEF.contenu, ...(m.contenu ?? {}) } }); };
     lirePreference(CLE).then((v) => {
-      if (v) appliquer(v as Partial<Modele>);
-      else { try { const old = JSON.parse(localStorage.getItem(CLE) ?? "null"); if (old) { appliquer(old); ecrirePreference(CLE, old); } } catch {} }
-      try { localStorage.removeItem(CLE); } catch {}
+      const o = (v ?? {}) as { modele?: string; format?: string; debut?: number };
+      const id = o.modele ?? (o.format ? ANCIENS[o.format] : undefined) ?? "std-codebarre";
+      const x = tous.find((y) => y.id === id) ?? MODELES_DEFAUT[0];
+      setTravail(x); setChoix({ modele: x.id, debut: Math.max(1, Number(o.debut) || 1) });
     }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const majModele = (m: Modele) => { setModele(m); ecrirePreference(CLE, m).catch(() => {}); };
-  const fmt = FORMATS.find((f) => f.key === modele.format) ?? FORMATS[0];
-  const c = modele.contenu;
+  const m = travail;
+  const f = m.format;
+  const g = marges(f);
 
   // ---- 4. Aperçu ----
   const etiquettes = liste.flatMap((x) => Array.from({ length: x.qte }, () => byId.get(x.id)!)).filter(Boolean);
-  const vides = fmt.planche ? Math.max(0, Math.min(fmt.cols * fmt.rows - 1, (modele.debut || 1) - 1)) : 0;
   const total = etiquettes.length;
-  const sansCode = liste.filter((x) => { const r = byId.get(x.id)!; return c.barre && !ean13Valide(r.code); }).length;
-
-  const htmlEtiquette = (r: EtqRow) => {
-    const prix = `${euros(r.priceCents)}${r.poids ? " /kg" : ""}`;
-    return `<div class="etq">${c.commerce ? `<div class="e-com">${esc(commerce)}</div>` : ""}${c.libelle ? `<div class="e-lib">${esc(r.name.replace(r.dims, "").trim() || r.name)}</div>` : ""}${c.dims && r.dims ? `<div class="e-dim">${esc(r.dims)}</div>` : ""}${c.sku || c.marque ? `<div class="e-ref">${c.sku ? esc(r.sku) : ""}${c.sku && c.marque && r.marque ? " · " : ""}${c.marque ? esc(r.marque) : ""}</div>` : ""}${c.prix ? `<div class="e-prix">${esc(prix)}</div>` : ""}${c.barre ? (ean13Valide(r.code) ? `<div class="e-barre">${ean13Svg(r.code)}</div>` : r.code ? `<div class="e-code">${esc(r.code)}</div>` : "") : ""}</div>`;
-  };
-  const cssEtq = (f: Format) => `
-    .planche { display: grid; grid-template-columns: repeat(${f.cols}, ${f.w}mm); grid-auto-rows: ${f.h}mm; ${f.planche ? `width: ${f.w * f.cols}mm; margin: 0 auto;` : ""} }
-    .etq { box-sizing: border-box; width: ${f.w}mm; height: ${f.h}mm; padding: 1.5mm 2mm; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: Arial, sans-serif; color: #000; gap: .3mm; }
-    .etq.vide { visibility: hidden; }
-    .e-com { font-size: ${f.h < 28 ? 5.5 : 6.5}pt; text-transform: uppercase; letter-spacing: .3pt; }
-    .e-lib { font-size: ${f.h < 28 ? 7 : 8.5}pt; font-weight: 700; line-height: 1.1; max-height: 2.2em; overflow: hidden; }
-    .e-dim, .e-ref, .e-code { font-size: ${f.h < 28 ? 6 : 7}pt; line-height: 1.1; }
-    .e-prix { font-size: ${f.h < 28 ? 10 : 13}pt; font-weight: 800; line-height: 1.1; }
-    .e-barre { width: 82%; min-height: 0; flex: 1 1 auto; max-height: ${f.h * 0.42}mm; display: flex; }
-    .e-barre svg { width: 100%; height: 100%; }
-  `;
-  const htmlPlanche = () => `<div class="planche">${"<div class=\"etq vide\"></div>".repeat(vides)}${etiquettes.map(htmlEtiquette).join("")}</div>`;
+  const debut = Math.max(1, Math.min(f.planche ? f.cols * f.rows : 1, choix.debut || 1));
+  const vides = f.planche ? debut - 1 : 0;
+  const parPage = f.planche ? f.cols * f.rows : 1;
+  const nbPages = Math.ceil((total + vides) / parPage);
+  const sansCode = liste.filter((x) => { const r = byId.get(x.id)!; return m.contenu.barre && !ean13Valide(r.code); }).length;
+  // Exemple pour l'aperçu quand la liste est vide.
+  const exemple: EtqRow = { id: "x", sku: "AR0001", name: "Article exemple", dims: "M / Bleu", code: "3760123456784", priceCents: 1990, poids: false, stock: null, famille: "Famille", fournisseur: "Fournisseur", marque: "Marque", active: true, promoCents: 1490, dlc: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), contenance: 0.5 };
+  const donnees = total ? etiquettes.slice(0, parPage - vides > 0 ? parPage - vides : 1) : Array.from({ length: Math.min(parPage, f.planche ? parPage : 3) }, () => exemple);
+  const pagesApercu = htmlPlanches(m, donnees.map((r) => htmlEtiquette(m, r, commerce)), debut);
 
   const apercuRef = useRef<HTMLDivElement>(null);
   const imprimer = () => {
     const w = window.open("", "_blank", "width=900,height=700");
     if (!w) return;
-    const page = fmt.planche ? "@page { size: A4; margin: 10mm 0; }" : `@page { size: ${fmt.w}mm ${fmt.h}mm; margin: 0; } .planche { grid-template-columns: ${fmt.w}mm; } .etq { break-after: page; }`;
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Étiquettes</title><style>body{margin:0} ${cssEtq(fmt)} ${page}</style></head><body>${htmlPlanche()}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+    w.document.write(documentImpression(m, htmlPlanches(m, etiquettes.map((r) => htmlEtiquette(m, r, commerce)), debut)));
     w.document.close();
+    if (lotsCharges.length) { marquerImprimes(lotsCharges).catch(() => {}); setLotsImprimes([...lotsImprimes, ...lotsCharges]); setLotsCharges([]); }
   };
+  const lotsVisibles = lots.filter((l) => !lotsImprimes.includes(l.reception));
 
   return (
     <div className="se-page">
+      {lotsVisibles.length > 0 && (
+        <section className="card etq-lots">
+          <h2 className="se-h">Étiquettes des réceptions <span className="badge">{lotsVisibles.length}</span></h2>
+          <div className="se-scroll">
+            <table className="list se-table">
+              <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th className="num">Articles</th><th className="num">Étiquettes</th><th /></tr></thead>
+              <tbody>
+                {lotsVisibles.map((l) => (
+                  <tr key={l.reception}>
+                    <td>R{String(l.reception).padStart(5, "0")}</td><td>{new Date(l.date).toLocaleDateString("fr-FR")}</td><td>{l.fournisseur}</td>
+                    <td className="num">{l.lignes.length}</td><td className="num">{l.lignes.reduce((t, x) => t + x.qte, 0)}</td>
+                    <td className="num">{lotsCharges.includes(l.reception) ? <span className="muted">dans la liste</span> : <button type="button" className="btn" onClick={() => chargerLot(l)}>Ajouter à la liste</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section className="card">
         <h2 className="se-h">1. Articles</h2>
         <div className="cf-kind etq-mode">
@@ -194,30 +208,29 @@ export function EtiquettesForm({ rows, commerce }: { rows: EtqRow[]; commerce: s
       <section className="card">
         <h2 className="se-h">3. Modèle et aperçu</h2>
         <div className="etq-modele">
-          <select value={modele.format} onChange={(e) => majModele({ ...modele, format: e.target.value })} aria-label="Format d'étiquette">
-            {FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+          <select value={choix.modele} onChange={(e) => choisir(e.target.value)} aria-label="Modèle d'étiquette">
+            <optgroup label="Modèles proposés">{MODELES_DEFAUT.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>
+            {persos.length > 0 && <optgroup label="Modèles de l'entreprise">{persos.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>}
           </select>
-          {fmt.planche && (
+          {f.planche && (
             <label className="etq-debut">Commencer à l&apos;étiquette n°
-              <input inputMode="numeric" value={modele.debut} onChange={(e) => majModele({ ...modele, debut: Math.max(1, Math.min(fmt.cols * fmt.rows, Number(e.target.value) || 1)) })} aria-label="Première étiquette" />
+              <input inputMode="numeric" value={choix.debut} onChange={(e) => { const c = { ...choix, debut: Math.max(1, Math.min(f.cols * f.rows, Number(e.target.value) || 1)) }; setChoix(c); ecrirePreference(CLE, c).catch(() => {}); }} aria-label="Première étiquette" />
             </label>
           )}
-          {CONTENUS.map((x) => (
-            <label key={x.key} className="chk se-chk"><input type="checkbox" checked={!!c[x.key]} onChange={(e) => majModele({ ...modele, contenu: { ...c, [x.key]: e.target.checked } })} /><span>{x.label}</span></label>
-          ))}
+          <span className="muted">{f.planche ? `Planche A4 · ${f.cols} × ${f.rows} · ${f.w} × ${f.h} mm` : `Rouleau · ${f.w} × ${f.h} mm`}</span>
+          {gerant && <a className="btn" href="/app/parametres/documents/etiquettes">Régler les modèles</a>}
         </div>
-        {total > 0 ? (
-          <>
-            <div className="etq-apercu" ref={apercuRef}>
-              <style>{cssEtq(fmt).replace(/(^|\})\s*\./g, "$1 .etq-apercu .")}</style>
-              <div dangerouslySetInnerHTML={{ __html: `<div class="planche">${"<div class=\"etq vide\"></div>".repeat(vides)}${etiquettes.slice(0, 120).map(htmlEtiquette).join("")}</div>` }} />
-            </div>
-            {total > 120 && <p className="muted">Aperçu limité aux 120 premières étiquettes ; toutes seront imprimées.</p>}
-          </>
-        ) : <p className="muted">L&apos;aperçu s&apos;affiche dès qu&apos;une étiquette est prévue.</p>}
+        <div className={`etq-apercu${f.planche ? " a4" : ""}`} ref={apercuRef}>
+          <style>{cssModele(m, ".etq-apercu")}</style>
+          {f.planche
+            ? <div className="etq-feuille" style={{ padding: `${g.mh}mm 0 0 ${g.mg}mm` }} dangerouslySetInnerHTML={{ __html: pagesApercu[0] ?? "" }} />
+            : <div className="etq-rouleau" dangerouslySetInnerHTML={{ __html: donnees.slice(0, 6).map((r) => htmlEtiquette(m, r, commerce)).join("") }} />}
+        </div>
+        {!total && <p className="muted">Aperçu avec un article exemple.</p>}
+        {total > 0 && nbPages > 1 && <p className="muted">Aperçu de la 1re {f.planche ? "planche" : "étiquette"} ; {nbPages} {f.planche ? "planches" : "étiquettes"} seront imprimées.</p>}
         <div className="se-actions se-valider">
           <button type="button" className="btn btn-primary" disabled={!total} onClick={imprimer}>Imprimer {total} étiquette{s(total)}</button>
-          {fmt.planche && total > 0 && <span className="muted">{Math.ceil((total + vides) / (fmt.cols * fmt.rows))} planche{s(Math.ceil((total + vides) / (fmt.cols * fmt.rows)))}</span>}
+          {f.planche && total > 0 && <span className="muted">{nbPages} planche{s(nbPages)}</span>}
         </div>
       </section>
     </div>

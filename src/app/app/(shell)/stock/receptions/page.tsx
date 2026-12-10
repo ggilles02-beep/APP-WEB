@@ -5,9 +5,9 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { ORDER_STATUS, ref } from "@/lib/achats";
 
-export default async function Receptions({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
+export default async function Receptions({ searchParams }: { searchParams: Promise<{ ok?: string; etq?: string }> }) {
   const { tenant } = await requireRight("gestion");
-  const { ok } = await searchParams;
+  const { ok, etq } = await searchParams;
   const [recs, orders] = await Promise.all([
     db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 200 }),
     db.query.purchaseOrders.findMany({ where: eq(schema.purchaseOrders.tenantId, tenant.id), orderBy: desc(schema.purchaseOrders.number) }),
@@ -21,7 +21,7 @@ export default async function Receptions({ searchParams }: { searchParams: Promi
         <span className="spacer" />
         <Link className="btn" href="/app/stock/receptions/fiche">+ Réception sans commande</Link>
       </div>
-      {ok && <p className="ok">✅ {ok}</p>}
+      {ok && <p className="ok">✅ {ok}{etq && /^\d+$/.test(etq) && <> · <Link href={`/app/articles/etiquettes?reception=${etq}`}>Imprimer les étiquettes</Link></>}</p>}
       <h2>Commandes à réceptionner</h2>
       <table className="list" style={{ marginBottom: "1.5rem" }}>
         <thead><tr><th>Commande</th><th>Fournisseur</th><th>Livraison prévue</th><th>Statut</th><th /></tr></thead>

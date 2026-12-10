@@ -17,6 +17,7 @@ import { articlesSuivis, seriesActives } from "@/lib/series";
 import { parseEuros } from "@/lib/money";
 import { logEvent } from "@/lib/events";
 import { enregistrerReception } from "@/lib/reception";
+import { etiquettesReceptionActives } from "@/lib/etiquettes-file";
 import type { OrderLine } from "@/db/schema";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -135,7 +136,7 @@ export async function receptionner(f: FormData) {
     const rec = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, number)), columns: { id: true } });
     if (rec) redirect(`/app/stock/series/saisie?reception=${rec.id}&ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : saisis maintenant les numéros de série.`)}`);
   }
-  redirect(str(f, "apres") === "fermer" ? "/app/stock/receptions" : `/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}`);
+  redirect(str(f, "apres") === "fermer" ? "/app/stock/receptions" : `/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}${etiquettesReceptionActives(tenant.settings.company as Record<string, unknown> | undefined) ? `&etq=${number}` : ""}`);
 }
 
 // ---------- Inventaires ----------

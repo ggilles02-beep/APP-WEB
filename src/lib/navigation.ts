@@ -106,18 +106,23 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Traitements", href: "/app/achats/traitements", icon: "mouvements" },
             { label: "Analyses", href: "/app/achats/analyses", icon: "dashboard" },
             { label: "Tarifs articles", href: "/app/achats/tarifs", icon: "tarifs" },
-            { label: "Éditions", href: "/app/achats/editions", icon: "fiche" },
+            {
+              label: "Éditions",
+              href: "#dossier-editions-achat",
+              icon: "fiche",
+              children: [
+                { label: "Pièces et journaux", href: "/app/achats/editions", icon: "fiche" },
+                { label: "Étiquettes", href: "/app/articles/etiquettes?depuis=achat", icon: "tarifs" },
+              ],
+            },
             {
               label: "Commandes, réceptions et factures",
               href: "#dossier-commandes-receptions",
               icon: "document",
               children: [
                 { label: "Commandes fournisseurs", href: "/app/stock/commandes", icon: "document" },
-                { label: "Nouvelle commande", href: "/app/stock/commandes/fiche", icon: "nouveau" },
                 { label: "Annonces de livraison", href: "/app/achats/annonces", icon: "livraison" },
-                { label: "Nouvelle annonce de livraison", href: "/app/achats/annonces/fiche", icon: "nouveau" },
                 { label: "Réceptions", href: "/app/stock/receptions", icon: "liste" },
-                { label: "Réception sans commande", href: "/app/stock/receptions/fiche", icon: "nouveau" },
                 { label: "Factures fournisseurs", href: "/app/achats/factures", icon: "fiche" },
               ],
             },
@@ -411,7 +416,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           title: "Documents",
           icon: "document",
           items: [
-            { label: "Modèles de documents", href: "/app/parametres/documents", icon: "document" },
+            { label: "Modèles d'édition", href: "/app/parametres/documents", icon: "document" },
             { label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" },
           ],
         },

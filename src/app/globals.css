@@ -1161,7 +1161,7 @@ section h2, h2#mes-modeles { display: flex; align-items: center; gap: .5rem; fon
 .etq-debut { display: inline-flex; align-items: center; gap: .4rem; font-size: .84rem; font-weight: 400; }
 .se-page.se-page .etq-debut input { width: 56px; }
 .etq-apercu { background: #eef1f5; border-radius: 8px; padding: 10px; max-height: 520px; overflow: auto; }
-.etq-apercu .planche { gap: 0; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.etq-apercu .planche { background: #fff; }
 .etq-apercu .etq { outline: 1px dashed #d0d5dd; outline-offset: -1px; background: #fff; }
 /* Droits et autorisations */
 .dr-profils { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
@@ -1729,3 +1729,35 @@ table.list.rv-frais { width: auto; }
 }
 /* Barre d'aperçu des documents (Imprimer, PDF, Fermer) */
 .apercu-barre { display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+
+/* Étiquettes : modèles, planches A4 et placement libre (GYL 10 déc.) */
+.etq-apercu.a4 { max-height: 560px; }
+.etq-feuille { box-sizing: border-box; width: 210mm; height: 297mm; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); overflow: hidden; zoom: .62; margin: 0 auto; }
+.etq-rouleau { display: flex; flex-wrap: wrap; gap: 4mm; }
+.etq-rouleau .etq { background: #fff; }
+.etq-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; font-size: .82rem; }
+.etq-ligne label { display: inline-flex; align-items: center; gap: .3rem; font-weight: 400; margin: 0; }
+.se-page.se-page .etq-ligne input.mm { width: 3.8rem; text-align: right; }
+.se-page.se-page input.pt { width: 3.2rem; text-align: right; }
+.etq-2col { display: grid; grid-template-columns: minmax(420px, 470px) 1fr; gap: .6rem; align-items: start; }
+@media (max-width: 1000px) { .etq-2col { grid-template-columns: 1fr; } }
+.etq-champs tr.sel td { background: #eef2ff; }
+.etq-champs td { vertical-align: middle; }
+.se-page.se-page .etq-champs select { width: 5.6rem; }
+.etq-carte .docm-vignette { height: auto; aspect-ratio: auto; }
+.etq-carte .etqv { height: 130px; }
+.etq-mode-place { display: inline-flex; margin: 0 .4rem; }
+.se-page.se-page .etq-mode-place label { padding: .15rem .6rem; font-size: .8rem; }
+.etq-placement { background: #eef1f5; border-radius: 8px; padding: 14px; display: flex; justify-content: center; align-items: center; min-height: 160px; overflow: auto; user-select: none; }
+.etq-zoom { position: relative; }
+.etq-calque .etq { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.etq-poignee { position: absolute; box-sizing: border-box; border: .15mm dashed #6366f1; cursor: move; touch-action: none; }
+.etq-poignee:hover { background: rgba(99,102,241,.06); }
+.etq-poignee.sel { border: .25mm solid #4f46e5; background: rgba(99,102,241,.08); }
+.etq-coin { position: absolute; right: -.6mm; bottom: -.6mm; width: 1.4mm; height: 1.4mm; background: #4f46e5; cursor: nwse-resize; border-radius: .2mm; }
+.etq-sel { margin-top: .4rem; }
+.etqv { display: flex; justify-content: center; align-items: center; height: 120px; overflow: hidden; }
+.etqv .etq { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.etq-carte .docm-vignette { border: 0; background: #eef1f5; width: 100%; cursor: pointer; padding: 6px; }
+.etq-planche-ap summary { cursor: pointer; font-size: .82rem; margin: .4rem 0; }
+.ok-txt { color: #067647; font-size: .82rem; }
