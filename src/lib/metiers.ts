@@ -60,12 +60,15 @@ export type PosFunction = { key: PosFunctionKey; label: string; color: string; v
 export type PosBlockKey = "keypad" | "client" | "quickPay" | "note" | "park" | "discounts";
 /** Bouton du bas de l'écran de caisse (GYL 10 déc.) : une fonction, un article ou un emplacement vide ; désactivé = masqué. */
 export type PosBouton = { type: "fonction" | "article" | "vide"; key?: PosFunctionKey; productId?: string; label: string; color: string; actif: boolean };
+export type PosTouches = { ordre: (string | null)[]; masques?: string[] };
 export type PosLayout = {
   functions: PosFunction[];
   /** Boutons du bas, dans l'ordre de la grille (lignes de gauche à droite). */
   boutons?: PosBouton[];
   /** Nombre de colonnes de la grille des boutons du bas. */
   colonnesBoutons?: number;
+  /** Touches d'articles par catégorie (clé « tout » ou id de catégorie) : ordre choisi (null = touche vide) et articles retirés. */
+  touches?: Record<string, PosTouches>;
   tileSize: "xs" | "s" | "m" | "l";
   columns: number; // 0 = automatique
   showThumb: boolean;

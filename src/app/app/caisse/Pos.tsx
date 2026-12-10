@@ -13,6 +13,7 @@ import { euros, parseEuros } from "@/lib/money";
 import { TicketPreview } from "@/components/TicketPreview";
 import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impression";
 import { ouvertureTiroir } from "../ticket/actions";
+import { touchesDe } from "@/lib/touches";
 import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
 import { PAYMENT_LABELS, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
@@ -188,6 +189,8 @@ export default function Pos(props: {
     }
     return !p.parentId && (!cat || p.categoryId === cat);
   });
+  // Touches d'articles paramétrées pour la caisse (ordre, touches vides) ; la recherche garde l'affichage habituel.
+  const tuiles = search || scanned ? visible : touchesDe(layout, cat, visible, props.products);
   const variantsOf = (id: string) => props.products.filter((p) => p.parentId === id);
   const choose = (p: Product) => (p.hasVariants ? setPicker(p) : add(p));
 
@@ -512,7 +515,8 @@ export default function Pos(props: {
           className={`pos-grid size-${layout.tileSize}`}
           style={layout.columns ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` } : undefined}
         >
-          {visible.map((p) => {
+          {tuiles.map((p, i) => {
+            if (!p) return <span key={`vide-${i}`} className="pos-product-vide" aria-hidden />;
             const n = qtyInCart(p.id);
             return (
               <button key={p.id} className="pos-product" style={{ "--cat": catColor(p.categoryId) } as React.CSSProperties} onClick={() => choose(p)}>

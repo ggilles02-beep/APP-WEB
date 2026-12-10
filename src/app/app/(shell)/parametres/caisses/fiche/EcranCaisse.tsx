@@ -1,20 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout } from "@/lib/metiers";
-import { euros } from "@/lib/money";
 import { resetEcranCaisse, saveEcranCaisse } from "../../actions";
+import { TouchesArticles, type ProdTouche } from "./TouchesArticles";
+import type { ArticleRow, SearchConf } from "@/lib/recherche";
 
-type Art = { id: string; name: string; sku: string | null; priceCents: number };
 
-/** Onglet « Écran de caisse » de la fiche caisse (GYL 10 déc.) : boutons du bas (fonction, article ou vide), grille d'articles, blocs. */
-export function EcranCaisse({ caisse, propre, layout, articles }: { caisse: string; propre: boolean; layout: PosLayout; articles: Art[] }) {
+/** Onglet « Écran de caisse » de la fiche caisse (GYL 10 déc.) : touches d'articles, boutons de fonction du bas (fonction ou vide), blocs. */
+export function EcranCaisse({ caisse, propre, layout, categories, produits, rows, conf }: {
+  caisse: string; propre: boolean; layout: PosLayout;
+  categories: { id: string; name: string; color: string }[]; produits: ProdTouche[]; rows: ArticleRow[]; conf: SearchConf;
+}) {
   const [boutons, setBoutons] = useState<PosBouton[]>(layout.boutons ?? []);
   const [cols, setCols] = useState(layout.colonnesBoutons ?? 3);
-  const parId = useMemo(() => new Map(articles.map((a) => [a.id, a])), [articles]);
-  const libelleArt = (a: Art) => `${a.sku ? `${a.sku} · ` : ""}${a.name}`;
-  const parLibelle = useMemo(() => new Map(articles.map((a) => [libelleArt(a), a])), [articles]);
   const maj = (i: number, p: Partial<PosBouton>) => setBoutons(boutons.map((b, j) => (j === i ? { ...b, ...p } : b)));
   const bouger = (i: number, d: number) => {
     const j = i + d;
@@ -24,7 +24,6 @@ export function EcranCaisse({ caisse, propre, layout, articles }: { caisse: stri
     setBoutons(l);
   };
   const choixType = (i: number, v: string) => {
-    if (v === "article") return maj(i, { type: "article", key: undefined, label: "" });
     if (v === "vide") return maj(i, { type: "vide", key: undefined, productId: undefined, label: "" });
     maj(i, { type: "fonction", key: v as PosFunctionKey, productId: undefined, label: POS_FUNCTIONS[v as PosFunctionKey] });
   };
@@ -73,13 +72,17 @@ export function EcranCaisse({ caisse, propre, layout, articles }: { caisse: stri
           ))}
         </fieldset>
 
+        <TouchesArticles categories={categories} produits={produits} rows={rows} conf={conf} initial={layout.touches ?? {}} colonnes={layout.columns || 7} />
+
+        <fieldset className="ec-touches">
+        <legend>Boutons de fonction (bas de l&apos;écran)</legend>
         <div className="ec-boutons">
           <div className="ec-table">
             <table className="list">
-              <thead><tr><th>N°</th><th>Actif</th><th>Bouton</th><th>Article</th><th>Libellé</th><th>Couleur</th><th /></tr></thead>
+              <thead><tr><th>N°</th><th>Actif</th><th>Fonction</th><th>Libellé</th><th>Couleur</th><th /></tr></thead>
               <tbody>
                 {boutons.map((b, i) => {
-                  const art = b.productId ? parId.get(b.productId) : undefined;
+                  if (b.type === "article") return null;
                   return (
                     <tr key={i} className={b.actif ? "" : "ec-off"}>
                       <td className="num">{i + 1}</td>
@@ -89,22 +92,8 @@ export function EcranCaisse({ caisse, propre, layout, articles }: { caisse: stri
                           <optgroup label="Fonctions">
                             {(Object.keys(POS_FUNCTIONS) as PosFunctionKey[]).map((k) => <option key={k} value={k}>{POS_FUNCTIONS[k]}</option>)}
                           </optgroup>
-                          <option value="article">Article</option>
                           <option value="vide">Emplacement vide</option>
                         </select>
-                      </td>
-                      <td>
-                        {b.type === "article" && (
-                          <input
-                            list="ec-articles"
-                            className="ec-art"
-                            aria-label={`Bouton ${i + 1} : article`}
-                            defaultValue={art ? libelleArt(art) : ""}
-                            placeholder="Code ou nom"
-                            onChange={(e) => { const a = parLibelle.get(e.target.value); if (a) maj(i, { productId: a.id, label: b.label || a.name.slice(0, 30) }); }}
-                          />
-                        )}
-                        {b.type === "article" && art && <small className="muted"> {euros(art.priceCents)}</small>}
                       </td>
                       <td>{b.type !== "vide" && <input value={b.label} maxLength={30} onChange={(e) => maj(i, { label: e.target.value })} aria-label={`Bouton ${i + 1} : libellé`} />}</td>
                       <td>{b.type !== "vide" && <input type="color" value={b.color} onChange={(e) => maj(i, { color: e.target.value })} aria-label={`Bouton ${i + 1} : couleur`} />}</td>
@@ -118,21 +107,20 @@ export function EcranCaisse({ caisse, propre, layout, articles }: { caisse: stri
                 })}
               </tbody>
             </table>
-            <datalist id="ec-articles">{articles.map((a) => <option key={a.id} value={libelleArt(a)} />)}</datalist>
             <div className="row ec-ajout">
-              <button type="button" className="btn btn-sm" disabled={boutons.length >= 40} onClick={() => setBoutons([...boutons, { type: "article", label: "", color: "#0f766e", actif: true }])}><Plus size={14} /> Bouton article</button>
               <button type="button" className="btn btn-sm" disabled={boutons.length >= 40} onClick={() => setBoutons([...boutons, { type: "fonction", key: "dernier", label: POS_FUNCTIONS.dernier, color: "#0c3558", actif: true }])}><Plus size={14} /> Bouton fonction</button>
               <button type="button" className="btn btn-sm" disabled={boutons.length >= 40} onClick={() => setBoutons([...boutons, { type: "vide", label: "", color: "#0c3558", actif: true }])}><Plus size={14} /> Emplacement vide</button>
             </div>
           </div>
           <div className="ec-apercu" aria-label="Aperçu des boutons">
             <div className="ec-apercu-grille" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-              {boutons.filter((b) => b.actif).map((b, i) =>
-                b.type === "vide" ? <span key={i} className="vide" /> : <span key={i} style={{ background: b.color }}>{b.label || (b.productId ? parId.get(b.productId)?.name : "") || "Article ?"}</span>,
+              {boutons.filter((b) => b.actif && b.type !== "article").map((b, i) =>
+                b.type === "vide" ? <span key={i} className="vide" /> : <span key={i} style={{ background: b.color }}>{b.label}</span>,
               )}
             </div>
           </div>
         </div>
+        </fieldset>
 
         <div className="row" style={{ marginTop: ".6rem" }}>
           <button className="btn btn-primary">Enregistrer</button>

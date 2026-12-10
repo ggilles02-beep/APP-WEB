@@ -6,6 +6,8 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { caissesFor, peripheriquesFor, posLayoutFor, ticketModelFor } from "@/lib/metiers";
 import { EcranCaisse } from "./EcranCaisse";
+import { articleRows } from "@/lib/recherche";
+import type { TenantSettings } from "@/lib/metiers";
 import { PeripheriquesForm } from "./PeripheriquesForm";
 import { etablissementsFor } from "@/lib/societe";
 import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
@@ -81,7 +83,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
             caisse={c.code}
             propre={!!(P.ownLayout && c.layout)}
             layout={posLayoutFor(tenant.metier, tenant.settings, c)}
-            articles={await articlesBoutons(tenant.id)}
+            {...await touchesData(tenant.id, tenant.settings, tenant.metier)}
           />
           <LogoCaisse logo={tenant.settings.posLogo} retour={`/app/parametres/caisses/fiche?code=${c.code}&onglet=ecran`} err={sp.logo} />
         </div>
@@ -255,14 +257,15 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
   );
 }
 
-/** Articles proposés pour les boutons de l'écran de caisse (articles actifs, sans les articles dimensionnés). */
-async function articlesBoutons(tenantId: string) {
-  return db
-    .select({ id: schema.products.id, name: schema.products.name, sku: schema.products.sku, priceCents: schema.products.priceCents })
-    .from(schema.products)
-    .where(and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true), isNull(schema.products.parentId)))
-    .orderBy(asc(schema.products.name))
-    .limit(3000);
+/** Catégories, articles et recherche pour le paramétrage des touches d'articles. */
+async function touchesData(tenantId: string, s: TenantSettings, metier: string) {
+  const [cats, prods, search] = await Promise.all([
+    db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenantId), orderBy: asc(schema.categories.position) }),
+    db.select({ id: schema.products.id, name: schema.products.name, priceCents: schema.products.priceCents, categoryId: schema.products.categoryId, parentId: schema.products.parentId })
+      .from(schema.products).where(and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true))).orderBy(asc(schema.products.name)),
+    articleRows(tenantId, s, metier),
+  ]);
+  return { categories: cats.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, color: c.color })), produits: prods, rows: search.rows, conf: search.conf };
 }
 
 type Logo = NonNullable<import("@/lib/metiers").TenantSettings["posLogo"]>;

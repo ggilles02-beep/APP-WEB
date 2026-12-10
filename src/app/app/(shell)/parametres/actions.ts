@@ -1,6 +1,7 @@
 "use server";
 
 import { etablissementDeCaisse } from "@/lib/depots-caisse";
+import { lireTouches } from "@/lib/touches";
 import { etablissementsFor, prochainCodeDepot } from "@/lib/societe";
 
 import { randomUUID } from "node:crypto";
@@ -230,7 +231,7 @@ export async function saveEcranCaisse(f: FormData) {
       const label = String(o.label ?? "").trim().slice(0, 30);
       const base = { label, color: color(o.color), actif: o.actif !== false };
       if (type === "vide") return [{ type, ...base, label: "" }];
-      if (type === "article") return typeof o.productId === "string" && o.productId ? [{ type, productId: o.productId, ...base }] : [];
+      if (type === "article") return []; // les articles se placent dans les touches d'articles (GYL 10 déc.)
       const key = String(o.key ?? "") as PosFunctionKey;
       return key in POS_FUNCTIONS ? [{ type, key, ...base, label: label || POS_FUNCTIONS[key] }] : [];
     });
@@ -240,9 +241,12 @@ export async function saveEcranCaisse(f: FormData) {
     const size = str(f, "tileSize");
     const columns = Number(str(f, "columns"));
     const cb = Number(str(f, "colonnesBoutons"));
+    let touches: unknown = {};
+    try { touches = JSON.parse(str(f, "touches") || "{}"); } catch { touches = {}; }
     const layout: PosLayout = {
       functions,
       boutons,
+      touches: lireTouches(touches),
       colonnesBoutons: cb >= 2 && cb <= 8 ? cb : 3,
       tileSize: size === "xs" || size === "s" || size === "l" ? size : "m",
       columns: [3, 4, 5, 6, 7, 8].includes(columns) ? columns : 0,
@@ -257,6 +261,16 @@ export async function saveEcranCaisse(f: FormData) {
     }
     s.caisses = list;
   });
+}
+
+/** Range un article dans une catégorie de la caisse (création automatique de sa touche, GYL 10 déc.). */
+export async function affecterCategorie(productId: string, categoryId: string): Promise<{ ok: boolean }> {
+  const { tenant } = await requireManager();
+  const cat = await db.query.categories.findFirst({ where: and(eq(schema.categories.id, categoryId), eq(schema.categories.tenantId, tenant.id)) });
+  if (!cat) return { ok: false };
+  await db.update(schema.products).set({ categoryId }).where(and(eq(schema.products.id, productId), eq(schema.products.tenantId, tenant.id)));
+  revalidatePath("/app", "layout");
+  return { ok: true };
 }
 
 /** Revient à la disposition commune (caisse) ou à celle par défaut du métier (disposition commune). */
