@@ -57,7 +57,7 @@ export async function GET(req: Request) {
     );
   }
   if (type === "clients") {
-    const rows = await db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), isNull(schema.customers.anonymizedAt)), orderBy: asc(schema.customers.name) });
+    const rows = await db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), isNull(schema.customers.anonymizedAt)), orderBy: asc(schema.customers.name) });
     await log(`Export des clients (${rows.length})`);
     return file(
       csv([

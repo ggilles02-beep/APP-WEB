@@ -20,7 +20,7 @@ export async function produitsNegoce(tenantId: string) {
 }
 
 export async function clientsNegoce(tenantId: string) {
-  const rows = await db.query.customers.findMany({ where: eq(schema.customers.tenantId, tenantId), columns: { id: true, name: true, code: true, closed: true, anonymizedAt: true }, orderBy: asc(schema.customers.name) });
+  const rows = await db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")), columns: { id: true, name: true, code: true, closed: true, anonymizedAt: true }, orderBy: asc(schema.customers.name) });
   return rows.filter((c) => !c.closed && !c.anonymizedAt);
 }
 

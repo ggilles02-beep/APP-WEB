@@ -6,21 +6,21 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { fournisseursFor, type Fournisseur } from "@/lib/societe";
+import { type Fournisseur } from "@/lib/societe";
+import { enregistrerFournisseur, fournisseursDe, prochainCodeFournisseur } from "@/lib/tiers";
 
 const PROFIL = [
   "legalForm", "name2", "address1", "address2", "address3", "zip", "city", "country", "region", "website", "etablissement", "edi",
   "contactFonction", "mobile", "fax", "language", "acheteur", "secteur", "siret", "nif", "numeroClient",
   "delaiPaiement", "modeReglement", "franco", "minimumCommande", "remise", "devise", "iban", "bic", "openedOn",
 ];
-const now = () => new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Enregistre une fiche fournisseur (création ou modification). Le nom sert de lien avec les articles et les commandes. */
 export async function saveFournisseur(f: FormData): Promise<{ error: string } | void> {
   const { user, tenant } = await requireManager();
   const g = (k: string, max = 200) => String(f.get(k) ?? "").trim().slice(0, max);
   const ancien = g("ancienCode");
-  const all = fournisseursFor(tenant.settings);
+  const all = await fournisseursDe(tenant.id);
   const avant = all.find((x) => x.code === ancien);
   const name = g("name", 80);
   if (!name) return { error: "La raison sociale est obligatoire" };
@@ -29,9 +29,9 @@ export async function saveFournisseur(f: FormData): Promise<{ error: string } | 
   if (all.some((x) => x !== avant && x.name.toLowerCase() === name.toLowerCase())) return { error: `Un fournisseur s'appelle déjà « ${name} »` };
   let code = (g("code", 12) || avant?.code || "").toUpperCase();
   if (code && all.some((x) => x !== avant && x.code === code)) return { error: `Le code fournisseur ${code} existe déjà` };
-  if (!code) code = "F" + String(Math.max(0, ...all.map((x) => (/^F\d+$/.test(x.code) ? Number(x.code.slice(1)) : 0))) + 1).padStart(4, "0");
+  if (!code) code = prochainCodeFournisseur(all);
   const delai = g("delai");
-  const fiche: Fournisseur = {
+  const fiche: Fournisseur & { id?: string } = {
     ...avant,
     code, name, email,
     contact: g("contact", 80), phone: g("phone", 30),
@@ -39,12 +39,9 @@ export async function saveFournisseur(f: FormData): Promise<{ error: string } | 
     profile: Object.fromEntries(PROFIL.map((k) => [k, g(k)]).filter(([, v]) => v)),
     closed: f.get("closed") === "on",
     marketing: f.get("marketing") === "on",
-    ...(avant ? { updatedAt: now(), updatedBy: user.name } : { createdAt: now(), createdBy: user.name }),
   };
-  const s = structuredClone(tenant.settings);
-  s.company ??= {};
-  s.company.fournisseurs = (avant ? all.map((x) => (x === avant ? fiche : x)) : [...all, fiche]).slice(0, 1000);
-  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  // GYL 10 déc. : les fournisseurs sont dans la table tiers (type fournisseur).
+  await enregistrerFournisseur(tenant.id, fiche, user.name);
   // Renommage : les articles suivent (fournisseur principal).
   if (avant && avant.name !== name) {
     await db.update(schema.products)

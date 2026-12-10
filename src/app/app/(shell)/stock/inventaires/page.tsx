@@ -6,7 +6,7 @@ import { INV_STATUS, ref } from "@/lib/achats";
 import { creerInventaire } from "../achats-actions";
 import { dimOptions } from "@/lib/dimfiltre";
 import { DimSelects } from "@/components/DimSelects";
-import { fournisseursFor } from "@/lib/societe";
+import { fournisseursDe } from "@/lib/tiers";
 
 export default async function Inventaires({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { tenant } = await requireRight("gestion");
@@ -18,7 +18,7 @@ export default async function Inventaires({ searchParams }: { searchParams: Prom
   ]);
   // Valeurs proposées : celles des fiches articles (et le fichier fournisseurs).
   const valeurs = (k: string) => [...new Set(prods.map((p) => (p.profile as Record<string, unknown>)[k]).filter((v): v is string => typeof v === "string" && !!v.trim()).map((v) => v.trim()))];
-  const fournisseurs = [...new Set([...fournisseursFor(tenant.settings).map((x) => x.name), ...valeurs("fournisseur")])].sort((a, b) => a.localeCompare(b, "fr"));
+  const fournisseurs = [...new Set([...(await fournisseursDe(tenant.id)).map((x) => x.name), ...valeurs("fournisseur")])].sort((a, b) => a.localeCompare(b, "fr"));
   const familles = valeurs("famille").sort((a, b) => a.localeCompare(b, "fr"));
   return (
     <>

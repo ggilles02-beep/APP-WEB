@@ -38,7 +38,7 @@ export async function prochainsCodesArticles(tenantId: string, s: TenantSettings
   return suivant(rows.map((r) => r.code), confArticle(s), count);
 }
 export async function prochainsCodesClients(tenantId: string, s: TenantSettings, count = 1) {
-  const rows = await db.select({ code: schema.customers.code }).from(schema.customers).where(eq(schema.customers.tenantId, tenantId));
+  const rows = await db.select({ code: schema.customers.code }).from(schema.customers).where(and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")));
   return suivant(rows.map((r) => r.code), confClient(s), count);
 }
 

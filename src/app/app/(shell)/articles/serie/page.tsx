@@ -1,7 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
-import { fournisseursFor, listesArticlesFor } from "@/lib/societe";
+import { listesArticlesFor } from "@/lib/societe";
+import { fournisseursDe } from "@/lib/tiers";
 import type { SerieRow } from "@/lib/serie";
 import { SerieForm } from "./SerieForm";
 
@@ -36,7 +37,7 @@ export default async function ModificationSeriePage() {
     familles: union("famille", listes.familles),
     marques: union("marque", listes.marques),
     collections: union("collection", listes.collections),
-    fournisseurs: union("fournisseur", fournisseursFor(s).map((f) => f.name)),
+    fournisseurs: union("fournisseur", (await fournisseursDe(tenant.id)).map((f) => f.name)),
   };
 
   return (

@@ -79,7 +79,7 @@ export async function enregistrerDoc(f: FormData) {
   const { user, tenant } = await ecriture(back);
   if (!id && !naturesActives(tenant.settings.company).includes(type)) redirect("/app/negoce/saisie?err=nature");
   const customerId = str(f, "customerId");
-  const client = customerId ? await db.query.customers.findFirst({ where: and(eq(schema.customers.id, customerId), eq(schema.customers.tenantId, tenant.id)) }) : undefined;
+  const client = customerId ? await db.query.customers.findFirst({ where: and(eq(schema.customers.id, customerId), eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client")) }) : undefined;
   if (!client) redirect(`${back}&err=client`);
   const lines = await lireLignes(f, tenant.id);
   if (!lines.length) redirect(`${back}&err=lignes`);

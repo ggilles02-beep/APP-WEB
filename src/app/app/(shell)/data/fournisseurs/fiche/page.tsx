@@ -5,7 +5,8 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { ORDER_STATUS, ref } from "@/lib/achats";
-import { etablissementsFor, fournisseursFor, listesFor, soc } from "@/lib/societe";
+import { etablissementsFor, listesFor, soc } from "@/lib/societe";
+import { fournisseursDe } from "@/lib/tiers";
 import { FournisseurForm } from "./FournisseurForm";
 import { FournisseurChoisi } from "./FournisseurChoisi";
 import { saveFournisseur } from "../actions";
@@ -14,7 +15,7 @@ import { saveFournisseur } from "../actions";
 export default async function FicheFournisseur({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant } = await requireManager();
   const sp = await searchParams;
-  const all = fournisseursFor(tenant.settings);
+  const all = await fournisseursDe(tenant.id);
   const f = sp.code ? all.find((x) => x.code === sp.code) : undefined;
   if (sp.code && !f) notFound();
   const staff = await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), columns: { name: true } });

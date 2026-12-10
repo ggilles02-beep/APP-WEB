@@ -1,6 +1,6 @@
 "use server";
 
-import { etablissementsFor, fournisseursFor } from "@/lib/societe";
+import { etablissementsFor } from "@/lib/societe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -117,29 +117,6 @@ export async function saveListesArticles(f: FormData) {
   });
 }
 
-export async function saveFournisseurs(f: FormData) {
-  await saveSettings("fournisseurs", "Fichier fournisseurs", (s) => {
-    const g = (k: string) => f.getAll(k).map((v) => String(v).trim());
-    const names = g("f_name");
-    const seen = new Set<string>();
-    let max = 0;
-    const rows = names.map((name, i) => ({
-      code: g("f_code")[i]?.toUpperCase().slice(0, 12) ?? "",
-      name: name.slice(0, 80),
-      contact: (g("f_contact")[i] ?? "").slice(0, 80),
-      email: (g("f_email")[i] ?? "").toLowerCase().slice(0, 120),
-      phone: (g("f_phone")[i] ?? "").slice(0, 30),
-      delai: g("f_delai")[i] && Number.isFinite(Number(g("f_delai")[i])) ? Math.max(0, Math.round(Number(g("f_delai")[i]))) : null,
-    })).filter((r) => r.name);
-    for (const r of rows) if (/^F\d+$/.test(r.code)) max = Math.max(max, Number(r.code.slice(1)));
-    const avant = new Map(fournisseursFor(s).map((x) => [x.code, x]));
-    s.company!.fournisseurs = rows.map((r) => {
-      if (!r.code || seen.has(r.code)) r.code = "F" + String(++max).padStart(4, "0");
-      seen.add(r.code);
-      return { ...avant.get(r.code), ...r }; // garde le reste de la fiche (adresse, conditions…)
-    }).slice(0, 1000);
-  });
-}
 
 export async function saveDimensions(f: FormData) {
   await saveSettings("dimensions", "Dimensions et grilles", (s) => {
@@ -315,7 +292,7 @@ export async function importData(f: FormData) {
     }
   } else if (kind === "clients") {
     const codesCli = confClient(tenant.settings).auto ? await prochainsCodesClients(tenant.id, tenant.settings, rows.length) : null;
-    const usedCli = new Set((await db.select({ c: schema.customers.code }).from(schema.customers).where(eq(schema.customers.tenantId, tenant.id))).map((x) => x.c).filter(Boolean) as string[]);
+    const usedCli = new Set((await db.select({ c: schema.customers.code }).from(schema.customers).where(and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client")))).map((x) => x.c).filter(Boolean) as string[]);
     for (const r of rows) {
       const raw = { name: (r.nom || r.name || "").slice(0, 120), email: (r.email || r.e_mail || "").slice(0, 120) || null, phone: (r.telephone || r.tel || "").slice(0, 30) || null };
       if (!raw.name) { skipped++; continue; }

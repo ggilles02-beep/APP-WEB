@@ -7,7 +7,7 @@ export async function GET(req: Request) {
   const { tenant } = await requireUser();
   const id = new URL(req.url).searchParams.get("id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Introuvable", { status: 404 });
-  const c = await db.query.customers.findFirst({ where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id)) });
+  const c = await db.query.customers.findFirst({ where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client")) });
   if (!c) return new Response("Introuvable", { status: 404 });
   const sales = await db.query.sales.findMany({ where: and(eq(schema.sales.customerId, id), eq(schema.sales.tenantId, tenant.id)) });
   const data = {

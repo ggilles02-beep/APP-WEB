@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { requireManager } from "@/lib/auth";
-import { fournisseursFor } from "@/lib/societe";
+import { fournisseursDe } from "@/lib/tiers";
 
 export default async function FichierFournisseurs({ searchParams }: { searchParams: Promise<{ q?: string; fermes?: string }> }) {
   const { tenant } = await requireManager();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
-  const all = fournisseursFor(tenant.settings);
+  const all = await fournisseursDe(tenant.id);
   const rows = all
     .filter((f) => sp.fermes || !f.closed)
     .filter((f) => !q || [f.code, f.name, f.contact, f.email, f.phone, f.profile?.city].some((v) => (v ?? "").toLowerCase().includes(q)))

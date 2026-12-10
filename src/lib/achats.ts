@@ -1,5 +1,5 @@
 import { dimInfos } from "@/lib/dimfiltre";
-import { fournisseursFor } from "@/lib/societe";
+import { fournisseursDe } from "@/lib/tiers";
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { stockList } from "@/lib/stock";
@@ -41,8 +41,7 @@ export async function productsForLines(tenantId: string) {
 export async function knownSuppliers(tenantId: string) {
   const rows = await db.selectDistinct({ s: schema.purchaseOrders.supplier }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.tenantId, tenantId));
   const rec = await db.selectDistinct({ s: schema.receptions.supplier }).from(schema.receptions).where(eq(schema.receptions.tenantId, tenantId));
-  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId), columns: { settings: true } });
-  const fichier = t ? fournisseursFor(t.settings).filter((f) => !f.closed).map((f) => f.name) : [];
+  const fichier = (await fournisseursDe(tenantId)).filter((f) => !f.closed).map((f) => f.name);
   return [...new Set([...fichier, ...[...rows, ...rec].map((r) => r.s)].filter((s) => s && s !== "À préciser"))].sort((a, b) => a.localeCompare(b, "fr"));
 }
 

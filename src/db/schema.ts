@@ -90,8 +90,9 @@ export const products = pgTable(
   (t) => [index("products_tenant_idx").on(t.tenantId), index("products_parent_idx").on(t.parentId)],
 );
 
+// Tiers (GYL 10 déc.) : une seule table pour les clients (et prospects) et les fournisseurs, distingués par « type ».
 export const customers = pgTable(
-  "customers",
+  "tiers",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     tenantId: uuid("tenant_id")
@@ -102,7 +103,8 @@ export const customers = pgTable(
     phone: text("phone"),
     notes: text("notes"),
     attributes: jsonb("attributes").$type<Record<string, unknown>>().notNull().default({}),
-    status: text("status").notNull().default("client"), // client | prospect
+    type: text("type").notNull().default("client"), // client | fournisseur
+    status: text("status").notNull().default("client"), // client | prospect (clients)
     loyaltyCard: text("loyalty_card"),
     loyaltyPoints: integer("loyalty_points").notNull().default(0),
     // RGPD : consentement explicite aux communications commerciales
@@ -119,7 +121,7 @@ export const customers = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("customers_tenant_idx").on(t.tenantId)],
+  (t) => [index("tiers_tenant_idx").on(t.tenantId, t.type)],
 );
 
 export const closures = pgTable(
@@ -634,3 +636,4 @@ export const chargesReelles = pgTable(
   },
   (t) => [uniqueIndex("charges_reelles_unq").on(t.tenantId, t.chargeId, t.mois)],
 );
+

@@ -16,7 +16,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const id = sp.id && /^[0-9a-f-]{36}$/i.test(sp.id) ? sp.id : undefined;
   const c = id
-    ? await db.query.customers.findFirst({ where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id)) })
+    ? await db.query.customers.findFirst({ where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client")) })
     : undefined;
   if (id && !c) notFound();
   const loyalty = { ...DEFAULT_LOYALTY, ...tenant.settings.loyalty };

@@ -12,7 +12,7 @@ export const TABLES: TableDef[] = [
   { nom: "users", label: "Utilisateurs", description: "Comptes et rôles", filtre: "tenant", masque: ["password_hash"] },
   { nom: "categories", label: "Catégories", description: "Catégories d'articles", filtre: "tenant" },
   { nom: "products", label: "Articles", description: "Articles génériques et dimensionnés, prix, stock", filtre: "tenant" },
-  { nom: "customers", label: "Clients", description: "Fichier clients", filtre: "tenant" },
+  { nom: "tiers", label: "Tiers", description: "Clients, prospects et fournisseurs (colonne type)", filtre: "tenant" },
   { nom: "sales", label: "Ventes (tickets)", description: "Tickets de caisse", filtre: "tenant" },
   { nom: "sale_lines", label: "Lignes de tickets", description: "Articles vendus sur chaque ticket", filtre: "vente" },
   { nom: "payments", label: "Règlements", description: "Paiements des tickets", filtre: "vente" },

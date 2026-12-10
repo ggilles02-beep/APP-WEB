@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, asc, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
@@ -7,12 +7,12 @@ import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, fournisseursFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
+  LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
   type SocField, type SocRubrique,
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
 import { MasquesTable } from "@/components/MasquesTable";
-import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveFournisseurs, saveListes, saveListesArticles, saveRubrique } from "../actions";
+import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveListes, saveListesArticles, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -35,7 +35,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else if (slug === "etablissements") body = <Etablissements s={s} />;
   else if (slug === "listes-clients") body = await Listes({ s, tenantId: tenant.id });
   else if (slug === "listes-articles") body = await ListesArticles({ s, tenantId: tenant.id });
-  else if (slug === "fournisseurs") body = <Fournisseurs s={s} />;
+  else if (slug === "fournisseurs") redirect("/app/data/fournisseurs"); // fournisseurs dans la table tiers (Data › Fournisseurs)
   else if (slug === "dimensions")
     body = (
       <>
@@ -288,7 +288,7 @@ function Etablissements({ s }: { s: TenantSettings }) {
 // ---------- Listes de choix de la fiche client ----------
 async function Listes({ s, tenantId }: { s: TenantSettings; tenantId: string }) {
   const l = listesItems(s);
-  const custs = await db.query.customers.findMany({ where: eq(schema.customers.tenantId, tenantId), columns: { profile: true } });
+  const custs = await db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")), columns: { profile: true } });
   const champ: Record<ListeKey, string> = { civilites: "civilite", formes: "legalForm", pays: "country", regions: "region", nationalites: "nationality", langues: "language", zones: "zone", origines: "origin", secteurs: "sector" };
   const used = (k: ListeKey) => [...new Set(custs.map((c) => (c.profile as Record<string, unknown>)?.[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
@@ -322,32 +322,6 @@ async function ListesArticles({ s, tenantId }: { s: TenantSettings; tenantId: st
   );
 }
 
-function Fournisseurs({ s }: { s: TenantSettings }) {
-  const rows = [...fournisseursFor(s), ...Array.from({ length: 3 }, () => ({ code: "", name: "", contact: "", email: "", phone: "", delai: null as number | null }))];
-  return (
-    <form action={saveFournisseurs} className="card soc-card">
-      <p className="muted">Fournisseurs proposés dans la fiche article, les commandes et les réceptions. Code vide = numéro automatique (F0001…). Pour retirer un fournisseur, efface son nom. On peut aussi en créer un depuis la fiche article avec le bouton +.</p>
-      <div style={{ overflowX: "auto" }}>
-        <table className="list soc-table">
-          <thead><tr><th>Code</th><th>Nom</th><th>Contact</th><th>E-mail</th><th>Téléphone</th><th className="num">Délai (j)</th></tr></thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td><input name="f_code" defaultValue={r.code} aria-label="Code" style={{ width: 90 }} /></td>
-                <td><input name="f_name" defaultValue={r.name} aria-label="Nom" /></td>
-                <td><input name="f_contact" defaultValue={r.contact} aria-label="Contact" /></td>
-                <td><input name="f_email" type="email" defaultValue={r.email} aria-label="E-mail" /></td>
-                <td><input name="f_phone" type="tel" defaultValue={r.phone} aria-label="Téléphone" /></td>
-                <td className="num"><input name="f_delai" inputMode="numeric" defaultValue={r.delai ?? ""} aria-label="Délai" className="qty-in" /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <button className="btn btn-primary" style={{ marginTop: "1rem" }}>Enregistrer</button>
-    </form>
-  );
-}
 
 async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: string; tenantId: string }) {
   const { actif, nb, noms } = dimensionsFor(s, metier);

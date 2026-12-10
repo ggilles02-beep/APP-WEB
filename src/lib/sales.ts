@@ -119,7 +119,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     let customerId = input.customerId ?? null;
     if (customerId) {
       const c = await tx.query.customers.findFirst({
-        where: and(eq(schema.customers.id, customerId), eq(schema.customers.tenantId, tenantId)),
+        where: and(eq(schema.customers.id, customerId), eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")),
       });
       if (!c) customerId = null;
     }

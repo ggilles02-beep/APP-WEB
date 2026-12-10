@@ -10,7 +10,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const { q = "", statut = "", edit } = await searchParams;
   if (edit === "new") redirect("/app/clients/fiche");
   const c = schema.customers;
-  const conds = [eq(c.tenantId, tenant.id)];
+  const conds = [eq(c.tenantId, tenant.id), eq(c.type, "client")];
   if (statut) conds.push(eq(c.status, statut));
   if (q) conds.push(or(ilike(c.name, `%${q}%`), ilike(c.phone, `%${q}%`), ilike(c.email, `%${q}%`), ilike(c.loyaltyCard, `%${q}%`), ilike(c.code, `%${q}%`))!);
 

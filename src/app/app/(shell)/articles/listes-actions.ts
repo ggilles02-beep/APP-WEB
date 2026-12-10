@@ -5,7 +5,8 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { joinValue } from "@/lib/valeurs";
-import { LISTES_ARTICLES, MAX_DIMENSIONS, dimensionsFor, fournisseursFor, grillesFor, listesArticlesItems, masquesFor, valeurListe, type Fournisseur, type ListeArticleKey, type Masque } from "@/lib/societe";
+import { enregistrerFournisseur, fournisseursDe, prochainCodeFournisseur } from "@/lib/tiers";
+import { LISTES_ARTICLES, MAX_DIMENSIONS, dimensionsFor, grillesFor, listesArticlesItems, masquesFor, valeurListe, type Fournisseur, type ListeArticleKey, type Masque } from "@/lib/societe";
 
 type Res = { ok: true; value: string } | { ok: false; error: string };
 const clean = (v: unknown, max: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
@@ -51,18 +52,12 @@ export async function creerFournisseur(data: { code: string; name: string; conta
   };
   if (!f.name) return { ok: false, error: "Le nom du fournisseur est obligatoire" };
   if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return { ok: false, error: "E-mail incorrect" };
-  const s = structuredClone(tenant.settings);
-  s.company ??= {};
-  const all = fournisseursFor(s);
+  const all = await fournisseursDe(tenant.id);
   const same = all.find((x) => x.name.toLowerCase() === f.name.toLowerCase());
   if (same) return { ok: true, value: same.name };
   if (f.code && all.some((x) => x.code === f.code)) return { ok: false, error: `Le code fournisseur ${f.code} existe déjà` };
-  if (!f.code) {
-    const max = Math.max(0, ...all.map((x) => (/^F\d+$/.test(x.code) ? Number(x.code.slice(1)) : 0)));
-    f.code = "F" + String(max + 1).padStart(4, "0");
-  }
-  s.company.fournisseurs = [...all, f].slice(0, 1000);
-  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  if (!f.code) f.code = prochainCodeFournisseur(all);
+  await enregistrerFournisseur(tenant.id, f, user.name);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Fournisseur ${f.code} « ${f.name} » créé depuis la fiche article` });
   return { ok: true, value: f.name };
 }

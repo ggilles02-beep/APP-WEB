@@ -17,7 +17,7 @@ export default async function ClientsTableau() {
       consent: sql<number>`count(*) filter (where ${c.marketingConsent})::int`,
     })
     .from(c)
-    .where(and(eq(c.tenantId, tenant.id), isNull(c.anonymizedAt)));
+    .where(and(eq(c.tenantId, tenant.id), eq(c.type, "client"), isNull(c.anonymizedAt)));
   const [share] = await db
     .select({
       all: sql<number>`count(*)::int`,

@@ -143,7 +143,7 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
 }
 
 async function ClientForm({ saleId, current, tenantId }: { saleId: string; current: string | null; tenantId: string }) {
-  const customers = await db.query.customers.findMany({ where: eq(schema.customers.tenantId, tenantId), orderBy: asc(schema.customers.name) });
+  const customers = await db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")), orderBy: asc(schema.customers.name) });
   return (
     <form action={rattacherClient}>
       <input type="hidden" name="saleId" value={saleId} />

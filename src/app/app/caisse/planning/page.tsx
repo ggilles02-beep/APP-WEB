@@ -22,7 +22,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
     db.query.appointments.findMany({ where: and(eq(schema.appointments.tenantId, tenant.id), gte(schema.appointments.day, from), lte(schema.appointments.day, to)), orderBy: [asc(schema.appointments.day), asc(schema.appointments.start)] }),
     db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), orderBy: asc(schema.users.name) }),
     db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), eq(schema.products.active, true)), orderBy: asc(schema.products.name) }),
-    s.modules.clients ? db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), isNull(schema.customers.anonymizedAt), eq(schema.customers.closed, false)), orderBy: asc(schema.customers.name) }) : Promise.resolve([]),
+    s.modules.clients ? db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), isNull(schema.customers.anonymizedAt), eq(schema.customers.closed, false)), orderBy: asc(schema.customers.name) }) : Promise.resolve([]),
   ]);
   const parents = new Set(prods.map((p) => p.parentId).filter(Boolean));
   const vendables = prods.filter((p) => !parents.has(p.id));

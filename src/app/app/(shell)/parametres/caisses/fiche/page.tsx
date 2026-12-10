@@ -41,7 +41,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
   const tab = TABS.find((t) => t.key === sp.onglet) ?? TABS[0];
   const clients = tenant.settings.modules.clients
     ? await db.query.customers.findMany({
-        where: and(eq(schema.customers.tenantId, tenant.id), isNull(schema.customers.anonymizedAt)),
+        where: and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), isNull(schema.customers.anonymizedAt)),
         orderBy: asc(schema.customers.name),
       })
     : [];
