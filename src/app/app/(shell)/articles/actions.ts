@@ -1,5 +1,6 @@
 "use server";
 
+import { decouperCodes, profilReferences, type Reference } from "@/lib/referencement";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
@@ -56,6 +57,33 @@ export async function saveProduct(form: FormData) {
     if (dup) throw new Error(`Ce code à barres est déjà utilisé par « ${dup} »`);
     profile.codeBarre = codeBarre;
     profile.typeCodeBarre = typeCB;
+  }
+  // Référencement (GYL 10 déc.) : plusieurs fournisseurs, chacun avec sa référence, son prix d'achat et ses codes-barres.
+  if (form.get("rf_present") === "1") {
+    const col = (k: string) => form.getAll(k).map((v) => String(v ?? "").trim());
+    const fs = col("rf_f"), rs = col("rf_ref"), pas = col("rf_pa"), cs = col("rf_codes"), cds = col("rf_cond");
+    const refs: Reference[] = [];
+    fs.forEach((f, i) => {
+      if (!f) return;
+      if (refs.some((r) => r.fournisseur.toLowerCase() === f.toLowerCase())) throw new Error(`Le fournisseur « ${f} » est référencé deux fois`);
+      const cond = Number((cds[i] ?? "").replace(",", "."));
+      refs.push({ fournisseur: f.slice(0, 80), ref: (rs[i] ?? "").slice(0, 40), paCents: pas[i] ? parseEuros(pas[i]) : null, codes: decouperCodes(cs[i] ?? "").map((c) => c.slice(0, 40)), condit: Number.isFinite(cond) && cond > 0 ? cond : null });
+    });
+    const libres = decouperCodes(txt("autresLibres")).map((c) => c.slice(0, 40));
+    const vus = new Map<string, string>();
+    if (codeBarre) vus.set(codeBarre, "le code-barres principal");
+    for (const [c, ou] of [...libres.map((c) => [c, "les autres codes"] as const), ...refs.flatMap((r) => r.codes.map((c) => [c, r.fournisseur] as const))]) {
+      if (vus.has(c) && vus.get(c) !== ou) throw new Error(`Le code ${c} est saisi deux fois (${vus.get(c)} et ${ou})`);
+      vus.set(c, ou);
+    }
+    const autres = [...vus.keys()].filter((c) => c !== codeBarre);
+    if (autres.length) {
+      const pris = await codesUtilises(tenant.id, id ? [id] : []);
+      for (const c of autres) if (pris.get(c)) throw new Error(`Le code ${c} est déjà utilisé par « ${pris.get(c)} »`);
+    }
+    for (const [k, v] of Object.entries(profilReferences(refs, libres))) if (v) profile[k] = v;
+  } else if (before) {
+    for (const k of ["tarifsAchat", "codesFournisseurs", "autresCodes"]) if (before.profile[k] != null) profile[k] = before.profile[k];
   }
 
   // Les champs du métier repris par la fiche restent aussi dans les attributs (listes, recherche en caisse).

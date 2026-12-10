@@ -1,3 +1,4 @@
+import { tarifsParFournisseur } from "./referencement";
 import { dimInfos } from "@/lib/dimfiltre";
 import { fournisseursDe } from "@/lib/tiers";
 import { estTypeFf, refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
@@ -35,7 +36,7 @@ export async function productsForLines(tenantId: string) {
   const di = await dimInfos(tenantId);
   const ecoDe = (pr: unknown) => { const v = (pr as Record<string, unknown> | null)?.ecoCents; return typeof v === "number" && v > 0 ? v : null; };
   const par = new Map(rows.map((r) => [r.id, r]));
-  return rows.filter((r) => !parents.has(r.id)).map(({ parentId, profile, attributes, ...r }) => ({ ...r, ...codesArticle(profile, attributes), dim: di.get(r.id), ecoCents: ecoDe(profile) ?? (parentId ? ecoDe(par.get(parentId)?.profile) : null) }));
+  return rows.filter((r) => !parents.has(r.id)).map(({ parentId, profile, attributes, ...r }) => ({ ...r, ...codesArticle(profile, attributes), four: tarifsParFournisseur(profile), dim: di.get(r.id), ecoCents: ecoDe(profile) ?? (parentId ? ecoDe(par.get(parentId)?.profile) : null) }));
 }
 
 /** Fournisseurs déjà utilisés (pour la saisie). */

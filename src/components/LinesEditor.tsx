@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
 import { ArticleCell } from "@/components/ArticleCell";
@@ -10,7 +10,7 @@ import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 import { DimSelects } from "@/components/DimSelects";
 import { hasDimCrit, matchDims, type DimCrit, type DimInfo, type DimOpts } from "@/lib/dimcrit";
 
-type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo; ecoCents?: number | null };
+type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo; ecoCents?: number | null; four?: Record<string, { pa: number | null; ref: string }> };
 type L = { key: number; productId: string; qty: string; cost: string; info?: string; eco?: string };
 /** Lignes vides de la grille de saisie : on en propose beaucoup d'emblée, et on en rajoute quand la dernière est remplie. */
 const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", cost: "" }));
@@ -37,6 +37,17 @@ export function LinesEditor({
     return [...l, ...vides(l.length, l.length ? 10 : 40)];
   });
   const byId = new Map(products.map((p) => [p.id, p]));
+  // Référencement : le fournisseur de la pièce (champ « supplier » de l'en-tête) donne son prix d'achat et sa référence.
+  const [fp, setFp] = useState("");
+  useEffect(() => {
+    const lire = () => setFp(((document.getElementById("supplier") as HTMLInputElement | null)?.value ?? "").trim());
+    lire();
+    const ev = (e: Event) => { if ((e.target as HTMLElement | null)?.id === "supplier") lire(); };
+    document.addEventListener("input", ev); document.addEventListener("change", ev);
+    return () => { document.removeEventListener("input", ev); document.removeEventListener("change", ev); };
+  }, []);
+  const fournPiece = () => fp;
+  const paFourn = (p?: P) => { if (!p) return null; const t = p.four?.[fournPiece()]; return t?.pa ?? p.costCents; };
   // Critère de dimension : restreint la liste des articles et permet d'ajouter d'un coup tous ceux qui répondent.
   const [dc, setDc] = useState<DimCrit>({});
   const dimOn = hasDimCrit(dc);
@@ -87,10 +98,10 @@ export function LinesEditor({
                   ) : (
                     <><input type="hidden" name="line_product" value={l.productId} />
                     <ArticleCell code autoFocus={idx === 0 && !initial.length} products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
-                      onChange={(id) => set(l.key, { productId: id, cost: id ? l.cost || money(byId.get(id)?.costCents ?? null) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" })} /></>
+                      onChange={(id) => set(l.key, { productId: id, cost: id ? l.cost || money(paFourn(byId.get(id))) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" })} /></>
                   )}
                 </td>
-                <td className="tb-desc">{l.productId ? p?.name ?? "Article supprimé" : ""}</td>
+                <td className="tb-desc">{l.productId ? p?.name ?? "Article supprimé" : ""}{p?.four?.[fournPiece()]?.ref ? <small className="muted"> · Réf. {p.four[fournPiece()].ref}</small> : null}</td>
                 {infoLabel && <td className="num muted">{l.info}</td>}
                 <td className="num"><input name="line_qty" inputMode="decimal" value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} className="qty-in" /></td>
                 <td className="num"><input name="line_cost" inputMode="decimal" value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} className="qty-in" /></td>

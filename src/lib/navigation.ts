@@ -294,7 +294,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 soon("Modification en série par image", "editer"),
                 soon("Modification en série des prestations", "editer"),
                 { label: "Suppression en série", href: "/app/articles/suppression", icon: "annuler" },
-                soon("Référencement", "fiche"),
+                { label: "Référencement", href: "/app/articles/referencement", icon: "fiche" },
               ],
             },
             ] : []),

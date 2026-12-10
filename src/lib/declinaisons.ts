@@ -7,7 +7,7 @@ export type Axe = { dim: number; grille: string; values: string[] };
 type Product = typeof schema.products.$inferSelect;
 
 /** Clés de la fiche propres à chaque déclinaison (les autres viennent de la référence). */
-const PROPRES = new Set(["codeBarre", "typeCodeBarre", "autresCodes", "prixPropre", "paPropre", "dernierAchatCents", "pmpCents", "declinaisons"]);
+const PROPRES = new Set(["codeBarre", "typeCodeBarre", "autresCodes", "codesFournisseurs", "prixPropre", "paPropre", "dernierAchatCents", "pmpCents", "declinaisons"]);
 
 /** Code d'une valeur de grille : son code s'il est saisi, sinon son libellé en majuscules sans accents (6 caractères). */
 export function codeValeur(items: { code: string; label: string }[] | undefined, v: string) {

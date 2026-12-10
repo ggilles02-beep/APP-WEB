@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { FicheWindow } from "@/components/FicheWindow";
-import { Plus, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
+import { codesLibres, lireReferences, type Reference } from "@/lib/referencement";
 import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerValeurListe } from "../listes-actions";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
@@ -421,6 +422,41 @@ function Soon({ children }: { children: React.ReactNode }) {
 }
 
 /** Fiche article : onglets Général, Tarification, Caractéristiques, Informations (tous les champs sont envoyés). */
+/** Référencement (GYL 10 déc.) : un article chez plusieurs fournisseurs, chacun avec sa référence, son prix d'achat et ses codes-barres. */
+type LigneRef = { k: number; f: string; ref: string; pa: string; codes: string; cond: string };
+function Referencement({ initial, libres, principal, setPrincipal }: { initial: Reference[]; libres: string[]; principal: string; setPrincipal: (f: string) => void }) {
+  const eu = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
+  const [rows, setRows] = useState<LigneRef[]>(() => [...initial.map((r, i) => ({ k: i, f: r.fournisseur, ref: r.ref, pa: eu(r.paCents), codes: r.codes.join(" "), cond: r.condit ? String(r.condit).replace(".", ",") : "" })), { k: initial.length, f: "", ref: "", pa: "", codes: "", cond: "" }]);
+  const set = (k: number, patch: Partial<LigneRef>) => setRows((rs) => {
+    const n = rs.map((r) => (r.k === k ? { ...r, ...patch } : r));
+    return n[n.length - 1].f ? [...n, { k: Math.max(...n.map((x) => x.k)) + 1, f: "", ref: "", pa: "", codes: "", cond: "" }] : n;
+  });
+  return (
+    <>
+      <input type="hidden" name="rf_present" value="1" />
+      <div className="grille-scroll">
+        <table className="list grille-saisie af-refs">
+          <thead><tr><th style={{ width: 70 }}>Principal</th><th>Fournisseur</th><th>Réf. fournisseur</th><th className="num">PA HT (€)</th><th>Codes-barres du fournisseur</th><th className="num">Conditionnement</th><th className="tb-del" /></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.k}>
+                <td style={{ textAlign: "center" }}><input type="radio" name="rf_principal_choix" checked={!!r.f && r.f === principal} disabled={!r.f} onChange={() => setPrincipal(r.f)} aria-label={`Fournisseur principal ${r.f}`} /></td>
+                <td><input name="rf_f" list="af-suppliers" value={r.f} onChange={(e) => set(r.k, { f: e.target.value })} aria-label="Fournisseur" /></td>
+                <td><input name="rf_ref" value={r.ref} onChange={(e) => set(r.k, { ref: e.target.value })} aria-label="Référence fournisseur" /></td>
+                <td className="num"><input name="rf_pa" inputMode="decimal" value={r.pa} onChange={(e) => set(r.k, { pa: e.target.value })} style={{ width: "6rem", textAlign: "right" }} aria-label="Prix d'achat HT" /></td>
+                <td><input name="rf_codes" value={r.codes} onChange={(e) => set(r.k, { codes: e.target.value })} placeholder="Un ou plusieurs codes, séparés par un espace" aria-label="Codes-barres du fournisseur" style={{ width: "100%" }} /></td>
+                <td className="num"><input name="rf_cond" inputMode="decimal" value={r.cond} onChange={(e) => set(r.k, { cond: e.target.value })} style={{ width: "5rem", textAlign: "right" }} aria-label="Conditionnement" /></td>
+                <td className="tb-del">{r.f && <button type="button" className="icon-btn" aria-label="Retirer ce fournisseur" onClick={() => setRows((rs) => rs.filter((x) => x.k !== r.k))}><Trash2 size={14} /></button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="field" style={{ marginTop: ".4rem", maxWidth: "40rem" }}><label htmlFor="a-libres">Autres codes-barres (sans fournisseur)</label><input id="a-libres" name="autresLibres" defaultValue={libres.join(" ")} /></div>
+    </>
+  );
+}
+
 export function ArticleForm({
   a, metier, listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
   autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general",
@@ -452,8 +488,8 @@ export function ArticleForm({
 }) {
   const p = a?.profile ?? {};
   const [formErr, setFormErr] = useState("");
-  const [tab, setTab] = useState<"general" | "tarif" | "carac" | "decl" | "infos">(
-    (["general", "tarif", "carac", "decl", "infos"] as const).find((t) => t === (initialTab === "declinaisons" ? "decl" : initialTab)) ?? (variants.length ? "decl" : "general"),
+  const [tab, setTab] = useState<"general" | "tarif" | "refs" | "carac" | "decl" | "infos">(
+    (["general", "tarif", "refs", "carac", "decl", "infos"] as const).find((t) => t === (initialTab === "declinaisons" ? "decl" : initialTab)) ?? (variants.length ? "decl" : "general"),
   );
   // Onglet Dimension : grille compacte ou détail, paramétrage (masque, grilles, combinaisons) replié.
   const [detail, setDetail] = useState(false);
@@ -540,7 +576,7 @@ export function ArticleForm({
       </div>
 
       <div className="tabs" style={{ marginBottom: "1rem" }} role="tablist">
-        {([["general", "Général"], ["tarif", "Tarification"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Dimension (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
+        {([["general", "Général"], ["tarif", "Tarification"], ["refs", "Référencement"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Dimension (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -788,6 +824,10 @@ export function ArticleForm({
       </div>
 
       {/* ---------------- Caractéristiques ---------------- */}
+      <div hidden={tab !== "refs"} data-tab="refs">
+        <Referencement initial={lireReferences(p)} libres={codesLibres(p)} principal={fourn} setPrincipal={setFourn} />
+      </div>
+
       <div hidden={tab !== "carac"} data-tab="carac">
         <div className="cf-cols">
           <fieldset>
