@@ -23,7 +23,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
   const du = valide(sp.du) ?? jourParis();
   const au0 = valide(sp.au) ?? jourParis();
   const au = au0 < du ? du : au0;
-  const vue = sp.vue === "etab" ? "etab" : "tickets";
+  const vue = sp.vue === "etab" || sp.vue === "vendeur" || sp.vue === "client" ? sp.vue : "tickets";
   const { etablissements } = etablissementsFor(s);
   const caisses = caissesFor(s);
   // Un, plusieurs ou tous les établissements ; sans le droit « ventes des autres établissements », seulement le sien.
@@ -33,6 +33,10 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
   const etab = per.param;
   const caisse = caisses.some((c) => c.code === sp.caisse) ? sp.caisse! : "";
   const q = norm((sp.q ?? "").trim());
+  // Par vendeur et par client (GYL 10 déc.) : filtres et vues de synthèse.
+  const vendeurs = await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(eq(schema.users.tenantId, tenant.id)).orderBy(schema.users.name);
+  const vendeur = vendeurs.some((v) => v.id === sp.vendeur) ? sp.vendeur! : "";
+  const clientQ = norm((sp.client ?? "").trim());
 
   const rows = await db
     .select({
@@ -45,8 +49,11 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
       cancels: schema.sales.cancelsSaleId,
       extra: schema.sales.extra,
       caisseCode: schema.days.caisseCode,
+      sellerId: schema.sales.userId,
       seller: schema.users.name,
+      customerId: schema.sales.customerId,
       customer: schema.customers.name,
+      customerCode: schema.customers.code,
       articles: sql<number>`(select coalesce(sum(${schema.saleLines.quantity}), 0) from ${schema.saleLines} where ${schema.saleLines.saleId} = ${schema.sales.id})`,
     })
     .from(schema.sales)
@@ -61,6 +68,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
     .map((r) => ({ ...r, etab: etabVente(s, r.extra, caisseDe(r)), caisse: caisseDe(r) }))
     .filter((r) => per.garde(r.etab))
     .filter((r) => !caisse || r.caisse === caisse)
+    .filter((r) => !vendeur || r.sellerId === vendeur)
+    .filter((r) => !clientQ || (clientQ === "-" ? !r.customerId : norm(`${r.customerCode ?? ""} ${r.customer ?? ""}`).includes(clientQ)))
     .filter((r) => !q || norm(`${r.number} ${r.customer ?? ""} ${r.seller ?? ""}`).includes(q));
   const cancelled = new Set(rows.map((r) => r.cancels).filter(Boolean));
   const nomEtab = (c: string) => etablissements.find((e) => e.code === c)?.name ?? c;
@@ -70,7 +79,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
   type Tot = { tickets: number; articles: number; ca: number; remise: number };
   const vide = (): Tot => ({ tickets: 0, articles: 0, ca: 0, remise: 0 });
   const add = (t: Tot, r: (typeof lignes)[number]) => { t.tickets += r.cancels ? -1 : 1; t.articles += Number(r.articles); t.ca += r.total; t.remise += r.remise; };
-  const parEtab = new Map<string, Tot>(), parCaisse = new Map<string, Tot>();
+  const parEtab = new Map<string, Tot>(), parCaisse = new Map<string, Tot>(), parVendeur = new Map<string, Tot>(), parClient = new Map<string, Tot>();
+  const nomsVendeur = new Map<string, string>(), nomsClient = new Map<string, string>();
   const total = vide();
   for (const r of lignes) {
     add(total, r);
@@ -79,11 +89,20 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
     const k = `${r.etab}|${r.caisse}`;
     if (!parCaisse.has(k)) parCaisse.set(k, vide());
     add(parCaisse.get(k)!, r);
+    const v = r.sellerId ?? "";
+    if (!parVendeur.has(v)) parVendeur.set(v, vide());
+    add(parVendeur.get(v)!, r);
+    nomsVendeur.set(v, r.seller ?? "—");
+    const cl = r.customerId ?? "";
+    if (!parClient.has(cl)) parClient.set(cl, vide());
+    add(parClient.get(cl)!, r);
+    nomsClient.set(cl, r.customer ? `${r.customerCode ? `${r.customerCode} · ` : ""}${r.customer}` : "Client de passage");
   }
+  const parCa = (m: Map<string, Tot>) => [...m.entries()].sort(([, a], [, b]) => b.ca - a.ca);
   const ordreEtab = (a: string, b: string) => etablissements.findIndex((e) => e.code === a) - etablissements.findIndex((e) => e.code === b);
   const pct = (x: number) => (total.ca ? `${((x * 100) / total.ca).toFixed(1).replace(".", ",")} %` : "");
   const panier = (t: Tot) => (t.tickets > 0 ? euros(Math.round(t.ca / t.tickets)) : "");
-  const qs = (patch: Record<string, string>) => `?${new URLSearchParams(Object.entries({ du, au, etab, caisse, q: sp.q ?? "", vue, ...patch }).filter(([, v]) => v) as [string, string][]).toString()}`;
+  const qs = (patch: Record<string, string>) => `?${new URLSearchParams(Object.entries({ du, au, etab, caisse, vendeur, client: sp.client ?? "", q: sp.q ?? "", vue, ...patch }).filter(([, v]) => v) as [string, string][]).toString()}`;
   const clients = s.modules.clients;
   const plusieurs = etablissements.length > 1;
 
@@ -95,23 +114,32 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
         <div className="tabs" style={{ margin: 0 }}>
           <Link className={`tab ${vue === "tickets" ? "on" : ""}`} href={qs({ vue: "tickets" })}>Tickets</Link>
           <Link className={`tab ${vue === "etab" ? "on" : ""}`} href={qs({ vue: "etab" })}>Ventes par établissement</Link>
+          <Link className={`tab ${vue === "vendeur" ? "on" : ""}`} href={qs({ vue: "vendeur" })}>Par vendeur</Link>
+          {clients && <Link className={`tab ${vue === "client" ? "on" : ""}`} href={qs({ vue: "client" })}>Par client</Link>}
         </div>
       </div>
-      <form className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
+      <form key={qs({})} className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
         <input type="hidden" name="vue" value={vue} />
-        <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
-        <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={au} /></div>
+        <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} style={{ width: "8.4rem" }} /></div>
+        <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={au} style={{ width: "8.4rem" }} /></div>
         {autres && <ChoixEtablissements options={etabsVisibles} value={per.choix} />}
         {!autres && <div className="field"><label>Établissement</label><b style={{ lineHeight: "26px" }}>{etabsVisibles[0]?.code} · {etabsVisibles[0]?.name}</b></div>}
         {caisses.length > 1 && (
-          <div className="field"><label htmlFor="caisse">Caisse</label>
-            <select id="caisse" name="caisse" defaultValue={caisse} style={{ maxWidth: "12rem" }}>
-              <option value="">Toutes</option>
+          <div className="field">
+            <select id="caisse" name="caisse" aria-label="Caisse" defaultValue={caisse} style={{ width: "8rem" }}>
+              <option value="">Toutes les caisses</option>
               {caisses.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
             </select>
           </div>
         )}
-        {vue === "tickets" && <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="N°, client ou vendeur" style={{ width: "9rem" }} /></div>}
+        <div className="field">
+          <select id="vendeur" name="vendeur" aria-label="Vendeur" defaultValue={vendeur} style={{ width: "8.5rem" }}>
+            <option value="">Tous les vendeurs</option>
+            {vendeurs.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+        </div>
+        {clients && <div className="field"><input id="client" name="client" aria-label="Client" defaultValue={sp.client ?? ""} placeholder="Client" style={{ width: "6.5rem" }} /></div>}
+        {vue === "tickets" && <div className="field"><input id="q" name="q" aria-label="Recherche" defaultValue={sp.q ?? ""} placeholder="N° de ticket" style={{ width: "6.5rem" }} /></div>}
         <button className="btn btn-primary">Afficher</button>
       </form>
       <ZoneAjustee>
@@ -147,6 +175,28 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
                   <td className="num">{euros(total.remise)}</td>
                   <td className="num">{euros(total.ca)}</td>
                 </tr>
+              )}
+            </tbody>
+          </table>
+        ) : vue === "vendeur" || vue === "client" ? (
+          <table className="list">
+            <thead><tr><th>{vue === "vendeur" ? "Vendeur" : "Client"}</th><th className="num">Tickets</th><th className="num">Articles</th><th className="num">CA TTC</th><th className="num">Remises</th><th className="num">Panier moyen</th><th className="num">Part du CA</th><th /></tr></thead>
+            <tbody>
+              {parCa(vue === "vendeur" ? parVendeur : parClient).map(([k, t]) => {
+                const cu = vue === "client" ? lignes.find((r) => (r.customerId ?? "") === k) : undefined;
+                const lien: Record<string, string> = vue === "vendeur" ? { vue: "tickets", vendeur: k } : { vue: "tickets", client: k ? cu?.customerCode || cu?.customer || "" : "-" };
+                return (
+                  <tr key={k || "_"}>
+                    <td><b>{(vue === "vendeur" ? nomsVendeur : nomsClient).get(k)}</b></td>
+                    <td className="num">{t.tickets}</td><td className="num">{t.articles.toLocaleString("fr-FR")}</td><td className="num">{euros(t.ca)}</td>
+                    <td className="num">{euros(t.remise)}</td><td className="num">{panier(t)}</td><td className="num">{pct(t.ca)}</td>
+                    <td><Link href={qs(lien)}>Tickets</Link> · <Link href={`/app/ventes/lignes?${new URLSearchParams({ du, au, ...(etab ? { etab } : {}), ...(vue === "vendeur" ? { vendeur: k } : { client: lien.client! }) }).toString()}`}>Lignes</Link></td>
+                  </tr>
+                );
+              })}
+              {!lignes.length && <tr><td colSpan={8} className="muted">Aucune vente sur la période.</td></tr>}
+              {lignes.length > 0 && (
+                <tr style={{ fontWeight: 700 }}><td>Total</td><td className="num">{total.tickets}</td><td className="num">{total.articles.toLocaleString("fr-FR")}</td><td className="num">{euros(total.ca)}</td><td className="num">{euros(total.remise)}</td><td className="num">{panier(total)}</td><td className="num">100 %</td><td /></tr>
               )}
             </tbody>
           </table>

@@ -1906,3 +1906,5 @@ table.list.rv-frais { width: auto; }
 .shell main .ec-boutons { display: flex; flex-direction: column; gap: .45rem; }
 .shell main .ec-apercu { order: -1; position: static; width: min(100%, 720px); }
 .shell main .ec-table table.list td, .shell main .ec-table table.list th { padding: .1rem .35rem; height: auto; }
+/* Partie droite de l'écran de caisse élargie d'environ 5 cm (GYL 10 déc.) */
+@media (min-width: 1101px) { .pos { grid-template-columns: minmax(0, 1fr) 640px; } }
