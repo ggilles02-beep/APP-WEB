@@ -65,7 +65,7 @@ export async function RevientSelection({ tenantId, company, sp, ecrire }: { tena
     <>
       <form className="row rv-filtres">
         <input type="hidden" name="type" value="revient" /><input type="hidden" name="vue" value="selection" />
-        <input name="q" defaultValue={sp.q} placeholder="Code, libellé, code-barres" aria-label="Recherche article" style={{ width: "14rem" }} />
+        <input name="q" defaultValue={sp.q} placeholder="Code, libellé, code-barres" aria-label="Recherche article" />
         <select name="famille" defaultValue={sp.famille ?? ""} aria-label="Famille"><option value="">Toutes les familles</option>{familles.map((f) => <option key={f}>{f}</option>)}</select>
         <select name="fournisseur" defaultValue={sp.fournisseur ?? ""} aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{fournisseurs.map((f) => <option key={f}>{f}</option>)}</select>
         <button className="btn btn-sm">Afficher</button>
@@ -77,7 +77,7 @@ export async function RevientSelection({ tenantId, company, sp, ecrire }: { tena
         {sp.famille && <input type="hidden" name="famille" value={sp.famille} />}
         {sp.fournisseur && <input type="hidden" name="fournisseur" value={sp.fournisseur} />}
         <ZoneAjustee reserve={52}>
-          <table className="list grille-saisie">
+          <table className="list grille-saisie ajustee">
             <thead><tr><th style={{ width: 28 }}><CocherTout form="rv-sel" /></th><th>Code</th><th>Article</th><th>Famille</th><th>Fournisseur</th><th className="num">Stock</th><th className="num">Dernier PA HT</th><th className="num">Revient</th><th>Calculé le</th></tr></thead>
             <tbody>
               {liste.map((p) => (

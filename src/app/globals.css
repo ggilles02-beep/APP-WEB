@@ -1691,3 +1691,30 @@ table.list.rv-frais { width: auto; }
   .sb-group .sb-section-head { min-height: 26px; }
   .sb-mod { min-height: 38px; }
 }
+/* GYL 10 déc. « serrer systématiquement » : dans une barre (.row), champs et listes à leur taille, pas en pleine largeur ; listes .ajustee : colonnes à la taille du contenu. */
+@media (min-width: 761px) {
+  .shell main .row > :is(input:not([type=checkbox]):not([type=radio]), select) { width: auto; flex: 0 1 auto; min-width: 8rem; max-width: 18rem; }
+  .shell main table.list.ajustee { width: auto; min-width: 0; }
+  .shell main table.list.ajustee th, .shell main table.list.ajustee td { padding-left: .5rem; padding-right: .5rem; }
+}
+.rv-filtres { flex-wrap: nowrap; margin-bottom: .3rem; }
+@media (min-width: 761px) {
+  .shell main table.list:not(.tableur):not(.grille-saisie):not(.pleine) { width: auto; min-width: min(100%, 640px); }
+}
+/* Barres de filtres : libellé à gauche du champ, tout sur une ligne (GYL « serrer systématiquement »). */
+@media (min-width: 761px) {
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) { padding-top: .3rem; padding-bottom: .3rem; align-items: center !important; gap: .3rem .6rem; margin-bottom: .4rem !important; }
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div:has(> label + :is(input, select))) { display: flex; align-items: center; gap: .3rem; margin: 0; flex: 0 1 auto !important; }
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div:has(> label + :is(input, select))) > label { margin: 0; white-space: nowrap; color: #475467; }
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div) > :is(input:not([type=checkbox]):not([type=radio]), select) { width: auto; min-width: 7rem; max-width: 16rem; }
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div) > input[type=date] { min-width: 0; width: 8.5rem; }
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div) > input[name=q] { width: 16rem; }
+  /* Listes : une ligne par enregistrement, colonnes à la taille du contenu. */
+  .shell main table.list:not(.tableur) td { white-space: nowrap; }
+  .shell main table.list:not(.tableur) td small { display: inline; }
+  .shell main table.list.ajustee th, .shell main table.list.ajustee td { padding-top: .12rem; padding-bottom: .12rem; }
+}
+@media (min-width: 761px) {
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div) > select { max-width: 12rem; }
+  .shell main.main { overflow-x: auto; }
+}
