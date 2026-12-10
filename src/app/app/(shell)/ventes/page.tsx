@@ -8,7 +8,8 @@ import { betweenDays } from "@/lib/periode";
 import { caissesFor } from "@/lib/metiers";
 import { etablissementsFor } from "@/lib/societe";
 import { etabVente } from "@/lib/ventes-etab";
-import { lirePreference } from "@/app/app/preferences-actions";
+import { perimetreVentes } from "@/lib/ventes-perimetre";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 
 const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const valide = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
@@ -25,12 +26,11 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
   const vue = sp.vue === "etab" ? "etab" : "tickets";
   const { etablissements } = etablissementsFor(s);
   const caisses = caissesFor(s);
-  // Sans le droit « ventes des autres établissements », seulement l'établissement de travail.
-  const autres = d.gerant || d.action("ventesAutres");
-  const pref = (await lirePreference("etablissement")) as string | null;
-  const mien = etablissements.find((e) => e.code === pref)?.code ?? etablissements[0]?.code ?? "E01";
-  const etabsVisibles = autres ? etablissements : etablissements.filter((e) => e.code === mien);
-  const etab = autres ? (etablissements.some((e) => e.code === sp.etab) ? sp.etab! : "") : mien;
+  // Un, plusieurs ou tous les établissements ; sans le droit « ventes des autres établissements », seulement le sien.
+  const per = await perimetreVentes(s, d, sp.etab);
+  const { autres } = per;
+  const etabsVisibles = per.visibles;
+  const etab = per.param;
   const caisse = caisses.some((c) => c.code === sp.caisse) ? sp.caisse! : "";
   const q = norm((sp.q ?? "").trim());
 
@@ -59,8 +59,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
   const caisseDe = (r: (typeof rows)[number]) => r.caisseCode ?? caisses.find((c) => c.label === r.extra.caisse)?.code ?? "";
   const lignes = rows
     .map((r) => ({ ...r, etab: etabVente(s, r.extra, caisseDe(r)), caisse: caisseDe(r) }))
-    .filter((r) => etabsVisibles.some((e) => e.code === r.etab) || (autres && !etablissements.some((e) => e.code === r.etab)))
-    .filter((r) => !etab || r.etab === etab)
+    .filter((r) => per.garde(r.etab))
     .filter((r) => !caisse || r.caisse === caisse)
     .filter((r) => !q || norm(`${r.number} ${r.customer ?? ""} ${r.seller ?? ""}`).includes(q));
   const cancelled = new Set(rows.map((r) => r.cancels).filter(Boolean));
@@ -102,14 +101,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
         <input type="hidden" name="vue" value={vue} />
         <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
         <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={au} /></div>
-        {(plusieurs || !autres) && (
-          <div className="field"><label htmlFor="etab">Établissement</label>
-            <select id="etab" name="etab" defaultValue={etab} style={{ maxWidth: "12rem" }}>
-              {autres && <option value="">Tous</option>}
-              {etabsVisibles.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}
-            </select>
-          </div>
-        )}
+        {autres && plusieurs && <ChoixEtablissements options={etabsVisibles} value={per.choix} />}
+        {!autres && <div className="field"><label>Établissement</label><b style={{ lineHeight: "26px" }}>{etabsVisibles[0]?.code} · {etabsVisibles[0]?.name}</b></div>}
         {caisses.length > 1 && (
           <div className="field"><label htmlFor="caisse">Caisse</label>
             <select id="caisse" name="caisse" defaultValue={caisse} style={{ maxWidth: "12rem" }}>
@@ -118,7 +111,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
             </select>
           </div>
         )}
-        {vue === "tickets" && <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="N°, client ou vendeur" style={{ width: "11rem" }} /></div>}
+        {vue === "tickets" && <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="N°, client ou vendeur" style={{ width: "9rem" }} /></div>}
         <button className="btn btn-primary">Afficher</button>
       </form>
       <ZoneAjustee>

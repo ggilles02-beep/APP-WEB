@@ -2,11 +2,14 @@ import { requireUser } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
 import { articlesVendus } from "@/lib/articles-vendus";
 import { formatVat } from "@/lib/metiers";
+import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 
 export async function GET(req: Request) {
-  const { tenant } = await requireUser();
-  const f = readFilters(Object.fromEntries(new URL(req.url).searchParams));
-  const rows = await articlesVendus(tenant.id, f);
+  const { tenant, d } = await requireUser();
+  const sp = Object.fromEntries(new URL(req.url).searchParams);
+  const f = readFilters(sp);
+  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const rows = await articlesVendus(tenant.id, f, await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to));
   const n = (c: number) => (c / 100).toFixed(2).replace(".", ",");
   const esc = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const lines = [

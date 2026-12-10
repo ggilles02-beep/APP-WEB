@@ -1,6 +1,6 @@
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
-import { and, desc, eq, ilike } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
@@ -8,9 +8,11 @@ import { formatVat } from "@/lib/metiers";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
 import { PeriodFilter } from "@/components/PeriodFilter";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 
 export default async function LignesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { tenant } = await requireUser();
+  const { tenant, d } = await requireUser();
   const sp = await searchParams;
   const f = readFilters(sp);
   const q = (sp.q ?? "").trim();
@@ -18,6 +20,10 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
   const l = schema.saleLines;
   const conds = [eq(s.tenantId, tenant.id), betweenDays(s.createdAt, f.from, f.to)];
   if (q) conds.push(ilike(l.label, `%${q}%`));
+  // Établissements choisis (GYL 10 déc. : un, plusieurs ou tous).
+  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
+  if (ids) conds.push(ids.length ? inArray(s.id, ids) : eq(s.id, "00000000-0000-0000-0000-000000000000"));
 
   const rows = await db
     .select({
@@ -37,7 +43,9 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Consultation des lignes de tickets</h1>
-      <PeriodFilter base="/app/ventes/lignes" from={f.from} to={f.to} search={q} searchLabel="Article" />
+      <PeriodFilter base="/app/ventes/lignes" from={f.from} to={f.to} search={q} searchLabel="Article">
+        {per.autres && per.visibles.length > 1 && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+      </PeriodFilter>
       <p className="muted">{rows.length} ligne(s) — quantité {qty.toLocaleString("fr-FR")} — total <b>{euros(total)}</b></p>
       <ZoneAjustee>
         <table className="list">

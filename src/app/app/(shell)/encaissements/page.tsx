@@ -1,3 +1,5 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
@@ -12,9 +14,14 @@ export default async function EncaissementsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const { tenant } = await requireUser();
-  const f = readFilters(await searchParams);
-  const rows = await listEncaissements(tenant.id, f);
+  const { tenant, d } = await requireUser();
+  const sp = await searchParams;
+  const f = readFilters(sp);
+  // Établissements choisis (GYL 10 déc. : un, plusieurs ou tous).
+  const per = await perimetreVentes(tenant.settings, d, typeof sp.etab === "string" ? sp.etab : undefined);
+  const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
+  const garde = ids ? new Set(ids) : null;
+  const rows = (await listEncaissements(tenant.id, f)).filter((r) => !garde || garde.has(r.saleId));
 
   const byMethod: Record<string, { total: number; count: number }> = {};
   for (const m of tenant.settings.paymentMethods) byMethod[m] = { total: 0, count: 0 };
@@ -25,7 +32,7 @@ export default async function EncaissementsPage({
   }
   const total = rows.reduce((s, r) => s + r.amount, 0);
   const tickets = new Set(rows.map((r) => r.saleId)).size;
-  const qs = new URLSearchParams({ du: f.from, au: f.to, ...(f.method ? { moyen: f.method } : {}) });
+  const qs = new URLSearchParams({ du: f.from, au: f.to, ...(f.method ? { moyen: f.method } : {}), ...(per.param ? { etab: per.param } : {}) });
   const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR");
 
   return (
@@ -54,6 +61,7 @@ export default async function EncaissementsPage({
             ))}
           </select>
         </div>
+        {per.autres && per.visibles.length > 1 && <ChoixEtablissements options={per.visibles} value={per.choix} />}
         <div style={{ alignSelf: "flex-end" }} className="row">
           <button className="btn btn-primary">Afficher</button>
           <Link className="btn" href="/app/encaissements">Aujourd&apos;hui</Link>

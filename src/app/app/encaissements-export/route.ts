@@ -1,13 +1,17 @@
+import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { requireUser } from "@/lib/auth";
 import { listEncaissements, readFilters } from "@/lib/encaissements";
 import { PAYMENT_LABELS } from "@/lib/metiers";
 
 // Export CSV (séparateur « ; », lisible directement par Excel en français).
 export async function GET(req: Request) {
-  const { tenant } = await requireUser();
+  const { tenant, d } = await requireUser();
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const f = readFilters(sp);
-  const rows = await listEncaissements(tenant.id, f);
+  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
+  const garde = ids ? new Set(ids) : null;
+  const rows = (await listEncaissements(tenant.id, f)).filter((r) => !garde || garde.has(r.saleId));
 
   const esc = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const lines = [

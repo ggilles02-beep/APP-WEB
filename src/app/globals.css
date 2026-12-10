@@ -1831,3 +1831,11 @@ table.list.rv-frais { width: auto; }
 .pa-liste > .vt .vt-scroll { max-height: max(300px, calc(100vh - 260px)); }
 .pa-liste > .card { margin: 0; }
 .sf-table select { width: 100%; min-width: 0; }
+
+/* GYL 10 déc. : choix d'un, plusieurs ou tous les établissements */
+.choix-etab { position: relative; }
+.choix-etab > summary { list-style: none; cursor: pointer; display: flex; align-items: center; height: 26px; min-width: 7rem; max-width: 11rem; padding: 0 .5rem; border: 1px solid var(--border); border-radius: 6px; background: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88rem; }
+.choix-etab > summary::-webkit-details-marker { display: none; }
+.choix-etab > summary::after { content: "▾"; margin-left: auto; padding-left: .4rem; color: #64748b; }
+.choix-etab-liste { position: absolute; z-index: 40; top: calc(100% + 2px); left: 0; min-width: 15rem; max-height: 300px; overflow: auto; display: grid; gap: .1rem; padding: .3rem .5rem; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(15, 23, 42, .14); }
+.choix-etab-liste .chk span { white-space: nowrap; }
