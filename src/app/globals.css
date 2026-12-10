@@ -1908,3 +1908,6 @@ table.list.rv-frais { width: auto; }
 .shell main .ec-table table.list td, .shell main .ec-table table.list th { padding: .1rem .35rem; height: auto; }
 /* Partie droite de l'écran de caisse élargie d'environ 5 cm (GYL 10 déc.) */
 @media (min-width: 1101px) { .pos { grid-template-columns: minmax(0, 1fr) 640px; } }
+.shell main table.list.prestations { width: auto; }
+.shell main table.list.prestations td, .shell main table.list.prestations th { padding: .12rem .3rem; }
+.shell main table.list.prestations input:not([type=checkbox]), .shell main table.list.prestations select { min-height: 26px; height: 26px; padding: 0 .3rem; }
