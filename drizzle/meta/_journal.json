@@ -169,6 +169,13 @@
       "when": 1796918484428,
       "tag": "0023_tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796919200980,
+      "tag": "0024_requetes_sql",
+      "breakpoints": true
     }
   ]
 }

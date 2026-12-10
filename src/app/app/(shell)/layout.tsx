@@ -1,3 +1,4 @@
+import { requetesAutorisees } from "@/lib/requetes";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { setAffichage } from "./affichage-actions";
@@ -13,7 +14,7 @@ import { logout } from "@/app/(auth)/actions";
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const { user, tenant, d, niveau } = await requireUser();
   const lang = await langueRequete(user.id, tenant.settings);
-  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d), lang);
+  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: requetesAutorisees(user) }), lang);
   const choixLangue = String((tenant.settings.company?.languesUtilisateurs ?? {})[user.id] ?? "");
   const langues = [{ code: "", label: tr(lang, "Langue de l'espace") }, ...LANGUES.map((l) => ({ code: l.code, label: l.label })), { code: "auto", label: tr(lang, "Automatique (navigateur)") }];
   // Affichage compact : choix de l'utilisateur sur cet appareil, sinon réglage par défaut du gérant (compact).

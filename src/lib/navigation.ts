@@ -26,7 +26,7 @@ export function freeFieldsLabel(metier: string) {
 }
 
 /** Modules et rubriques ; avec des droits (utilisateur non gérant), seules les rubriques autorisées restent. null = tout. */
-export function buildModules(metier: string, settings: TenantSettings, d: Droits | null): NavModule[] {
+export function buildModules(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean } = {}): NavModule[] {
   const m = settings.modules;
   const modules: NavModule[] = [
     {
@@ -344,7 +344,11 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             {
               title: "Base de données",
               icon: "liste",
-              items: [{ label: "Tables", href: "/app/data/tables", icon: "liste" }],
+              items: [
+                { label: "Tables", href: "/app/data/tables", icon: "liste" },
+                // GYL 10 déc. : requêtes SQL, réservées au compte habilité sur le serveur.
+                ...(opts.requetesSql ? [{ label: "Requêtes SQL", href: "/app/data/requetes", icon: "liste" }] : []),
+              ],
             },
             ] : []),
           ],

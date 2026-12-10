@@ -1635,3 +1635,21 @@ table.list.rv-frais { width: auto; }
   .compact main .af-tarif .af-c4 > .field { grid-template-columns: auto 1fr; }
 }
 @media (min-width: 761px) { .compact main .af-g3 .cf-grid > .field { grid-template-columns: 40% 1fr; } .compact main .af-g3 > div:nth-child(3) .cf-grid > .field { grid-template-columns: 46% 1fr; } }
+
+/* Data › Requêtes SQL (GYL 10 déc.) */
+.rq { display: grid; grid-template-columns: 210px 1fr; gap: .6rem; align-items: start; }
+.rq-tables { padding: .3rem .4rem !important; max-height: calc(100vh - 140px); overflow: auto; font-size: .82rem; }
+.rq-t { display: block; width: 100%; text-align: left; background: none; border: 0; padding: .12rem .3rem; font-family: ui-monospace, monospace; font-size: .8rem; color: #0c3558; cursor: pointer; border-radius: 4px; }
+.rq-t:hover { background: var(--soft); }
+.rq-cols { display: flex; flex-direction: column; padding: 0 0 .2rem .8rem; }
+.rq-cols button { background: none; border: 0; text-align: left; font-family: ui-monospace, monospace; font-size: .75rem; color: #475467; padding: .05rem .2rem; cursor: pointer; }
+.rq-cols button:hover { color: #0c3558; text-decoration: underline; }
+.rq-form textarea { width: 100%; font-family: ui-monospace, monospace; font-size: .86rem; min-height: 110px; margin-bottom: .35rem; }
+.rq-form.rq-ecriture { border-color: #f59e0b; background: #fffbeb; }
+.rq-res { max-height: calc(100vh - 360px); }
+.rq-res td { white-space: nowrap; font-family: ui-monospace, monospace; font-size: .78rem; }
+.rq-hist { margin-top: .5rem; font-size: .82rem; }
+.rq-hist .rq-txt { font-family: ui-monospace, monospace; font-size: .75rem; white-space: pre-wrap !important; }
+.rq-garde { font-size: .75rem; }
+.btn-danger { background: #b42318; color: #fff; border-color: #b42318; }
+@media (max-width: 900px) { .rq { grid-template-columns: 1fr; } }

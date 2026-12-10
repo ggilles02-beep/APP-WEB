@@ -1,3 +1,4 @@
+import { requetesAutorisees } from "@/lib/requetes";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -12,7 +13,7 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
   const { key } = await params;
   const { user, tenant, d } = await requireUser();
   const lang = await langueRequete(user.id, tenant.settings);
-  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d), lang);
+  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: requetesAutorisees(user) }), lang);
   const mod = modules.find((m) => m.key === key);
   if (key === "clients") redirect("/app/module/data"); // module Clients fondu dans Data
   if (!mod) { if (["encaissement", "gestion", "stock", "statistiques", "data", "parametres"].includes(key)) redirect("/app?refus=1"); notFound(); }
