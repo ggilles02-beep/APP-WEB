@@ -122,6 +122,9 @@ const ALIAS: Record<string, [string, string[]]> = {
   // Listes retirées du menu Achat (GYL 10 déc.) : accessibles depuis la saisie et la consultation.
   "/app/stock/commandes": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],
   "/app/stock/receptions": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],
+  // Dossier « Annonces et avoirs fournisseurs » retiré du menu (GYL 10 déc.) : pièces saisies et consultées depuis Saisie et Consultation.
+  "/app/achats/annonces": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],
+  "/app/achats/factures": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],
   // Rubrique Mouvements retirée du module Stock (GYL 10 déc.) : lignes ouvertes depuis les mouvements exceptionnels,
   // historique complet depuis le tableau de bord du stock.
   "/app/stock/lignes-internes": ["stock", ["/app/stock/exceptionnels"]],

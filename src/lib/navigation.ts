@@ -113,18 +113,8 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
               href: "#dossier-editions-achat",
               icon: "fiche",
               children: [
-                { label: "Pièces et journaux", href: "/app/achats/editions", icon: "fiche" },
+                { label: "Pièces d'achat et journaux", href: "/app/achats/editions", icon: "fiche" },
                 { label: "Étiquettes", href: "/app/articles/etiquettes?depuis=achat", icon: "tarifs" },
-              ],
-            },
-            {
-              label: "Annonces et avoirs fournisseurs",
-              href: "#dossier-commandes-receptions",
-              icon: "document",
-              children: [
-                { label: "Annonces de livraison", href: "/app/achats/annonces", icon: "livraison" },
-                { label: "Avoirs fournisseurs sur stock", href: "/app/achats/factures?nature=avoir_stock", icon: "fiche" },
-                { label: "Avoirs fournisseurs financiers", href: "/app/achats/factures?nature=avoir", icon: "fiche" },
               ],
             },
           ],

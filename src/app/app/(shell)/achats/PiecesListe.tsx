@@ -9,13 +9,17 @@ type SP = { type?: string; fournisseur?: string; statut?: string; du?: string; a
 const MODES = {
   consultation: { titre: "Consultation des achats", base: "/app/achats/consultation", aide: "Commandes, annonces et réceptions fournisseurs, toutes ensemble. Clique sur une pièce pour l'ouvrir." },
   modification: { titre: "Modification des achats", base: "/app/achats/modification", aide: "Seules les commandes en brouillon ou envoyées se modifient. Une réception enregistrée ne se modifie pas : passe un mouvement exceptionnel pour corriger le stock." },
+  editions: { titre: "Éditions des pièces d'achat", base: "/app/achats/editions", aide: "" },
   duplication: { titre: "Duplication d'un achat", base: "/app/achats/duplication", aide: "Copie une commande ou une réception en nouvelle commande brouillon (mêmes articles, quantités et prix), pour renouveler un achat." },
 };
 
 const NATURES: Record<string, string> = { commande: "Commande", annonce: "Annonce", reception: "Réception", facture: "Facture", avoir_stock: "Avoir sur stock", avoir: "Avoir financier" };
 const STATUTS: Record<string, string> = { annoncee: "Annoncée", partielle: "Reçue en partie", recue: "Reçue", annulee: "Annulée", a_payer: "À payer", payee: "Payée" };
 
-export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof MODES; searchParams: Promise<SP> }) {
+/** Document imprimable d'une pièce d'achat (aperçu PDF). */
+const docImpression = (t: string) => (t === "commande" || t === "reception" || t === "annonce" ? t : "facture");
+
+export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof typeof MODES; searchParams: Promise<SP>; apres?: React.ReactNode }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   const M = MODES[mode];
@@ -57,14 +61,14 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
       </form>
       <ZoneAjustee>
       <table className="list an-liste">
-        <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Fournisseur</th><th>Commande / BL</th><th className="num">Lignes</th><th className="num">Quantité</th><th className="num">Montant HT</th><th>Statut</th>{mode !== "consultation" && <th />}</tr></thead>
+        <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Fournisseur</th><th>Commande / BL</th><th className="num">Lignes</th><th className="num">Quantité</th><th className="num">Montant HT</th><th>Statut</th>{mode !== "consultation" && mode !== "editions" && <th />}</tr></thead>
         <tbody>
           {rows.map((p) => {
             const st = p.type === "commande" ? ORDER_STATUS[p.status] ?? ORDER_STATUS.recue : { label: STATUTS[p.status] ?? p.status, bg: "#eef2f6", color: "#344054" };
             return (
               <tr key={p.type + p.id}>
                 <td>{NATURES[p.type]}</td>
-                <td>{p.type === "reception" ? <a href={lien(p)} target="_blank" rel="noreferrer">{p.ref}</a> : <Link href={lien(p)}>{p.ref}</Link>}</td>
+                <td>{mode === "editions" ? <a href={`/app/achats/imprimer?doc=${docImpression(p.type)}&id=${p.id}`} target="_blank" rel="noreferrer" title="Aperçu à imprimer">{p.ref}</a> : p.type === "reception" ? <a href={lien(p)} target="_blank" rel="noreferrer">{p.ref}</a> : <Link href={lien(p)}>{p.ref}</Link>}</td>
                 <td>{p.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
                 <td>{p.supplier}</td>
                 <td>{p.type === "reception" ? [p.orderRef, p.note && `BL ${p.note}`].filter(Boolean).join(" · ") || "—" : p.type === "annonce" ? p.orderRef ?? "—" : p.note ?? ""}</td>
@@ -90,6 +94,7 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
         )}
       </table>
       </ZoneAjustee>
+      {apres}
     </>
   );
 }
