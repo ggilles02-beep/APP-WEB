@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { TenantSettings } from "./metiers";
+import type { TransfertLine } from "@/db/schema";
 import { etablissementsFor } from "./societe";
 
 export const STATUTS_TR: Record<string, { label: string; bg: string; fg: string }> = {
@@ -148,4 +149,64 @@ export async function stockLocal(tenantId: string, s: TenantSettings, etab: stri
     .filter((r) => !q || [r.code, r.article, r.dimension].some((v) => v.toLowerCase().includes(q)))
     .filter((r) => f.dispo === "positif" ? r.total > 0 : f.dispo === "rupture" ? r.total <= 0 : f.dispo === "negatif" ? r.total < 0 : true);
   return { depots, rows };
+}
+
+// ---- Facturation groupée des transferts émis, avec un tarif appliqué à la sélection ----
+export type ModeTarif = "regles" | "saisis" | "pv_remise" | "pa_remise" | "pa_marge" | "pr_marge";
+export const MODES_TARIF: Record<ModeTarif, { label: string; pct?: string }> = {
+  saisis: { label: "Prix de cession déjà sur les transferts" },
+  regles: { label: "Règles de prix de cession" },
+  pv_remise: { label: "Prix de vente HT avec remise", pct: "Remise %" },
+  pa_remise: { label: "Prix d'achat HT avec remise", pct: "Remise %" },
+  pa_marge: { label: "Prix d'achat HT avec marge", pct: "Marge %" },
+  pr_marge: { label: "Prix de revient HT avec marge", pct: "Marge %" },
+};
+export const lireMode = (v?: string): ModeTarif => (v && v in MODES_TARIF ? (v as ModeTarif) : "saisis");
+
+/** Prix unitaire HT (centimes) d'une ligne de transfert selon le tarif choisi. */
+export function prixTarif(mode: ModeTarif, pct: number, r: ReglagesTransferts, p: ProduitPrix | undefined, actuel: number | undefined, etabArrivee: string) {
+  if (mode === "saisis" || !p) return actuel ?? 0;
+  if (mode === "regles") return prixCession(r, p, etabArrivee);
+  const pa = p.costCents ?? 0;
+  const pv = Math.round(p.priceCents / (1 + p.vatRate / 10000));
+  const pr = typeof p.profile?.revientCents === "number" ? (p.profile.revientCents as number) : typeof p.profile?.dernierRevientCents === "number" ? (p.profile.dernierRevientCents as number) : pa;
+  const x = pct || 0;
+  if (mode === "pv_remise") return Math.max(0, Math.round(pv * (1 - x / 100)));
+  if (mode === "pa_remise") return Math.max(0, Math.round(pa * (1 - x / 100)));
+  if (mode === "pa_marge") return Math.round(pa * (1 + x / 100));
+  return Math.round(pr * (1 + x / 100));
+}
+/** Transfert facturable : émis (en transit), reçu ou reçu avec écart, pas encore facturé. Quantité facturée = reçue si reçu, sinon envoyée. */
+export const facturable = (t: { status: string; factureNumber: number | null }) => !t.factureNumber && ["emis", "recu", "ecart"].includes(t.status);
+export const qteFacturee = (t: { status: string }, l: TransfertLine) => (t.status === "recu" || t.status === "ecart" ? l.recu ?? l.qty : l.qty);
+export const refFt = (n: number) => "FT" + String(n).padStart(5, "0");
+
+/** Calcule la facturation d'une sélection de transferts avec un tarif : une facture par établissement d'arrivée. */
+export async function calculerFacturation(tenantId: string, s: TenantSettings, ids: string[], mode: ModeTarif, pct: number) {
+  if (!ids.length) return [];
+  const r = reglagesTransferts(s);
+  const depots = depotsInfo(s);
+  const rows = (await db.query.transferts.findMany({ where: and(eq(schema.transferts.tenantId, tenantId), inArray(schema.transferts.id, ids)), orderBy: (t, { asc }) => [asc(t.number)] })).filter(facturable);
+  const pids = [...new Set(rows.flatMap((t) => t.lines.map((l) => l.productId)))];
+  const prods = pids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, pids)) }) : [];
+  const pm = new Map(prods.map((p) => [p.id, p]));
+  const groupes = new Map<string, { etab: string; etabName: string; transferts: { t: (typeof rows)[number]; lignes: (TransfertLine & { q: number; prix: number; ht: number; tva: number })[]; ht: number }[]; ht: number; tva: number }>();
+  for (const t of rows) {
+    const arr = depots.find((d) => d.code === t.depotTo);
+    const etab = arr?.etablissement ?? t.depotTo;
+    const g = groupes.get(etab) ?? { etab, etabName: arr?.etabName ?? etab, transferts: [], ht: 0, tva: 0 };
+    const lignes = t.lines.map((l) => {
+      const p = pm.get(l.productId);
+      const prix = prixTarif(mode, pct, r, p as never, l.prixCents, etab);
+      const q = qteFacturee(t, l);
+      const ht = Math.round(q * prix);
+      const taux = r.tva === "exoneree" ? 0 : l.vatRate ?? p?.vatRate ?? 0;
+      return { ...l, vatRate: taux, q, prix, ht, tva: Math.round((ht * taux) / 10000) };
+    });
+    const ht = lignes.reduce((a, l) => a + l.ht, 0);
+    g.transferts.push({ t, lignes, ht });
+    g.ht += ht; g.tva += lignes.reduce((a, l) => a + l.tva, 0);
+    groupes.set(etab, g);
+  }
+  return [...groupes.values()];
 }

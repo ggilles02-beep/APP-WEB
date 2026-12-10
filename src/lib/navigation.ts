@@ -188,6 +188,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Transferts émis", href: "/app/stock/transferts?vue=emis", icon: "liste" },
                 { label: "Transferts reçus", href: "/app/stock/transferts?vue=recus", icon: "liste" },
                 { label: "Tous les transferts", href: "/app/stock/transferts", icon: "liste" },
+                { label: "Facturation des transferts", href: "/app/stock/transferts/facturation", icon: "liste" },
                 { label: "Prix et facturation des transferts", href: "/app/stock/transferts/prix", icon: "tarifs" },
               ],
             },

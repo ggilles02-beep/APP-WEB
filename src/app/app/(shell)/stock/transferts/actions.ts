@@ -11,7 +11,7 @@ import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
 import { logEvent } from "@/lib/events";
 import { deplacerNumeros, evt } from "@/lib/series";
-import { ajusterDepot, depotsInfo, prixCession, principalDe, reglagesTransferts, refTr } from "@/lib/transferts";
+import { ajusterDepot, calculerFacturation, depotsInfo, lireMode, prixCession, principalDe, reglagesTransferts, refFt, refTr } from "@/lib/transferts";
 
 const num = (v: unknown) => {
   const n = Number(String(v ?? "").replace(",", ".").replace(/\s/g, ""));
@@ -192,4 +192,39 @@ export async function choisirSeriesTransfert(f: FormData) {
   await db.update(schema.transferts).set({ lines }).where(eq(schema.transferts.id, t.id));
   revalidatePath("/app/stock", "layout");
   redirect(fiche(t.id, "ok=" + encodeURIComponent("Numéros de série enregistrés.")));
+}
+
+/** Facturation groupée : les transferts cochés, au tarif choisi ; une facture FT par établissement d'arrivée. Un transfert déjà facturé est refusé. */
+export async function facturerSelection(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const retour = (q: string) => redirect(`/app/stock/transferts/facturation?${q}`);
+  if (!reglagesTransferts(tenant.settings).facturation) retour("err=" + encodeURIComponent("La facturation des transferts n'est pas activée (Stock › Transferts › Prix et facturation)."));
+  const ids = f.getAll("t").map(String).filter(Boolean);
+  const mode = lireMode(String(f.get("mode") ?? ""));
+  const pct = num(f.get("pct"));
+  const groupes = await calculerFacturation(tenant.id, tenant.settings, ids, mode, pct);
+  const nb = groupes.reduce((a, g) => a + g.transferts.length, 0);
+  if (!nb || nb !== ids.length) retour("err=" + encodeURIComponent("Sélection modifiée entre-temps : un transfert est déjà facturé ou n'est plus facturable. Refais l'aperçu."));
+  const numeros: number[] = [];
+  try {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"ft:" + tenant.id}))`);
+      const [r] = await tx.select({ n: sql<number>`coalesce(max(${schema.transferts.factureNumber}), 0)::int` }).from(schema.transferts).where(eq(schema.transferts.tenantId, tenant.id));
+      let n = r?.n ?? 0;
+      for (const g of groupes) {
+        n += 1; numeros.push(n);
+        for (const x of g.transferts) {
+          const lines = x.t.lines.map((l, i) => ({ ...l, prixCents: x.lignes[i].prix, vatRate: x.lignes[i].vatRate }));
+          const res = await tx.update(schema.transferts).set({ lines, factureNumber: n, factureLe: new Date(), facturePar: user.name })
+            .where(and(eq(schema.transferts.id, x.t.id), sql`${schema.transferts.factureNumber} is null`)).returning({ id: schema.transferts.id });
+          if (res.length !== 1) throw new Error("deja");
+        }
+      }
+    });
+  } catch {
+    retour("err=" + encodeURIComponent("Un des transferts vient d'être facturé : rien n'a été enregistré. Refais l'aperçu."));
+  }
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facturation de ${nb} transfert(s) : ${numeros.map(refFt).join(", ")}` });
+  revalidatePath("/app/stock", "layout");
+  retour("ok=" + numeros.join(","));
 }

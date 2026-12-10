@@ -24,6 +24,7 @@ export default async function Transferts({ searchParams }: { searchParams: Promi
       <div className="row">
         <h1>{titre}</h1>
         <span className="spacer" />
+        {vue === "emis" && <Link className="btn" href="/app/stock/transferts/facturation">Facturer des transferts</Link>}
         {ecrire && <Link className="btn btn-primary" href="/app/stock/transferts/fiche">+ Nouveau transfert</Link>}
         <a className="btn" href={`/app/stock-transferts-export?${qs}`}>⬇ Export CSV</a>
       </div>
