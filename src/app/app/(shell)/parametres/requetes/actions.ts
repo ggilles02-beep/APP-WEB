@@ -13,12 +13,12 @@ export async function deverrouiller(_: string | null, f: FormData): Promise<stri
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "requete", message: ok ? "Requêtes SQL : déverrouillage" : "Requêtes SQL : mot de passe refusé" });
   if (!ok) return "Mot de passe incorrect";
   await poserDeverrouillage(user.id, tenant.id);
-  redirect("/app/data/requetes");
+  redirect("/app/parametres/requetes");
 }
 
 export async function verrouiller() {
   await retirerDeverrouillage();
-  redirect("/app/data/requetes");
+  redirect("/app/parametres/requetes");
 }
 
 export async function lancer(_: Resultat | null, f: FormData): Promise<Resultat | null> {

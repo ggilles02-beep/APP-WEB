@@ -21,8 +21,8 @@ export async function accesRequetes() {
 
 export async function poserDeverrouillage(uid: string, tid: string) {
   const tok = await new SignJWT({ uid, tid }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("15m").sign(cle());
-  (await cookies()).set(COOKIE, tok, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/app/data/requetes", maxAge: 15 * 60 });
+  (await cookies()).set(COOKIE, tok, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/app/parametres/requetes", maxAge: 15 * 60 });
 }
 export async function retirerDeverrouillage() {
-  (await cookies()).delete({ name: COOKIE, path: "/app/data/requetes" });
+  (await cookies()).delete({ name: COOKIE, path: "/app/parametres/requetes" });
 }

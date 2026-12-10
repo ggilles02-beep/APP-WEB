@@ -344,11 +344,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             {
               title: "Base de données",
               icon: "liste",
-              items: [
-                { label: "Tables", href: "/app/data/tables", icon: "liste" },
-                // GYL 10 déc. : requêtes SQL, réservées au compte habilité sur le serveur.
-                ...(opts.requetesSql ? [{ label: "Requêtes SQL", href: "/app/data/requetes", icon: "liste" }] : []),
-              ],
+              items: [{ label: "Tables", href: "/app/data/tables", icon: "liste" }],
             },
             ] : []),
           ],
@@ -419,7 +415,8 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           ],
         },
         { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee")] },
-        { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document")] },
+        // GYL 10 déc. : requêtes SQL dans Paramètres › Assistance, réservées au compte habilité sur le serveur.
+        { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document"), ...(opts.requetesSql ? [{ label: "Requêtes SQL", href: "/app/parametres/requetes", icon: "liste" }] : [])] },
       ],
     },
   ];
