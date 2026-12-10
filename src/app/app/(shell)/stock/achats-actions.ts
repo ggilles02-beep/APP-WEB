@@ -19,6 +19,9 @@ import { logEvent } from "@/lib/events";
 import { enregistrerReception } from "@/lib/reception";
 import { etiquettesReceptionActives } from "@/lib/etiquettes-file";
 import type { OrderLine } from "@/db/schema";
+import { lireTableur } from "@/lib/tableur";
+import { enregistrerRapport, lienRapport } from "@/lib/rapports";
+import { codesArticle } from "@/lib/achats";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (v: unknown) => {
@@ -142,7 +145,9 @@ export async function receptionner(f: FormData) {
 // ---------- Inventaires ----------
 export async function creerInventaire(f: FormData) {
   const { user, tenant } = await requireManager();
-  const cat = str(f, "categoryId");
+  // Inventaire total : tous les articles suivis en stock ; tournant : une partie (catégorie, fournisseur, famille, dimensions).
+  const total = str(f, "type") === "total";
+  const cat = total ? "" : str(f, "categoryId");
   let rows = await db
     .select({ p: schema.products, category: schema.categories.name })
     .from(schema.products)
@@ -150,8 +155,8 @@ export async function creerInventaire(f: FormData) {
     .where(and(eq(schema.products.tenantId, tenant.id), isNotNull(schema.products.stock), ...(cat ? [eq(schema.products.categoryId, cat)] : [])))
     .orderBy(schema.categories.name, schema.products.name);
   // Périmètre par fournisseur ou par famille : un article dimensionné suit son générique quand sa fiche n'a pas la valeur.
-  const fournisseur = str(f, "fournisseur");
-  const famille = str(f, "famille");
+  const fournisseur = total ? "" : str(f, "fournisseur");
+  const famille = total ? "" : str(f, "famille");
   if (fournisseur || famille) {
     const parentIds = [...new Set(rows.map(({ p }) => p.parentId).filter((x): x is string => !!x))];
     const parents = parentIds.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, parentIds)), columns: { id: true, profile: true } }) : [];
@@ -165,7 +170,7 @@ export async function creerInventaire(f: FormData) {
   }
   // Critère de dimension (ex. toutes les tailles M en noir) : n'inventorier que les articles dimensionnés qui répondent.
   const dc = dimCritFrom(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
-  if (hasDimCrit(dc)) {
+  if (!total && hasDimCrit(dc)) {
     const di = await dimInfos(tenant.id);
     rows = rows.filter(({ p }) => matchDims(di.get(p.id), dc));
   }
@@ -174,13 +179,13 @@ export async function creerInventaire(f: FormData) {
   const [inv] = await db
     .insert(schema.inventories)
     .values({
-      tenantId: tenant.id, number, createdBy: user.name,
+      tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant",
       label: str(f, "label").slice(0, 80) || [
         `Inventaire du ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`,
         cat && rows[0].category ? `catégorie ${rows[0].category}` : "",
         fournisseur ? `fournisseur ${fournisseur}` : "",
         famille ? `famille ${famille}` : "",
-        !cat && !fournisseur && !famille ? "total" : "",
+        total ? "total" : !cat && !fournisseur && !famille ? "tournant" : "",
       ].filter(Boolean).join(" — ").slice(0, 80),
       lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: p.stock ?? 0, counted: null })),
     })
@@ -199,6 +204,9 @@ export async function saisirInventaire(f: FormData) {
     return { ...l, counted: raw === "" ? null : Math.max(0, num(raw)) };
   });
   const action = str(f, "action");
+  // Stock bloqué à la création (expected) : les mouvements faits depuis (ventes, réceptions…) réajustent le compté.
+  const actuels = await stocksActuels(tenant.id, lines.map((l) => l.productId));
+  for (const l of lines) l.mvt = Math.round(((actuels.get(l.productId) ?? l.expected) - l.expected) * 1000) / 1000;
   if (action === "abandonner") {
     await db.update(schema.inventories).set({ status: "abandonne", lines }).where(eq(schema.inventories.id, id));
     revalidatePath("/app/stock", "layout");
@@ -212,7 +220,8 @@ export async function saisirInventaire(f: FormData) {
     let n = 0;
     for (const l of lines) {
       if (l.counted === null) continue;
-      await addMovement({ tenantId: tenant.id, userId: user.id, productId: l.productId, type: "inventaire", quantity: l.counted, note: `Inventaire I${pad(inv.number)}` });
+      const retenu = Math.max(0, Math.round((l.counted + (l.mvt ?? 0)) * 1000) / 1000);
+      await addMovement({ tenantId: tenant.id, userId: user.id, productId: l.productId, type: "inventaire", quantity: retenu, note: `Inventaire I${pad(inv.number)}${l.mvt ? ` (compté ${l.counted}, mouvements pendant le comptage ${l.mvt > 0 ? "+" : ""}${l.mvt})` : ""}` });
       n++;
     }
     await db.update(schema.inventories).set({ status: "valide", lines, validatedAt: new Date(), validatedBy: user.name }).where(eq(schema.inventories.id, id));
@@ -222,6 +231,86 @@ export async function saisirInventaire(f: FormData) {
   }
   await db.update(schema.inventories).set({ lines }).where(eq(schema.inventories.id, id));
   redirect(`/app/stock/inventaires/fiche?id=${id}&ok=1`);
+}
+
+async function stocksActuels(tenantId: string, ids: string[]) {
+  if (!ids.length) return new Map<string, number>();
+  const rows = await db.select({ id: schema.products.id, stock: schema.products.stock }).from(schema.products).where(and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)));
+  return new Map(rows.map((r) => [r.id, r.stock ?? 0]));
+}
+
+/**
+ * Import d'un comptage fait avec un outil externe (GYL 10 déc.) : fichier CSV ou Excel, code (code-barres, référence ou autre code)
+ * et quantité. « Remplacer » écrase le compté, « Ajouter » cumule ; un article hors liste y est ajouté. Rapport des lignes non reconnues.
+ */
+export async function importerInventaire(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const id = str(f, "id");
+  const back = `/app/stock/inventaires/fiche?id=${id}`;
+  const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, id), eq(schema.inventories.tenantId, tenant.id)) });
+  if (!inv || inv.status !== "en_cours") redirect("/app/stock/inventaires");
+  const file = f.get("fichier");
+  if (!(file instanceof File) || !file.size) redirect(`${back}&err=fichier`);
+  let t: string[][] = [];
+  try { t = await lireTableur(file); } catch { redirect(`${back}&err=format`); }
+  t = t.filter((r) => r.some((c) => String(c ?? "").trim()));
+  if (!t.length) redirect(`${back}&err=vide`);
+  // Colonnes : en-tête reconnu (code / ean / réf…, qté / quantité…) sinon 1re colonne = code, 2e = quantité.
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const h = t[0].map((c) => norm(String(c ?? "")));
+  let ic = h.findIndex((c) => /^(code|ean|gencod|code.?barre|ref|reference|sku|article)/.test(c));
+  let iq = h.findIndex((c) => /^(qte|qty|quantite|compte|stock)/.test(c));
+  const entete = ic >= 0 || iq >= 0;
+  if (ic < 0) ic = 0;
+  if (iq < 0) iq = ic === 0 ? 1 : 0;
+  const donnees = entete ? t.slice(1) : t;
+  const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, name: true, sku: true, stock: true, profile: true, attributes: true, categoryId: true } });
+  const parCode = new Map<string, (typeof prods)[number]>();
+  for (const p of prods) {
+    const { ean, codes } = codesArticle(p.profile as Record<string, unknown>, p.attributes as Record<string, unknown>);
+    for (const c of [p.sku, ean, ...codes]) if (c && String(c).trim()) parCode.set(String(c).trim().toLowerCase(), p);
+  }
+  const cats = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), columns: { id: true, name: true } });
+  const catNom = new Map(cats.map((c) => [c.id, c.name]));
+  const ajouter = str(f, "mode") === "ajouter";
+  const lines = inv.lines.map((l) => ({ ...l }));
+  const deja = new Set<string>();
+  const rejets: (string | number)[][] = [], lus: (string | number)[][] = [];
+  let ajoutes = 0;
+  donnees.forEach((r, i) => {
+    const ligne = i + 1 + (entete ? 1 : 0);
+    const code = String(r[ic] ?? "").trim();
+    const brut = String(r[iq] ?? "").replace(/\s/g, "");
+    const q = num(brut);
+    if (!code) return void rejets.push([ligne, "", "Code vide"]);
+    if (!/^\d+([.,]\d+)?$/.test(brut)) return void rejets.push([ligne, code, "Quantité invalide"]);
+    const p = parCode.get(code.toLowerCase());
+    if (!p) return void rejets.push([ligne, code, "Article inconnu"]);
+    if (p.stock === null) return void rejets.push([ligne, code, "Article non suivi en stock"]);
+    let l = lines.find((x) => x.productId === p.id);
+    if (!l) {
+      l = { productId: p.id, name: p.name, sku: p.sku, category: p.categoryId ? catNom.get(p.categoryId) ?? null : null, expected: p.stock ?? 0, counted: null };
+      lines.push(l); ajoutes++;
+    }
+    // « Ajouter » cumule (plusieurs zones comptées) ; « Remplacer » : la 1re occurrence du fichier remplace, les suivantes cumulent.
+    l.counted = ajouter || deja.has(p.id) ? Math.round(((l.counted ?? 0) + q) * 1000) / 1000 : q;
+    l.importe = true;
+    deja.add(p.id);
+    lus.push([ligne, code, p.name, q]);
+  });
+  await db.update(schema.inventories).set({ lines }).where(eq(schema.inventories.id, id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Inventaire I${pad(inv.number)} : comptage importé (${lus.length} ligne(s), ${rejets.length} rejetée(s)) — fichier ${file.name}` });
+  const rapport = await enregistrerRapport(tenant.id, {
+    titre: `Import de comptage : inventaire I${pad(inv.number)}`, par: user.name,
+    infos: [["Fichier", file.name], ["Inventaire", `I${pad(inv.number)} · ${inv.label}`], ["Mode", ajouter ? "Ajouter aux quantités comptées" : "Remplacer les quantités comptées"]],
+    compteurs: [["Lignes lues", donnees.length], ["Reconnues", lus.length], ["Rejetées", rejets.length], ["Articles ajoutés à la liste", ajoutes]],
+    sections: [
+      { titre: "Lignes rejetées", colonnes: ["Ligne", "Code", "Motif"], num: [0], lignes: rejets },
+      { titre: "Lignes reconnues", colonnes: ["Ligne", "Code", "Article", "Quantité"], num: [0, 3], lignes: lus },
+    ],
+  });
+  revalidatePath("/app/stock", "layout");
+  redirect(lienRapport(rapport, `${back}&ok=import`));
 }
 
 // ---------- Annonces de livraison ----------

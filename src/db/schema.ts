@@ -394,7 +394,8 @@ export const salesDocs = pgTable(
   (t) => [uniqueIndex("pieces_vente_tenant_nature_number_idx").on(t.tenantId, t.type, t.number)],
 );
 
-export type InventoryLine = { productId: string; name: string; sku: string | null; category: string | null; expected: number; counted: number | null };
+/** expected = stock bloqué à la création de la liste ; mvt = mouvements depuis (ventes…), figés à la validation ; importe = quantité venue d'un fichier. */
+export type InventoryLine = { productId: string; name: string; sku: string | null; category: string | null; expected: number; counted: number | null; mvt?: number; importe?: boolean };
 export const inventories = pgTable(
   "inventories",
   {
@@ -405,6 +406,7 @@ export const inventories = pgTable(
     number: integer("number").notNull(),
     label: text("label").notNull(),
     status: text("status").notNull().default("en_cours"), // en_cours | valide | abandonne
+    type: text("type").notNull().default("tournant"), // total | tournant (GYL 10 déc.)
     lines: jsonb("lines").$type<InventoryLine[]>().notNull().default([]),
     createdBy: text("created_by").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

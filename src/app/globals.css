@@ -1931,3 +1931,9 @@ th.col-glisse { cursor: grab; }
 th.col-src { opacity: .45; }
 th.col-cible { box-shadow: inset 3px 0 0 #4f46e5; }
 .col-reset { border: none; background: none; cursor: pointer; color: #4f46e5; font-size: .95rem; padding: 0; line-height: 1; }
+/* Inventaires (GYL 10 déc.) */
+.inv-creer { width: fit-content; flex-wrap: wrap; align-items: flex-end; }
+.inv-creer:has(#type option[value=total]:checked) .field:has(#categoryId, #fournisseur, #famille), .inv-creer:has(#type option[value=total]:checked) .dim-selects { display: none; }
+.inv-outils { gap: .4rem; margin: .2rem 0 .5rem; align-items: center; flex-wrap: wrap; }
+.inv-import { gap: .35rem; align-items: center; }
+.inv-import input[type=file] { width: 15rem; font-size: .82rem; }

@@ -183,6 +183,33 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
         )}
       </>
     );
+  } else if (sp.doc === "inventaire" && sp.id) {
+    // Feuille de comptage (sans quantités) ou état des écarts d'un inventaire (GYL 10 déc.).
+    const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, sp.id), eq(schema.inventories.tenantId, tenant.id)) });
+    if (inv) {
+      const ecarts = sp.fournisseur === "ecarts";
+      const lignes = [...inv.lines].sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "", "fr") || a.name.localeCompare(b.name, "fr"));
+      corps = (
+        <>
+          <h1>{ecarts ? "État des écarts d'inventaire" : "Feuille de comptage"}</h1>
+          <p>Inventaire {ref("I", inv.number)} · {inv.label} · {inv.type === "total" ? "inventaire total" : "inventaire tournant"} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</p>
+          <table className="pa-table">
+            <thead>{ecarts
+              ? <tr><th>Code</th><th>Article</th><th>Catégorie</th><th className="num">Stock bloqué</th><th className="num">Compté</th><th className="num">Mouvements</th><th className="num">Retenu</th><th className="num">Écart</th></tr>
+              : <tr><th>Code</th><th>Article</th><th>Catégorie</th><th className="num" style={{ width: "22%" }}>Quantité comptée</th></tr>}
+            </thead>
+            <tbody>
+              {lignes.map((l) => {
+                if (!ecarts) return <tr key={l.productId}><td>{l.sku ?? ""}</td><td>{l.name}</td><td>{l.category ?? ""}</td><td style={{ borderBottom: "1px solid #999" }} /></tr>;
+                const r = l.counted === null ? null : Math.round((l.counted + (l.mvt ?? 0)) * 1000) / 1000;
+                const e = r === null ? null : Math.round((r - l.expected - (l.mvt ?? 0)) * 1000) / 1000;
+                return <tr key={l.productId}><td>{l.sku ?? ""}</td><td>{l.name}</td><td>{l.category ?? ""}</td><td className="num">{l.expected}</td><td className="num">{l.counted ?? "—"}</td><td className="num">{l.mvt ?? 0}</td><td className="num">{r ?? "—"}</td><td className="num">{e ?? "—"}</td></tr>;
+              })}
+            </tbody>
+          </table>
+        </>
+      );
+    }
   } else if (sp.doc === "reliquats") {
     const orders = (await db.query.purchaseOrders.findMany({ where: eq(schema.purchaseOrders.tenantId, tenant.id), orderBy: desc(schema.purchaseOrders.number) }))
       .filter((o) => (o.status === "envoyee" || o.status === "partielle") && (!sp.fournisseur || o.supplier === sp.fournisseur));
