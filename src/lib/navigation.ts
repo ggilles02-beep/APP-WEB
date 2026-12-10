@@ -90,7 +90,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
       label: "Gestion",
       icon: "gestion",
       color: "#0891b2",
-      description: "Achats et vente négoce",
+      description: "Achats, vente détail et vente négoce",
       home: "/app/module/gestion",
       sections: [
         // Organisation demandée par GYL (8 déc.) : Achat, Vente négoce, Stock, Inventaires.
@@ -127,6 +127,61 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             },
           ],
         },
+        // GYL 10 déc. : rubrique Vente détail (ventes en caisse) entre Achat et Vente négoce. La saisie reste au front office.
+        {
+          title: "Vente détail",
+          icon: "caisse",
+          items: [
+            ...(settings.company?.encaissementBackOffice === true ? [{ label: "Saisie", href: "/app/caisse", icon: "nouveau" }] : []),
+            { label: "Consultation", href: "/app/ventes", icon: "liste" },
+            { label: "Lignes de tickets", href: "/app/ventes/lignes", icon: "lignes" },
+            { label: "Articles vendus", href: "/app/ventes/articles", icon: "articles" },
+            {
+              label: "Modification",
+              href: "#dossier-modification-vd",
+              icon: "modifier",
+              children: [
+                { label: "Annuler un ticket", href: "/app/ventes/modifier?action=annulation", icon: "annuler" },
+                ...(m.clients ? [{ label: "Rattacher un client", href: "/app/ventes/modifier?action=client", icon: "client" }] : []),
+                { label: "Changer le vendeur", href: "/app/ventes/modifier?action=vendeur", icon: "vendeur" },
+                { label: freeFieldsLabel(metier), href: "/app/ventes/modifier?action=libres", icon: "editer" },
+                { label: "Corriger un règlement", href: "/app/ventes/modifier?action=reglement", icon: "modifier" },
+              ],
+            },
+            { label: "Règlements", href: "/app/encaissements", icon: "reglements" },
+            {
+              label: "Journées et clôtures",
+              href: "#dossier-journees-vd",
+              icon: "journee",
+              children: [
+                { label: "Historique des journées", href: "/app/journee/historique", icon: "liste" },
+                { label: "Clôtures Z", href: "/app/cloture", icon: "cloture" },
+              ],
+            },
+            { label: "Promotions", href: "/app/ventes/promotions", icon: "tarifs" },
+            {
+              label: "Analyses",
+              href: "#dossier-analyses-vd",
+              icon: "dashboard",
+              children: [
+                { label: "Tableau de bord", href: "/app/tableau-de-bord", icon: "dashboard" },
+                { label: "Ventes en promotion", href: "/app/ventes/promotions/analyse", icon: "tarifs" },
+                { label: "Ventes par vendeur", href: "/app/statistiques/analyse?modele=ca-vendeur", icon: "vendeur" },
+                { label: "Ventes par famille", href: "/app/statistiques/analyse?modele=ventes-famille", icon: "liste" },
+                { label: "Marges", href: "/app/statistiques/analyse?modele=marge-famille", icon: "valorisation" },
+              ],
+            },
+            {
+              label: "Éditions",
+              href: "#dossier-editions-vd",
+              icon: "fiche",
+              children: [
+                { label: "Export des règlements", href: "/app/encaissements-export", icon: "export" },
+                { label: "Export des articles vendus", href: "/app/ventes/articles-export", icon: "export" },
+              ],
+            },
+          ],
+        },
         {
           title: "Vente négoce",
           icon: "ventes",
@@ -147,7 +202,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           label: "Stock",
           icon: "stock",
           color: "#d97706",
-          description: "Disponibles, mouvements, transferts, inventaires et réassort",
+          description: "Disponibles, mouvements exceptionnels, transferts, inventaires et réassort",
           home: "/app/module/stock",
           sections: [
             // Écran de saisie unique (GYL, 9 déc.) : choix du type de pièce + grille prête.
@@ -164,14 +219,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Dates de péremption", href: "/app/stock/dlc", icon: "liste" },
               ],
             },
-            {
-              title: "Mouvements",
-              icon: "mouvements",
-              items: [
-                { label: "Mouvements de stock", href: "/app/stock/mouvements", icon: "mouvements" },
-                { label: "Lignes des mouvements internes", href: "/app/stock/lignes-internes", icon: "lignes" },
-              ],
-            },
+            // Rubrique Mouvements retirée (GYL 10 déc.) : les mouvements exceptionnels suffisent ; les lignes restent ouvertes depuis leur liste.
             {
               title: "Mouvements exceptionnels",
               icon: "demarque",
@@ -386,6 +434,15 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           ],
         },
 
+        // GYL 10 déc. : promotions et conditions commerciales (niveau C).
+        {
+          title: "Commercial",
+          icon: "tarifs",
+          items: [
+            { label: "Promotions", href: "/app/parametres/promotions", icon: "tarifs" },
+            soon("Conditions commerciales", "tarifs"),
+          ],
+        },
         {
           title: "Administration",
           icon: "general",
@@ -434,6 +491,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
       if (i.children) { const c = garde(mk, i.children); return c.some((x) => !x.soon) ? [{ ...i, children: c }] : []; }
       if (i.soon) return [i];
       if (!d.action("cloture") && (i.href === "/app/cloture" || i.href === "/app/journee/fermeture")) return [];
+      if (i.href.startsWith("/app/ventes/modifier") && !(i.href.endsWith("=annulation") ? d.action("annulation") : d.action("corrections"))) return [];
       return d.rubrique(mk, i.href) === "aucun" ? [] : [i];
     });
   return modules
@@ -454,6 +512,7 @@ export function moduleForPath(path: string): string {
   if (path.startsWith("/app/stock/commandes") || path.startsWith("/app/stock/receptions")) return "gestion";
   if (["/app/stock/tableau", "/app/stock/par-article", "/app/stock/valorisation"].some((x) => path.startsWith(x))) return "statistiques";
   if (path.startsWith("/app/stock")) return "stock";
+  if (path.startsWith("/app/ventes/promotions")) return "gestion";
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
   if (path.startsWith("/app/clients")) return "data";
   if (path.startsWith("/app/data")) return "data";

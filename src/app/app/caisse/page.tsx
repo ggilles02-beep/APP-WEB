@@ -10,6 +10,10 @@ import { caissesFor, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
 import { articlesSuivis, seriesActives } from "@/lib/series";
+import { flag } from "@/lib/articles";
+import { etablissementDeCaisse } from "@/lib/depots-caisse";
+import { reglagesPromo } from "@/lib/promotions";
+import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
 export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string }> }) {
   const { user, tenant, d } = await requireUser();
@@ -50,7 +54,10 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const search = await articleRows(tenant.id, s, tenant.metier);
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
-    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c) }));
+    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c), etablissement: etablissementDeCaisse(s, c) }));
+  // Promotions actives (le serveur refait le calcul à l'enregistrement du ticket).
+  const RP = reglagesPromo(s.company);
+  const promos = RP.actif ? (await chargerPromos(tenant.id, { actives: true })).filter((p) => !p.fin || p.fin >= new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })) : [];
   const poste = await currentPoste(s);
   const fixed = poste && caisses.some((c) => c.code === poste.caisseCode) ? poste.caisseCode : null;
   // Table ouverte depuis le plan de salle, ou rendez-vous du planning à encaisser.
@@ -91,15 +98,20 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
         values: p.variant?.values,
         hasVariants: withKids.has(p.id),
         serie: suivisSerie.has(p.id) || undefined,
+        ...(promos.length ? { attrs: attrsProduit(p, p.parentId ? byId.get(p.parentId) : null) } : {}),
+        rl: flag(p.profile, "remisableLigne"),
+        rp: flag(p.profile, "remisablePied"),
         barcode: typeof p.profile.codeBarre === "string" ? p.profile.codeBarre : typeof p.attributes.code_barre === "string" ? p.attributes.code_barre : null,
       }))}
       customers={customers.map((c) => {
         const pr = (c.profile ?? {}) as Record<string, string>;
-        return { id: c.id, name: c.name, phone: c.phone, code: c.code, email: c.email, card: c.loyaltyCard, first: pr.firstName, last: pr.lastName, city: pr.city, mobile: pr.mobile };
+        return { id: c.id, name: c.name, phone: c.phone, code: c.code, email: c.email, card: c.loyaltyCard, first: pr.firstName, last: pr.lastName, city: pr.city, mobile: pr.mobile, ...(promos.length ? { fidele: estFidele(c, RP) } : {}) };
       })}
       searchRows={search.rows.filter((r) => sellableIds.has(r.id))}
       searchConf={search.conf}
       staff={staff.map((u) => u.name)}
+      promos={promos}
+      reglagesPromo={RP}
     />
   );
 }

@@ -185,6 +185,8 @@ export const saleLines = pgTable("sale_lines", {
   discountCents: integer("discount_cents").notNull().default(0),
   totalCents: integer("total_cents").notNull(),
   note: text("note"), // ex. « sans oignons »
+  /** Promotions appliquées (comprises dans discountCents) : [{id, n, nom, cents}]. */
+  promos: jsonb("promos").$type<{ id: string; n: number; nom: string; cents: number }[]>(),
 });
 
 export const payments = pgTable("payments", {
@@ -638,3 +640,25 @@ export const chargesReelles = pgTable(
   (t) => [uniqueIndex("charges_reelles_unq").on(t.tenantId, t.chargeId, t.mois)],
 );
 
+
+// ---- Promotions de la vente détail (GYL 10 déc., niveau C) : règle détaillée dans lib/promotions.ts (RegleP) ----
+export const promotions = pgTable(
+  "promotions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    nom: text("nom").notNull(),
+    actif: boolean("actif").notNull().default(true),
+    debut: text("debut"),
+    fin: text("fin"),
+    regle: jsonb("regle").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    updatedBy: text("updated_by"),
+  },
+  (t) => [uniqueIndex("promotions_tenant_number_idx").on(t.tenantId, t.number)],
+);

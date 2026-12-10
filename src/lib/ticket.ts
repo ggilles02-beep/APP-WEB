@@ -30,7 +30,8 @@ export function shopLines(s: TenantSettings): string[] {
   ].filter((x): x is string => !!x);
 }
 
-const HIDDEN = new Set(["points"]);
+// « etablissement » (GYL 10 déc.) sert aux listes par magasin, pas au ticket imprimé.
+const HIDDEN = new Set(["points", "etablissement"]);
 export const extraLines = (extra: Record<string, string>) =>
   Object.entries(extra).filter(([k]) => !HIDDEN.has(k)).map(([k, v]) => `${k.charAt(0).toUpperCase() + k.slice(1)} : ${v}`);
 

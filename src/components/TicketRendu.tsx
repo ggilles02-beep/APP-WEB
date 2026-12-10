@@ -10,6 +10,8 @@ const GROUPE: Record<BlocTicket, string> = {
   lignes: "lignes", total: "tot", reglements: "tot", points: "points", tva: "tva", pied: "pied", empreinte: "empreinte",
 };
 
+const promoDe = (l: TicketData["lignes"][number]) => (l.promos ?? []).reduce((t, p) => t + p.cents, 0);
+
 export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
   const vis = (k: BlocTicket) => {
     if (!blocVisible(m, k)) return false;
@@ -77,15 +79,17 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
                   </>
                 )}
                 {m.sansPrix && <><br /><small>Quantité : {l.qte.toLocaleString("fr-FR")}</small></>}
+                {!m.sansPrix && !m.remisesEnAvant && d.promoDetail && l.promos?.map((p, j) => <Fragment key={j}><br /><small>Promo {p.nom} −{euros(p.cents)}</small></Fragment>)}
                 {l.note && <><br /><small>  * {l.note}</small></>}
               </td>
               {!m.sansPrix && (
                 <td style={{ textAlign: "right" }}>
-                  {m.remisesEnAvant && l.remiseCents > 0 && <><s style={{ fontSize: "0.85em" }}>{euros(l.totalCents + l.remiseCents)}</s><br /></>}
+                  {m.remisesEnAvant && l.remiseCents + promoDe(l) > 0 && <><s style={{ fontSize: "0.85em" }}>{euros(l.totalCents + l.remiseCents + promoDe(l))}</s><br /></>}
                   {euros(l.totalCents)}
                 </td>
               )}
             </tr>
+            {m.remisesEnAvant && !m.sansPrix && l.promos?.map((p, j) => <tr key={`p${j}`}><td style={{ paddingLeft: 8, fontWeight: 700 }}>{d.promoDetail ? `Promo ${p.nom}` : "Promotion"}</td><td style={{ textAlign: "right", fontWeight: 700 }}>−{euros(p.cents)}</td></tr>)}
             {m.remisesEnAvant && !m.sansPrix && l.remiseCents > 0 && <tr><td style={{ paddingLeft: 8, fontWeight: 700 }}>Remise</td><td style={{ textAlign: "right", fontWeight: 700 }}>−{euros(l.remiseCents)}</td></tr>}
           </Fragment>
         ))}
@@ -100,7 +104,10 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
       </tbody>
     </table>
   );
-  const remises = d.lignes.reduce((t, l) => t + l.remiseCents, 0);
+  const promos = d.lignes.reduce((t, l) => t + promoDe(l), 0);
+  const remises = d.lignes.reduce((t, l) => t + l.remiseCents, 0) + promos;
+  // Économies : modèle « remises en avant », ou ticket avec promotion quand le réglage le demande.
+  const economie = !m.sansPrix && remises > 0 && (m.remisesEnAvant || (!!d.promoEconomie && promos > 0));
   const tva = (
     <table>
       <tbody>
@@ -115,7 +122,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
     if (g === "tete") out.push(<Fragment key={g + i}>{tete(blocs)}</Fragment>);
     if (g === "meta") out.push(<Fragment key={g + i}>{meta(blocs)}</Fragment>);
     if (g === "lignes") out.push(<Fragment key={g + i}>{lignes}</Fragment>);
-    if (g === "tot") out.push(<Fragment key={g + i}>{tot(blocs)}{m.remisesEnAvant && remises > 0 && <div style={{ fontWeight: 700 }}>Vous avez économisé {euros(remises)}</div>}</Fragment>);
+    if (g === "tot") out.push(<Fragment key={g + i}>{tot(blocs)}{economie && <div style={{ fontWeight: 700 }}>Vous avez économisé {euros(remises)}</div>}</Fragment>);
     if (g === "points") out.push(<div key={g + i}>Points fidélité gagnés : {d.points}</div>);
     if (g === "tva") out.push(<Fragment key={g + i}>{tva}</Fragment>);
     if (g === "pied") out.push(<div key={g + i} className="c" style={{ whiteSpace: "pre-line" }}>{d.pied}</div>);

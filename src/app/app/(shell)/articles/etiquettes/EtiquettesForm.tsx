@@ -31,6 +31,8 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
   const [famille, setFamille] = useState("");
   const [fourn, setFourn] = useState("");
   const [inactifs, setInactifs] = useState(false);
+  // Articles en promotion ou non (GYL 10 déc.) ; le prix promotionnel vient des promotions en vigueur.
+  const [promoF, setPromoF] = useState<"" | "promo" | "hors">("");
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
   const lotInit = reception ? lots.find((l) => l.reception === reception) : undefined;
   const [liste, setListe] = useState<{ id: string; qte: number }[]>(() => (lotInit ? lotInit.lignes.filter((x) => byId.has(x.id)) : []));
@@ -77,10 +79,13 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
   const base = rows.filter((r) => inactifs || r.active);
   const familles = useMemo(() => [...new Set(rows.map((r) => r.famille).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")), [rows]);
   const fournisseurs = useMemo(() => [...new Set(rows.map((r) => r.fournisseur).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")), [rows]);
+  const enPromo = (r: EtqRow) => r.promoCents != null && r.promoCents < r.priceCents;
+  const filtreP = (rs: EtqRow[]) => (promoF === "promo" ? rs.filter(enPromo) : promoF === "hors" ? rs.filter((r) => !enPromo(r)) : rs);
   const candidats =
-    mode === "famille" ? (famille ? base.filter((r) => r.famille === famille) : [])
-    : mode === "fournisseur" ? (fourn ? base.filter((r) => r.fournisseur === fourn) : [])
-    : mode === "demande" && q.trim().length >= 1 ? base.filter((r) => `${r.sku} ${r.name} ${r.code}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 50) : [];
+    mode === "famille" ? (famille ? filtreP(base.filter((r) => r.famille === famille)) : [])
+    : mode === "fournisseur" ? (fourn ? filtreP(base.filter((r) => r.fournisseur === fourn)) : [])
+    : mode === "demande" && (q.trim().length >= 1 || promoF === "promo") ? filtreP(base.filter((r) => `${r.sku} ${r.name} ${r.code}`.toLowerCase().includes(q.trim().toLowerCase()))).slice(0, q.trim() ? 50 : 500) : [];
+  const nbPromo = useMemo(() => rows.filter((r) => r.promoCents != null && r.promoCents < r.priceCents).length, [rows]);
 
   // ---- 2. Quantités ----
   const [qteDef, setQteDef] = useState("1");
@@ -191,6 +196,13 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
                   {fournisseurs.map((f) => <option key={f} value={f}>{f}</option>)}
                 </select>
               )}
+              {mode !== "piece" && (
+                <select value={promoF} onChange={(e) => setPromoF(e.target.value as typeof promoF)} aria-label="Promotion" data-promo={nbPromo}>
+                  <option value="">En promo et hors promo</option>
+                  <option value="promo">En promotion ({nbPromo})</option>
+                  <option value="hors">Hors promotion</option>
+                </select>
+              )}
               {mode !== "piece" && <label className="chk se-chk"><input type="checkbox" checked={inactifs} onChange={(e) => setInactifs(e.target.checked)} /><span>Inclure les inactifs</span></label>}
               {candidats.length > 0 && (
                 <button type="button" className="btn btn-primary" onClick={() => ajouter(candidats)}>
@@ -232,7 +244,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
                     {candidats.map((r) => (
                       <tr key={r.id} onClick={() => ajouter([r])}>
                         <td>{r.sku}</td><td>{r.name}</td><td>{r.code || <span className="muted">—</span>}</td><td>{r.famille}</td><td>{r.fournisseur}</td>
-                        <td className="num">{euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
+                        <td className="num">{enPromo(r) ? <><s className="muted">{euros(r.priceCents)}</s> <b>{euros(r.promoCents!)}</b></> : euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
                         <td className="num">{liste.some((x) => x.id === r.id) ? <span className="muted">ajouté</span> : <button type="button" className="btn">+ Ajouter</button>}</td>
                       </tr>
                     ))}
@@ -264,7 +276,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
                         <tr key={x.id}>
                           <td>{r.sku}</td><td>{r.name}{r.dims ? <small className="muted"> {r.dims}</small> : null}</td>
                           <td>{r.code ? r.code : <span className="err-txt">aucun</span>}{r.code && !ean13Valide(r.code) && <small className="muted"> (pas EAN 13)</small>}</td>
-                          <td className="num">{euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
+                          <td className="num">{enPromo(r) ? <><s className="muted">{euros(r.priceCents)}</s> <b>{euros(r.promoCents!)}</b></> : euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
                           <td className="num"><input className="etq-qte" inputMode="numeric" value={x.qte} onChange={(e) => setQte(x.id, e.target.value)} aria-label={`Étiquettes pour ${r.name}`} /></td>
                           <td className="num"><button type="button" className="btn" onClick={() => retirer(x.id)} aria-label={`Retirer ${r.name}`}>Retirer</button></td>
                         </tr>

@@ -13,6 +13,7 @@ import { euros, parseEuros } from "@/lib/money";
 import { TicketPreview } from "@/components/TicketPreview";
 import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impression";
 import { ouvertureTiroir } from "../ticket/actions";
+import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
 import { PAYMENT_LABELS, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
@@ -34,8 +35,12 @@ type Product = {
   values?: string[];
   hasVariants?: boolean;
   serie?: boolean;
+  /** Promotions : rayon, famille… et remises acceptées (ligne, total). */
+  attrs?: AttrsP;
+  rl?: boolean;
+  rp?: boolean;
 };
-type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string };
+type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; fidele?: boolean };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string };
 type Payment = { method: string; amountCents: number };
 type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
@@ -52,7 +57,10 @@ const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
 export default function Pos(props: {
   shopName: string;
   metier: string;
-  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques }[];
+  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques; etablissement?: string }[];
+  /** Promotions actives et leur paramétrage (le serveur refait le calcul à l'enregistrement). */
+  promos?: PromoDef[];
+  reglagesPromo?: ReglagesPromo;
   /** Droit d'ouvrir le tiroir sans vente. */
   canDrawer?: boolean;
   message: string;
@@ -184,8 +192,30 @@ export default function Pos(props: {
   const choose = (p: Product) => (p.hasVariants ? setPicker(p) : add(p));
 
   const lineGross = (l: Line) => Math.round(l.product.priceCents * l.quantity);
-  const subtotal = lines.reduce((s, l) => s + lineGross(l) - Math.min(l.discountCents, lineGross(l)), 0);
-  const total = Math.max(0, subtotal - globalDiscount);
+  // Promotions en vigueur (heure, établissement de la caisse, client du ticket), recalculées à chaque changement.
+  const RP = props.reglagesPromo ?? REGLAGES_PROMO_DEFAUT;
+  const promoRes = useMemo(() => {
+    const cu = props.customers.find((c) => c.id === customerId);
+    return appliquerPromos(
+      props.promos ?? [],
+      lines.map((l) => ({
+        key: String(l.key), productId: l.product.id, parentId: l.product.parentId ?? null, qty: l.quantity, prixCents: l.product.priceCents,
+        poids: l.product.type === "poids", remisableLigne: l.product.rl !== false, remisablePied: l.product.rp !== false, manuelCents: l.discountCents,
+        attrs: l.product.attrs ?? { categoryId: l.product.categoryId, famille: "", rayon: "", marque: "", fournisseur: "", collection: "" },
+      })),
+      { instant: instantParis(), etablissement: caisse?.etablissement ?? "", client: cu ? { id: cu.id, fidele: !!cu.fidele } : null },
+      RP,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, customerId, caisse?.etablissement, now, props.promos]);
+  const promoLigne = (l: Line) => promoRes.lignes[String(l.key)];
+  const promoDe = (l: Line) => promoLigne(l)?.cents ?? 0;
+  const manuelDe = (l: Line) => promoLigne(l)?.manuelCents ?? Math.min(l.discountCents, lineGross(l));
+  const lineNet = (l: Line) => lineGross(l) - promoDe(l) - manuelDe(l);
+  const subtotal = lines.reduce((s, l) => s + lineNet(l), 0);
+  // La remise sur le total ne porte que sur les articles qui l'acceptent (comme au serveur).
+  const eligibleSub = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length)).reduce((s, l) => s + lineNet(l), 0);
+  const total = Math.max(0, subtotal - Math.min(globalDiscount, eligibleSub));
   const paid = payments.reduce((s, p) => s + p.amountCents, 0);
   const due = Math.max(0, total - paid);
   const change = Math.max(0, paid - total);
@@ -259,8 +289,14 @@ export default function Pos(props: {
     setLines((ls) => ls.map((l) => (l.key === sel.key ? { ...l, quantity: l.product.type === "poids" ? n : Math.max(1, Math.round(n)) } : l)));
   }
 
+  const promoBloque = (key: number) => {
+    const l = lines.find((x) => x.key === key);
+    if (RP.remiseManuelle || !l || !(promoLigne(l)?.ligneCents ?? 0)) return false;
+    setFlash(`« ${l.product.name} » est en promotion : pas de remise en plus.`);
+    return true;
+  };
   function lineDiscount(key: number | null) {
-    if (key === null) return;
+    if (key === null || promoBloque(key)) return;
     const v = window.prompt("Remise sur la ligne (en € ou en %, ex. 2 ou 10%)", "");
     if (v === null) return;
     setLines((ls) =>
@@ -275,7 +311,7 @@ export default function Pos(props: {
       }),
     );
   }
-  const offer = (key: number | null) => { if (key === null) return; if (maxPct < 100) { setFlash("Tu n'as pas le droit d'offrir un article."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
+  const offer = (key: number | null) => { if (key === null || promoBloque(key)) return; if (maxPct < 100) { setFlash("Tu n'as pas le droit d'offrir un article."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
 
   function lineNote(key: number) {
     const current = lines.find((l) => l.key === key)?.note ?? "";
@@ -287,11 +323,12 @@ export default function Pos(props: {
   function askGlobalDiscount() {
     const v = window.prompt("Remise sur le ticket (en € ou en %, ex. 5 ou 10%)", "");
     if (v === null) return;
+    if (eligibleSub <= 0) { setFlash("Aucun article de ce ticket n'accepte de remise sur le total."); return; }
     const d = v.trim().endsWith("%")
-      ? Math.round((subtotal * Number(v.replace("%", "").replace(",", "."))) / 100)
+      ? Math.round((eligibleSub * Number(v.replace("%", "").replace(",", "."))) / 100)
       : parseEuros(v);
-    if (tooMuch(d, subtotal)) { setFlash(`Remise limitée à ${maxPct} % pour ton profil.`); return; }
-    setGlobalDiscount(Math.max(0, Math.min(d, subtotal)));
+    if (tooMuch(d, eligibleSub)) { setFlash(`Remise limitée à ${maxPct} % pour ton profil.`); return; }
+    setGlobalDiscount(Math.max(0, Math.min(d, eligibleSub)));
   }
 
   function addPayment(method: string) {
@@ -571,6 +608,7 @@ export default function Pos(props: {
             )}
             {lines.map((l) => {
               const gross = lineGross(l);
+              const manuel = manuelDe(l);
               return (
                 <div key={l.key} className={`cart-line ${selected === l.key ? "sel" : ""}`} onClick={() => setSelected(l.key)}>
                   <span className="q">{l.product.type === "poids" ? `${l.quantity.toLocaleString("fr-FR")} kg` : l.quantity}</span>
@@ -578,11 +616,12 @@ export default function Pos(props: {
                     <b>{l.product.name}</b>
                     <small>
                       {SALE.showBasePrice && <>{euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}</>}
-                      {l.discountCents > 0 && <span className="disc"> · {l.discountCents >= gross ? "offert" : `remise ${euros(l.discountCents)}`}</span>}
+                      {(promoLigne(l)?.promos ?? []).map((p) => <span key={p.id} className="disc promo"> · {p.nom} −{euros(p.cents)}</span>)}
+                      {manuel > 0 && <span className="disc"> · {manuel >= gross - promoDe(l) ? "offert" : `remise ${euros(manuel)}`}</span>}
                     </small>
                     {l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
                   </span>
-                  <b className="r">{euros(gross - l.discountCents)}</b>
+                  <b className="r">{euros(lineNet(l))}</b>
                   {selected === l.key && (
                     <span className="line-tools" onClick={(e) => e.stopPropagation()}>
                       {l.product.type !== "poids" && (
@@ -608,7 +647,7 @@ export default function Pos(props: {
         </div>
 
         <div className="tk-totals">
-          <div className="box"><small>Total{globalDiscount > 0 ? ` (remise −${euros(globalDiscount)})` : ""}</small><b>{euros(total)}</b></div>
+          <div className="box"><small>Total{promoRes.totalCents > 0 ? ` (promos −${euros(promoRes.totalCents)})` : ""}{globalDiscount > 0 ? ` (remise −${euros(Math.min(globalDiscount, eligibleSub))})` : ""}</small><b>{euros(total)}</b></div>
           <div className="box due"><small>À payer · {itemCount} art.</small><b>{euros(total)}</b></div>
           {B.note && <button className="note-btn" onClick={() => setShowNote(true)} disabled={!lines.length}><Printer size={20} />{isResto ? "Note" : "Devis / note"}</button>}
         </div>
@@ -823,7 +862,7 @@ export default function Pos(props: {
               <hr />
               <table><tbody>
                 {lines.map((l) => (
-                  <tr key={l.key}><td>{l.product.type === "poids" ? `${l.quantity} kg` : `${l.quantity} ×`} {l.product.name}</td><td style={{ textAlign: "right" }}>{euros(lineGross(l) - l.discountCents)}</td></tr>
+                  <tr key={l.key}><td>{l.product.type === "poids" ? `${l.quantity} kg` : `${l.quantity} ×`} {l.product.name}</td><td style={{ textAlign: "right" }}>{euros(lineNet(l))}</td></tr>
                 ))}
               </tbody></table>
               <hr />

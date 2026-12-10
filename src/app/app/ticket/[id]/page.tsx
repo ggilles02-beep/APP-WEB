@@ -6,6 +6,7 @@ import PrintButton from "./PrintButton";
 import Link from "next/link";
 import { TicketRendu, styleTicket } from "@/components/TicketRendu";
 import { miseChoisie, misesDe, type TicketData } from "@/lib/tickets-modeles";
+import { reglagesPromo } from "@/lib/promotions";
 
 // Ticket au format 80 mm (ou 58 mm), compatible avec les imprimantes thermiques (impression via le navigateur).
 // ?apercu=1 : affiché dans la fenêtre d'aperçu (sans bouton) ; ?print=1 : impression lancée à l'ouverture.
@@ -24,7 +25,13 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
     date: sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }),
     vendeur: model.showSeller && t.user ? t.user.name : undefined, client: model.showCustomer && t.customer ? t.customer.name : undefined,
     infos: extraLines(sale.extra),
-    lignes: t.lines.map((l) => ({ label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents, totalCents: l.totalCents, note: l.note })),
+    lignes: t.lines.map((l) => {
+      // Promotions comprises dans discountCents : la remise affichée est la part manuelle.
+      const promos = (l.promos ?? []).map((p) => ({ nom: p.nom, cents: p.cents }));
+      const promo = promos.reduce((a, p) => a + p.cents, 0);
+      return { label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents - promo, totalCents: l.totalCents, note: l.note, ...(promos.length ? { promos } : {}) };
+    }),
+    promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
     totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: PAYMENT_LABELS[p.method] ?? p.method, montantCents: p.amountCents })),
     points: sale.extra.points, tva: Object.entries(t.vat).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
     pied: model.footer, empreinte: sale.hash.slice(0, 16),

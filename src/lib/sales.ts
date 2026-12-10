@@ -8,6 +8,9 @@ import { vatPart } from "./money";
 import { caissesFor, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { ajusterDepot, principalDe } from "./transferts";
+import { etablissementDeCaisse } from "./depots-caisse";
+import { appliquerPromos, instantParis, reglagesPromo, type PromoAppliquee } from "./promotions";
+import { chargerPromos, estFidele, ligneP } from "./promotions-serveur";
 
 export const saleInput = z.object({
   lines: z
@@ -51,6 +54,10 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       .from(schema.products)
       .where(and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)));
     const byId = new Map(prods.map((p) => [p.id, p]));
+    // Génériques des articles déclinés (rayon, famille… hérités pour les promotions).
+    const parentIds = [...new Set(prods.map((p) => p.parentId).filter((x): x is string => !!x && !byId.has(x)))];
+    const parents = parentIds.length ? await tx.select().from(schema.products).where(and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, parentIds))) : [];
+    for (const p of parents) byId.set(p.id, p);
 
     // 1. Lignes brutes (avec remise ligne)
     const lines = input.lines.map((l) => {
@@ -61,8 +68,32 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       const gross = Math.round(p.priceCents * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
-      return { p, qty, gross, discount, total: gross - discount, note: l.note?.trim() || null, serie: l.serie?.trim().toUpperCase() || null };
+      return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, serie: l.serie?.trim().toUpperCase() || null };
     });
+
+    // 1 bis. Promotions (GYL 10 déc.) : recalculées ici, le navigateur n'affiche qu'une estimation.
+    //   Promotions de ligne sur le prix de base, puis remise manuelle de la ligne, puis promotions sur le total.
+    const reglages = reglagesPromo(settings.company);
+    const promosDef = reglages.actif ? await chargerPromos(tenantId, { actives: true, tx }) : [];
+    if (promosDef.length) {
+      const client = input.customerId
+        ? await tx.query.customers.findFirst({ where: and(eq(schema.customers.id, input.customerId), eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")) })
+        : undefined;
+      const res = appliquerPromos(
+        promosDef,
+        lines.map((l, i) => ligneP(String(i), l.p, l.p.parentId ? byId.get(l.p.parentId) : null, l.qty, l.discount)),
+        { instant: instantParis(), etablissement: caisse ? etablissementDeCaisse(settings, caisse) : "", client: client ? { id: client.id, fidele: estFidele(client, reglages) } : null },
+        reglages,
+      );
+      lines.forEach((l, i) => {
+        const r = res.lignes[String(i)];
+        if (!reglages.remiseManuelle && r.ligneCents > 0 && l.discount > 0) throw new Error(`« ${l.p.name} » est en promotion : pas de remise manuelle en plus`);
+        l.promo = r.cents;
+        l.promos = r.promos;
+        l.discount = r.manuelCents;
+        l.total = l.gross - l.promo - l.discount;
+      });
+    }
     // Numéros de série : obligatoires pour les articles suivis (une ligne par numéro), et pas déjà vendus.
     const suivis = settings.modules.series ? await articlesSuivis(tx, tenantId, lines.map((l) => l.p.id)) : new Set<string>();
     for (const l of lines) {
@@ -76,7 +107,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
 
     // 2. Remise globale répartie au prorata (pour un calcul de TVA juste),
     //    seulement sur les articles « remisables en pied de ticket ».
-    const eligible = lines.filter((l) => flag(l.p.profile, "remisablePied"));
+    const eligible = lines.filter((l) => flag(l.p.profile, "remisablePied") && (reglages.remiseManuelle || !l.promos.length));
     const subtotal = eligible.reduce((s, l) => s + l.total, 0);
     if (input.discountCents > 0 && !eligible.length) throw new Error("Aucun article de ce ticket n'accepte de remise sur le total");
     const globalDiscount = Math.min(input.discountCents, subtotal);
@@ -88,6 +119,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       l.total -= applied;
       remaining -= applied;
     });
+    // Contrôles des remises manuelles seulement (les promotions n'entrent pas dans le maximum du vendeur ni de l'article).
     for (const l of lines) {
       if (maxDiscountPct < 100 && l.discount * 100 > l.gross * maxDiscountPct + 1) {
         throw new Error(maxDiscountPct <= 0 ? "Tu n'as pas le droit de faire des remises" : `Remise supérieure au maximum autorisé (${maxDiscountPct} %)`);
@@ -168,10 +200,10 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         userId,
         customerId,
         totalCents: total,
-        discountCents: lines.reduce((s, l) => s + l.discount, 0),
+        discountCents: lines.reduce((s, l) => s + l.discount + l.promo, 0),
         vatCents: vat,
         // Dépôt de la caisse (GYL 10 déc.) : la vente sort de ce dépôt ; l'annulation y remet le stock.
-        extra: { ...input.extra, ...(caisse ? { depot: depotCaisse(settings, caisse) } : {}) },
+        extra: { ...input.extra, ...(caisse ? { depot: depotCaisse(settings, caisse), etablissement: etablissementDeCaisse(settings, caisse) } : {}) },
         hash,
         dayId: day.id,
         createdAt,
@@ -187,9 +219,10 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         quantity: l.qty,
         unitPriceCents: l.p.priceCents,
         vatRate: l.p.vatRate,
-        discountCents: l.discount,
+        discountCents: l.discount + l.promo,
         totalCents: l.total,
         note: l.serie ? [l.note, `N° de série ${l.serie}`].filter(Boolean).join(" — ") : l.note,
+        promos: l.promos.length ? l.promos : null,
       })),
     );
     await tx.insert(schema.payments).values(payments.map((p) => ({ ...p, saleId: sale.id })));
@@ -335,6 +368,7 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
           discountCents: -l.discountCents,
           totalCents: -l.totalCents,
           note: l.note,
+          promos: l.promos ? l.promos.map((x) => ({ ...x, cents: -x.cents })) : null,
         })),
       );
     }

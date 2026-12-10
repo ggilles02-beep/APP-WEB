@@ -1,17 +1,15 @@
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
 import { MOVEMENT_LABELS } from "@/lib/stock";
 import { PeriodFilter } from "@/components/PeriodFilter";
-import { MovementForm } from "@/components/MovementForm";
-import { DEFAULT_MARKDOWN } from "@/lib/metiers";
 
 export default async function MouvementsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { user, tenant, ecrire } = await requireRight("gestion");
+  const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
   const f = readFilters(sp);
   const type = sp.type ?? "";
@@ -26,21 +24,12 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
     .where(and(...conds))
     .orderBy(desc(m.createdAt))
     .limit(500);
-  const products = await db.query.products.findMany({
-    where: and(eq(schema.products.tenantId, tenant.id), isNotNull(schema.products.stock)),
-    orderBy: asc(schema.products.name),
-  });
 
   return (
     <>
       <h1>Mouvements de stock</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      {ecrire && (
-        <div style={{ marginBottom: "1.5rem" }}>
-          <MovementForm reasons={tenant.settings.markdownReasons ?? DEFAULT_MARKDOWN} products={products.map((p) => ({ id: p.id, name: p.name, stock: p.stock }))} back="/app/stock/mouvements" />
-        </div>
-      )}
       <PeriodFilter base="/app/stock/mouvements" from={f.from} to={f.to}>
         <div>
           <label>Type</label>

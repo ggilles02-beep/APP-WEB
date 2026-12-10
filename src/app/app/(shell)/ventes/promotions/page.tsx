@@ -1,0 +1,90 @@
+import Link from "next/link";
+import { requireManager } from "@/lib/auth";
+import { CIBLES_PROMO, JOURS, TYPES_PROMO, etatPromo, instantParis, reglagesPromo, resumePromo, type PromoDef } from "@/lib/promotions";
+import { BoutonConfirme } from "@/components/BoutonConfirme";
+import { chargerPromos } from "@/lib/promotions-serveur";
+import { etablissementsFor } from "@/lib/societe";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
+import { basculerPromo, dupliquerPromo, supprimerPromo } from "./actions";
+
+const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
+const CLIENTS_COURT = { tous: "Tous", identifies: "Identifiés", fideles: "Fidèles" } as const;
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Gestion › Vente détail › Promotions (GYL 10 déc., niveau C). */
+export default async function Promotions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { tenant, ecrire, supprimer } = await requireManager();
+  const sp = await searchParams;
+  const jour = instantParis().jour;
+  const { etablissements } = etablissementsFor(tenant.settings);
+  const R = reglagesPromo(tenant.settings.company);
+  const toutes = await chargerPromos(tenant.id);
+  const etat = sp.etat ?? "";
+  const q = norm(sp.q ?? "");
+  const vues = toutes.filter((p) => (!etat || etatPromo(p, jour).k === etat) && (!q || norm(`${p.number} ${p.nom}`).includes(q)));
+  const qs = new URLSearchParams(Object.entries({ etat, q: sp.q }).filter(([, v]) => v) as [string, string][]).toString();
+  const cible = (p: PromoDef) => (p.regle.cible === "tous" ? "Tous" : `${CIBLES_PROMO[p.regle.cible]} (${p.regle.valeurs.length})`);
+  const quand = (p: PromoDef) => {
+    const j = p.regle.jours.length && p.regle.jours.length < 7 ? p.regle.jours.map((x) => JOURS[x - 1]).join(" ") : "";
+    const h = p.regle.heureDebut && p.regle.heureFin ? `${p.regle.heureDebut}–${p.regle.heureFin}` : "";
+    return [j, h].filter(Boolean).join(" · ") || "Tous les jours";
+  };
+  const etabs = (p: PromoDef) => (p.regle.etablissements.length ? p.regle.etablissements.map((c) => etablissements.find((e) => e.code === c)?.name ?? c).join(", ") : "Tous");
+  return (
+    <>
+      <div className="row">
+        <h1>Promotions</h1>
+        {!R.actif && <span className="badge" style={{ background: "#fef2f2", color: "#b91c1c" }}>Promotions désactivées dans Paramètres</span>}
+        <span className="spacer" />
+        <Link className="btn" href="/app/ventes/promotions/analyse">Ventes en promotion</Link>
+        <Link className="btn" href="/app/parametres/promotions">Paramètres</Link>
+        {ecrire && <Link className="btn btn-primary" href="/app/ventes/promotions/fiche">+ Nouvelle promotion</Link>}
+      </div>
+      {sp.ok && <p className="ok">✅ {sp.ok}</p>}
+      {sp.err && <p className="error">{sp.err}</p>}
+      <form className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
+        <div className="field"><label htmlFor="etat">État</label>
+          <select id="etat" name="etat" defaultValue={etat} style={{ maxWidth: "12rem" }}>
+            <option value="">Toutes</option><option value="encours">En cours</option><option value="avenir">À venir</option><option value="terminee">Terminées</option><option value="inactive">Inactives</option>
+          </select>
+        </div>
+        <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="N° ou nom" style={{ width: "12rem" }} /></div>
+        <button className="btn btn-primary">Afficher</button>
+      </form>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th className="num">N°</th><th>Nom</th><th>État</th><th>Avantage</th><th>Cible</th><th>Période</th><th>Jours et heures</th><th>Établissements</th><th>Clients</th><th>Cumul</th><th /></tr></thead>
+          <tbody>
+            {vues.map((p) => {
+              const e = etatPromo(p, jour);
+              return (
+                <tr key={p.id}>
+                  <td className="num">{p.number}</td>
+                  <td><Link href={`/app/ventes/promotions/fiche?id=${p.id}`}><b>{p.nom}</b></Link></td>
+                  <td><span className="badge" style={{ background: e.bg, color: e.fg }}>{e.label}</span></td>
+                  <td title={TYPES_PROMO[p.regle.type].label}>{resumePromo(p.regle)}</td>
+                  <td>{cible(p)}</td>
+                  <td>{p.debut || p.fin ? `${fr(p.debut) || "…"} – ${fr(p.fin) || "…"}` : "Permanente"}</td>
+                  <td>{quand(p)}</td>
+                  <td>{etabs(p)}</td>
+                  <td>{CLIENTS_COURT[p.regle.clients]}</td>
+                  <td>{p.regle.cumulable ? "Oui" : "Non"}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    {ecrire && (
+                      <>
+                        <form action={basculerPromo} style={{ display: "inline" }}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="qs" value={qs} /><button className="btn btn-sm">{p.actif ? "Désactiver" : "Activer"}</button></form>{" "}
+                        <form action={dupliquerPromo} style={{ display: "inline" }}><input type="hidden" name="id" value={p.id} /><button className="btn btn-sm">Dupliquer</button></form>{" "}
+                      </>
+                    )}
+                    {supprimer && <form action={supprimerPromo} style={{ display: "inline" }}><input type="hidden" name="id" value={p.id} /><BoutonConfirme className="btn btn-sm btn-danger" message={`Supprimer la promotion « ${p.nom} » ?`}>Supprimer</BoutonConfirme></form>}
+                  </td>
+                </tr>
+              );
+            })}
+            {!vues.length && <tr><td colSpan={11} className="muted">Aucune promotion.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
+    </>
+  );
+}

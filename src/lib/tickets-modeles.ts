@@ -90,7 +90,10 @@ export function lireMise(x: unknown): MiseTicket | null {
 export type TicketData = {
   header: string; shopLines: string[]; logoUrl: string | null; numero: number | string; date: string;
   vendeur?: string; client?: string; infos: string[];
-  lignes: { label: string; qte: number; puCents: number; remiseCents: number; totalCents: number; note?: string | null }[];
+  /** remiseCents : remise manuelle ; promos : promotions appliquées (en plus de remiseCents). */
+  lignes: { label: string; qte: number; puCents: number; remiseCents: number; totalCents: number; note?: string | null; promos?: { nom: string; cents: number }[] }[];
+  /** Promotions (Paramètres › Commercial › Promotions) : nom sous l'article, total des économies. */
+  promoDetail?: boolean; promoEconomie?: boolean;
   totalCents: number; reglements: { label: string; montantCents: number }[]; points?: string;
   tva: { taux: string; ht: number; tva: number }[]; pied: string; empreinte: string;
   options: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean };

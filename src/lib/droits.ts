@@ -13,7 +13,7 @@ export const NIVEAUX: { key: Niveau; label: string; aide: string }[] = [
 ];
 export const RANG: Record<Niveau, number> = { aucun: 0, voir: 1, modifier: 2, tout: 3 };
 
-export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres";
+export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres";
 export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "remises", label: "Faire des remises à la caisse" },
   { key: "corrections", label: "Corriger un ticket (client, vendeur, informations)" },
@@ -22,9 +22,10 @@ export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "tiroir", label: "Ouvrir le tiroir-caisse sans vente" },
   { key: "choixCaisse", label: "Choisir une autre caisse que celle du poste" },
   { key: "stockAutres", label: "Voir le stock des autres établissements et du dépôt central" },
+  { key: "ventesAutres", label: "Voir les tickets et les ventes des autres établissements" },
 ];
 /** Actions autorisées tant que le profil n'a rien décidé (ajoutées après la création des profils). */
-export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true };
+export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true, ventesAutres: true };
 
 export type Profil = {
   code: string;
@@ -120,6 +121,10 @@ const ALIAS: Record<string, [string, string[]]> = {
   // Listes retirées du menu Achat (GYL 10 déc.) : accessibles depuis la saisie et la consultation.
   "/app/stock/commandes": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],
   "/app/stock/receptions": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],
+  // Rubrique Mouvements retirée du module Stock (GYL 10 déc.) : lignes ouvertes depuis les mouvements exceptionnels,
+  // historique complet depuis le tableau de bord du stock.
+  "/app/stock/lignes-internes": ["stock", ["/app/stock/exceptionnels"]],
+  "/app/stock/mouvements": ["statistiques", ["/app/stock/tableau"]],
 };
 
 export function droitsDe(user: { id: string; role: string }, s: TenantSettings, metier: string): Droits {

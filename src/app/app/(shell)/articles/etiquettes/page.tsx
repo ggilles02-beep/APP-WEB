@@ -7,6 +7,9 @@ import { ref } from "@/lib/achats";
 import { refPieceFf, TYPES_FF } from "@/lib/factures-fournisseurs";
 import { depotsInfo, refTr } from "@/lib/transferts";
 import { EtiquettesForm, type EtqRow, type PieceEtq } from "./EtiquettesForm";
+import { instantParis, prixEtiquette, reglagesPromo } from "@/lib/promotions";
+import { attrsProduit, chargerPromos } from "@/lib/promotions-serveur";
+import { flag } from "@/lib/articles";
 
 export default async function EtiquettesPage({ searchParams }: { searchParams: Promise<{ reception?: string; depuis?: string }> }) {
   const { tenant } = await requireManager();
@@ -20,6 +23,10 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
   // DLC imprimée : la plus proche parmi les lots encore en stock.
   const dlcDe = new Map<string, string>();
   for (const l of dlcs) if (l.dlc && l.restant > 0 && (!dlcDe.has(l.productId) || l.dlc < dlcDe.get(l.productId)!)) dlcDe.set(l.productId, l.dlc);
+  // Prix promotionnel des articles en promotion aujourd'hui (Paramètres › Commercial › Promotions › étiquettes).
+  const RP = reglagesPromo(tenant.settings.company);
+  const promos = RP.actif && RP.etiquettesPromo ? await chargerPromos(tenant.id, { actives: true }) : [];
+  const instant = instantParis();
   const parents = new Set(prods.filter((p) => p.parentId).map((p) => p.parentId));
   const byId = new Map(prods.map((p) => [p.id, p]));
   const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -45,6 +52,7 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
         active: p.active,
         dlc: dlcDe.get(p.id) ?? null,
         contenance: poids > 0 ? poids : null,
+        promoCents: promos.length ? prixEtiquette(promos, { productId: p.id, parentId: p.parentId, attrs: attrsProduit(p, p.parentId ? byId.get(p.parentId) : null), prixCents: p.priceCents, remisableLigne: flag(p.profile, "remisableLigne") }, instant) : null,
       };
     });
   const n = Number(sp.reception);
