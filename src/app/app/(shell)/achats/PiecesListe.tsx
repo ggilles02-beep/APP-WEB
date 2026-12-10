@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
@@ -11,6 +12,9 @@ const MODES = {
   duplication: { titre: "Duplication d'un achat", base: "/app/achats/duplication", aide: "Copie une commande ou une réception en nouvelle commande brouillon (mêmes articles, quantités et prix), pour renouveler un achat." },
 };
 
+const NATURES: Record<string, string> = { commande: "Commande", annonce: "Annonce", reception: "Réception", facture: "Facture", avoir_stock: "Avoir sur stock", avoir: "Avoir financier" };
+const STATUTS: Record<string, string> = { annoncee: "Annoncée", partielle: "Reçue en partie", recue: "Reçue", annulee: "Annulée", a_payer: "À payer", payee: "Payée" };
+
 export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof MODES; searchParams: Promise<SP> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
@@ -19,9 +23,15 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
   const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const rows = all.filter((p) =>
     (mode !== "modification" || (p.type === "commande" && (p.status === "brouillon" || p.status === "envoyee"))) &&
+    (mode !== "duplication" || p.type === "commande" || p.type === "reception") &&
     (!sp.type || p.type === sp.type) && (!sp.fournisseur || p.supplier === sp.fournisseur) && (!sp.statut || p.status === sp.statut) &&
     (!sp.du || jour(p.date) >= sp.du) && (!sp.au || jour(p.date) <= sp.au));
-  const lien = (p: (typeof rows)[number]) => (p.type === "commande" ? `/app/stock/commandes/fiche?id=${p.id}` : p.orderId ? `/app/stock/commandes/fiche?id=${p.orderId}` : `/app/stock/receptions`);
+  // Chaque pièce s'ouvre sur sa propre fiche (la réception : son bon, en lecture).
+  const lien = (p: (typeof rows)[number]) =>
+    p.type === "commande" ? `/app/stock/commandes/fiche?id=${p.id}`
+    : p.type === "annonce" ? `/app/achats/annonces/fiche?id=${p.id}`
+    : p.type === "reception" ? `/app/achats/imprimer?doc=reception&id=${p.id}`
+    : `/app/achats/factures/fiche?id=${p.id}`;
   return (
     <>
       <h1>{M.titre}</h1>
@@ -29,7 +39,7 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
       <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
         {mode !== "modification" && (
           <div className="field"><label htmlFor="f-type">Pièce</label>
-            <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option><option value="commande">Commandes</option><option value="reception">Réceptions</option></select></div>
+            <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         )}
         <div className="field"><label htmlFor="f-four">Fournisseur</label>
           <select id="f-four" name="fournisseur" defaultValue={sp.fournisseur ?? ""}><option value="">Tous</option>{suppliers.map((s) => <option key={s}>{s}</option>)}</select></div>
@@ -42,18 +52,19 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
         <button className="btn">Filtrer</button>
         <Link className="btn" href={M.base}>Tout afficher</Link>
       </form>
+      <ZoneAjustee>
       <table className="list an-liste">
         <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Fournisseur</th><th>Commande / BL</th><th className="num">Lignes</th><th className="num">Quantité</th><th className="num">Montant HT</th><th>Statut</th>{mode !== "consultation" && <th />}</tr></thead>
         <tbody>
           {rows.map((p) => {
-            const st = ORDER_STATUS[p.status] ?? ORDER_STATUS.recue;
+            const st = p.type === "commande" ? ORDER_STATUS[p.status] ?? ORDER_STATUS.recue : { label: STATUTS[p.status] ?? p.status, bg: "#eef2f6", color: "#344054" };
             return (
               <tr key={p.type + p.id}>
-                <td>{p.type === "commande" ? "Commande" : "Réception"}</td>
-                <td><Link href={lien(p)}>{p.ref}</Link></td>
+                <td>{NATURES[p.type]}</td>
+                <td>{p.type === "reception" ? <a href={lien(p)} target="_blank" rel="noreferrer">{p.ref}</a> : <Link href={lien(p)}>{p.ref}</Link>}</td>
                 <td>{p.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
                 <td>{p.supplier}</td>
-                <td>{p.type === "reception" ? [p.orderRef, p.note && `BL ${p.note}`].filter(Boolean).join(" · ") || "—" : p.note ?? ""}</td>
+                <td>{p.type === "reception" ? [p.orderRef, p.note && `BL ${p.note}`].filter(Boolean).join(" · ") || "—" : p.type === "annonce" ? p.orderRef ?? "—" : p.note ?? ""}</td>
                 <td className="num">{p.nb}</td>
                 <td className="num">{p.qty.toLocaleString("fr-FR")}</td>
                 <td className="num">{euros(p.montant)}</td>
@@ -75,6 +86,7 @@ export async function PiecesListe({ mode, searchParams }: { mode: keyof typeof M
           <tfoot><tr><th colSpan={6}>{rows.length} pièces</th><th className="num">{rows.reduce((s, p) => s + p.qty, 0).toLocaleString("fr-FR")}</th><th className="num">{euros(rows.reduce((s, p) => s + p.montant, 0))}</th><th colSpan={2} /></tr></tfoot>
         )}
       </table>
+      </ZoneAjustee>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { dimInfos } from "@/lib/dimfiltre";
 import { fournisseursDe } from "@/lib/tiers";
+import { estTypeFf, refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { stockList } from "@/lib/stock";
@@ -95,17 +96,27 @@ export async function propositionsParFournisseur(tenant: { id: string; settings:
 }
 
 /** Pièces d'achat (commandes et réceptions) réunies pour la consultation. */
-export type Piece = { id: string; type: "commande" | "reception"; ref: string; date: Date; supplier: string; status: string; nb: number; qty: number; montant: number; orderRef?: string; orderId?: string | null; note?: string | null };
+export type Piece = { id: string; type: "commande" | "reception" | "annonce" | "facture" | "avoir_stock" | "avoir"; ref: string; date: Date; supplier: string; status: string; nb: number; qty: number; montant: number; orderRef?: string; orderId?: string | null; note?: string | null };
+/** Toutes les pièces d'achat (GYL 10 déc. : la consultation montre aussi annonces, factures et avoirs fournisseurs). */
 export async function piecesAchat(tenantId: string): Promise<Piece[]> {
-  const [orders, recs] = await Promise.all([
+  const [orders, recs, ans, ffs] = await Promise.all([
     db.query.purchaseOrders.findMany({ where: eq(schema.purchaseOrders.tenantId, tenantId) }),
     db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenantId) }),
+    db.query.annonces.findMany({ where: eq(schema.annonces.tenantId, tenantId) }),
+    db.query.facturesFournisseurs.findMany({ where: eq(schema.facturesFournisseurs.tenantId, tenantId) }),
   ]);
   const num = new Map(orders.map((o) => [o.id, o.number]));
-  const tot = (ls: { qty: number; unitCostCents: number | null }[]) => ls.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
+  const ls = <T,>(x: T[] | null | undefined) => (Array.isArray(x) ? x : []);
+  const tot = (l: { qty: number; unitCostCents?: number | null }[]) => ls(l).reduce((s, x) => s + Math.round((Number(x?.qty) || 0) * (x?.unitCostCents ?? 0)), 0);
+  const qte = (l: { qty: number }[]) => ls(l).reduce((s, x) => s + (Number(x?.qty) || 0), 0);
   return [
-    ...orders.map((o): Piece => ({ id: o.id, type: "commande", ref: ref("C", o.number), date: o.createdAt, supplier: o.supplier, status: o.status, nb: o.lines.length, qty: o.lines.reduce((s, l) => s + l.qty, 0), montant: tot(o.lines), note: o.note })),
-    ...recs.map((r): Piece => ({ id: r.id, type: "reception", ref: ref("R", r.number), date: r.createdAt, supplier: r.supplier, status: "recue", nb: r.lines.length, qty: r.lines.reduce((s, l) => s + l.qty, 0), montant: tot(r.lines), orderId: r.orderId, orderRef: r.orderId && num.get(r.orderId) ? ref("C", num.get(r.orderId)!) : undefined, note: r.deliveryNote })),
+    ...orders.map((o): Piece => ({ id: o.id, type: "commande", ref: ref("C", o.number), date: o.createdAt, supplier: o.supplier, status: o.status, nb: ls(o.lines).length, qty: qte(o.lines), montant: tot(o.lines), note: o.note })),
+    ...recs.map((r): Piece => ({ id: r.id, type: "reception", ref: ref("R", r.number), date: r.createdAt, supplier: r.supplier, status: "recue", nb: ls(r.lines).length, qty: qte(r.lines), montant: tot(r.lines), orderId: r.orderId, orderRef: r.orderId && num.get(r.orderId) ? ref("C", num.get(r.orderId)!) : undefined, note: r.deliveryNote })),
+    ...ans.map((a): Piece => ({ id: a.id, type: "annonce", ref: ref("AL", a.number), date: a.createdAt, supplier: a.supplier, status: a.status, nb: ls(a.lines).length, qty: qte(a.lines), montant: tot(a.lines), orderId: a.orderId, orderRef: a.orderId && num.get(a.orderId) ? ref("C", num.get(a.orderId)!) : undefined })),
+    ...ffs.map((f): Piece => {
+      const sg = signeFf(f.type);
+      return { id: f.id, type: estTypeFf(f.type) ? f.type : "facture", ref: refPieceFf(f.type, f.number), date: f.createdAt, supplier: f.supplier, status: f.status, nb: ls(f.lines).length, qty: sg * qte(f.lines), montant: sg * tot(f.lines), note: f.supplierRef };
+    }),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
