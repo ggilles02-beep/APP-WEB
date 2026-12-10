@@ -12,6 +12,7 @@ import { dimOptions, type DimOpts } from "@/lib/dimfiltre";
 export type ArticleRow = {
   id: string; parentId: string | null; sku: string; name: string; codes: string[]; type: string; typeLabel: string;
   categoryId: string; category: string; fournisseur: string; collection: string; rayon: string; famille: string; marque: string;
+  sousFamille: string; saison: string;
   nature: string; division: string; unite: string; origine: string; tarif: string; motsCles: string;
   priceCents: number; costCents: number | null; stock: number | null; seuil: number;
   active: boolean; enVente: boolean; suspendu: boolean; ferme: boolean; temporaire: boolean;
@@ -51,7 +52,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
     return {
       id: p.id, parentId: p.parentId, sku: p.sku ?? "", name: p.name, codes, type: p.type, typeLabel: PRODUCT_TYPES[p.type as keyof typeof PRODUCT_TYPES] ?? p.type,
       categoryId: p.categoryId ?? "", category: catName.get(p.categoryId ?? "") ?? "", fournisseur: S(pr.fournisseur), collection: S(pr.collection),
-      rayon: S(pr.rayon), famille: S(pr.famille), marque: S(pr.marque) || S(p.attributes.marque), nature: S(pr.nature), division: S(pr.division),
+      rayon: S(pr.rayon), famille: S(pr.famille), sousFamille: S(pr.sousFamille), saison: S(pr.saison), marque: S(pr.marque) || S(p.attributes.marque), nature: S(pr.nature), division: S(pr.division),
       unite: S(pr.unite), origine: S(pr.origine), tarif: S(pr.categorieTarif), motsCles: `${S(pr.motsCles)} ${S(pr.libelle2)}`.trim(),
       priceCents: p.priceCents, costCents: p.costCents,
       stock: ks.length ? ks.reduce((n, k) => n + (k.stock ?? 0), 0) : p.stock,

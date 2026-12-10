@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { PRODUCT_TYPES, formatVat } from "@/lib/metiers";
 import { knownSuppliers } from "@/lib/achats";
-import { dimensionsFor, grillesFor, masquesFor, listesArticlesFor, soc, socBool } from "@/lib/societe";
+import { dimensionsFor, grillesFor, masquesFor, listesArticlesFor, soc, socBool, sousFamillesChoix } from "@/lib/societe";
 import { prochainEan } from "@/lib/declinaisons";
 import { prochainsCodesArticles } from "@/lib/codes";
 import { enVente } from "@/lib/articles";
@@ -94,6 +94,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         a={a}
         metier={tenant.metier}
         listes={listesArticlesFor(s)}
+        sousFamilles={sousFamillesChoix(s)}
         categories={cats.map((c) => ({ id: c.id, name: c.name + (c.active ? "" : " (désactivée)") }))}
         productTypes={s.productTypes.map((t) => ({ key: t, label: PRODUCT_TYPES[t] }))}
         vatRates={s.vatRates.map((r) => ({ rate: r, label: formatVat(r) }))}

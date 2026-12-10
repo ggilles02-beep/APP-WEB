@@ -41,7 +41,7 @@ export function filtrer(rows: ArticleRow[], c: C): ArticleRow[] {
     if (c.ean && !r.codes.some((x) => x.startsWith(c.ean.trim()))) return false;
     if (c.texte && !c.texte.toLowerCase().split(/\s+/).filter(Boolean).every((w) => has(`${r.sku} ${r.name} ${r.motsCles} ${r.marque} ${r.famille} ${r.rayon}`, w))) return false;
     if (c.fournisseur && !has(r.fournisseur, c.fournisseur)) return false;
-    for (const k of ["type", "collection", "rayon", "famille", "marque", "categoryId", "nature", "division", "unite", "tarif"] as const) if (c[k] && r[k] !== c[k]) return false;
+    for (const k of ["type", "collection", "rayon", "famille", "sousFamille", "saison", "marque", "categoryId", "nature", "division", "unite", "tarif"] as const) if (c[k] && r[k] !== c[k]) return false;
     if (c.origine && !has(r.origine, c.origine)) return false;
     const pmin = num(c.prixMin ?? ""), pmax = num(c.prixMax ?? "");
     if (pmin != null && r.priceCents < pmin * 100) return false;
@@ -128,7 +128,7 @@ export function ArticleSearch({
   const exporter = () => {
     const cols: [string, (r: ArticleRow) => string | number][] = [
       ["Code", (r) => r.sku], ["Libellé", (r) => r.name], ["Codes-barres", (r) => r.codes.join(" ")], ["Rayon", (r) => r.rayon], ["Famille", (r) => r.famille],
-      ["Marque", (r) => r.marque], ["Collection", (r) => r.collection], ["Fournisseur", (r) => r.fournisseur], ["Prix TTC", (r) => (r.priceCents / 100).toFixed(2).replace(".", ",")],
+      ["Sous-famille", (r) => r.sousFamille], ["Saison", (r) => r.saison], ["Marque", (r) => r.marque], ["Collection", (r) => r.collection], ["Fournisseur", (r) => r.fournisseur], ["Prix TTC", (r) => (r.priceCents / 100).toFixed(2).replace(".", ",")],
       ["Stock", (r) => r.stock ?? ""], ["En vente", (r) => (r.enVente ? "oui" : "non")],
     ];
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
@@ -151,8 +151,13 @@ export function ArticleSearch({
   const L = useMemo(() => {
     const u = (k: keyof ArticleRow, base: string[]) => [...new Set([...base, ...rows.map((r) => String(r[k] ?? "")).filter(Boolean)])];
     const l = conf.listes;
-    return { ...l, collections: u("collection", l.collections), rayons: u("rayon", l.rayons), familles: u("famille", l.familles), marques: u("marque", l.marques), divisions: u("division", l.divisions), unites: u("unite", l.unites), tarifs: u("tarif", l.tarifs) };
+    return {
+      ...l, collections: u("collection", l.collections), rayons: u("rayon", l.rayons), familles: u("famille", l.familles), saisons: u("saison", l.saisons ?? []),
+      marques: u("marque", l.marques), divisions: u("division", l.divisions), unites: u("unite", l.unites), tarifs: u("tarif", l.tarifs),
+    };
   }, [rows, conf.listes]);
+  // Sous-familles des articles (de la famille choisie, s'il y en a une).
+  const sousFamilles = useMemo(() => [...new Set(rows.filter((r) => !c.famille || r.famille === c.famille).map((r) => r.sousFamille).filter(Boolean))].sort((x, y) => x.localeCompare(y, "fr")), [rows, c.famille]);
   const tabs = TABS.filter(([k]) => k !== "dim" || conf.dims.actif);
 
   return (
@@ -192,8 +197,10 @@ export function ArticleSearch({
               <div className="field"><label htmlFor="rc-fournisseur">Fournisseur</label><input {...inp("fournisseur")} list="rc-fourn" /><datalist id="rc-fourn">{conf.suppliers.map((x) => <option key={x} value={x} />)}</datalist></div>
               <Sel id="rc-type" label="Type d'article" value={c.type ?? ""} onChange={set("type")} opts={conf.types.map((t) => ({ v: t.key, l: t.label }))} />
               <Sel id="rc-collection" label="Collection" value={c.collection ?? ""} onChange={set("collection")} opts={L.collections} />
+              <Sel id="rc-saison" label="Saison" value={c.saison ?? ""} onChange={set("saison")} opts={L.saisons} all="<< Toutes >>" />
               <Sel id="rc-rayon" label="Rayon" value={c.rayon ?? ""} onChange={set("rayon")} opts={L.rayons} />
               <Sel id="rc-famille" label="Famille" value={c.famille ?? ""} onChange={set("famille")} opts={L.familles} />
+              <Sel id="rc-sousFamille" label="Sous-famille" value={c.sousFamille ?? ""} onChange={set("sousFamille")} opts={sousFamilles} all="<< Toutes >>" />
               <Sel id="rc-marque" label="Marque" value={c.marque ?? ""} onChange={set("marque")} opts={L.marques} />
               <Sel id="rc-cat" label="Catégorie (caisse)" value={c.categoryId ?? ""} onChange={set("categoryId")} opts={conf.categories.map((x) => ({ v: x.id, l: x.name }))} all="<< Toutes >>" />
             </div>

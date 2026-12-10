@@ -10,12 +10,14 @@ type Row = ValueItem & { key: number; used: boolean };
  * Tableau modifiable d'une liste de valeurs : ordre, code, libellé, actif, suppression (si non utilisée),
  * ajout d'une valeur ou d'une liste collée. Envoie `${name}__code`, `${name}__label`, `${name}__active` dans l'ordre.
  */
-export function ValuesTable({ name, title, initial, used = [], withCode = true, hint }: { name: string; title?: string; initial: ValueItem[]; used?: string[]; withCode?: boolean; hint?: string }) {
+export function ValuesTable({ name, title, initial, used = [], withCode = true, hint, counts }: { name: string; title?: string; initial: ValueItem[]; used?: string[]; withCode?: boolean; hint?: string; counts?: Record<string, number> }) {
   const usedSet = new Set(used);
   const full = (r: { code: string; label: string }) => (r.code ? `${r.code} - ${r.label}` : r.label);
   const [rows, setRows] = useState<Row[]>(() => initial.map((x, i) => ({ ...x, key: i, used: usedSet.has(x.label) || usedSet.has(full(x)) })));
   const [paste, setPaste] = useState<string | null>(null);
   const next = () => Math.max(0, ...rows.map((r) => r.key)) + 1;
+  // Nombre d'articles par valeur (colonne affichée seulement si `counts` est fourni).
+  const nb = (r: Row) => (counts?.[full(r)] ?? 0) + (r.code ? counts?.[r.label] ?? 0 : 0);
   const set = (key: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
   const move = (i: number, d: -1 | 1) => setRows((rs) => { const a = [...rs]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; });
   const add = () => setRows((rs) => [...rs, { key: next(), code: "", label: "", active: true, used: false }]);
@@ -34,7 +36,7 @@ export function ValuesTable({ name, title, initial, used = [], withCode = true, 
       {title && <div className="vt-head"><b>{title}</b><small className="muted">{rows.filter((r) => r.active && r.label).length} valeur(s)</small></div>}
       <div className="vt-scroll">
         <table className="list vt-table">
-          <thead><tr><th style={{ width: 64 }}>Ordre</th>{withCode && <th style={{ width: 110 }}>Code</th>}<th>Libellé</th><th style={{ width: 54 }}>Actif</th><th style={{ width: 44 }} /></tr></thead>
+          <thead><tr><th style={{ width: 64 }}>Ordre</th>{withCode && <th style={{ width: 110 }}>Code</th>}<th>Libellé</th><th style={{ width: 54 }}>Actif</th>{counts && <th className="num" style={{ width: 64 }}>Articles</th>}<th style={{ width: 44 }} /></tr></thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.key} className={r.active ? "" : "off"}>
@@ -51,12 +53,13 @@ export function ValuesTable({ name, title, initial, used = [], withCode = true, 
                   <input type="hidden" name={`${name}__active`} value={r.active ? "1" : "0"} />
                   <input type="checkbox" checked={r.active} onChange={(e) => set(r.key, { active: e.target.checked })} aria-label="Actif" />
                 </td>
+                {counts && <td className="num">{nb(r) || ""}</td>}
                 <td className="num">
                   <button type="button" className="icon-btn" disabled={r.used} title={r.used ? "Utilisée : désactive-la plutôt" : "Supprimer"} aria-label="Supprimer" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 size={15} /></button>
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={5} className="muted">Aucune valeur.</td></tr>}
+            {!rows.length && <tr><td colSpan={counts ? 6 : 5} className="muted">Aucune valeur.</td></tr>}
           </tbody>
         </table>
       </div>

@@ -7,7 +7,7 @@ import { euros } from "@/lib/money";
 import { appliquer, CASES_SERIE, CHAMPS_TEXTE, rienAChanger, type Changements, type ChampTexte, type ModePrix, type SerieRow } from "@/lib/serie";
 import { modifierEnSerie } from "./actions";
 
-type Valeurs = Record<"rayons" | "familles" | "marques" | "collections" | "fournisseurs", string[]>;
+type Valeurs = Record<"rayons" | "familles" | "marques" | "collections" | "saisons" | "fournisseurs", string[]>;
 const pct = (v: number) => `${(v / 100).toLocaleString("fr-FR")} %`;
 const COURTS: Record<string, string> = { suspendu: "Vente suspendue", remisablePied: "Remisable en pied", fidelite: "Fidélité", exclureReassort: "Hors réassort" };
 const labelCase = (k: string) => COURTS[k] ?? CASES.find((c) => c.key === k)?.label ?? k;

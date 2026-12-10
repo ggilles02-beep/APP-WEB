@@ -7,7 +7,7 @@ import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  LISTES, LISTES_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
+  LISTES, LISTES_ARTICLES, LISTES_PARAM_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
   type SocField, type SocRubrique,
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
@@ -307,13 +307,13 @@ async function Listes({ s, tenantId }: { s: TenantSettings; tenantId: string }) 
 async function ListesArticles({ s, tenantId }: { s: TenantSettings; tenantId: string }) {
   const l = listesArticlesItems(s);
   const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenantId), columns: { profile: true } });
-  const champ: Record<ListeArticleKey, string> = { rayons: "rayon", familles: "famille", marques: "marque", collections: "collection", divisions: "division", tailles: "taille", couleurs: "couleur", etiquettes: "etiquette", tarifs: "categorieTarif", unites: "unite" };
+  const champ: Record<ListeArticleKey, string> = { rayons: "rayon", familles: "famille", saisons: "saison", marques: "marque", collections: "collection", divisions: "division", tailles: "taille", couleurs: "couleur", etiquettes: "etiquette", tarifs: "categorieTarif", unites: "unite" };
   const used = (k: ListeArticleKey) => [...new Set(prods.map((p) => p.profile[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveListesArticles} className="card soc-card">
       <p className="muted">Valeurs proposées dans la fiche article et dans la recherche. Code facultatif. Une valeur utilisée par des articles ne peut pas être supprimée : décoche « Actif » pour ne plus la proposer.</p>
       <div className="vt-grid">
-        {(Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => (
+        {(Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).filter((k) => !LISTES_PARAM_ARTICLES.includes(k)).map((k) => (
           <ValuesTable key={k} name={k} title={LISTES_ARTICLES[k].label} initial={l[k]} used={used(k)} hint={LISTES_ARTICLES[k].hint} />
         ))}
       </div>

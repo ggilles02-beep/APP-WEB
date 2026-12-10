@@ -19,6 +19,7 @@ export const CHAMPS_TEXTE = [
   { key: "famille", label: "Famille", liste: "familles" },
   { key: "marque", label: "Marque", liste: "marques" },
   { key: "collection", label: "Collection", liste: "collections" },
+  { key: "saison", label: "Saison", liste: "saisons" },
   { key: "fournisseur", label: "Fournisseur", liste: "fournisseurs" },
 ] as const;
 export type ChampTexte = (typeof CHAMPS_TEXTE)[number]["key"];
@@ -50,6 +51,8 @@ export type Resultat = {
 export function appliquer(r: SerieRow, c: Changements): Resultat {
   const p = { ...r.p };
   for (const [k, v] of Object.entries(c.textes ?? {})) if (v !== undefined) p[k] = v;
+  // Nouvelle famille : la sous-famille de l'ancienne ne vaut plus.
+  if (c.textes?.famille !== undefined && c.textes.famille !== r.p.famille && r.p.sousFamille) p.sousFamille = "";
   for (const [k, v] of Object.entries(c.cases ?? {})) if (v !== undefined) p[k] = v;
   const vatRate = c.vatRate ?? r.vatRate;
   let costCents = r.costCents;

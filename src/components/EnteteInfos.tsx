@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { DEVISES, type InfosPiece } from "@/lib/infos";
+import type { InfosPiece } from "@/lib/infos";
+import { devisesActives } from "@/lib/devises";
 import { etablissementsFor } from "@/lib/societe";
 import { lirePreference } from "@/app/app/preferences-actions";
 import type { TenantSettings } from "@/lib/metiers";
@@ -35,7 +36,7 @@ export async function EnteteInfos({ tenant, numero, infos, utilisateur, disabled
       </div>
       <div className="field"><label htmlFor="info-ref">Réf. interne</label><input id="info-ref" name="info_ref" className="info-ref" defaultValue={infos?.refInterne ?? ""} disabled={disabled} maxLength={60} /></div>
       <div className="field"><label htmlFor="info-dev">Devise</label>
-        <select id="info-dev" name="info_devise" defaultValue={infos?.devise ?? "EUR"} disabled={disabled}>{DEVISES.map(([c, l]) => <option key={c} value={c} title={l}>{c}</option>)}</select>
+        <select id="info-dev" name="info_devise" defaultValue={infos?.devise ?? "EUR"} disabled={disabled}>{[...devisesActives(tenant.settings), ...(infos?.devise && !devisesActives(tenant.settings).some(([c]) => c === infos.devise) ? [[infos.devise, infos.devise] as [string, string]] : [])].map(([c, l]) => <option key={c} value={c} title={l}>{c}</option>)}</select>
       </div>
     </>
   );

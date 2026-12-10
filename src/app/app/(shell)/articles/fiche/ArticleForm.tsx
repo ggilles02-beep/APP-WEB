@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { FicheWindow } from "@/components/FicheWindow";
 import { Plus, Trash2, X } from "lucide-react";
 import { codesLibres, lireReferences, type Reference } from "@/lib/referencement";
-import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerValeurListe } from "../listes-actions";
+import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerSousFamille, creerValeurListe } from "../listes-actions";
+import type { SousFamilleChoix } from "@/lib/societe";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 import { ARRONDIS, BARCODE_TYPES, CASES, NATURES, eanInterne, eanValide, htFromTtc, marge, prixCalcule, type ArticleProfile } from "@/lib/articles";
 
-type Listes = Record<"rayons" | "familles" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites", string[]>;
+type Listes = Record<"rayons" | "familles" | "saisons" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites", string[]>;
 export type ArticleData = {
   id: string;
   sku: string;
@@ -80,7 +81,7 @@ function LS({ n, l, opts, value, onChange, onAdd, canAdd }: { n: string; l: stri
   );
 }
 
-type Quick = { kind: "liste"; key: "rayons" | "familles" | "marques" | "collections"; field: string; label: string } | { kind: "fournisseur" };
+type Quick = { kind: "liste"; key: "rayons" | "familles" | "saisons" | "marques" | "collections"; field: string; label: string } | { kind: "sousFamille"; famille: string } | { kind: "fournisseur" };
 
 /** Petite fenêtre de création rapide : n'envoie pas le formulaire de la fiche, la saisie en cours est conservée. */
 function QuickAdd({ q, onClose, onCreated }: { q: Quick; onClose: () => void; onCreated: (v: string) => void }) {
@@ -91,17 +92,19 @@ function QuickAdd({ q, onClose, onCreated }: { q: Quick; onClose: () => void; on
   const submit = () => {
     setErr("");
     start(async () => {
-      const r = q.kind === "liste" ? await creerValeurListe(q.key, d.code, d.libelle) : await creerFournisseur({ code: d.code, name: d.name, contact: d.contact, email: d.email, phone: d.phone, delai: d.delai });
+      const r = q.kind === "liste" ? await creerValeurListe(q.key, d.code, d.libelle)
+        : q.kind === "sousFamille" ? await creerSousFamille(q.famille, d.code, d.libelle)
+        : await creerFournisseur({ code: d.code, name: d.name, contact: d.contact, email: d.email, phone: d.phone, delai: d.delai });
       if (r.ok) onCreated(r.value);
       else setErr(r.error);
     });
   };
-  const title = q.kind === "liste" ? `Nouveau : ${q.label.toLowerCase()}` : "Nouveau fournisseur";
+  const title = q.kind === "liste" ? `Nouveau : ${q.label.toLowerCase()}` : q.kind === "sousFamille" ? `Nouvelle sous-famille : ${q.famille}` : "Nouveau fournisseur";
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => { if (e.key === "Escape") onClose(); if (e.key === "Enter") { e.preventDefault(); submit(); } }}>
       <div className="modal af-quick" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head"><h2>{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer"><X size={20} /></button></div>
-        {q.kind === "liste" ? (
+        {q.kind !== "fournisseur" ? (
           <div className="cf-grid af-q2">
             <div className="field"><label htmlFor="q-code">Code (facultatif)</label><input id="q-code" value={d.code} onChange={set("code")} placeholder="Ex. 003" autoFocus /></div>
             <div className="field"><label htmlFor="q-lib">Libellé</label><input id="q-lib" value={d.libelle} onChange={set("libelle")} /></div>
@@ -121,7 +124,6 @@ function QuickAdd({ q, onClose, onCreated }: { q: Quick; onClose: () => void; on
           <button type="button" className="btn btn-primary" onClick={submit} disabled={pending}>{pending ? "Création…" : "Créer et choisir"}</button>
           <button type="button" className="btn" onClick={onClose}>Annuler</button>
         </div>
-        <p className="hint">La liste complète se gère dans Paramètres &gt; Administration.</p>
       </div>
     </div>
   );
@@ -459,7 +461,7 @@ function Referencement({ initial, libres, principal, setPrincipal }: { initial: 
 
 export function ArticleForm({
   a, metier, listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
-  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general",
+  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general", sousFamilles = [],
 }: {
   a: ArticleData | null;
   metier: string;
@@ -485,6 +487,7 @@ export function ArticleForm({
   masques?: MasqueConf[];
   variants?: Variante[];
   initialTab?: string;
+  sousFamilles?: SousFamilleChoix[];
 }) {
   const p = a?.profile ?? {};
   const [formErr, setFormErr] = useState("");
@@ -497,10 +500,25 @@ export function ArticleForm({
   const masqueLabel = masques.find((m) => m.code === str(p, "masque"))?.label ?? "";
   const axesInit: AxeSel[] = (() => { try { const x = JSON.parse(String(p.declinaisons ?? "[]")); return Array.isArray(x) ? x : []; } catch { return []; } })();
   // Classement et fournisseur : valeurs suivies pour pouvoir choisir une valeur créée à la volée.
-  const [opts, setOpts] = useState({ rayons: listes.rayons, familles: listes.familles, marques: listes.marques, collections: listes.collections });
+  const [opts, setOpts] = useState({ rayons: listes.rayons, familles: listes.familles, saisons: listes.saisons, marques: listes.marques, collections: listes.collections });
   const [cls, setCls] = useState({
-    rayon: str(p, "rayon"), famille: str(p, "famille"), marque: str(p, "marque") || String(a?.attributes.marque ?? ""), collection: str(p, "collection"),
+    rayon: str(p, "rayon"), famille: str(p, "famille"), sousFamille: str(p, "sousFamille"), saison: str(p, "saison"),
+    marque: str(p, "marque") || String(a?.attributes.marque ?? ""), collection: str(p, "collection"),
   });
+  // Sous-familles de la famille choisie (Paramètres › Articles).
+  const [sfList, setSfList] = useState(sousFamilles);
+  const sfOpts = sfList.filter((x) => x.famille === cls.famille && x.active).map((x) => x.value);
+  /** Liste de classement avec création rapide (rayon, famille, saison, marque, collection). */
+  const liste = (n: "rayon" | "famille" | "saison" | "marque" | "collection", key: "rayons" | "familles" | "saisons" | "marques" | "collections", l: string) => (
+    <LS n={n} l={l} opts={opts[key]} value={cls[n]} canAdd={canCreate}
+      onChange={(v) => setCls((c) => {
+        const x = { ...c, [n]: v };
+        // Changement de famille : la sous-famille qui n'en fait pas partie est retirée.
+        if (n === "famille" && c.sousFamille && !sfList.some((y) => y.famille === v && y.value === c.sousFamille)) x.sousFamille = "";
+        return x;
+      })}
+      onAdd={() => setQuick({ kind: "liste", key, field: n, label: l })} />
+  );
   const [fourn, setFourn] = useState(str(p, "fournisseur"));
   const [fournList, setFournList] = useState(suppliers);
   const [quick, setQuick] = useState<Quick | null>(null);
@@ -646,11 +664,12 @@ export function ArticleForm({
             <fieldset>
               <legend>Classement</legend>
               <div className="cf-grid">
-                {([["rayon", "rayons", "Rayon"], ["famille", "familles", "Famille"], ["marque", "marques", "Marque"], ["collection", "collections", "Collection"]] as const).map(([n, key, l]) => (
-                  <LS key={n} n={n} l={l} opts={opts[key]} value={cls[n]} canAdd={canCreate}
-                    onChange={(v) => setCls((c) => ({ ...c, [n]: v }))}
-                    onAdd={() => setQuick({ kind: "liste", key, field: n, label: l })} />
-                ))}
+                {liste("rayon", "rayons", "Rayon")}
+                {liste("famille", "familles", "Famille")}
+                <LS n="sousFamille" l="Sous-famille" opts={sfOpts} value={cls.sousFamille} canAdd={canCreate && !!cls.famille}
+                  onChange={(v) => setCls((c) => ({ ...c, sousFamille: v }))}
+                  onAdd={() => setQuick({ kind: "sousFamille", famille: cls.famille })} />
+                {liste("marque", "marques", "Marque")}
               </div>
             </fieldset>
             <fieldset style={{ marginTop: ".4rem" }}>
@@ -720,6 +739,13 @@ export function ArticleForm({
                   <label htmlFor="a-subst">Article de substitution</label>
                   <select id="a-subst" name="substitution" defaultValue={str(p, "substitution")}><option value="">— Aucun —</option>{others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
                 </div>
+              </div>
+            </fieldset>
+            <fieldset style={{ marginTop: ".4rem" }}>
+              <legend>Saison et collection</legend>
+              <div className="cf-grid">
+                {liste("saison", "saisons", "Saison")}
+                {liste("collection", "collections", "Collection")}
               </div>
             </fieldset>
           </div>
@@ -909,6 +935,10 @@ export function ArticleForm({
               const { key, field } = quick;
               setOpts((o) => ({ ...o, [key]: o[key].includes(v) ? o[key] : [...o[key], v] }));
               setCls((c) => ({ ...c, [field]: v }));
+            } else if (quick.kind === "sousFamille") {
+              const { famille } = quick;
+              setSfList((l) => (l.some((x) => x.famille === famille && x.value === v) ? l.map((x) => (x.famille === famille && x.value === v ? { ...x, active: true } : x)) : [...l, { famille, value: v, active: true }]));
+              setCls((c) => ({ ...c, sousFamille: v }));
             } else {
               setFournList((l) => (l.includes(v) ? l : [...l, v].sort((x, y) => x.localeCompare(y, "fr"))));
               setFourn(v);

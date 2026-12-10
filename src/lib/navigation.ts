@@ -18,6 +18,8 @@ export type NavModule = { key: string; label: string; icon: string; color: strin
 
 /** Rubriques de l'arbre société affichées dans Data plutôt que dans Paramètres (une seule place par rubrique). */
 const DANS_DATA = new Set(["import", "export", "fournisseurs", "listes-articles", "etablissements"]);
+/** Rubriques d'Administration affichées dans Paramètres › Articles (GYL 10 déc.). */
+const DANS_ARTICLES = new Set(["dimensions"]);
 
 export function freeFieldsLabel(metier: string) {
   if (metier === "restauration") return "Modifier table / service";
@@ -427,10 +429,23 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Modes de paiement, TVA et modules", href: "/app/parametres", icon: "reglements" },
             { label: "Motifs de mouvements", href: "/app/parametres/demarque", icon: "demarque" },
             { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
-            soon("Devises", "billet"),
-            soon("Taux de devises", "valorisation"),
+            { label: "Devises", href: "/app/parametres/devises", icon: "billet" },
+            { label: "Taux de devises", href: "/app/parametres/devises/taux", icon: "valorisation" },
             soon("Table de correspondance", "liste"),
             soon("Détaxes", "document"),
+          ],
+        },
+
+        // GYL 10 déc. : rayons, familles, sous-familles, saisons et dimensions des articles.
+        {
+          title: "Articles",
+          icon: "articles",
+          items: [
+            { label: "Rayons", href: "/app/parametres/articles/rayons", icon: "liste" },
+            { label: "Familles", href: "/app/parametres/articles/familles", icon: "liste" },
+            { label: "Sous-familles", href: "/app/parametres/articles/sous-familles", icon: "liste" },
+            { label: "Saisons", href: "/app/parametres/articles/saisons", icon: "liste" },
+            { label: "Dimensions et grilles", href: `${SOCIETE_BASE}/dimensions`, icon: "liste" },
           ],
         },
 
@@ -452,7 +467,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             label: g.label,
             icon: g.icon,
             href: `#dossier-${g.key}`,
-            children: g.items.filter((r) => !DANS_DATA.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
+            children: g.items.filter((r) => !DANS_DATA.has(r.slug) && !DANS_ARTICLES.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
           })),
           ],
         },

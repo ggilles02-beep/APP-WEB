@@ -6,7 +6,7 @@ import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { joinValue } from "@/lib/valeurs";
 import { enregistrerFournisseur, fournisseursDe, prochainCodeFournisseur } from "@/lib/tiers";
-import { LISTES_ARTICLES, MAX_DIMENSIONS, dimensionsFor, grillesFor, listesArticlesItems, masquesFor, valeurListe, type Fournisseur, type ListeArticleKey, type Masque } from "@/lib/societe";
+import { LISTES_ARTICLES, MAX_DIMENSIONS, dimensionsFor, familleDe, grillesFor, listesArticlesItems, masquesFor, sousFamillesFor, valeurListe, type Fournisseur, type ListeArticleKey, type Masque } from "@/lib/societe";
 
 type Res = { ok: true; value: string } | { ok: false; error: string };
 const clean = (v: unknown, max: number) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
@@ -36,6 +36,34 @@ export async function creerValeurListe(key: string, code: string, libelle: strin
   s.company.listesItems = { ...(s.company.listesItems ?? {}), [`a_${k}`]: [...items, { code: c, label: l, active: true }].slice(0, 300) };
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `${LISTES_ARTICLES[k].label} : « ${value} » créé depuis la fiche article` });
+  return { ok: true, value };
+}
+
+/** Création rapide d'une sous-famille de la famille choisie, depuis la fiche article. Réservée au gérant. */
+export async function creerSousFamille(familleValue: string, code: string, libelle: string): Promise<Res> {
+  const { user, tenant } = await requireManager();
+  const c = clean(code, 16);
+  const l = clean(libelle, 60);
+  if (!l) return { ok: false, error: "Le libellé est obligatoire" };
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const fam = familleDe(familleValue, listesArticlesItems(s).familles);
+  if (!fam) return { ok: false, error: "Choisis d'abord une famille enregistrée" };
+  const liste = sousFamillesFor(s);
+  const same = liste.find((x) => x.famille === fam.label && x.label.toLowerCase() === l.toLowerCase());
+  if (same) {
+    same.active = true;
+    s.company.sousFamilles = liste;
+    await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+    return { ok: true, value: joinValue(same) };
+  }
+  if (c && liste.some((x) => x.famille === fam.label && x.code.toLowerCase() === c.toLowerCase())) {
+    return { ok: false, error: `Le code ${c} existe déjà dans la famille ${fam.label}` };
+  }
+  s.company.sousFamilles = [...liste, { famille: fam.label, code: c, label: l, active: true }].slice(0, 2000);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  const value = valeurListe(c, l);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Sous-famille « ${value} » (famille ${fam.label}) créée depuis la fiche article` });
   return { ok: true, value };
 }
 

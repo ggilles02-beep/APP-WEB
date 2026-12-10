@@ -16,7 +16,7 @@ import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
 
 // Champs texte de la fiche article enregistrés dans products.profile.
 const TEXTES = [
-  "libelle2", "nature", "division", "commentaire", "rayon", "famille", "marque", "collection", "taille", "couleur", "variantes",
+  "libelle2", "nature", "division", "commentaire", "rayon", "famille", "sousFamille", "saison", "marque", "collection", "taille", "couleur", "variantes",
   "supprimeLe", "etiquette", "fournisseur", "remplacement", "substitution", "motsCles", "unite", "categorieTarif",
   "coefBase", "arrondi", "margeSur", "dureeDlc", "poids", "contenance", "conditionnement", "origine", "garantie", "refFournisseur",
 ] as const;

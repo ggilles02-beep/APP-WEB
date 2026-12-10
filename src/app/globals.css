@@ -1825,3 +1825,9 @@ table.list.rv-frais { width: auto; }
 .promo-liste { display: grid; gap: .1rem; max-height: calc(100vh - 21rem); min-height: 6rem; overflow: auto; border: 1px solid var(--border, #e2e8f0); border-radius: 6px; padding: .3rem .45rem; margin-top: .35rem; }
 .promo-liste .chk span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1100px) { .promo-g { grid-template-columns: 1fr 1fr; } .promo-cible { grid-column: 1 / -1; } }
+
+/* GYL 10 déc. : Paramètres › Articles (rayons, familles, sous-familles, saisons) */
+.pa-liste { display: flex; flex-direction: column; gap: .4rem; max-width: 860px; }
+.pa-liste > .vt .vt-scroll { max-height: max(300px, calc(100vh - 260px)); }
+.pa-liste > .card { margin: 0; }
+.sf-table select { width: 100%; min-width: 0; }

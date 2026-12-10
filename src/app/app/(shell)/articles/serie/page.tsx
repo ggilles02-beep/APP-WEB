@@ -37,6 +37,7 @@ export default async function ModificationSeriePage() {
     familles: union("famille", listes.familles),
     marques: union("marque", listes.marques),
     collections: union("collection", listes.collections),
+    saisons: union("saison", listes.saisons),
     fournisseurs: union("fournisseur", (await fournisseursDe(tenant.id)).map((f) => f.name)),
   };
 

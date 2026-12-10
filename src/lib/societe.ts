@@ -1,7 +1,7 @@
 // Paramètres société (Paramètres > Administration) : arbre des rubriques et leurs réglages.
 // Les rubriques « form » sont des formulaires génériques décrits ici ; « page » ont un écran dédié ;
 // « soon » sont affichées dans le menu avec la mention « à venir ».
-import { activeStrings, itemsFromStrings, joinValue, type ValueItem } from "@/lib/valeurs";
+import { activeStrings, itemsFromStrings, joinValue, splitValue, type ValueItem } from "@/lib/valeurs";
 import type { TenantSettings } from "./metiers";
 
 export type SocField = {
@@ -382,10 +382,11 @@ export function listesItems(s: TenantSettings): Record<ListeKey, ValueItem[]> {
 
 // ---- Listes de choix de la fiche article (Paramètres société > Listes de choix (articles)) ----
 // Rayon, famille et marque : « code - libellé » (le code est facultatif).
-export type ListeArticleKey = "rayons" | "familles" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites";
+export type ListeArticleKey = "rayons" | "familles" | "saisons" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites";
 export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: string[]; hint?: string }> = {
   rayons: { label: "Rayons", def: [], hint: "Ex. 001 - Femme" },
   familles: { label: "Familles", def: [], hint: "Ex. 010 - Chaussures" },
+  saisons: { label: "Saisons", def: [], hint: "Ex. PE27 - Printemps-été 2027" },
   marques: { label: "Marques", def: [], hint: "Ex. 100 - Marque maison" },
   collections: { label: "Collections", def: [], hint: "Ex. Été 2027" },
   divisions: { label: "Divisions commerciales", def: [] },
@@ -404,6 +405,36 @@ export function listesArticlesItems(s: TenantSettings): Record<ListeArticleKey, 
   const items = (s.company?.listesItems ?? {}) as Record<string, ValueItem[]>;
   const saved = (s.company?.listesArticles ?? {}) as Partial<Record<ListeArticleKey, string[]>>;
   return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, items[`a_${k}`] ?? itemsFromStrings(saved[k] ?? LISTES_ARTICLES[k].def)])) as Record<ListeArticleKey, ValueItem[]>;
+}
+
+// ---- Sous-familles (GYL 10 déc., Paramètres › Articles) : chaque sous-famille appartient à une famille ----
+export type SousFamille = { famille: string; code: string; label: string; active: boolean };
+export function sousFamillesFor(s: TenantSettings): SousFamille[] {
+  return ((s.company?.sousFamilles ?? []) as SousFamille[]).filter((x) => x && x.label);
+}
+/** Listes gérées dans Paramètres › Articles (retirées de la page « Listes de choix (articles) » pour ne pas les avoir deux fois). */
+export const LISTES_PARAM_ARTICLES: ListeArticleKey[] = ["rayons", "familles", "saisons"];
+/** Famille de la liste qui correspond à la valeur enregistrée sur un article (« 010 - Chaussures » ou « Chaussures »). */
+export function familleDe(value: unknown, familles: ValueItem[]): ValueItem | undefined {
+  const v = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!v) return undefined;
+  const lib = splitValue(String(value)).label.toLowerCase();
+  return familles.find((f) => joinValue(f).toLowerCase() === v) ?? familles.find((f) => f.label.toLowerCase() === v) ?? familles.find((f) => f.label.toLowerCase() === lib);
+}
+/** Sous-familles proposées dans la fiche article et la recherche : famille telle qu'elle s'affiche, valeur de la sous-famille. */
+export type SousFamilleChoix = { famille: string; value: string; active: boolean };
+export function sousFamillesChoix(s: TenantSettings): SousFamilleChoix[] {
+  const fam = listesArticlesItems(s).familles;
+  return sousFamillesFor(s).flatMap((x) => {
+    const f = fam.find((y) => y.label === x.famille);
+    return f ? [{ famille: joinValue(f), value: joinValue(x), active: x.active }] : [];
+  });
+}
+/** La sous-famille enregistrée sur un article correspond-elle à cette sous-famille (de cette famille) ? */
+export function estSousFamille(p: Record<string, unknown>, sf: SousFamille, familles: ValueItem[]): boolean {
+  const v = typeof p.sousFamille === "string" ? p.sousFamille.trim().toLowerCase() : "";
+  if (!v || familleDe(p.famille, familles)?.label !== sf.famille) return false;
+  return v === joinValue(sf).toLowerCase() || v === sf.label.toLowerCase();
 }
 
 // ---- Fichier fournisseurs (Paramètres société > Fichier fournisseurs, ou création rapide depuis la fiche article) ----

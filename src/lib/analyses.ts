@@ -82,7 +82,7 @@ function axeProduit(axe: string, p: Prod | undefined, label: string, c: Ctx): st
     case "article": return p.name;
     case "generique": return parent?.name ?? p.name;
     case "categorie": return (p.categoryId && c.cats.get(p.categoryId)) || "(sans catégorie)";
-    case "rayon": case "famille": case "marque": case "collection": case "fournisseur": return pr(axe);
+    case "rayon": case "famille": case "sousFamille": case "saison": case "marque": case "collection": case "fournisseur": return pr(axe);
     case "dim1": case "dim2": case "dim3": {
       const n = Number(axe.slice(3));
       if (!parent || !p.variant) return "(sans dimension)";
