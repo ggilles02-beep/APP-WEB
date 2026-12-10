@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
@@ -82,52 +83,54 @@ export default async function EncaissementsPage({
           ))}
       </div>
 
-      <table className="list">
-        <thead>
-          <tr>
-            <th>Heure</th>
-            <th>Ticket</th>
-            <th>Moyen</th>
-            <th>Vendeur</th>
-            {tenant.settings.modules.clients && <th>Client</th>}
-            {tenant.settings.modules.tables && <th>Table</th>}
-            <th>Statut</th>
-            <th className="num">Montant</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td>
-                {r.createdAt.toLocaleString("fr-FR", {
-                  timeZone: "Europe/Paris",
-                  ...(f.from === f.to ? { timeStyle: "short" } : { dateStyle: "short", timeStyle: "short" }),
-                })}
-              </td>
-              <td><Link href={`/app/ventes/${r.saleId}`}>N° {r.number}</Link></td>
-              <td>{ICONS[r.method] ?? ""} {PAYMENT_LABELS[r.method] ?? r.method}</td>
-              <td>{r.seller}</td>
-              {tenant.settings.modules.clients && <td>{r.customer ?? "—"}</td>}
-              {tenant.settings.modules.tables && <td>{r.extra.table ?? "—"}</td>}
-              <td>
-                {r.closed ? (
-                  <span className="badge">Clôturé</span>
-                ) : (
-                  <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>En caisse</span>
-                )}
-              </td>
-              <td className="num"><b>{euros(r.amount)}</b></td>
-              <td className="num">
-                <a href={`/app/ticket/${r.saleId}`} target="_blank" rel="noreferrer" title="Réimprimer le ticket">🖨</a>
-              </td>
+      <ZoneAjustee>
+        <table className="list">
+          <thead>
+            <tr>
+              <th>Heure</th>
+              <th>Ticket</th>
+              <th>Moyen</th>
+              <th>Vendeur</th>
+              {tenant.settings.modules.clients && <th>Client</th>}
+              {tenant.settings.modules.tables && <th>Table</th>}
+              <th>Statut</th>
+              <th className="num">Montant</th>
+              <th></th>
             </tr>
-          ))}
-          {!rows.length && (
-            <tr><td colSpan={9} className="muted">Aucun encaissement sur cette période.</td></tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>
+                  {r.createdAt.toLocaleString("fr-FR", {
+                    timeZone: "Europe/Paris",
+                    ...(f.from === f.to ? { timeStyle: "short" } : { dateStyle: "short", timeStyle: "short" }),
+                  })}
+                </td>
+                <td><Link href={`/app/ventes/${r.saleId}`}>N° {r.number}</Link></td>
+                <td>{ICONS[r.method] ?? ""} {PAYMENT_LABELS[r.method] ?? r.method}</td>
+                <td>{r.seller}</td>
+                {tenant.settings.modules.clients && <td>{r.customer ?? "—"}</td>}
+                {tenant.settings.modules.tables && <td>{r.extra.table ?? "—"}</td>}
+                <td>
+                  {r.closed ? (
+                    <span className="badge">Clôturé</span>
+                  ) : (
+                    <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>En caisse</span>
+                  )}
+                </td>
+                <td className="num"><b>{euros(r.amount)}</b></td>
+                <td className="num">
+                  <a href={`/app/ticket/${r.saleId}`} target="_blank" rel="noreferrer" title="Réimprimer le ticket">🖨</a>
+                </td>
+              </tr>
+            ))}
+            {!rows.length && (
+              <tr><td colSpan={9} className="muted">Aucun encaissement sur cette période.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

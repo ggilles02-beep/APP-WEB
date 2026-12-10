@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { PERIODES, modelesPour } from "@/lib/analyses-modeles";
@@ -11,18 +12,20 @@ export default async function AnalysesAchats() {
     <>
       <h1>Analyses des achats</h1>
       {!stats && <p className="error">Ton profil n&apos;a pas accès au module Statistics : demande au gérant d&apos;ouvrir ce droit.</p>}
-      <table className="list an-liste">
-        <thead><tr><th>Analyse</th><th>Description</th><th>Période</th></tr></thead>
-        <tbody>
-          {modeles.map((m) => (
-            <tr key={m.id}>
-              <td>{stats ? <Link href={`/app/statistiques/analyse?modele=${m.id}`}>{m.nom}</Link> : m.nom}</td>
-              <td className="muted">{m.description}</td>
-              <td>{PERIODES[m.periode]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list an-liste">
+          <thead><tr><th>Analyse</th><th>Description</th><th>Période</th></tr></thead>
+          <tbody>
+            {modeles.map((m) => (
+              <tr key={m.id}>
+                <td>{stats ? <Link href={`/app/statistiques/analyse?modele=${m.id}`}>{m.nom}</Link> : m.nom}</td>
+                <td className="muted">{m.description}</td>
+                <td>{PERIODES[m.periode]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { stockList } from "@/lib/stock";
@@ -33,22 +34,24 @@ export default async function Valorisation() {
       {t.missing > 0 && (
         <p className="error">{t.missing} article(s) en stock n&apos;ont pas de prix d&apos;achat : renseigne-le dans leur fiche pour une valorisation complète.</p>
       )}
-      <table className="list">
-        <thead><tr><th>Catégorie</th><th className="num">Articles</th><th className="num">Unités</th><th className="num">Valeur achat HT</th><th className="num">Valeur vente HT</th><th className="num">Marge</th></tr></thead>
-        <tbody>
-          {[...byCat.entries()].map(([k, c]) => (
-            <tr key={k}>
-              <td>{k}</td>
-              <td className="num">{c.refs}</td>
-              <td className="num">{c.qty.toLocaleString("fr-FR")}</td>
-              <td className="num">{euros(c.cost)}{c.missingCost ? <span className="muted"> *</span> : ""}</td>
-              <td className="num">{euros(c.sale)}</td>
-              <td className="num">{euros(c.sale - c.cost)}</td>
-            </tr>
-          ))}
-          {!byCat.size && <tr><td colSpan={6} className="muted">Aucun article suivi en stock.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>Catégorie</th><th className="num">Articles</th><th className="num">Unités</th><th className="num">Valeur achat HT</th><th className="num">Valeur vente HT</th><th className="num">Marge</th></tr></thead>
+          <tbody>
+            {[...byCat.entries()].map(([k, c]) => (
+              <tr key={k}>
+                <td>{k}</td>
+                <td className="num">{c.refs}</td>
+                <td className="num">{c.qty.toLocaleString("fr-FR")}</td>
+                <td className="num">{euros(c.cost)}{c.missingCost ? <span className="muted"> *</span> : ""}</td>
+                <td className="num">{euros(c.sale)}</td>
+                <td className="num">{euros(c.sale - c.cost)}</td>
+              </tr>
+            ))}
+            {!byCat.size && <tr><td colSpan={6} className="muted">Aucun article suivi en stock.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

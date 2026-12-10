@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq, ilike, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -37,21 +38,23 @@ export default async function ArticlesAchetes({ searchParams }: { searchParams: 
     <>
       <h1>Articles achetés par les clients</h1>
       <PeriodFilter base="/app/clients/articles" from={f.from} to={f.to} search={q} searchLabel="Client" />
-      <table className="list">
-        <thead><tr><th>Client</th><th>Article</th><th className="num">Quantité</th><th className="num">Total</th><th>Dernier achat</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.customerId + r.label}>
-              <td><Link href={`/app/clients/fiche?id=${r.customerId}`}>{r.customer}</Link></td>
-              <td>{r.label}</td>
-              <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
-              <td className="num">{euros(r.total)}</td>
-              <td>{new Date(r.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
-            </tr>
-          ))}
-          {!rows.length && <tr><td colSpan={5} className="muted">Aucun achat de client identifié sur cette période.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>Client</th><th>Article</th><th className="num">Quantité</th><th className="num">Total</th><th>Dernier achat</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.customerId + r.label}>
+                <td><Link href={`/app/clients/fiche?id=${r.customerId}`}>{r.customer}</Link></td>
+                <td>{r.label}</td>
+                <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
+                <td className="num">{euros(r.total)}</td>
+                <td>{new Date(r.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={5} className="muted">Aucun achat de client identifié sur cette période.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

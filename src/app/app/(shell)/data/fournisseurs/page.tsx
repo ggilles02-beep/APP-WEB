@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireManager } from "@/lib/auth";
 import { fournisseursDe } from "@/lib/tiers";
@@ -24,20 +25,22 @@ export default async function FichierFournisseurs({ searchParams }: { searchPara
         <button className="btn">Rechercher</button>
         <span className="muted">{rows.length} / {all.length} fournisseur(s)</span>
       </form>
-      <table className="list">
-        <thead><tr><th>Code</th><th>Raison sociale</th><th>Contact</th><th>Téléphone</th><th>E-mail</th><th>Ville</th><th className="num">Délai (j)</th></tr></thead>
-        <tbody>
-          {rows.map((f) => (
-            <tr key={f.code} style={f.closed ? { opacity: .55 } : undefined}>
-              <td><Link href={`/app/data/fournisseurs/fiche?code=${encodeURIComponent(f.code)}`}>{f.code}</Link></td>
-              <td><Link href={`/app/data/fournisseurs/fiche?code=${encodeURIComponent(f.code)}`}>{f.name}</Link>{f.closed && <span className="badge" style={{ marginLeft: ".4rem" }}>Fermé</span>}</td>
-              <td>{f.contact}</td><td>{f.phone}</td><td>{f.email}</td><td>{f.profile?.city ?? ""}</td>
-              <td className="num">{f.delai ?? ""}</td>
-            </tr>
-          ))}
-          {!rows.length && <tr><td colSpan={7} className="muted">Aucun fournisseur.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>Code</th><th>Raison sociale</th><th>Contact</th><th>Téléphone</th><th>E-mail</th><th>Ville</th><th className="num">Délai (j)</th></tr></thead>
+          <tbody>
+            {rows.map((f) => (
+              <tr key={f.code} style={f.closed ? { opacity: .55 } : undefined}>
+                <td><Link href={`/app/data/fournisseurs/fiche?code=${encodeURIComponent(f.code)}`}>{f.code}</Link></td>
+                <td><Link href={`/app/data/fournisseurs/fiche?code=${encodeURIComponent(f.code)}`}>{f.name}</Link>{f.closed && <span className="badge" style={{ marginLeft: ".4rem" }}>Fermé</span>}</td>
+                <td>{f.contact}</td><td>{f.phone}</td><td>{f.email}</td><td>{f.profile?.city ?? ""}</td>
+                <td className="num">{f.delai ?? ""}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={7} className="muted">Aucun fournisseur.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

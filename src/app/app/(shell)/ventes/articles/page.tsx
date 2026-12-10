@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { formatVat } from "@/lib/metiers";
@@ -25,27 +26,29 @@ export default async function ArticlesVendusPage({ searchParams }: { searchParam
         <div className="card stat"><div className="muted">Chiffre d&apos;affaires HT</div><div className="value">{euros(ht)}</div></div>
         <div className="card stat"><div className="muted">Articles différents</div><div className="value">{rows.length}</div></div>
       </div>
-      <table className="list">
-        <thead>
-          <tr><th>Article</th><th>Catégorie</th><th className="num">Quantité</th><th className="num">Tickets</th><th className="num">TVA</th><th className="num">Remises</th><th className="num">Total HT</th><th className="num">Total TTC</th><th className="num">Part</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.label + r.vatRate}>
-              <td>{r.label}</td>
-              <td>{r.category ?? "—"}</td>
-              <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
-              <td className="num">{r.tickets}</td>
-              <td className="num">{formatVat(r.vatRate)}</td>
-              <td className="num">{r.discount ? euros(r.discount) : ""}</td>
-              <td className="num">{euros(r.ht)}</td>
-              <td className="num"><b>{euros(r.total)}</b></td>
-              <td className="num">{total ? Math.round((r.total / total) * 100) : 0} %</td>
-            </tr>
-          ))}
-          {!rows.length && <tr><td colSpan={9} className="muted">Aucune vente sur cette période.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead>
+            <tr><th>Article</th><th>Catégorie</th><th className="num">Quantité</th><th className="num">Tickets</th><th className="num">TVA</th><th className="num">Remises</th><th className="num">Total HT</th><th className="num">Total TTC</th><th className="num">Part</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label + r.vatRate}>
+                <td>{r.label}</td>
+                <td>{r.category ?? "—"}</td>
+                <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
+                <td className="num">{r.tickets}</td>
+                <td className="num">{formatVat(r.vatRate)}</td>
+                <td className="num">{r.discount ? euros(r.discount) : ""}</td>
+                <td className="num">{euros(r.ht)}</td>
+                <td className="num"><b>{euros(r.total)}</b></td>
+                <td className="num">{total ? Math.round((r.total / total) * 100) : 0} %</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={9} className="muted">Aucune vente sur cette période.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

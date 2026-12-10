@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -50,15 +51,17 @@ export default async function ClientsTableau() {
         </div>
       </div>
       <h2>Meilleurs clients sur 30 jours</h2>
-      <table className="list">
-        <thead><tr><th>Client</th><th className="num">Visites</th><th className="num">CA</th></tr></thead>
-        <tbody>
-          {top.map((t) => (
-            <tr key={t.id}><td><Link href={`/app/clients/fiche?id=${t.id}`}>{t.name}</Link></td><td className="num">{t.visits}</td><td className="num">{euros(t.total)}</td></tr>
-          ))}
-          {!top.length && <tr><td colSpan={3} className="muted">Aucune vente rattachée à un client sur 30 jours.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>Client</th><th className="num">Visites</th><th className="num">CA</th></tr></thead>
+          <tbody>
+            {top.map((t) => (
+              <tr key={t.id}><td><Link href={`/app/clients/fiche?id=${t.id}`}>{t.name}</Link></td><td className="num">{t.visits}</td><td className="num">{euros(t.total)}</td></tr>
+            ))}
+            {!top.length && <tr><td colSpan={3} className="muted">Aucune vente rattachée à un client sur 30 jours.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

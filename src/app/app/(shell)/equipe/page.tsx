@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { and, asc, eq } from "drizzle-orm";
@@ -28,28 +29,30 @@ export default async function EquipePage() {
   return (
     <>
       <h1>Équipe</h1>
-      <table className="list" style={{ marginBottom: "1.5rem" }}>
-        <thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Statut</th><th></th></tr></thead>
-        <tbody>
-          {members.map((m) => (
-            <tr key={m.id}>
-              <td>{m.name}</td>
-              <td>{m.email}</td>
-              <td>{m.role === "gerant" ? "Gérant" : "Vendeur"}</td>
-              <td>{m.active ? "Actif" : "Désactivé"}</td>
-              <td className="num">
-                <Link className="btn" href={`/app/parametres/societe/utilisateur?id=${m.id}`} style={{ marginRight: ".4rem" }}>Modifier</Link>
-                {m.id !== user.id && (
-                  <form action={toggleMember} style={{ display: "inline" }}>
-                    <input type="hidden" name="id" value={m.id} />
-                    <button className="btn">{m.active ? "Désactiver" : "Réactiver"}</button>
-                  </form>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list" style={{ marginBottom: "1.5rem" }}>
+          <thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Statut</th><th></th></tr></thead>
+          <tbody>
+            {members.map((m) => (
+              <tr key={m.id}>
+                <td>{m.name}</td>
+                <td>{m.email}</td>
+                <td>{m.role === "gerant" ? "Gérant" : "Vendeur"}</td>
+                <td>{m.active ? "Actif" : "Désactivé"}</td>
+                <td className="num">
+                  <Link className="btn" href={`/app/parametres/societe/utilisateur?id=${m.id}`} style={{ marginRight: ".4rem" }}>Modifier</Link>
+                  {m.id !== user.id && (
+                    <form action={toggleMember} style={{ display: "inline" }}>
+                      <input type="hidden" name="id" value={m.id} />
+                      <button className="btn">{m.active ? "Désactiver" : "Réactiver"}</button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ZoneAjustee>
       <Link className="btn btn-primary" href="/app/parametres/societe/utilisateur">+ Ajouter un membre</Link>
       <p className="muted" style={{ marginTop: ".8rem" }}>Les droits se règlent par profil dans <Link href="/app/parametres/societe/droits">Paramètres › Administration › Droits et autorisations</Link>.</p>
     </>

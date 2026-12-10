@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireManager } from "@/lib/auth";
 import { etablissementsFor } from "@/lib/societe";
@@ -19,19 +20,21 @@ export default async function FichierEtablissements({ searchParams }: { searchPa
         <input name="q" defaultValue={sp.q} placeholder="Code, nom, ville, SIRET…" aria-label="Rechercher un établissement" style={{ maxWidth: 320 }} />
         <button className="btn">Rechercher</button>
       </form>
-      <table className="list">
-        <thead><tr><th>Code</th><th>Nom</th><th>Adresse</th><th>Ville</th><th>SIRET</th><th>Dépôts</th></tr></thead>
-        <tbody>
-          {rows.map((e) => (
-            <tr key={e.code} style={e.closed ? { opacity: .55 } : undefined}>
-              <td><Link href={`/app/data/etablissements/fiche?code=${encodeURIComponent(e.code)}`}>{e.code}</Link></td>
-              <td><Link href={`/app/data/etablissements/fiche?code=${encodeURIComponent(e.code)}`}>{e.name}</Link>{e.closed && <span className="badge" style={{ marginLeft: ".4rem" }}>Fermé</span>}</td>
-              <td>{e.address}</td><td>{[e.zip, e.city].filter(Boolean).join(" ")}</td><td>{e.siret}</td>
-              <td>{depots.filter((d) => d.etablissement === e.code).map((d) => d.name).join(", ")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>Code</th><th>Nom</th><th>Adresse</th><th>Ville</th><th>SIRET</th><th>Dépôts</th></tr></thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.code} style={e.closed ? { opacity: .55 } : undefined}>
+                <td><Link href={`/app/data/etablissements/fiche?code=${encodeURIComponent(e.code)}`}>{e.code}</Link></td>
+                <td><Link href={`/app/data/etablissements/fiche?code=${encodeURIComponent(e.code)}`}>{e.name}</Link>{e.closed && <span className="badge" style={{ marginLeft: ".4rem" }}>Fermé</span>}</td>
+                <td>{e.address}</td><td>{[e.zip, e.city].filter(Boolean).join(" ")}</td><td>{e.siret}</td>
+                <td>{depots.filter((d) => d.etablissement === e.code).map((d) => d.name).join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

@@ -1694,13 +1694,9 @@ table.list.rv-frais { width: auto; }
 /* GYL 10 déc. « serrer systématiquement » : dans une barre (.row), champs et listes à leur taille, pas en pleine largeur ; listes .ajustee : colonnes à la taille du contenu. */
 @media (min-width: 761px) {
   .shell main .row > :is(input:not([type=checkbox]):not([type=radio]), select) { width: auto; flex: 0 1 auto; min-width: 8rem; max-width: 18rem; }
-  .shell main table.list.ajustee { width: auto; min-width: 0; }
   .shell main table.list.ajustee th, .shell main table.list.ajustee td { padding-left: .5rem; padding-right: .5rem; }
 }
 .rv-filtres { flex-wrap: nowrap; margin-bottom: .3rem; }
-@media (min-width: 761px) {
-  .shell main table.list:not(.tableur):not(.grille-saisie):not(.pleine) { width: auto; min-width: min(100%, 640px); }
-}
 /* Barres de filtres : libellé à gauche du champ, tout sur une ligne (GYL « serrer systématiquement »). */
 @media (min-width: 761px) {
   .shell main :is(form.card.row, form.row, .filtres, .se-filtres) { padding-top: .3rem; padding-bottom: .3rem; align-items: center !important; gap: .3rem .6rem; margin-bottom: .4rem !important; }
@@ -1720,9 +1716,14 @@ table.list.rv-frais { width: auto; }
 }
 /* GYL 10 déc. « ne prend pas toute la page en largeur » : filtres, listes et panneaux à la largeur de leur contenu, alignés à gauche (sauf saisie de pièces). */
 @media (min-width: 761px) {
-  .shell main :is(form.card.row, form.row, .filtres, .se-filtres, .rs-bar, .rs-crit, .table-wrap, .card:has(> table.list), .grille-scroll:not(:has(> table.tableur)):not(:has(> table.grille-saisie:not(.ajustee)))):not(.saisie-unique *) { width: fit-content; max-width: 100%; }
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres, .rs-bar):not(.saisie-unique *) { width: fit-content; max-width: 100%; }
+  /* GYL 10 déc. 18 h « il faut que ça tienne dans l'écran » : les listes et leur cadre prennent toute la largeur (colonnes réparties). */
+  .shell main table.list { width: 100%; }
   .shell main .rs-quick { flex: 0 1 22rem; min-width: 16rem; }
   .shell main .rs-crit .rs-grid { grid-template-columns: repeat(5, 11rem); }
-  .shell main table.list:not(.tableur):not(.grille-saisie):not(.pleine) { min-width: 0; }
-  .shell main .grille-scroll > table.list.ajustee { width: auto; }
+}
+/* Écran entier sur ordinateur : plus de largeur maximale ; les listes défilent dans leur cadre ajusté à la hauteur. */
+@media (min-width: 761px) {
+  .shell main.main:has(.grille-scroll):not(:has(.af, .in-frame)) { max-width: none; }
+  .shell main .grille-scroll > table.list thead th { position: sticky; top: 0; z-index: 2; }
 }

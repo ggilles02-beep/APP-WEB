@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -23,29 +24,31 @@ export default async function Commandes({ searchParams }: { searchParams: Promis
           <Link key={k} className={`chip ${statut === k ? "on" : ""}`} href={`/app/stock/commandes?statut=${k}`}>{v.label} ({all.filter((o) => o.status === k).length})</Link>
         ))}
       </div>
-      <table className="list">
-        <thead><tr><th>N°</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Articles</th><th className="num">Montant HT</th><th>Réception</th><th>Statut</th></tr></thead>
-        <tbody>
-          {rows.map((o) => {
-            const st = ORDER_STATUS[o.status] ?? ORDER_STATUS.brouillon;
-            const qty = o.lines.reduce((s, l) => s + l.qty, 0);
-            const rec = o.lines.reduce((s, l) => s + Math.min(l.received, l.qty), 0);
-            return (
-              <tr key={o.id}>
-                <td><Link href={`/app/stock/commandes/fiche?id=${o.id}`}>{ref("C", o.number)}</Link></td>
-                <td>{o.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
-                <td>{o.supplier}</td>
-                <td>{o.expectedDate ? o.expectedDate.split("-").reverse().join("/") : "—"}</td>
-                <td className="num">{o.lines.length}</td>
-                <td className="num">{euros(o.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td>
-                <td>{qty ? `${Math.round((rec / qty) * 100)} %` : "—"}</td>
-                <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
-              </tr>
-            );
-          })}
-          {!rows.length && <tr><td colSpan={8} className="muted">Aucune commande.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>N°</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Articles</th><th className="num">Montant HT</th><th>Réception</th><th>Statut</th></tr></thead>
+          <tbody>
+            {rows.map((o) => {
+              const st = ORDER_STATUS[o.status] ?? ORDER_STATUS.brouillon;
+              const qty = o.lines.reduce((s, l) => s + l.qty, 0);
+              const rec = o.lines.reduce((s, l) => s + Math.min(l.received, l.qty), 0);
+              return (
+                <tr key={o.id}>
+                  <td><Link href={`/app/stock/commandes/fiche?id=${o.id}`}>{ref("C", o.number)}</Link></td>
+                  <td>{o.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
+                  <td>{o.supplier}</td>
+                  <td>{o.expectedDate ? o.expectedDate.split("-").reverse().join("/") : "—"}</td>
+                  <td className="num">{o.lines.length}</td>
+                  <td className="num">{euros(o.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td>
+                  <td>{qty ? `${Math.round((rec / qty) * 100)} %` : "—"}</td>
+                  <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
+                </tr>
+              );
+            })}
+            {!rows.length && <tr><td colSpan={8} className="muted">Aucune commande.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

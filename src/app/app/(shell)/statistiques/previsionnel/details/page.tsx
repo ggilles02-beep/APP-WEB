@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { PrevOnglets } from "@/components/PrevOnglets";
@@ -39,14 +40,16 @@ export default async function DetailsPrev({ searchParams }: { searchParams: Prom
     const derniere = auj.an > annee ? 53 : auj.an < annee ? 0 : auj.s;
     const sems = Array.from({ length: 53 }, (_, i) => i + 1).filter((s) => objSem[s] || reel[s]);
     corps = (
-      <table className="list prev-table">
-        <thead><tr><th>Semaine</th><th className="num">Objectif CA HT</th><th className="num">Réalisé</th><th className="num">Écart</th><th className="num">Atteinte</th><th className="num">Cumul objectif</th><th className="num">Cumul réalisé</th></tr></thead>
-        <tbody>{sems.map((s) => {
-          const o = Math.round(objSem[s]); const r = reel[s]; const p = o ? (r / o) * 100 : null;
-          const co = sems.filter((x) => x <= s).reduce((a, x) => a + objSem[x], 0), cr = sems.filter((x) => x <= s).reduce((a, x) => a + reel[x], 0);
-          return <tr key={s}><td>S{String(s).padStart(2, "0")}</td><td className="num">{eur(o)}</td><td className={`num${s > derniere ? " futur" : ""}`}>{s <= derniere ? eur(r) : "…"}</td><td className={`num ${s < derniere ? couleur(p) : ""}`}>{s <= derniere ? eur(r - o) : ""}</td><td className={`num ${s < derniere ? couleur(p) : ""}`}>{s <= derniere ? pctTxt(p) : ""}</td><td className="num">{eur(Math.round(co))}</td><td className="num">{s <= derniere ? eur(cr) : ""}</td></tr>;
-        })}</tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list prev-table">
+          <thead><tr><th>Semaine</th><th className="num">Objectif CA HT</th><th className="num">Réalisé</th><th className="num">Écart</th><th className="num">Atteinte</th><th className="num">Cumul objectif</th><th className="num">Cumul réalisé</th></tr></thead>
+          <tbody>{sems.map((s) => {
+            const o = Math.round(objSem[s]); const r = reel[s]; const p = o ? (r / o) * 100 : null;
+            const co = sems.filter((x) => x <= s).reduce((a, x) => a + objSem[x], 0), cr = sems.filter((x) => x <= s).reduce((a, x) => a + reel[x], 0);
+            return <tr key={s}><td>S{String(s).padStart(2, "0")}</td><td className="num">{eur(o)}</td><td className={`num${s > derniere ? " futur" : ""}`}>{s <= derniere ? eur(r) : "…"}</td><td className={`num ${s < derniere ? couleur(p) : ""}`}>{s <= derniere ? eur(r - o) : ""}</td><td className={`num ${s < derniere ? couleur(p) : ""}`}>{s <= derniere ? pctTxt(p) : ""}</td><td className="num">{eur(Math.round(co))}</td><td className="num">{s <= derniere ? eur(cr) : ""}</td></tr>;
+          })}</tbody>
+        </table>
+      </ZoneAjustee>
     );
   } else {
     const sr = sousReel(R, axe, etab);

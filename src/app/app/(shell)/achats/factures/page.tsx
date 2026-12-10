@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -21,21 +22,23 @@ export default async function FacturesFournisseurs({ searchParams }: { searchPar
         <input name="q" defaultValue={sp.q} placeholder="N°, fournisseur, n° fournisseur" aria-label="Recherche" />
         <button className="btn">Afficher</button>
       </form>
-      <table className="list">
-        <thead><tr><th>N°</th><th>Nature</th><th>Date</th><th>Fournisseur</th><th>N° fournisseur</th><th>Échéance</th><th className="num">HT</th><th className="num">TTC</th><th>Statut</th></tr></thead>
-        <tbody>
-          {liste.map((x) => { const st = STATUTS_FF[x.status] ?? STATUTS_FF.a_payer; return (
-            <tr key={x.id}>
-              <td><Link href={`/app/achats/factures/fiche?id=${x.id}`}><b>{refPieceFf(x.type, x.number)}</b></Link></td><td>{TYPES_FF[x.type as "facture"]?.court ?? x.type}</td>
-              <td>{x.date.split("-").reverse().join("/")}</td><td>{x.supplier}</td><td>{x.supplierRef ?? "—"}</td>
-              <td>{x.dueDate ? x.dueDate.split("-").reverse().join("/") : "—"}</td>
-              <td className="num">{euros(signeFf(x.type) * x.totalHtCents)}</td><td className="num">{euros(signeFf(x.type) * x.totalTtcCents)}</td>
-              <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
-            </tr>
-          ); })}
-          {!liste.length && <tr><td colSpan={9} className="muted">Aucune facture fournisseur.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>N°</th><th>Nature</th><th>Date</th><th>Fournisseur</th><th>N° fournisseur</th><th>Échéance</th><th className="num">HT</th><th className="num">TTC</th><th>Statut</th></tr></thead>
+          <tbody>
+            {liste.map((x) => { const st = STATUTS_FF[x.status] ?? STATUTS_FF.a_payer; return (
+              <tr key={x.id}>
+                <td><Link href={`/app/achats/factures/fiche?id=${x.id}`}><b>{refPieceFf(x.type, x.number)}</b></Link></td><td>{TYPES_FF[x.type as "facture"]?.court ?? x.type}</td>
+                <td>{x.date.split("-").reverse().join("/")}</td><td>{x.supplier}</td><td>{x.supplierRef ?? "—"}</td>
+                <td>{x.dueDate ? x.dueDate.split("-").reverse().join("/") : "—"}</td>
+                <td className="num">{euros(signeFf(x.type) * x.totalHtCents)}</td><td className="num">{euros(signeFf(x.type) * x.totalTtcCents)}</td>
+                <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
+              </tr>
+            ); })}
+            {!liste.length && <tr><td colSpan={9} className="muted">Aucune facture fournisseur.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

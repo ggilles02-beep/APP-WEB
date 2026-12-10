@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq, ilike } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -38,27 +39,29 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
       <h1>Consultation des lignes de tickets</h1>
       <PeriodFilter base="/app/ventes/lignes" from={f.from} to={f.to} search={q} searchLabel="Article" />
       <p className="muted">{rows.length} ligne(s) — quantité {qty.toLocaleString("fr-FR")} — total <b>{euros(total)}</b></p>
-      <table className="list">
-        <thead>
-          <tr><th>Ticket</th><th>Date</th><th>Article</th><th className="num">Qté</th><th className="num">PU TTC</th><th className="num">TVA</th><th className="num">Remise</th><th className="num">Total</th><th>Vendeur</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} style={r.cancels ? { color: "#dc2626" } : undefined}>
-              <td><Link href={`/app/ventes/${r.saleId}`}>N° {r.number}</Link></td>
-              <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
-              <td>{r.label}{r.note && <div className="muted">📝 {r.note}</div>}</td>
-              <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
-              <td className="num">{euros(r.unit)}</td>
-              <td className="num">{formatVat(r.vat)}</td>
-              <td className="num">{r.discount ? euros(r.discount) : ""}</td>
-              <td className="num"><b>{euros(r.total)}</b></td>
-              <td>{r.seller}</td>
-            </tr>
-          ))}
-          {!rows.length && <tr><td colSpan={9} className="muted">Aucune ligne sur cette période.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead>
+            <tr><th>Ticket</th><th>Date</th><th>Article</th><th className="num">Qté</th><th className="num">PU TTC</th><th className="num">TVA</th><th className="num">Remise</th><th className="num">Total</th><th>Vendeur</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} style={r.cancels ? { color: "#dc2626" } : undefined}>
+                <td><Link href={`/app/ventes/${r.saleId}`}>N° {r.number}</Link></td>
+                <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
+                <td>{r.label}{r.note && <div className="muted">📝 {r.note}</div>}</td>
+                <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
+                <td className="num">{euros(r.unit)}</td>
+                <td className="num">{formatVat(r.vat)}</td>
+                <td className="num">{r.discount ? euros(r.discount) : ""}</td>
+                <td className="num"><b>{euros(r.total)}</b></td>
+                <td>{r.seller}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={9} className="muted">Aucune ligne sur cette période.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

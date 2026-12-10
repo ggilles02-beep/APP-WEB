@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -26,28 +27,30 @@ export default async function ParArticle({ searchParams }: { searchParams: Promi
     <>
       <h1>Tableau de bord par article</h1>
       <PeriodFilter base="/app/stock/par-article" from={f.from} to={f.to} />
-      <table className="list">
-        <thead><tr><th>Article</th><th className="num">Entrées</th><th className="num">Sorties</th><th className="num">Ventes</th><th className="num">Annulations</th><th className="num">Inventaires / ajust.</th><th className="num">Variation</th><th className="num">Stock actuel</th></tr></thead>
-        <tbody>
-          {rows.map((r) => {
-            const d = by.get(r.id) ?? {};
-            const total = Object.values(d).reduce((a, b) => a + b, 0);
-            return (
-              <tr key={r.id}>
-                <td><Link href={`/app/stock/article?id=${r.id}`}>{r.name}</Link></td>
-                <td className="num">{n(d.entree)}</td>
-                <td className="num">{n(d.sortie)}</td>
-                <td className="num">{n(d.vente)}</td>
-                <td className="num">{n(d.annulation)}</td>
-                <td className="num">{n((d.inventaire ?? 0) + (d.ajustement ?? 0))}</td>
-                <td className="num"><b>{n(Math.round(total * 1000) / 1000)}</b></td>
-                <td className="num">{(r.stock ?? 0).toLocaleString("fr-FR")}</td>
-              </tr>
-            );
-          })}
-          {!rows.length && <tr><td colSpan={8} className="muted">Aucun article suivi en stock.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>Article</th><th className="num">Entrées</th><th className="num">Sorties</th><th className="num">Ventes</th><th className="num">Annulations</th><th className="num">Inventaires / ajust.</th><th className="num">Variation</th><th className="num">Stock actuel</th></tr></thead>
+          <tbody>
+            {rows.map((r) => {
+              const d = by.get(r.id) ?? {};
+              const total = Object.values(d).reduce((a, b) => a + b, 0);
+              return (
+                <tr key={r.id}>
+                  <td><Link href={`/app/stock/article?id=${r.id}`}>{r.name}</Link></td>
+                  <td className="num">{n(d.entree)}</td>
+                  <td className="num">{n(d.sortie)}</td>
+                  <td className="num">{n(d.vente)}</td>
+                  <td className="num">{n(d.annulation)}</td>
+                  <td className="num">{n((d.inventaire ?? 0) + (d.ajustement ?? 0))}</td>
+                  <td className="num"><b>{n(Math.round(total * 1000) / 1000)}</b></td>
+                  <td className="num">{(r.stock ?? 0).toLocaleString("fr-FR")}</td>
+                </tr>
+              );
+            })}
+            {!rows.length && <tr><td colSpan={8} className="muted">Aucun article suivi en stock.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

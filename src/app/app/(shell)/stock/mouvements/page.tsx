@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -49,23 +50,25 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
           </select>
         </div>
       </PeriodFilter>
-      <table className="list">
-        <thead><tr><th>Date</th><th>Article</th><th>Type</th><th className="num">Quantité</th><th className="num">Stock après</th><th>Par</th><th>Commentaire</th></tr></thead>
-        <tbody>
-          {rows.map(({ m: r, product, user: u }) => (
-            <tr key={r.id}>
-              <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
-              <td><Link href={`/app/stock/article?id=${r.productId}`}>{product}</Link></td>
-              <td>{MOVEMENT_LABELS[r.type] ?? r.type}</td>
-              <td className="num" style={{ color: r.quantity < 0 ? "#dc2626" : "#059669" }}>{r.quantity > 0 ? "+" : ""}{r.quantity.toLocaleString("fr-FR")}</td>
-              <td className="num">{r.stockAfter?.toLocaleString("fr-FR")}</td>
-              <td>{u}</td>
-              <td>{r.saleId ? <Link href={`/app/ventes/${r.saleId}`}>{r.note}</Link> : r.note}</td>
-            </tr>
-          ))}
-          {!rows.length && <tr><td colSpan={7} className="muted">Aucun mouvement sur cette période.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>Date</th><th>Article</th><th>Type</th><th className="num">Quantité</th><th className="num">Stock après</th><th>Par</th><th>Commentaire</th></tr></thead>
+          <tbody>
+            {rows.map(({ m: r, product, user: u }) => (
+              <tr key={r.id}>
+                <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
+                <td><Link href={`/app/stock/article?id=${r.productId}`}>{product}</Link></td>
+                <td>{MOVEMENT_LABELS[r.type] ?? r.type}</td>
+                <td className="num" style={{ color: r.quantity < 0 ? "#dc2626" : "#059669" }}>{r.quantity > 0 ? "+" : ""}{r.quantity.toLocaleString("fr-FR")}</td>
+                <td className="num">{r.stockAfter?.toLocaleString("fr-FR")}</td>
+                <td>{u}</td>
+                <td>{r.saleId ? <Link href={`/app/ventes/${r.saleId}`}>{r.note}</Link> : r.note}</td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={7} className="muted">Aucun mouvement sur cette période.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -29,28 +30,30 @@ export default async function Annonces({ searchParams }: { searchParams: Promise
         <input name="q" defaultValue={sp.q} placeholder="N°, fournisseur, n° d'expédition" aria-label="Recherche" />
         <button className="btn">Afficher</button>
       </form>
-      <table className="list">
-        <thead><tr><th>N°</th><th>Date</th><th>Fournisseur</th><th>N° d&apos;expédition</th><th>Commande</th><th>Livraison prévue</th><th className="num">Annoncé</th><th className="num">Reçu</th><th>Statut</th><th /></tr></thead>
-        <tbody>
-          {liste.map((a) => {
-            const st = STATUTS_AL[a.status] ?? STATUTS_AL.annoncee;
-            const qa = a.lines.reduce((s, l) => s + l.qty, 0), qr = a.lines.reduce((s, l) => s + l.recu, 0);
-            return (
-              <tr key={a.id}>
-                <td><Link href={`/app/achats/annonces/fiche?id=${a.id}`}><b>{refAl(a.number)}</b></Link></td>
-                <td>{a.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
-                <td>{a.supplier}</td><td>{a.reference ?? "—"}</td>
-                <td>{a.orderId && nCmd.has(a.orderId) ? ref("C", nCmd.get(a.orderId)!) : "—"}</td>
-                <td>{a.expectedDate ? a.expectedDate.split("-").reverse().join("/") : "—"}</td>
-                <td className="num">{qa.toLocaleString("fr-FR")}</td><td className="num">{qr.toLocaleString("fr-FR")}</td>
-                <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
-                <td>{ecrire && (a.status === "annoncee" || a.status === "partielle") && <Link className="btn btn-sm" href={`/app/stock/receptions/fiche?annonce=${a.id}`}>Réceptionner</Link>}</td>
-              </tr>
-            );
-          })}
-          {!liste.length && <tr><td colSpan={10} className="muted">Aucune annonce de livraison.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead><tr><th>N°</th><th>Date</th><th>Fournisseur</th><th>N° d&apos;expédition</th><th>Commande</th><th>Livraison prévue</th><th className="num">Annoncé</th><th className="num">Reçu</th><th>Statut</th><th /></tr></thead>
+          <tbody>
+            {liste.map((a) => {
+              const st = STATUTS_AL[a.status] ?? STATUTS_AL.annoncee;
+              const qa = a.lines.reduce((s, l) => s + l.qty, 0), qr = a.lines.reduce((s, l) => s + l.recu, 0);
+              return (
+                <tr key={a.id}>
+                  <td><Link href={`/app/achats/annonces/fiche?id=${a.id}`}><b>{refAl(a.number)}</b></Link></td>
+                  <td>{a.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
+                  <td>{a.supplier}</td><td>{a.reference ?? "—"}</td>
+                  <td>{a.orderId && nCmd.has(a.orderId) ? ref("C", nCmd.get(a.orderId)!) : "—"}</td>
+                  <td>{a.expectedDate ? a.expectedDate.split("-").reverse().join("/") : "—"}</td>
+                  <td className="num">{qa.toLocaleString("fr-FR")}</td><td className="num">{qr.toLocaleString("fr-FR")}</td>
+                  <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
+                  <td>{ecrire && (a.status === "annoncee" || a.status === "partielle") && <Link className="btn btn-sm" href={`/app/stock/receptions/fiche?annonce=${a.id}`}>Réceptionner</Link>}</td>
+                </tr>
+              );
+            })}
+            {!liste.length && <tr><td colSpan={10} className="muted">Aucune annonce de livraison.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

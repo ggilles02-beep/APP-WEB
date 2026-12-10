@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -30,28 +31,30 @@ export default async function VentesPage() {
   return (
     <>
       <h1>Consultation des tickets</h1>
-      <table className="list">
-        <thead>
-          <tr><th>Ticket</th><th>Date</th><th>Vendeur</th>{tenant.settings.modules.clients && <th>Client</th>}<th>Statut</th><th className="num">Montant TTC</th></tr>
-        </thead>
-        <tbody>
-          {list.map((s) => (
-            <tr key={s.id}>
-              <td><Link href={`/app/ventes/${s.id}`}>N° {s.number}</Link></td>
-              <td>{s.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
-              <td>{s.seller}</td>
-              {tenant.settings.modules.clients && <td>{s.customer ?? "—"}</td>}
-              <td>
-                {s.cancels && <span className="badge" style={{ background: "#fef2f2", color: "#dc2626", marginRight: 4 }}>Annulation ({s.extra.annulation})</span>}
-                {cancelled.has(s.id) && <span className="badge" style={{ background: "#fef2f2", color: "#dc2626", marginRight: 4 }}>Annulé</span>}
-                {s.closureId ? <span className="badge">Clôturée</span> : <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>En cours</span>}
-              </td>
-              <td className="num">{euros(s.total)}</td>
-            </tr>
-          ))}
-          {!list.length && <tr><td colSpan={6} className="muted">Aucune vente.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead>
+            <tr><th>Ticket</th><th>Date</th><th>Vendeur</th>{tenant.settings.modules.clients && <th>Client</th>}<th>Statut</th><th className="num">Montant TTC</th></tr>
+          </thead>
+          <tbody>
+            {list.map((s) => (
+              <tr key={s.id}>
+                <td><Link href={`/app/ventes/${s.id}`}>N° {s.number}</Link></td>
+                <td>{s.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
+                <td>{s.seller}</td>
+                {tenant.settings.modules.clients && <td>{s.customer ?? "—"}</td>}
+                <td>
+                  {s.cancels && <span className="badge" style={{ background: "#fef2f2", color: "#dc2626", marginRight: 4 }}>Annulation ({s.extra.annulation})</span>}
+                  {cancelled.has(s.id) && <span className="badge" style={{ background: "#fef2f2", color: "#dc2626", marginRight: 4 }}>Annulé</span>}
+                  {s.closureId ? <span className="badge">Clôturée</span> : <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>En cours</span>}
+                </td>
+                <td className="num">{euros(s.total)}</td>
+              </tr>
+            ))}
+            {!list.length && <tr><td colSpan={6} className="muted">Aucune vente.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

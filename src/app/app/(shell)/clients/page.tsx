@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
@@ -47,28 +48,30 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </div>
         <button className="btn btn-primary">Afficher</button>
       </form>
-      <table className="list">
-        <thead>
-          <tr><th>Code</th><th>Nom</th><th>Type</th><th>Téléphone</th><th>E-mail</th><th className="num">Visites</th><th className="num">CA total</th><th>Dernier achat</th>{tenant.settings.loyalty?.enabled && <th className="num">Points</th>}<th>Contact OK</th></tr>
-        </thead>
-        <tbody>
-          {list.map((r) => (
-            <tr key={r.id} style={r.anonymized ? { opacity: 0.5 } : undefined}>
-              <td className="muted">{r.code}</td>
-              <td><Link href={`/app/clients/fiche?id=${r.id}`}>{r.name}</Link>{r.kind === "entreprise" && <small className="muted"> · entreprise</small>}{r.closed && <small style={{ color: "#dc2626" }}> · fermé</small>}</td>
-              <td>{r.status === "prospect" ? <span className="badge" style={{ background: "#fef3c7", color: "#92400e" }}>Prospect</span> : <span className="badge">Client</span>}</td>
-              <td>{r.phone}</td>
-              <td>{r.email}</td>
-              <td className="num">{r.visits}</td>
-              <td className="num">{euros(r.total)}</td>
-              <td>{r.last ? new Date(r.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—"}</td>
-              {tenant.settings.loyalty?.enabled && <td className="num">{r.points}</td>}
-              <td>{r.consent ? "✅" : "—"}</td>
-            </tr>
-          ))}
-          {!list.length && <tr><td colSpan={10} className="muted">Aucun client trouvé.</td></tr>}
-        </tbody>
-      </table>
+      <ZoneAjustee>
+        <table className="list">
+          <thead>
+            <tr><th>Code</th><th>Nom</th><th>Type</th><th>Téléphone</th><th>E-mail</th><th className="num">Visites</th><th className="num">CA total</th><th>Dernier achat</th>{tenant.settings.loyalty?.enabled && <th className="num">Points</th>}<th>Contact OK</th></tr>
+          </thead>
+          <tbody>
+            {list.map((r) => (
+              <tr key={r.id} style={r.anonymized ? { opacity: 0.5 } : undefined}>
+                <td className="muted">{r.code}</td>
+                <td><Link href={`/app/clients/fiche?id=${r.id}`}>{r.name}</Link>{r.kind === "entreprise" && <small className="muted"> · entreprise</small>}{r.closed && <small style={{ color: "#dc2626" }}> · fermé</small>}</td>
+                <td>{r.status === "prospect" ? <span className="badge" style={{ background: "#fef3c7", color: "#92400e" }}>Prospect</span> : <span className="badge">Client</span>}</td>
+                <td>{r.phone}</td>
+                <td>{r.email}</td>
+                <td className="num">{r.visits}</td>
+                <td className="num">{euros(r.total)}</td>
+                <td>{r.last ? new Date(r.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—"}</td>
+                {tenant.settings.loyalty?.enabled && <td className="num">{r.points}</td>}
+                <td>{r.consent ? "✅" : "—"}</td>
+              </tr>
+            ))}
+            {!list.length && <tr><td colSpan={10} className="muted">Aucun client trouvé.</td></tr>}
+          </tbody>
+        </table>
+      </ZoneAjustee>
     </>
   );
 }

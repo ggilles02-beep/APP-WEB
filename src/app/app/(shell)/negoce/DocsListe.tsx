@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -41,30 +42,32 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
         <div className="field"><label htmlFor="n-au">Au</label><input id="n-au" type="date" name="au" defaultValue={sp.au ?? ""} /></div>
         <button className="btn">Filtrer</button>
       </form>
-      <table className="list an-liste">
-        <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Client</th><th>Réf. client</th><th className="num">Lignes</th><th className="num">Total HT</th><th className="num">Total TTC</th><th>Statut</th><th /></tr></thead>
-        <tbody>
-          {rows.map((d) => {
-            const st = statut(d.type, d.status);
-            return (
-              <tr key={d.id}>
-                <td>{TYPES[d.type as TypeDoc]?.court ?? d.type}</td>
-                <td><Link href={`/app/negoce/fiche?id=${d.id}`}>{refDoc(d.type, d.number)}</Link></td>
-                <td>{d.date.split("-").reverse().join("/")}</td>
-                <td>{d.customerName}</td>
-                <td>{d.customerRef ?? ""}</td>
-                <td className="num">{d.lines.length}</td>
-                <td className="num">{euros(signe(d.type) * d.totalHtCents)}</td>
-                <td className="num">{euros(signe(d.type) * d.totalTtcCents)}</td>
-                <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
-                <td className="num">{mode === "modification" ? <Link className="btn btn-sm" href={`/app/negoce/fiche?id=${d.id}`}>Modifier</Link> : <a className="btn btn-sm" href={`/app/negoce/imprimer?id=${d.id}`} target="_blank" rel="noreferrer">Imprimer</a>}</td>
-              </tr>
-            );
-          })}
-          {!rows.length && <tr><td colSpan={10} className="muted">Aucune pièce.</td></tr>}
-        </tbody>
-        {rows.length > 1 && <tfoot><tr><th colSpan={6}>{rows.length} pièces</th><th className="num">{euros(rows.reduce((s, d) => s + d.totalHtCents, 0))}</th><th className="num">{euros(rows.reduce((s, d) => s + d.totalTtcCents, 0))}</th><th colSpan={2} /></tr></tfoot>}
-      </table>
+      <ZoneAjustee>
+        <table className="list an-liste">
+          <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Client</th><th>Réf. client</th><th className="num">Lignes</th><th className="num">Total HT</th><th className="num">Total TTC</th><th>Statut</th><th /></tr></thead>
+          <tbody>
+            {rows.map((d) => {
+              const st = statut(d.type, d.status);
+              return (
+                <tr key={d.id}>
+                  <td>{TYPES[d.type as TypeDoc]?.court ?? d.type}</td>
+                  <td><Link href={`/app/negoce/fiche?id=${d.id}`}>{refDoc(d.type, d.number)}</Link></td>
+                  <td>{d.date.split("-").reverse().join("/")}</td>
+                  <td>{d.customerName}</td>
+                  <td>{d.customerRef ?? ""}</td>
+                  <td className="num">{d.lines.length}</td>
+                  <td className="num">{euros(signe(d.type) * d.totalHtCents)}</td>
+                  <td className="num">{euros(signe(d.type) * d.totalTtcCents)}</td>
+                  <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
+                  <td className="num">{mode === "modification" ? <Link className="btn btn-sm" href={`/app/negoce/fiche?id=${d.id}`}>Modifier</Link> : <a className="btn btn-sm" href={`/app/negoce/imprimer?id=${d.id}`} target="_blank" rel="noreferrer">Imprimer</a>}</td>
+                </tr>
+              );
+            })}
+            {!rows.length && <tr><td colSpan={10} className="muted">Aucune pièce.</td></tr>}
+          </tbody>
+          {rows.length > 1 && <tfoot><tr><th colSpan={6}>{rows.length} pièces</th><th className="num">{euros(rows.reduce((s, d) => s + d.totalHtCents, 0))}</th><th className="num">{euros(rows.reduce((s, d) => s + d.totalTtcCents, 0))}</th><th colSpan={2} /></tr></tfoot>}
+        </table>
+      </ZoneAjustee>
     </>
   );
 }
