@@ -10,6 +10,29 @@ import { prixCalcule } from "@/lib/articles";
 import { calculRevient, type FraisRevient, type Methode } from "@/lib/revient";
 import { lignesRevient, optionsRevient } from "./donnees";
 import { taxesNature } from "@/lib/taxes-pieces";
+import { enregistrerRapport, lienRapport } from "@/lib/rapports";
+import { METHODES, type RevientCalcule } from "@/lib/revient";
+
+const e2 = (c: number) => (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Rapport imprimable du calcul (GYL 10 déc.) : frais répartis, et par article l'ancien et le nouveau revient. */
+async function rapportRevient(tenantId: string, par: string, source: [string, string][], frais: FraisRevient[], lignes: RevientCalcule[], prods: { id: string; sku: string | null; name: string; profile: Record<string, unknown> }[]) {
+  const pm = new Map(prods.map((p) => [p.id, p]));
+  const anc = (id: string) => { const v = pm.get(id)?.profile?.dernierRevientCents; return typeof v === "number" ? v : null; };
+  const totFrais = frais.reduce((a, f) => a + f.cents, 0);
+  const totAchat = lignes.reduce((a, l) => a + Math.round(l.paNetCents * l.qty), 0);
+  const totRev = lignes.reduce((a, l) => a + l.revientTotalCents, 0);
+  return enregistrerRapport(tenantId, {
+    titre: "Calcul du prix de revient", par, infos: source,
+    compteurs: [["Articles", lignes.length], ["Achats HT (€)", e2(totAchat)], ["Frais répartis (€)", e2(totFrais)], ["Coût de revient total (€)", e2(totRev)], ["Coefficient de frais", totAchat ? (totRev / totAchat).toFixed(4).replace(".", ",") : "—"]],
+    sections: [
+      { titre: "Frais répartis", colonnes: ["Frais", "Répartition", "Montant HT (€)"], num: [2], lignes: frais.map((f) => [f.label, METHODES[f.methode], e2(f.cents)]), total: ["Total", "", e2(totFrais)] },
+      { titre: "Articles", colonnes: ["Code", "Article", "Qté", "PA HT net", "Frais unit.", "Éco unit.", "Nouveau revient", "Ancien revient", "Écart"], num: [2, 3, 4, 5, 6, 7, 8],
+        lignes: lignes.map((l) => { const p = pm.get(l.productId); const a = anc(l.productId); const fu = l.qty ? Math.round(l.fraisCents / l.qty) : 0;
+          return [p?.sku ?? "", p?.name ?? "", l.qty, e2(l.paNetCents), e2(fu), e2(l.ecoCents), e2(l.revientUnitCents), a == null ? "—" : e2(a), a == null ? "—" : `${l.revientUnitCents - a >= 0 ? "+" : ""}${e2(l.revientUnitCents - a)}`]; }),
+        total: ["", "Total", lignes.reduce((a, l) => a + l.qty, 0), e2(totAchat), e2(totFrais), "", e2(totRev), "", ""] },
+    ],
+  });
+}
 
 const num = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return Number.isFinite(x) ? x : 0; };
 
@@ -32,6 +55,7 @@ export async function validerRevient(f: FormData) {
   const ids = [...new Set(r.lignes.map((l) => l.productId))];
   const prods = ids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)) }) : [];
   const detail = frais.map((x) => x.label).join(", ") || "sans frais";
+  const rapport = await rapportRevient(tenant.id, user.name, [["Source", `Réception ${ref}`], ["Fournisseur", rec.supplier], ["Bon de livraison", rec.deliveryNote ?? ""], ["Remise fournisseur", `${o.remisePct} %`]], frais, r.lignes, prods);
   for (const p of prods) {
     // Plusieurs lignes du même article : revient moyen pondéré par les quantités.
     const ls = r.lignes.filter((l) => l.productId === p.id);
@@ -46,7 +70,7 @@ export async function validerRevient(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Prix de revient calculé sur la réception ${ref} (${detail}, ${prods.length} article(s))` });
   revalidatePath("/app/achats", "layout");
   revalidatePath("/app/articles", "layout");
-  redirect(`/app/achats/traitements?type=revient&ok=${ref}`);
+  redirect(lienRapport(rapport, `/app/achats/traitements?type=revient&ok=${ref}&rapport=${rapport}`));
 }
 
 /** Calcul sur une sélection d'articles (GYL 10 déc.) : quantités et PA saisis à l'écran, résultat porté sur la fiche des articles. */
@@ -67,6 +91,7 @@ export async function validerRevientSelection(f: FormData) {
   const date = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   const majBase = f.get("majBase") === "on";
   const detail = frais.map((x) => x.label).join(", ") || "sans frais";
+  const rapport = await rapportRevient(tenant.id, user.name, [["Source", `Sélection de ${prods.length} article(s)`]], frais, r.lignes, prods);
   for (const p of prods) {
     const l = r.lignes.find((x) => x.productId === p.id);
     if (!l) continue;
@@ -80,5 +105,5 @@ export async function validerRevientSelection(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Prix de revient calculé sur une sélection de ${prods.length} article(s) (${detail})` });
   revalidatePath("/app/achats", "layout");
   revalidatePath("/app/articles", "layout");
-  redirect(`/app/achats/traitements?type=revient&vue=selection&ok=${prods.length}`);
+  redirect(lienRapport(rapport, `/app/achats/traitements?type=revient&vue=selection&ok=${prods.length}&rapport=${rapport}`));
 }

@@ -1,5 +1,7 @@
 "use server";
 
+import { enregistrerRapport } from "@/lib/rapports";
+
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { articlesSuivis, seriesActives } from "@/lib/series";
@@ -33,7 +35,7 @@ export async function verifierImportReceptions(lignes: string[][], c: Correspond
 }
 
 /** Étape 3 : une réception par fournisseur et n° de bon, avec les lignes valides. */
-export async function creerReceptionsImport(lignes: string[][], c: Correspondance, defauts: { fournisseur: string; bon: string }, majPrixAchat: boolean, nom: string, cible: "reception" | "annonce" = "reception"): Promise<{ erreur: string } | { receptions: string[]; lignes: number; ignorees: number; aSaisir?: { id: string; ref: string }[] }> {
+export async function creerReceptionsImport(lignes: string[][], c: Correspondance, defauts: { fournisseur: string; bon: string }, majPrixAchat: boolean, nom: string, cible: "reception" | "annonce" = "reception"): Promise<{ erreur: string } | { receptions: string[]; lignes: number; ignorees: number; aSaisir?: { id: string; ref: string }[]; rapport?: string }> {
   const { user, tenant } = await requireManager();
   const v = await verifierLignes(tenant.id, lignes.slice(0, 5000), c, defauts);
   const ok = v.filter((l) => !l.erreur && l.productId);
@@ -69,5 +71,14 @@ export async function creerReceptionsImport(lignes: string[][], c: Correspondanc
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import ${cible === "annonce" ? "d'annonces de livraison" : "de réceptions"} « ${nom.slice(0, 80)} » : ${nums.join(", ")} (${ok.length} ligne(s), ${v.length - ok.length} ignorée(s))` });
   revalidatePath("/app/stock", "layout");
   revalidatePath("/app/achats", "layout");
-  return { receptions: nums, lignes: ok.length, ignorees: v.length - ok.length, aSaisir };
+  const rapport = await enregistrerRapport(tenant.id, {
+    titre: `Rapport d'import : ${cible === "annonce" ? "annonces de livraison" : "réceptions"}`, par: user.name,
+    infos: [["Fichier", nom.slice(0, 120)], ["Type d'import", cible === "annonce" ? "Annonces de livraison" : "Réceptions"], ["Pièces créées", nums.join(", ")]],
+    compteurs: [["Lignes lues", v.length], ["Importées", ok.length], ["Ignorées", v.length - ok.length], ["Pièces créées", nums.length]],
+    sections: [
+      { titre: "Lignes rejetées", colonnes: ["Ligne", "Code", "Dimension", "Qté", "Motif"], num: [0, 3], lignes: v.filter((l) => l.erreur || !l.productId).map((l) => [l.n, l.code, l.dimension, l.qte, l.erreur ?? "Article introuvable"]) },
+      { titre: "Lignes importées", colonnes: ["Ligne", "Code", "Article", "Fournisseur", "Bon", "Qté", "PA HT"], num: [0, 5, 6], lignes: ok.map((l) => [l.n, l.code, l.article ?? "", l.fournisseur, l.bon, l.qte, l.prixCents == null ? "" : (l.prixCents / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })]) },
+    ],
+  });
+  return { receptions: nums, lignes: ok.length, ignorees: v.length - ok.length, aSaisir, rapport };
 }

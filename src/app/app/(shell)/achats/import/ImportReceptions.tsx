@@ -18,7 +18,7 @@ export function ImportReceptions({ champs, fournisseurs, cible = "reception" }: 
   const [defauts, setDefauts] = useState({ fournisseur: "", bon: "" });
   const [majPrix, setMajPrix] = useState(true);
   const [verif, setVerif] = useState<LigneVerifiee[] | null>(null);
-  const [fini, setFini] = useState<{ receptions: string[]; lignes: number; ignorees: number; aSaisir?: { id: string; ref: string }[] } | null>(null);
+  const [fini, setFini] = useState<{ receptions: string[]; lignes: number; ignorees: number; aSaisir?: { id: string; ref: string }[]; rapport?: string } | null>(null);
   const [seulErreurs, setSeulErreurs] = useState(false);
 
   const lire = (fd: FormData) => start(async () => {
@@ -39,7 +39,7 @@ export function ImportReceptions({ champs, fournisseurs, cible = "reception" }: 
   return (
     <div className="imp-rec">
       {fini && (
-        <p className="ok">✅ {fini.receptions.length} {nomPiece} créée(s) : {fini.receptions.join(", ")} ({fini.lignes} ligne(s), {fini.ignorees} ignorée(s)). {cible === "annonce" ? <>Le stock bougera à la réception. <Link href="/app/achats/annonces">Voir les annonces</Link></> : <>Le stock est à jour. <Link href="/app/stock/receptions">Voir les réceptions</Link></>}</p>
+        <p className="ok">✅ {fini.receptions.length} {nomPiece} créée(s) : {fini.receptions.join(", ")} ({fini.lignes} ligne(s), {fini.ignorees} ignorée(s)). {cible === "annonce" ? <>Le stock bougera à la réception. <Link href="/app/achats/annonces">Voir les annonces</Link></> : <>Le stock est à jour. <Link href="/app/stock/receptions">Voir les réceptions</Link></>}{fini.rapport && <> · <Link href={`/app/rapport?id=${fini.rapport}&retour=${encodeURIComponent(cible === "annonce" ? "/app/achats/annonces" : "/app/stock/receptions")}`}>Rapport d&apos;import imprimable</Link></>}</p>
       )}
       {fini?.aSaisir?.length ? <p className="error">Numéros de série à saisir : {fini.aSaisir.map((x) => <Link key={x.id} href={`/app/stock/series/saisie?reception=${x.id}`} style={{ marginRight: ".5rem" }}>{x.ref}</Link>)}</p> : null}
       {erreur && <p className="error">{erreur}</p>}

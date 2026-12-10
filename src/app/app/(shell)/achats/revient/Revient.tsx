@@ -29,7 +29,7 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
       <Link className={`chip ${sp.vue === "selection" ? "on" : ""}`} href="/app/achats/traitements?type=revient&vue=selection">Par sélection d&apos;articles</Link>
     </div>
   );
-  if (!rec && sp.vue === "selection") return <>{vues}{sp.ok && <p className="ok">✅ Prix de revient enregistré sur la fiche de {sp.ok} article(s).</p>}<RevientSelection tenantId={tenant.id} company={tenant.settings.company as Record<string, unknown> | undefined} sp={sp} ecrire={ecrire} /></>;
+  if (!rec && sp.vue === "selection") return <>{vues}{sp.ok && <p className="ok">✅ Prix de revient enregistré sur la fiche de {sp.ok} article(s). {sp.rapport && <Link href={`/app/rapport?id=${sp.rapport}`}>Revoir le rapport imprimable</Link>}</p>}<RevientSelection tenantId={tenant.id} company={tenant.settings.company as Record<string, unknown> | undefined} sp={sp} ecrire={ecrire} /></>;
   if (!rec && sp.vue === "articles") return <>{vues}<HistoriqueRevients tenantId={tenant.id} sp={sp} /></>;
   const q = (sp.q ?? "").trim().toLowerCase();
   // GYL : la réception ouverte reste dans la liste, même calculée, pour garder ses repères.
@@ -46,7 +46,7 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
     return (
       <>
         {vues}
-        {sp.ok && <p className="ok">✅ Prix de revient de la réception {sp.ok} enregistré sur la fiche des articles.</p>}
+        {sp.ok && <p className="ok">✅ Prix de revient de la réception {sp.ok} enregistré sur la fiche des articles. {sp.rapport && <Link href={`/app/rapport?id=${sp.rapport}`}>Revoir le rapport imprimable</Link>}</p>}
         <form className="row" style={{ gap: ".5rem", marginBottom: ".5rem" }}>
           <input type="hidden" name="type" value="revient" />
           {sp.calcules === "1" && <input type="hidden" name="calcules" value="1" />}

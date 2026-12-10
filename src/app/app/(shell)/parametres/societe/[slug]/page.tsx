@@ -378,7 +378,7 @@ async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: 
 function Import({ sp }: { sp: SP }) {
   return (
     <>
-      {sp.ok && <p className="ok">✅ Import terminé : {sp.crees ?? 0} {sp.type === "clients" ? "client(s)" : "article(s)"} créé(s), {sp.ignores ?? 0} ligne(s) ignorée(s).</p>}
+      {sp.ok && <p className="ok">✅ Import terminé : {sp.crees ?? 0} {sp.type === "clients" ? "client(s)" : "article(s)"} créé(s), {sp.ignores ?? 0} ligne(s) ignorée(s). {sp.rapport && <a href={`/app/rapport?id=${sp.rapport}`}>Revoir le rapport imprimable</a>}</p>}
       <div className="soc-two">
         <form action={importData} className="card">
           <h3 style={{ marginTop: 0 }}>Articles</h3>

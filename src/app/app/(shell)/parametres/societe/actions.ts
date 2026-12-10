@@ -1,5 +1,7 @@
 "use server";
 
+import { enregistrerRapport, lienRapport } from "@/lib/rapports";
+
 import { etablissementsFor } from "@/lib/societe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -254,6 +256,10 @@ export async function importData(f: FormData) {
   if (file.size > 2_000_000) redirect(`${SOCIETE_BASE}/import?err=taille`);
   const rows = parseCsv(await file.text()).slice(0, 5000);
   let created = 0, skipped = 0;
+  // Rapport d'import (GYL 10 déc.) : lignes rejetées avec leur numéro dans le fichier et le motif.
+  const rejets: [number, string, string][] = [];
+  const crees: [number, string, string][] = [];
+  const rejet = (i: number, nom: string, motif: string) => { skipped++; rejets.push([i + 2, nom, motif]); };
   if (kind === "articles") {
     const cats = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id) });
     const byName = new Map(cats.map((c) => [c.name.toLowerCase(), c.id]));
@@ -262,11 +268,13 @@ export async function importData(f: FormData) {
     // Code article : en mode automatique, les lignes sans référence reçoivent le code suivant.
     const autoArt = confArticle(tenant.settings).auto;
     const codesAuto = autoArt ? await prochainsCodesArticles(tenant.id, tenant.settings, rows.length) : [];
-    for (const r of rows) {
+    for (const [i, r] of rows.entries()) {
       const name = (r.nom || r.libelle || r.designation || "").slice(0, 120);
       const price = parseEuros(r.prix_ttc || r.prix || "");
       const sku = (r.reference || r.code || "").slice(0, 40) || (autoArt ? codesAuto.shift() ?? null : null);
-      if (!name || !price || (sku && skus.has(sku))) { skipped++; continue; }
+      if (!name) { rejet(i, sku ?? "", "Libellé manquant"); continue; }
+      if (!price) { rejet(i, name, "Prix de vente manquant ou nul"); continue; }
+      if (sku && skus.has(sku)) { rejet(i, name, `Code ${sku} déjà utilisé`); continue; }
       const vatRaw = Number((r.tva || "").replace("%", "").replace(",", "."));
       const vat = Number.isFinite(vatRaw) && r.tva ? Math.round(vatRaw * 100) : tenant.settings.vatRates[0];
       let categoryId: string | null = null;
@@ -288,23 +296,33 @@ export async function importData(f: FormData) {
         type: tenant.settings.productTypes[0],
       });
       if (sku) skus.add(sku);
-      created++;
+      created++; crees.push([i + 2, sku ?? "", name]);
     }
   } else if (kind === "clients") {
     const codesCli = confClient(tenant.settings).auto ? await prochainsCodesClients(tenant.id, tenant.settings, rows.length) : null;
     const usedCli = new Set((await db.select({ c: schema.customers.code }).from(schema.customers).where(and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client")))).map((x) => x.c).filter(Boolean) as string[]);
-    for (const r of rows) {
+    for (const [i, r] of rows.entries()) {
       const raw = { name: (r.nom || r.name || "").slice(0, 120), email: (r.email || r.e_mail || "").slice(0, 120) || null, phone: (r.telephone || r.tel || "").slice(0, 30) || null };
-      if (!raw.name) { skipped++; continue; }
+      if (!raw.name) { rejet(i, "", "Nom manquant"); continue; }
       const v = formatClient(tenant.settings, raw);
       const code = (r.code || "").slice(0, 20) || (codesCli ? codesCli.shift() ?? null : null);
-      if (code && usedCli.has(code)) { skipped++; continue; }
+      if (code && usedCli.has(code)) { rejet(i, v.name, `Code ${code} déjà utilisé`); continue; }
       if (code) usedCli.add(code);
       await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null });
-      created++;
+      created++; crees.push([i + 2, code ?? "", v.name]);
     }
   } else redirect(`${SOCIETE_BASE}/import`);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import ${kind} : ${created} créé(s), ${skipped} ignoré(s) — fichier ${file.name}` });
   revalidatePath("/app", "layout");
-  redirect(`${SOCIETE_BASE}/import?ok=1&crees=${created}&ignores=${skipped}&type=${kind}`);
+  const rapport = await enregistrerRapport(tenant.id, {
+    titre: `Rapport d'import : ${kind === "articles" ? "articles" : "clients"}`, par: user.name,
+    infos: [["Fichier", file.name], ["Type d'import", kind === "articles" ? "Articles" : "Clients"]],
+    compteurs: [["Lignes lues", rows.length], ["Créées", created], ["Modifiées", 0], ["Ignorées", skipped]],
+    sections: [
+      { titre: "Lignes rejetées", colonnes: ["Ligne", kind === "articles" ? "Article" : "Client", "Motif"], num: [0], lignes: rejets },
+      { titre: "Lignes créées", colonnes: ["Ligne", "Code", kind === "articles" ? "Article" : "Client"], num: [0], lignes: crees },
+    ],
+  });
+  const retour = `${SOCIETE_BASE}/import?ok=1&crees=${created}&ignores=${skipped}&type=${kind}&rapport=${rapport}`;
+  redirect(lienRapport(rapport, retour));
 }

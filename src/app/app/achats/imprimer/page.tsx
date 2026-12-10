@@ -10,7 +10,7 @@ import { ORDER_STATUS, ref, tarifsDe } from "@/lib/achats";
 import { shopLines } from "@/lib/ticket";
 import { betweenDays } from "@/lib/periode";
 import { bornes } from "@/lib/analyses";
-import PrintButton from "../../ticket/[id]/PrintButton";
+import { ApercuBarre } from "@/components/ApercuBarre";
 import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
 
@@ -114,7 +114,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
   const entete = (
     <header className="pa-head">
       <div><b>{tenant.name}</b>{shopLines(tenant.settings).map((l, i) => <div key={i}>{l}</div>)}</div>
-      <div className="no-print"><PrintButton auto /></div>
+      <div className="no-print"><ApercuBarre cible=".pa-page" fichier={`achats-${sp.doc ?? "edition"}`} /></div>
     </header>
   );
   let corps: React.ReactNode = <p>Document inconnu.</p>;

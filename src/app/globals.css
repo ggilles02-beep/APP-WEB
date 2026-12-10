@@ -1727,3 +1727,5 @@ table.list.rv-frais { width: auto; }
   .shell main.main:has(.grille-scroll):not(:has(.af, .in-frame)) { max-width: none; }
   .shell main .grille-scroll > table.list thead th { position: sticky; top: 0; z-index: 2; }
 }
+/* Barre d'aperçu des documents (Imprimer, PDF, Fermer) */
+.apercu-barre { display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; }

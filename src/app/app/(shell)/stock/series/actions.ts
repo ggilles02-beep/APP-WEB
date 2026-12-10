@@ -1,5 +1,7 @@
 "use server";
 
+import { enregistrerRapport, lienRapport } from "@/lib/rapports";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -65,6 +67,12 @@ export async function importerSeries(f: FormData) {
   for (const [pid, nums] of parArticle) { refuses.push(...(await entrerNumeros(db, tenant.id, pid, [...new Set(nums)], depot, evt("import", fichier.name.slice(0, 60), user.name)))); n += new Set(nums).size; }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import de numéros de série « ${fichier.name.slice(0, 60)} » : ${n - refuses.length} enregistré(s), ${erreurs.length + refuses.length} refusé(s)` });
   revalidatePath("/app/stock", "layout");
+  const rapport = await enregistrerRapport(tenant.id, {
+    titre: "Rapport d'import : numéros de série", par: user.name,
+    infos: [["Fichier", fichier.name.slice(0, 120)], ["Type d'import", "Numéros de série"]],
+    compteurs: [["Lignes lues", t.length - 1], ["Enregistrés", n - refuses.length], ["Refusés", erreurs.length + refuses.length]],
+    sections: [{ titre: "Lignes rejetées", colonnes: ["Motif"], lignes: [...erreurs, ...refuses.map((x) => `${x} : déjà en stock`)].map((x) => [x]) }],
+  });
   const det = [...erreurs.slice(0, 8), ...(refuses.length ? [`déjà en stock : ${refuses.slice(0, 8).join(", ")}`] : [])].join(" ; ");
-  redirect(`${back}?ok=${encodeURIComponent(`${n - refuses.length} numéro(s) importé(s).`)}${det ? `&err=${encodeURIComponent(det)}` : ""}`);
+  redirect(lienRapport(rapport, `${back}?ok=${encodeURIComponent(`${n - refuses.length} numéro(s) importé(s).`)}${det ? `&err=${encodeURIComponent(det)}` : ""}`));
 }
