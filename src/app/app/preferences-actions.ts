@@ -11,6 +11,7 @@ const CLES: Record<string, "entreprise" | "utilisateur"> = {
   etiquettes_modele: "utilisateur", // modèle d'étiquette choisi et 1re étiquette
   etiquettes_modeles: "entreprise", // modèles d'étiquettes de l'entreprise
   etablissement: "utilisateur", // établissement de travail (stock local)
+  colonnes_saisie: "utilisateur", // ordre des colonnes des grilles de saisie, par écran (GYL 10 déc.)
 };
 
 async function cible(cle: string) {

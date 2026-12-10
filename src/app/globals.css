@@ -1926,3 +1926,8 @@ table.list.rv-frais { width: auto; }
 .ec-touche.vide { border: 1px dashed #b8c2cc; background: #f8fafc; cursor: pointer; align-items: center; justify-content: center; color: var(--muted); font-size: 1rem; }
 .ec-touche.sel { outline: 2px solid #4f46e5; outline-offset: 1px; }
 .pos-product-vide { min-height: 58px; }
+/* Colonnes des grilles de saisie déplaçables (GYL 10 déc.) */
+th.col-glisse { cursor: grab; }
+th.col-src { opacity: .45; }
+th.col-cible { box-shadow: inset 3px 0 0 #4f46e5; }
+.col-reset { border: none; background: none; cursor: pointer; color: #4f46e5; font-size: .95rem; padding: 0; line-height: 1; }

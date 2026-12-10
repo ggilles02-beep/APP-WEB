@@ -5,6 +5,7 @@ import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
 import { ArticleCell } from "@/components/ArticleCell";
 import { navTableur } from "@/components/tableur";
+import { useOrdreColonnes } from "@/components/useOrdreColonnes";
 import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 
 import { DimSelects } from "@/components/DimSelects";
@@ -29,6 +30,7 @@ export function LinesEditor({
   infoLabel?: string;
 }) {
   const zone = useHauteurDispo<HTMLDivElement>(96);
+  const col = useOrdreColonnes();
   // Éco-participation à la ligne (GYL 9 déc.) : colonne affichée si la nature de pièce l'active ; montant unitaire repris de la fiche article.
   const ecoCol = !!pied?.zones?.eco.actif && !!pied.zones.eco.ligne;
   const [lines, setLines] = useState<L[]>(() => {
@@ -81,9 +83,9 @@ export function LinesEditor({
         </details>
       )}
       <div className="grille-scroll" ref={zone}>
-      <table className="list grille-saisie tableur" onKeyDown={navTableur}>
+      <table className="list grille-saisie tableur" ref={col.ref} onKeyDown={navTableur}>
         <thead>
-          <tr><th className="tb-ind" /><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">PA HT</th>{ecoCol && <><th className="num" title="Éco-participation unitaire HT">Éco unit.</th><th className="num">Éco total</th></>}<th className="num">Montant HT</th>{!readOnly && <th className="tb-del" />}</tr>
+          <tr><th className="tb-ind">{col.perso && <button type="button" className="col-reset" onClick={col.retablir} title="Ordre des colonnes par défaut" aria-label="Ordre des colonnes par défaut">↺</button>}</th><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">PA HT</th>{ecoCol && <><th className="num" title="Éco-participation unitaire HT">Éco unit.</th><th className="num">Éco total</th></>}<th className="num">Montant HT</th>{!readOnly && <th className="tb-del" />}</tr>
         </thead>
         <tbody>
           {lines.map((l, idx) => {

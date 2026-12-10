@@ -5,6 +5,7 @@ import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
 import { ArticleCell } from "@/components/ArticleCell";
 import { navTableur } from "@/components/tableur";
+import { useOrdreColonnes } from "@/components/useOrdreColonnes";
 import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 
 type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; prixHtCents: number; vatRate: number; stock: number | null };
@@ -23,6 +24,7 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
   infoLabel?: string;
 }) {
   const zone = useHauteurDispo<HTMLDivElement>(96);
+  const col = useOrdreColonnes();
   const [lines, setLines] = useState<L[]>(() => {
     const l = initial.map((x, i) => ({ key: i, productId: x.productId, name: x.name, qty: String(x.qty).replace(".", ","), price: money(x.priceCents), remise: x.remisePct ? String(x.remisePct).replace(".", ",") : "", info: x.info }));
     if (readOnly) return l;
@@ -45,9 +47,9 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
   return (
     <div className="lines-ed">
       <div className="grille-scroll" ref={zone}>
-      <table className="list an-liste grille-saisie tableur" onKeyDown={navTableur}>
+      <table className="list an-liste grille-saisie tableur" ref={col.ref} onKeyDown={navTableur}>
         <thead>
-          <tr><th className="tb-ind" /><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">Quantité</th><th className="num">PV HT</th><th className="num">% Remise</th><th className="num">Montant net HT</th><th className="num">TVA</th>{!readOnly && <th className="tb-del" />}</tr>
+          <tr><th className="tb-ind">{col.perso && <button type="button" className="col-reset" onClick={col.retablir} title="Ordre des colonnes par défaut" aria-label="Ordre des colonnes par défaut">↺</button>}</th><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">Quantité</th><th className="num">PV HT</th><th className="num">% Remise</th><th className="num">Montant net HT</th><th className="num">TVA</th>{!readOnly && <th className="tb-del" />}</tr>
         </thead>
         <tbody>
           {lines.map((l, idx) => {
