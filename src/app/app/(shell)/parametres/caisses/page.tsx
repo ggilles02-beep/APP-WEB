@@ -1,3 +1,5 @@
+import { etablissementsFor } from "@/lib/societe";
+import { depotCaisse, depotsDeCaisse } from "@/lib/depots-caisse";
 import Link from "next/link";
 import { requireManager } from "@/lib/auth";
 import { caissesFor } from "@/lib/metiers";
@@ -24,7 +26,7 @@ export default async function Caisses() {
               <td><b>{c.code}</b></td>
               <td>{c.rank}</td>
               <td>{c.label}</td>
-              <td>{c.depot}</td>
+              <td>{etablissementsFor(tenant.settings).depots.filter((d) => depotsDeCaisse(tenant.settings, c).includes(d.code)).map((d) => d.code === depotCaisse(tenant.settings, c) ? <b key={d.code}>{d.name} </b> : <span key={d.code}>{d.name} </span>)}</td>
               <td className="num">{euros(c.fund.amountCents)}</td>
               <td>{c.prefs.ownLayout ? "Disposition propre" : "Disposition commune"}</td>
               <td>{c.unavailable ? <span className="badge" style={{ background: "#fef2f2", color: "#dc2626" }}>Indisponible</span> : <span className="badge" style={{ background: "#ecfdf5", color: "#059669" }}>Disponible</span>}</td>

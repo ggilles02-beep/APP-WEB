@@ -327,7 +327,11 @@ export type Etablissement = {
   profile?: Record<string, string>; closed?: boolean;
   createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string;
 };
-export type Depot = { code: string; name: string; etablissement: string };
+/** Dépôt rattaché à un établissement (GYL 10 déc. : un établissement peut avoir plusieurs dépôts ; type Magasin créé d'office, Caisse = dépôt propre à une caisse). */
+export type Depot = { code: string; name: string; etablissement: string; type?: string; caisse?: string };
+export const TYPES_DEPOT = ["Magasin", "Réserve", "Caisse", "Entrepôt", "Autre"];
+/** Prochain code de dépôt libre (D01, D02…). */
+export const prochainCodeDepot = (depots: Depot[]) => "D" + String(Math.max(0, ...depots.map((d) => (/^D\d+$/.test(d.code) ? Number(d.code.slice(1)) : 0))) + 1).padStart(2, "0");
 export function etablissementsFor(s: TenantSettings): { etablissements: Etablissement[]; depots: Depot[] } {
   const e = s.company?.etablissements as Etablissement[] | undefined;
   const d = s.company?.depots as Depot[] | undefined;

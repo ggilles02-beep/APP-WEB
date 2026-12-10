@@ -6,6 +6,8 @@ import { requireManager } from "@/lib/auth";
 import { caissesFor, peripheriquesFor, ticketModelFor } from "@/lib/metiers";
 import { PeripheriquesForm } from "./PeripheriquesForm";
 import { etablissementsFor } from "@/lib/societe";
+import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
+import { DepotsCaisse } from "./DepotsCaisse";
 import { saveCaisseFiche } from "../../actions";
 
 const TABS = [
@@ -81,8 +83,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
               <div className="field"><label htmlFor="rank">Rang</label><input id="rank" name="rank" type="number" min={1} defaultValue={c.rank} /></div>
               <div className="field" style={{ alignSelf: "end" }}><Check name="unavailable" label="Caisse indisponible" checked={c.unavailable} /></div>
               <div className="field span2"><label htmlFor="label">Intitulé</label><input id="label" name="label" defaultValue={c.label} maxLength={40} required /></div>
-              <div className="field"><label>Établissement</label><input value={tenant.name} disabled /></div>
-              <div className="field"><label htmlFor="depot">Dépôt (stock)</label><input id="depot" name="depot" defaultValue={c.depot} maxLength={40} list="depots" /><datalist id="depots">{etablissementsFor(tenant.settings).depots.map((d) => <option key={d.code} value={d.name} />)}</datalist></div>
+              <DepotsCaisse {...etablissementsFor(tenant.settings)} caisse={c.code} etab0={etablissementDeCaisse(tenant.settings, c)} defaut0={depotCaisse(tenant.settings, c)} utilisables0={depotsDeCaisse(tenant.settings, c)} />
             </div>
 
             <h2>Ticket de vente</h2>

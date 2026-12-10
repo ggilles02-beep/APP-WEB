@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { etablissementsFor, type Etablissement } from "@/lib/societe";
+import { etablissementsFor, prochainCodeDepot, TYPES_DEPOT, type Depot, type Etablissement } from "@/lib/societe";
 
 const PROFIL = ["legalForm", "name2", "address2", "address3", "country", "region", "email", "phone", "mobile", "website", "responsable", "type", "nif", "ape", "horaires", "openedOn", "notes", "stockVisible"];
 const now = () => new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -33,8 +33,21 @@ export async function saveEtablissement(f: FormData): Promise<{ error: string } 
   // Dépôts de l'établissement (lignes vides ignorées).
   const dCodes = f.getAll("d_code").map((v) => String(v).trim().toUpperCase().slice(0, 8));
   const dNoms = f.getAll("d_name").map((v) => String(v).trim().slice(0, 60));
+  const dTypes = f.getAll("d_type").map(String);
   const autres = depots.filter((d) => d.etablissement !== (avant?.code ?? code));
-  const siens = dCodes.map((c, i) => ({ code: c, name: dNoms[i] ?? "", etablissement: code })).filter((d) => d.code && d.name);
+  const anciens = depots.filter((d) => d.etablissement === (avant?.code ?? code));
+  // Ligne avec un nom sans code : code attribué d'office.
+  const pris = [...depots];
+  const siens: Depot[] = dNoms.map((n, i) => {
+    if (!n) return null;
+    const c = dCodes[i] || prochainCodeDepot(pris);
+    const a = anciens.find((d) => d.code === c);
+    const d: Depot = { ...a, code: c, name: n, etablissement: code, type: TYPES_DEPOT.includes(dTypes[i]) ? dTypes[i] : a?.type ?? "Magasin" };
+    pris.push(d);
+    return d;
+  }).filter((d): d is Depot => d !== null && Boolean(d.code));
+  // GYL 10 déc. : tout établissement a au moins son dépôt magasin, créé automatiquement.
+  if (!siens.length) siens.push({ code: prochainCodeDepot([...depots, ...pris]), name: `Magasin ${name}`.slice(0, 60), etablissement: code, type: "Magasin" });
   const vus = new Set(autres.map((d) => d.code));
   for (const d of siens) { if (vus.has(d.code)) return { error: `Le dépôt ${d.code} existe déjà dans un autre établissement` }; vus.add(d.code); }
   const s = structuredClone(tenant.settings);

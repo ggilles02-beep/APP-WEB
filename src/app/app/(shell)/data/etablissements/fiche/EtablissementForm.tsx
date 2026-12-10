@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Depot, Etablissement } from "@/lib/societe";
+import { TYPES_DEPOT } from "@/lib/societe";
 
 type Listes = Record<"civilites" | "formes" | "pays" | "regions" | "nationalites" | "langues" | "zones" | "origines" | "secteurs", string[]>;
 
@@ -93,17 +94,18 @@ export function EtablissementForm({ e, depots, listes, nextCode, caisses, action
         <fieldset className="cf">
           <legend>Dépôts (lieux de stockage)</legend>
           <table className="list grille-saisie">
-            <thead><tr><th>Code</th><th>Nom du dépôt</th></tr></thead>
+            <thead><tr><th>Code</th><th>Nom du dépôt</th><th>Type</th><th>Caisse</th></tr></thead>
             <tbody>
               {lignes.map((d, i) => (
                 <tr key={i}>
                   <td><input name="d_code" aria-label="Code du dépôt" defaultValue={d.code} placeholder={d.code ? "" : "Nouveau"} style={{ width: 110 }} /></td>
                   <td><input name="d_name" aria-label="Nom du dépôt" defaultValue={d.name} onChange={(ev) => { if (i === lignes.length - 1 && ev.target.value) setLignes((l) => [...l, { code: "", name: "", etablissement: "" }]); }} /></td>
+                  <td><select name="d_type" aria-label="Type du dépôt" defaultValue={d.type ?? (d.code ? "Magasin" : "Réserve")}>{TYPES_DEPOT.map((t) => <option key={t}>{t}</option>)}</select></td>
+                  <td className="muted">{d.caisse ?? ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="muted">Vide le code d&apos;un dépôt pour le retirer. Le dépôt d&apos;une caisse se choisit dans sa fiche.</p>
           <div className="field" style={{ maxWidth: 420 }}>
             <label htmlFor="f-stockVisible">Stock visible par les autres établissements</label>
             <select id="f-stockVisible" name="stockVisible" defaultValue={p.stockVisible ?? "oui"}><option value="oui">Oui</option><option value="non">Non (seul cet établissement et le gérant le voient)</option></select>

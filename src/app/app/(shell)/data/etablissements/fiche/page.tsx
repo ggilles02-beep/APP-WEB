@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireManager } from "@/lib/auth";
 import { caissesFor } from "@/lib/metiers";
+import { etablissementDeCaisse } from "@/lib/depots-caisse";
 import { etablissementsFor, listesFor } from "@/lib/societe";
 import { EtablissementForm } from "./EtablissementForm";
 import { saveEtablissement } from "../actions";
@@ -14,7 +15,7 @@ export default async function FicheEtablissement({ searchParams }: { searchParam
   const e = sp.code ? etablissements.find((x) => x.code === sp.code) : undefined;
   if (sp.code && !e) notFound();
   const max = Math.max(0, ...etablissements.map((x) => (/^E\d+$/.test(x.code) ? Number(x.code.slice(1)) : 0)));
-  const caisses = e ? caissesFor(tenant.settings).filter((c) => (c as { etablissement?: string }).etablissement === e.code || (!("etablissement" in c) && e.code === etablissements[0]?.code)) : [];
+  const caisses = e ? caissesFor(tenant.settings).filter((c) => etablissementDeCaisse(tenant.settings, c) === e.code) : [];
   return (
     <>
       <div className="row">

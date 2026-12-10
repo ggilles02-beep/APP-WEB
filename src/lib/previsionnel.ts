@@ -1,3 +1,4 @@
+import { etablissementDeCaisse } from "./depots-caisse";
 import { refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
 // Prévisionnel (GYL, 9 déc. 2026) : objectifs, charges, scénarios, saisonnalité, réalisé, résultat, point mort,
 // trésorerie prévisionnelle et alertes d'écart. Paramétrage dans Paramètres › Prévisionnel, affichage dans Statistics.
@@ -145,7 +146,7 @@ export async function realise(t: { id: string; settings: TenantSettings }, annee
   const { principal } = etabsDe(t.settings);
   const depots = depotsInfo(t.settings);
   const caisses = caissesFor(t.settings);
-  const etabCaisse = new Map(caisses.map((c) => [c.code, depots.find((d) => d.code === c.depot)?.etablissement ?? principal]));
+  const etabCaisse = new Map(caisses.map((c) => [c.code, etablissementDeCaisse(t.settings, c) ?? principal]));
   const etabLabel = new Map(caisses.map((c) => [c.label, etabCaisse.get(c.code)!]));
   const debut = new Date(Date.UTC(annee, 0, 1) - 86400000);
   const fin = new Date(Date.UTC(annee + 1, 0, 2));

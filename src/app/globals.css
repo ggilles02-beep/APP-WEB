@@ -1718,3 +1718,11 @@ table.list.rv-frais { width: auto; }
   .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div) > select { max-width: 12rem; }
   .shell main.main { overflow-x: auto; }
 }
+/* GYL 10 déc. « ne prend pas toute la page en largeur » : filtres, listes et panneaux à la largeur de leur contenu, alignés à gauche (sauf saisie de pièces). */
+@media (min-width: 761px) {
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres, .rs-bar, .rs-crit, .table-wrap, .card:has(> table.list), .grille-scroll:not(:has(> table.tableur)):not(:has(> table.grille-saisie:not(.ajustee)))):not(.saisie-unique *) { width: fit-content; max-width: 100%; }
+  .shell main .rs-quick { flex: 0 1 22rem; min-width: 16rem; }
+  .shell main .rs-crit .rs-grid { grid-template-columns: repeat(5, 11rem); }
+  .shell main table.list:not(.tableur):not(.grille-saisie):not(.pleine) { min-width: 0; }
+  .shell main .grille-scroll > table.list.ajustee { width: auto; }
+}

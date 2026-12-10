@@ -408,7 +408,11 @@ export type Caisse = {
   rank: number;
   label: string;
   unavailable: boolean;
+  /** Dépôt par défaut (code ; anciennes fiches : nom). Les ventes sortent de ce dépôt. */
   depot: string;
+  /** Établissement de la caisse (code) et dépôts utilisables parmi les siens (GYL 10 déc.). */
+  etablissement?: string;
+  depots?: string[];
   sale: CaisseSale;
   prefs: CaissePrefs;
   fund: CaisseFund;

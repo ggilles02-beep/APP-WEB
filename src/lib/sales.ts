@@ -6,6 +6,8 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
 import { caissesFor, type TenantSettings } from "./metiers";
+import { depotCaisse } from "./depots-caisse";
+import { ajusterDepot, principalDe } from "./transferts";
 
 export const saleInput = z.object({
   lines: z
@@ -168,7 +170,8 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         totalCents: total,
         discountCents: lines.reduce((s, l) => s + l.discount, 0),
         vatCents: vat,
-        extra: input.extra,
+        // Dépôt de la caisse (GYL 10 déc.) : la vente sort de ce dépôt ; l'annulation y remet le stock.
+        extra: { ...input.extra, ...(caisse ? { depot: depotCaisse(settings, caisse) } : {}) },
         hash,
         dayId: day.id,
         createdAt,
@@ -200,6 +203,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
             .set({ stock: sql`${schema.products.stock} - ${l.qty}` })
             .where(eq(schema.products.id, l.p.id))
             .returning({ stock: schema.products.stock });
+          if (caisse) await ajusterDepot(tx, tenantId, principalDe(settings), l.p.id, depotCaisse(settings, caisse), -l.qty);
           await tx.insert(schema.stockMovements).values({
             tenantId, productId: l.p.id, type: "vente", quantity: -l.qty, stockAfter: after.stock,
             saleId: sale.id, userId, note: `Ticket N° ${sale.number}`,
@@ -254,7 +258,7 @@ export async function openTotals(tenantId: string, dayId?: string) {
  * Annule un ticket en créant un ticket d'annulation (montants négatifs) chaîné comme les autres.
  * Le ticket d'origine n'est jamais modifié ni supprimé.
  */
-export async function cancelSale(tenantId: string, userId: string, saleId: string, reason: string) {
+export async function cancelSale(tenantId: string, userId: string, saleId: string, reason: string, settings?: TenantSettings) {
   return db.transaction(async (tx) => {
     const original = await tx.query.sales.findFirst({
       where: and(eq(schema.sales.id, saleId), eq(schema.sales.tenantId, tenantId)),
@@ -345,6 +349,7 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
         .set({ stock: sql`${schema.products.stock} + ${l.quantity}` })
         .where(and(eq(schema.products.id, l.productId), isNotNull(schema.products.stock)))
         .returning({ stock: schema.products.stock });
+      if (after && settings && original.extra.depot) await ajusterDepot(tx, tenantId, principalDe(settings), l.productId, original.extra.depot, l.quantity);
       if (after) {
         await tx.insert(schema.stockMovements).values({
           tenantId, productId: l.productId, type: "annulation", quantity: l.quantity, stockAfter: after.stock,

@@ -39,7 +39,7 @@ export async function annulerTicket(form: FormData) {
   const sale = await loadSale(ctx, String(form.get("saleId")), "annulation");
   let msg: string;
   try {
-    const c = await cancelSale(tenant.id, user.id, sale.id, String(form.get("motif") ?? "").trim());
+    const c = await cancelSale(tenant.id, user.id, sale.id, String(form.get("motif") ?? "").trim(), tenant.settings);
     msg = `Ticket N° ${sale.number} annulé par le ticket N° ${c.number}`;
     await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "annulation", message: msg });
   } catch (e) {

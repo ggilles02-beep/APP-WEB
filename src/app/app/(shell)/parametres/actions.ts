@@ -1,5 +1,8 @@
 "use server";
 
+import { etablissementDeCaisse } from "@/lib/depots-caisse";
+import { etablissementsFor, prochainCodeDepot } from "@/lib/societe";
+
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -75,7 +78,22 @@ export async function saveCaisseFiche(f: FormData) {
     c.rank = Math.max(1, Number(str(f, "rank")) || c.rank);
     c.label = str(f, "label").slice(0, 40) || c.label;
     c.unavailable = on(f, "unavailable");
-    c.depot = str(f, "depot").slice(0, 40) || "Principal";
+    // Établissement, dépôts utilisables (les siens seulement) et dépôt par défaut ; dépôt propre créé à la demande (GYL 10 déc.).
+    const { etablissements, depots } = etablissementsFor(s);
+    const etab = etablissements.some((e) => e.code === str(f, "etablissement")) ? str(f, "etablissement") : etablissementDeCaisse(s, c);
+    let siens = depots.filter((d) => d.etablissement === etab);
+    let propre = siens.find((d) => d.caisse === c.code);
+    if (on(f, "creerDepot") && !propre) {
+      propre = { code: prochainCodeDepot(depots), name: `Caisse ${c.label}`.slice(0, 60), etablissement: etab, type: "Caisse", caisse: c.code };
+      s.company ??= {};
+      s.company.depots = [...depots, propre];
+      siens = [...siens, propre];
+    }
+    const codes = new Set(siens.map((d) => d.code));
+    const voulu = str(f, "depot") === "__nouveau" ? propre?.code ?? "" : str(f, "depot");
+    c.etablissement = etab;
+    c.depot = codes.has(voulu) ? voulu : siens[0]?.code ?? c.depot;
+    c.depots = [...new Set([c.depot, ...f.getAll("depots").map(String).filter((x) => codes.has(x)), ...(propre && on(f, "creerDepot") ? [propre.code] : [])])];
     const z = str(f, "zeroPriceControl");
     c.sale = {
       defaultCustomerId: str(f, "defaultCustomerId"),
