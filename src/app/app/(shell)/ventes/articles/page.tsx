@@ -25,7 +25,7 @@ export default async function ArticlesVendusPage({ searchParams }: { searchParam
         <a className="btn" href={`/app/ventes/articles-export?du=${f.from}&au=${f.to}${per.param ? `&etab=${per.param}` : ""}`}>⬇ Exporter (Excel)</a>
       </div>
       <PeriodFilter base="/app/ventes/articles" from={f.from} to={f.to}>
-        {per.autres && per.visibles.length > 1 && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+        {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
       </PeriodFilter>
       <div className="stats">
         <div className="card stat"><div className="muted">Chiffre d&apos;affaires TTC</div><div className="value">{euros(total)}</div></div>

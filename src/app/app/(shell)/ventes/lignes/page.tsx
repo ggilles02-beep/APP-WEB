@@ -44,7 +44,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
     <>
       <h1>Consultation des lignes de tickets</h1>
       <PeriodFilter base="/app/ventes/lignes" from={f.from} to={f.to} search={q} searchLabel="Article">
-        {per.autres && per.visibles.length > 1 && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+        {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
       </PeriodFilter>
       <p className="muted">{rows.length} ligne(s) — quantité {qty.toLocaleString("fr-FR")} — total <b>{euros(total)}</b></p>
       <ZoneAjustee>

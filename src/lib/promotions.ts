@@ -1,7 +1,7 @@
 // Promotions de la vente détail (GYL 10 déc., niveau C) : moteur de calcul commun à la caisse (affichage)
 // et au serveur (recordSale, qui fait foi). Aucun accès à la base ici : le fichier sert aussi dans le navigateur.
 
-export type TypePromo = "pct" | "montant" | "prix" | "xpoury" | "lot" | "total";
+export type TypePromo = "pct" | "montant" | "prix" | "prixArticle" | "xpoury" | "lot" | "total";
 export type CiblePromo = "tous" | "articles" | "categorie" | "famille" | "rayon" | "marque" | "fournisseur" | "collection";
 export type ClientsPromo = "tous" | "identifies" | "fideles";
 
@@ -9,6 +9,7 @@ export const TYPES_PROMO: Record<TypePromo, { label: string; court: string }> = 
   pct: { label: "Remise en %", court: "Remise %" },
   montant: { label: "Remise en € par article", court: "Remise €" },
   prix: { label: "Prix promotionnel", court: "Prix promo" },
+  prixArticle: { label: "Prix promotionnel par article", court: "Prix par article" },
   xpoury: { label: "X achetés, Y payés (ex. 3 pour 2)", court: "X pour Y" },
   lot: { label: "Lot à prix fixe (ex. 3 pour 10 €)", court: "Lot" },
   total: { label: "Remise sur le total du ticket", court: "Sur le total" },
@@ -34,6 +35,10 @@ export type RegleP = {
   /** Happy hour : « HH:MM » ; une fin avant le début passe minuit. */
   heureDebut?: string; heureFin?: string;
   etablissements: string[];
+  /** Dépôts (codes) qui font la promotion ; vide = tous les dépôts des établissements choisis (GYL 10 déc.). */
+  depots: string[];
+  /** prixArticle : prix TTC promotionnel de chaque article choisi (centimes), par identifiant d'article. */
+  prixArticles?: Record<string, number>;
   clients: ClientsPromo;
   cumulable: boolean;
   priorite: number;
@@ -69,14 +74,20 @@ export const reglePropre = (x: unknown): RegleP => {
   const r = (x ?? {}) as Partial<RegleP>;
   const n = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
   const type = (r.type && r.type in TYPES_PROMO ? r.type : "pct") as TypePromo;
+  const prixArticles = type === "prixArticle" && r.prixArticles && typeof r.prixArticles === "object"
+    ? Object.fromEntries(Object.entries(r.prixArticles).filter(([, v]) => typeof v === "number" && v > 0).map(([k, v]) => [k, Math.round(v)]))
+    : undefined;
   return {
     type, valeur: n(r.valeur), totalMode: r.totalMode === "montant" ? "montant" : "pct", seuilCents: n(r.seuilCents),
     acheter: Math.max(1, Math.round(n(r.acheter, 3))), payer: Math.max(0, Math.round(n(r.payer, 2))),
     lotQte: Math.max(1, Math.round(n(r.lotQte, 3))), lotPrixCents: n(r.lotPrixCents),
-    cible: (r.cible && r.cible in CIBLES_PROMO ? r.cible : "tous") as CiblePromo, valeurs: Array.isArray(r.valeurs) ? r.valeurs.map(String) : [],
+    cible: type === "prixArticle" ? "articles" : ((r.cible && r.cible in CIBLES_PROMO ? r.cible : "tous") as CiblePromo),
+    valeurs: type === "prixArticle" ? Object.keys(prixArticles ?? {}) : Array.isArray(r.valeurs) ? r.valeurs.map(String) : [],
+    prixArticles,
     jours: Array.isArray(r.jours) ? r.jours.map(Number).filter((j) => j >= 1 && j <= 7) : [],
     heureDebut: /^\d\d:\d\d$/.test(r.heureDebut ?? "") ? r.heureDebut : undefined, heureFin: /^\d\d:\d\d$/.test(r.heureFin ?? "") ? r.heureFin : undefined,
     etablissements: Array.isArray(r.etablissements) ? r.etablissements.map(String) : [],
+    depots: Array.isArray(r.depots) ? r.depots.map(String) : [],
     clients: (r.clients && r.clients in CLIENTS_PROMO ? r.clients : "tous") as ClientsPromo,
     cumulable: r.cumulable === true, priorite: Math.round(n(r.priorite)),
     plafondCents: n(r.plafondCents) > 0 ? n(r.plafondCents) : undefined, quantiteMax: n(r.quantiteMax) > 0 ? Math.round(n(r.quantiteMax)) : undefined,
@@ -90,6 +101,7 @@ export function resumePromo(r: RegleP) {
     case "pct": return `−${String(r.valeur).replace(".", ",")} %`;
     case "montant": return `−${eur(r.valeur)} par article`;
     case "prix": return `Prix promo ${eur(r.valeur)}`;
+    case "prixArticle": { const n = Object.keys(r.prixArticles ?? {}).length; return `Prix promo sur ${n} article${n > 1 ? "s" : ""}`; }
     case "xpoury": return `${r.acheter} achetés, ${r.payer} payés`;
     case "lot": return `${r.lotQte} pour ${eur(r.lotPrixCents ?? 0)}`;
     case "total": return `${r.totalMode === "montant" ? `−${eur(r.valeur)}` : `−${String(r.valeur).replace(".", ",")} %`} dès ${eur(r.seuilCents ?? 0)} d'achat`;
@@ -112,7 +124,7 @@ export function instantParis(d = new Date()): Instant {
   return { jour: `${parts.year}-${parts.month}-${parts.day}`, dow, hm: `${parts.hour}:${parts.minute}` };
 }
 
-export type ContexteP = { instant: Instant; etablissement: string; client: { id: string; fidele: boolean } | null };
+export type ContexteP = { instant: Instant; etablissement: string; depot?: string; client: { id: string; fidele: boolean } | null };
 
 /** La promotion est-elle en vigueur (période, jours, heures, établissement, client) ? */
 export function promoEnVigueur(p: PromoDef, ctx: ContexteP, opts: { ignorerHeure?: boolean; ignorerClient?: boolean; ignorerEtab?: boolean } = {}) {
@@ -127,6 +139,8 @@ export function promoEnVigueur(p: PromoDef, ctx: ContexteP, opts: { ignorerHeure
     if (!dans) return false;
   }
   if (!opts.ignorerEtab && r.etablissements.length && !r.etablissements.includes(ctx.etablissement)) return false;
+  // Dépôt inconnu (étiquettes d'un établissement) : seul l'établissement compte.
+  if (!opts.ignorerEtab && r.depots.length && ctx.depot !== undefined && !r.depots.includes(ctx.depot)) return false;
   if (!opts.ignorerClient) {
     if (r.clients === "identifies" && !ctx.client) return false;
     if (r.clients === "fideles" && !ctx.client?.fidele) return false;
@@ -170,7 +184,7 @@ function remisesDe(p: PromoDef, lignes: LigneP[], reste: Map<string, number>): M
   const out = new Map<string, number>();
   const ls = lignes.filter((l) => concerne(r, l) && (reste.get(l.key) ?? 0) > 0);
   if (!ls.length) return out;
-  if (r.type === "pct" || r.type === "montant" || r.type === "prix") {
+  if (r.type === "pct" || r.type === "montant" || r.type === "prix" || r.type === "prixArticle") {
     let qteRestante = r.quantiteMax ?? Infinity;
     for (const l of ls) {
       const q = l.poids ? l.qty : Math.min(l.qty, qteRestante);
@@ -179,7 +193,11 @@ function remisesDe(p: PromoDef, lignes: LigneP[], reste: Map<string, number>): M
       let d = 0;
       if (r.type === "pct") d = Math.round(unit * q * Math.min(100, Math.max(0, r.valeur)) / 100);
       else if (r.type === "montant") d = Math.round(Math.min(unit, Math.max(0, r.valeur)) * q);
-      else d = Math.round(Math.max(0, unit - Math.max(0, r.valeur)) * q);
+      else {
+        const cible = r.type === "prixArticle" ? r.prixArticles?.[l.productId] ?? (l.parentId ? r.prixArticles?.[l.parentId] : undefined) : r.valeur;
+        if (cible === undefined) continue;
+        d = Math.round(Math.max(0, unit - Math.max(0, cible)) * q);
+      }
       if (!l.poids && Number.isFinite(qteRestante)) qteRestante -= q;
       if (d > 0) out.set(l.key, d);
     }
@@ -311,14 +329,17 @@ export function appliquerPromos(promos: PromoDef[], lignes: LigneP[], ctx: Conte
 }
 
 /** Prix promotionnel affiché sur l'étiquette : la meilleure remise à l'unité en vigueur sans condition (ni quantité, ni total, ni client, ni heure). */
-export function prixEtiquette(promos: PromoDef[], l: Pick<LigneP, "productId" | "parentId" | "attrs" | "prixCents" | "remisableLigne">, instant: Instant): number | null {
+export function prixEtiquette(promos: PromoDef[], l: Pick<LigneP, "productId" | "parentId" | "attrs" | "prixCents" | "remisableLigne">, instant: Instant, lieu?: { etablissement: string; depot?: string }): number | null {
   let best = 0;
   for (const p of promos) {
     const r = p.regle;
-    if (!["pct", "montant", "prix"].includes(r.type) || r.clients !== "tous" || (r.heureDebut && r.heureFin)) continue;
-    if (!promoEnVigueur(p, { instant, etablissement: "", client: null }, { ignorerEtab: true })) continue;
+    if (!["pct", "montant", "prix", "prixArticle"].includes(r.type) || r.clients !== "tous" || (r.heureDebut && r.heureFin)) continue;
+    // Sans lieu (étiquettes pour tous les magasins), l'établissement et le dépôt ne comptent pas.
+    if (!promoEnVigueur(p, { instant, etablissement: lieu?.etablissement ?? "", depot: lieu?.depot, client: null }, { ignorerEtab: !lieu })) continue;
     if (!cibleOk(r, l) || (r.cible !== "articles" && !l.remisableLigne)) continue;
-    const d = r.type === "pct" ? Math.round((l.prixCents * r.valeur) / 100) : r.type === "montant" ? Math.min(l.prixCents, r.valeur) : Math.max(0, l.prixCents - r.valeur);
+    const pa = r.type === "prixArticle" ? r.prixArticles?.[l.productId] ?? (l.parentId ? r.prixArticles?.[l.parentId] : undefined) : undefined;
+    if (r.type === "prixArticle" && pa === undefined) continue;
+    const d = r.type === "pct" ? Math.round((l.prixCents * r.valeur) / 100) : r.type === "montant" ? Math.min(l.prixCents, r.valeur) : Math.max(0, l.prixCents - (pa ?? r.valeur));
     if (d > best) best = d;
   }
   return best > 0 ? l.prixCents - best : null;

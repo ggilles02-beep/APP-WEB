@@ -1,3 +1,5 @@
+import { etablissementsFor } from "@/lib/societe";
+import { lirePreference } from "@/app/app/preferences-actions";
 import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
@@ -27,6 +29,10 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
   const RP = reglagesPromo(tenant.settings.company);
   const promos = RP.actif && RP.etiquettesPromo ? await chargerPromos(tenant.id, { actives: true }) : [];
   const instant = instantParis();
+  // Étiquettes : promotions de l'établissement de travail de l'utilisateur.
+  const prefEtab = (await lirePreference("etablissement")) as string | null;
+  const { etablissements: etabsE } = etablissementsFor(tenant.settings);
+  const lieu = { etablissement: etabsE.find((e) => e.code === prefEtab)?.code ?? etabsE[0]?.code ?? "" };
   const parents = new Set(prods.filter((p) => p.parentId).map((p) => p.parentId));
   const byId = new Map(prods.map((p) => [p.id, p]));
   const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -52,7 +58,7 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
         active: p.active,
         dlc: dlcDe.get(p.id) ?? null,
         contenance: poids > 0 ? poids : null,
-        promoCents: promos.length ? prixEtiquette(promos, { productId: p.id, parentId: p.parentId, attrs: attrsProduit(p, p.parentId ? byId.get(p.parentId) : null), prixCents: p.priceCents, remisableLigne: flag(p.profile, "remisableLigne") }, instant) : null,
+        promoCents: promos.length ? prixEtiquette(promos, { productId: p.id, parentId: p.parentId, attrs: attrsProduit(p, p.parentId ? byId.get(p.parentId) : null), prixCents: p.priceCents, remisableLigne: flag(p.profile, "remisableLigne") }, instant, lieu) : null,
       };
     });
   const n = Number(sp.reception);

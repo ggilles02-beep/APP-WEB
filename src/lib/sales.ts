@@ -82,7 +82,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       const res = appliquerPromos(
         promosDef,
         lines.map((l, i) => ligneP(String(i), l.p, l.p.parentId ? byId.get(l.p.parentId) : null, l.qty, l.discount)),
-        { instant: instantParis(), etablissement: caisse ? etablissementDeCaisse(settings, caisse) : "", client: client ? { id: client.id, fidele: estFidele(client, reglages) } : null },
+        { instant: instantParis(), etablissement: caisse ? etablissementDeCaisse(settings, caisse) : "", depot: caisse ? depotCaisse(settings, caisse) : "", client: client ? { id: client.id, fidele: estFidele(client, reglages) } : null },
         reglages,
       );
       lines.forEach((l, i) => {

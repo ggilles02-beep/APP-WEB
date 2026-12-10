@@ -49,7 +49,7 @@ export async function valeursCibles(tenantId: string, s: import("./metiers").Ten
   const { listesArticlesFor } = await import("./societe");
   const { knownSuppliers } = await import("./achats");
   const [prods, cats, fourn] = await Promise.all([
-    db.select({ id: schema.products.id, sku: schema.products.sku, name: schema.products.name, parentId: schema.products.parentId, profile: schema.products.profile, active: schema.products.active })
+    db.select({ id: schema.products.id, sku: schema.products.sku, name: schema.products.name, parentId: schema.products.parentId, profile: schema.products.profile, active: schema.products.active, priceCents: schema.products.priceCents, costCents: schema.products.costCents, vatRate: schema.products.vatRate })
       .from(schema.products).where(eq(schema.products.tenantId, tenantId)).orderBy(asc(schema.products.name)),
     db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenantId), orderBy: asc(schema.categories.position) }),
     knownSuppliers(tenantId),
@@ -58,7 +58,12 @@ export async function valeursCibles(tenantId: string, s: import("./metiers").Ten
   const depuis = (k: string) => prods.map((p) => p.profile[k]).filter((v): v is string => typeof v === "string" && !!v.trim()).map((v) => v.trim());
   const tri = (a: string[]) => [...new Set(a)].sort((x, y) => x.localeCompare(y, "fr"));
   return {
-    articles: prods.filter((p) => !p.parentId).map((p) => ({ id: p.id, sku: p.sku ?? "", name: p.name, actif: p.active })),
+    // Prix de vente TTC, prix d'achat HT et prix de revient (GYL 10 déc. : les voir en choisissant l'article à mettre en promotion).
+    articles: prods.filter((p) => !p.parentId).map((p) => ({
+      id: p.id, sku: p.sku ?? "", name: p.name, actif: p.active, pv: p.priceCents, tva: p.vatRate,
+      pa: p.costCents ?? null as number | null,
+      pr: typeof p.profile.revientCents === "number" ? p.profile.revientCents : typeof p.profile.dernierRevientCents === "number" ? p.profile.dernierRevientCents : null as number | null,
+    })),
     categorie: cats.map((c) => ({ id: c.id, name: c.name })),
     famille: tri([...listes.familles, ...depuis("famille")]),
     rayon: tri([...listes.rayons, ...depuis("rayon")]),

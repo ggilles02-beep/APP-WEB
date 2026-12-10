@@ -61,7 +61,7 @@ export default async function EncaissementsPage({
             ))}
           </select>
         </div>
-        {per.autres && per.visibles.length > 1 && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+        {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
         <div style={{ alignSelf: "flex-end" }} className="row">
           <button className="btn btn-primary">Afficher</button>
           <Link className="btn" href="/app/encaissements">Aujourd&apos;hui</Link>

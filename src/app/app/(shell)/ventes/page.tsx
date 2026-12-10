@@ -101,7 +101,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
         <input type="hidden" name="vue" value={vue} />
         <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
         <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={au} /></div>
-        {autres && plusieurs && <ChoixEtablissements options={etabsVisibles} value={per.choix} />}
+        {autres && <ChoixEtablissements options={etabsVisibles} value={per.choix} />}
         {!autres && <div className="field"><label>Établissement</label><b style={{ lineHeight: "26px" }}>{etabsVisibles[0]?.code} · {etabsVisibles[0]?.name}</b></div>}
         {caisses.length > 1 && (
           <div className="field"><label htmlFor="caisse">Caisse</label>

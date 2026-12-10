@@ -1839,3 +1839,15 @@ table.list.rv-frais { width: auto; }
 .choix-etab > summary::after { content: "▾"; margin-left: auto; padding-left: .4rem; color: #64748b; }
 .choix-etab-liste { position: absolute; z-index: 40; top: calc(100% + 2px); left: 0; min-width: 15rem; max-height: 300px; overflow: auto; display: grid; gap: .1rem; padding: .3rem .5rem; background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(15, 23, 42, .14); }
 .choix-etab-liste .chk span { white-space: nowrap; }
+
+/* GYL 10 déc. : promotion sur articles choisis (PA, revient, PV, prix promo par article) */
+.promo-g:has(.promo-cible-art) { grid-template-columns: minmax(14rem, .8fr) minmax(14rem, .8fr) minmax(30rem, 2fr); }
+.promo-art { display: block; padding: 0; }
+.promo-art table.list { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.promo-art th, .promo-art td { padding: .12rem .35rem; white-space: nowrap; }
+.promo-art thead th { position: sticky; top: 0; z-index: 1; }
+.promo-art-nom { max-width: 17rem; overflow: hidden; text-overflow: ellipsis; }
+.promo-art input[inputmode] { width: 5rem; min-height: 0; height: 24px; padding: 0 .35rem; text-align: right; }
+.promo-art tr.on td { background: #eef6ff; }
+.promo-art td.neg { color: #b91c1c; font-weight: 600; }
+@media (max-width: 1100px) { .promo-g:has(.promo-cible-art) { grid-template-columns: 1fr 1fr; } }

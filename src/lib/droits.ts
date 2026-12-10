@@ -13,7 +13,7 @@ export const NIVEAUX: { key: Niveau; label: string; aide: string }[] = [
 ];
 export const RANG: Record<Niveau, number> = { aucun: 0, voir: 1, modifier: 2, tout: 3 };
 
-export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres";
+export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres" | "voirPrixAchat";
 export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "remises", label: "Faire des remises à la caisse" },
   { key: "corrections", label: "Corriger un ticket (client, vendeur, informations)" },
@@ -23,9 +23,10 @@ export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "choixCaisse", label: "Choisir une autre caisse que celle du poste" },
   { key: "stockAutres", label: "Voir le stock des autres établissements et du dépôt central" },
   { key: "ventesAutres", label: "Voir les tickets et les ventes des autres établissements" },
+  { key: "voirPrixAchat", label: "Voir les prix d'achat et de revient (promotions)" },
 ];
 /** Actions autorisées tant que le profil n'a rien décidé (ajoutées après la création des profils). */
-export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true, ventesAutres: true };
+export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true, ventesAutres: true, voirPrixAchat: true };
 
 export type Profil = {
   code: string;

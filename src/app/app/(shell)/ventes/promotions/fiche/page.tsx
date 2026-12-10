@@ -10,13 +10,16 @@ import { PromoForm } from "./PromoForm";
 
 /** Fiche d'une promotion (création ou modification). */
 export default async function FichePromo({ searchParams }: { searchParams: Promise<{ id?: string; err?: string; ok?: string }> }) {
-  const { tenant, ecrire } = await requireManager();
+  const { tenant, ecrire, d } = await requireManager();
   const sp = await searchParams;
   const row = sp.id && /^[0-9a-f-]{36}$/.test(sp.id) ? await db.query.promotions.findFirst({ where: and(eq(schema.promotions.id, sp.id), eq(schema.promotions.tenantId, tenant.id)) }) : undefined;
   if (sp.id && !row) notFound();
   const promo = row ? versDef(row) : null;
-  const valeurs = await valeursCibles(tenant.id, tenant.settings);
-  const { etablissements } = etablissementsFor(tenant.settings);
+  const v0 = await valeursCibles(tenant.id, tenant.settings);
+  // Prix d'achat et de revient : seulement pour les profils autorisés.
+  const voirPA = d.gerant || d.action("voirPrixAchat");
+  const valeurs = voirPA ? v0 : { ...v0, articles: v0.articles.map((a) => ({ ...a, pa: null, pr: null })) };
+  const { etablissements, depots } = etablissementsFor(tenant.settings);
   const e = promo ? etatPromo(promo, instantParis().jour) : null;
   return (
     <>
@@ -28,7 +31,7 @@ export default async function FichePromo({ searchParams }: { searchParams: Promi
       </div>
       {sp.ok && <p className="ok">✅ Copie créée, inactive : ajuste-la puis active-la.</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      <PromoForm promo={promo} valeurs={valeurs} etablissements={etablissements.map((x) => ({ code: x.code, name: x.name }))} ecrire={ecrire} />
+      <PromoForm promo={promo} valeurs={valeurs} etablissements={etablissements.map((x) => ({ code: x.code, name: x.name }))} depots={depots.map((x) => ({ code: x.code, name: x.name, etablissement: x.etablissement }))} voirPA={voirPA} ecrire={ecrire} />
     </>
   );
 }

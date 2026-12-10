@@ -11,7 +11,7 @@ import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
 import { articlesSuivis, seriesActives } from "@/lib/series";
 import { flag } from "@/lib/articles";
-import { etablissementDeCaisse } from "@/lib/depots-caisse";
+import { depotCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
@@ -54,7 +54,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const search = await articleRows(tenant.id, s, tenant.metier);
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
-    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c), etablissement: etablissementDeCaisse(s, c) }));
+    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c), etablissement: etablissementDeCaisse(s, c), depot: depotCaisse(s, c) }));
   // Promotions actives (le serveur refait le calcul à l'enregistrement du ticket).
   const RP = reglagesPromo(s.company);
   const promos = RP.actif ? (await chargerPromos(tenant.id, { actives: true })).filter((p) => !p.fin || p.fin >= new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })) : [];

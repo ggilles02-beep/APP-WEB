@@ -57,7 +57,7 @@ const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
 export default function Pos(props: {
   shopName: string;
   metier: string;
-  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques; etablissement?: string }[];
+  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques; etablissement?: string; depot?: string }[];
   /** Promotions actives et leur paramétrage (le serveur refait le calcul à l'enregistrement). */
   promos?: PromoDef[];
   reglagesPromo?: ReglagesPromo;
@@ -203,11 +203,11 @@ export default function Pos(props: {
         poids: l.product.type === "poids", remisableLigne: l.product.rl !== false, remisablePied: l.product.rp !== false, manuelCents: l.discountCents,
         attrs: l.product.attrs ?? { categoryId: l.product.categoryId, famille: "", rayon: "", marque: "", fournisseur: "", collection: "" },
       })),
-      { instant: instantParis(), etablissement: caisse?.etablissement ?? "", client: cu ? { id: cu.id, fidele: !!cu.fidele } : null },
+      { instant: instantParis(), etablissement: caisse?.etablissement ?? "", depot: caisse?.depot ?? "", client: cu ? { id: cu.id, fidele: !!cu.fidele } : null },
       RP,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lines, customerId, caisse?.etablissement, now, props.promos]);
+  }, [lines, customerId, caisse?.etablissement, caisse?.depot, now, props.promos]);
   const promoLigne = (l: Line) => promoRes.lignes[String(l.key)];
   const promoDe = (l: Line) => promoLigne(l)?.cents ?? 0;
   const manuelDe = (l: Line) => promoLigne(l)?.manuelCents ?? Math.min(l.discountCents, lineGross(l));

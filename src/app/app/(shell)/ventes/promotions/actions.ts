@@ -19,6 +19,10 @@ function regleDuFormulaire(f: FormData): RegleP {
   const type = (str(f, "type") in TYPES_PROMO ? str(f, "type") : "pct") as RegleP["type"];
   const cible = (str(f, "cible") in CIBLES_PROMO ? str(f, "cible") : "tous") as RegleP["cible"];
   const totalMode = str(f, "totalMode") === "montant" ? "montant" : "pct";
+  // Prix promotionnel par article : un prix TTC par article choisi (champs prix_<id>).
+  const prixArticles = type === "prixArticle"
+    ? Object.fromEntries(f.getAll("valeurs").map(String).filter(Boolean).map((id) => [id, cents(f, `prix_${id}`)]).filter(([, c]) => (c as number) > 0))
+    : undefined;
   const valeur = type === "pct" || (type === "total" && totalMode === "pct") ? Math.min(100, Math.max(0, num(f, "valeur"))) : type === "xpoury" || type === "lot" ? 0 : cents(f, "valeur");
   return reglePropre({
     type, valeur, totalMode, seuilCents: cents(f, "seuil"),
@@ -27,6 +31,8 @@ function regleDuFormulaire(f: FormData): RegleP {
     jours: f.getAll("jours").map(Number),
     heureDebut: str(f, "heureDebut") || undefined, heureFin: str(f, "heureFin") || undefined,
     etablissements: f.getAll("etablissements").map(String).filter(Boolean),
+    depots: f.getAll("depots").map(String).filter(Boolean),
+    prixArticles,
     clients: (str(f, "clients") in CLIENTS_PROMO ? str(f, "clients") : "tous") as RegleP["clients"],
     cumulable: f.get("cumulable") === "on", priorite: Math.round(num(f, "priorite")),
     plafondCents: cents(f, "plafond") || undefined, quantiteMax: Math.round(num(f, "quantiteMax")) || undefined,
@@ -36,6 +42,7 @@ function regleDuFormulaire(f: FormData): RegleP {
 function controle(nom: string, r: RegleP, debut: string | null, fin: string | null): string | null {
   if (!nom) return "Donne un nom à la promotion.";
   if (debut && fin && fin < debut) return "La date de fin est avant la date de début.";
+  if (r.type === "prixArticle" && !r.valeurs.length) return "Choisis au moins un article et indique son prix promotionnel.";
   if (r.cible !== "tous" && !r.valeurs.length) return "Choisis au moins un élément pour la cible.";
   if (r.type === "pct" && !(r.valeur > 0)) return "Indique le pourcentage de remise.";
   if ((r.type === "montant" || r.type === "prix") && !(r.valeur > 0)) return r.type === "prix" ? "Indique le prix promotionnel." : "Indique le montant de la remise.";

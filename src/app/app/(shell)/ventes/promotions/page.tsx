@@ -21,15 +21,22 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
   const toutes = await chargerPromos(tenant.id);
   const etat = sp.etat ?? "";
   const q = norm(sp.q ?? "");
-  const vues = toutes.filter((p) => (!etat || etatPromo(p, jour).k === etat) && (!q || norm(`${p.number} ${p.nom}`).includes(q)));
-  const qs = new URLSearchParams(Object.entries({ etat, q: sp.q }).filter(([, v]) => v) as [string, string][]).toString();
+  // Recherche par date (GYL 10 déc.) : promotions dont la période touche l'intervalle du … au.
+  const ok = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "");
+  const du = ok(sp.du), au = ok(sp.au) || du;
+  const dansPeriode = (p: PromoDef) => (!du || !p.fin || p.fin >= du) && (!au || !p.debut || p.debut <= au);
+  const vues = toutes.filter((p) => (!etat || etatPromo(p, jour).k === etat) && (!q || norm(`${p.number} ${p.nom}`).includes(q)) && dansPeriode(p));
+  const qs = new URLSearchParams(Object.entries({ etat, q: sp.q, du, au: sp.au }).filter(([, v]) => v) as [string, string][]).toString();
   const cible = (p: PromoDef) => (p.regle.cible === "tous" ? "Tous" : `${CIBLES_PROMO[p.regle.cible]} (${p.regle.valeurs.length})`);
   const quand = (p: PromoDef) => {
     const j = p.regle.jours.length && p.regle.jours.length < 7 ? p.regle.jours.map((x) => JOURS[x - 1]).join(" ") : "";
     const h = p.regle.heureDebut && p.regle.heureFin ? `${p.regle.heureDebut}–${p.regle.heureFin}` : "";
     return [j, h].filter(Boolean).join(" · ") || "Tous les jours";
   };
-  const etabs = (p: PromoDef) => (p.regle.etablissements.length ? p.regle.etablissements.map((c) => etablissements.find((e) => e.code === c)?.name ?? c).join(", ") : "Tous");
+  const etabs = (p: PromoDef) => [
+    p.regle.etablissements.length ? p.regle.etablissements.map((c) => etablissements.find((e) => e.code === c)?.name ?? c).join(", ") : "Tous",
+    p.regle.depots.length ? `dépôts ${p.regle.depots.join(", ")}` : "",
+  ].filter(Boolean).join(" · ");
   return (
     <>
       <div className="row">
@@ -48,6 +55,8 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
             <option value="">Toutes</option><option value="encours">En cours</option><option value="avenir">À venir</option><option value="terminee">Terminées</option><option value="inactive">Inactives</option>
           </select>
         </div>
+        <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
+        <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={sp.au ?? ""} /></div>
         <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="N° ou nom" style={{ width: "12rem" }} /></div>
         <button className="btn btn-primary">Afficher</button>
       </form>
