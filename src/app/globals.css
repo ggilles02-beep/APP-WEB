@@ -1582,3 +1582,56 @@ table.list.rv-frais { width: auto; }
   /* Listes dans une zone qui défile : une ligne par pièce, sans retour à la ligne. */
   .shell main .grille-scroll table.list td, .shell main .table-wrap table.list td { white-space: nowrap; }
 }
+
+/* Fiche article, onglet Tarification (GYL 10 déc.) : 3 blocs côte à côte, puis le calcul et la marge en une ligne chacun. */
+.af-t3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.af-t3 fieldset { margin: 0 !important; }
+.af-tarif .cf-grid.af-1 { grid-template-columns: 1fr; }
+.af-tarif .af-chaine { margin-top: .45rem !important; }
+.af-flux { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; }
+.af-flux .field { display: flex !important; align-items: center; gap: .35rem; margin: 0 !important; }
+.af-flux .field label { margin: 0 !important; white-space: nowrap; font-size: .84rem; }
+.af-op { font-size: .95rem; color: #0c3558; white-space: nowrap; }
+.af-tarif .af-marge { grid-template-columns: repeat(4, auto); margin: 0; gap: .35rem; }
+.af-tarif .af-marge > div { padding: .15rem .55rem; border-radius: 6px; }
+.af-tarif .af-marge b { font-size: .95rem; }
+.af-tarif .af-marge small { font-size: .68rem; }
+.af-tarif .cf-grid.af-c4 { grid-template-columns: repeat(4, 1fr); }
+.af-tf { margin: .3rem 0 0 !important; font-size: .8rem !important; }
+@media (max-width: 1000px) { .af-t3 { grid-template-columns: 1fr; } .af-tarif .cf-grid.af-c4 { grid-template-columns: 1fr 1fr; } }
+/* Fiche article, onglet Général serré (GYL 10 déc.) : 3 colonnes, commentaire et mots-clés côte à côte. */
+.af-g3 { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: .6rem; }
+.af-g3 fieldset { margin: 0; }
+.af-g3 .cf-grid { grid-template-columns: 1fr; }
+.af-g3 .af-cases { grid-template-columns: 1fr; gap: 0; }
+.af-g3 .af-cases small, .af-g3 .af-cases .soon-txt { display: none; }
+.af-g3 .chk { padding: .12rem 0; }
+.af .cf-grid.af-bas { grid-template-columns: 1fr; margin-top: .45rem; }
+.af .cf-grid.af-bas textarea { height: 26px; min-height: 26px; resize: vertical; }
+.af .af-dims { margin-bottom: .45rem !important; padding-top: .2rem; padding-bottom: .3rem; }
+.af .af-dims .af-dimlink { padding: .1rem .5rem; font-size: .8rem; }
+.af .af-top { margin-bottom: .3rem; }
+.af .af-top .field { margin-bottom: .2rem; }
+@media (max-width: 1000px) { .af-g3, .af .cf-grid.af-bas { grid-template-columns: 1fr; } }
+@media (min-width: 761px) {
+  .shell main .cf-page { gap: .35rem; }
+  .af .af-head { margin-bottom: .2rem; }
+  .af .af-head .field { margin-bottom: .2rem; }
+  .af .tabs { margin-bottom: .45rem !important; }
+  .af-g3 { grid-template-columns: 1fr 1.5fr 1.1fr; }
+  .af-g3 > div:nth-child(2) .af-cases { grid-template-columns: 1fr 1fr; }
+  .af-g3 .chk { padding: 0 !important; margin: 0 !important; min-height: 22px; align-items: center; font-size: .84rem; }
+  .af-g3 .chk input { width: 15px; height: 15px; margin: 0; }
+  .af-g3 .cf-grid .field { margin-bottom: .15rem; }
+}
+@media (min-width: 761px) {
+  .af fieldset { padding: .15rem .7rem .4rem; }
+  .compact main .af-tarif .cf-grid > .field, .compact main .af-g3 .cf-grid > .field { grid-template-columns: 52% 1fr; gap: .4rem; }
+  .af-tarif .cf-grid > .field > label, .af-g3 .cf-grid > .field > label { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .af-tarif .af-1 .field { margin-bottom: .2rem; }
+  .af-flux select { width: auto !important; max-width: 11rem; }
+  .af-flux .chk span { white-space: nowrap; font-size: .84rem; }
+  .af-tarif .af-c4 .field { margin-bottom: 0; }
+  .compact main .af-tarif .af-c4 > .field { grid-template-columns: auto 1fr; }
+}
+@media (min-width: 761px) { .compact main .af-g3 .cf-grid > .field { grid-template-columns: 40% 1fr; } .compact main .af-g3 > div:nth-child(3) .cf-grid > .field { grid-template-columns: 46% 1fr; } }

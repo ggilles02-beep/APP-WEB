@@ -508,6 +508,8 @@ export function ArticleForm({
     if (!baseCoef || !k) return;
     onTtc(eur(prixCalcule(baseCoef, k, vat, arrondi)));
   };
+  const prixPropose = (() => { const k = Number(coef.replace(",", ".")); return baseCoef && k ? prixCalcule(baseCoef, k, vat, arrondi) : null; })();
+  const tarifsFourn = (() => { try { const t = typeof p.tarifsAchat === "string" ? JSON.parse(p.tarifsAchat) : null; return t && typeof t === "object" ? (Object.entries(t) as [string, { ref?: string; paCents: number | null }][]) : []; } catch { return []; } })();
   const costForMargin = margeSur === "pmp" ? pmp ?? parse(cost) : margeSur === "revient" ? parse(revient) ?? parse(cost) : parse(cost);
   const m = useMemo(() => marge(parse(ttc) ?? 0, vat, costForMargin), [ttc, vat, costForMargin]);
   const sousMin = margeMin.trim() !== "" && m.taux != null && m.taux < Number(margeMin.replace(",", "."));
@@ -603,9 +605,7 @@ export function ArticleForm({
         </fieldset>
         )}
 
-        <div className="field"><label htmlFor="a-comment">Commentaire</label><textarea id="a-comment" name="commentaire" rows={2} defaultValue={str(p, "commentaire")} /></div>
-
-        <div className="cf-cols">
+        <div className="af-g3">
           <div>
             <fieldset>
               <legend>Classement</legend>
@@ -617,7 +617,21 @@ export function ArticleForm({
                 ))}
               </div>
             </fieldset>
-            <fieldset style={{ marginTop: "1rem" }}>
+            <fieldset style={{ marginTop: ".4rem" }}>
+              <legend>Vente</legend>
+              <div className="af-cases">
+                <label className="chk"><input type="checkbox" name="active" defaultChecked={a?.active ?? true} /><span>Visible en caisse</span></label>
+                <label className="chk"><input type="checkbox" name="suspendu" defaultChecked={p.suspendu === true} /><span>Suspension de la vente<small>Retiré de la caisse sans être supprimé</small></span></label>
+                <label className="chk"><input type="checkbox" name="ferme" defaultChecked={p.ferme === true} /><span>Fermé<small>Article qui n&apos;est plus utilisé</small></span></label>
+                <label className="chk"><input type="checkbox" name="invisibleWeb" defaultChecked={p.invisibleWeb === true} /><span>Invisible en vente en ligne<small className="soon-txt">Vente en ligne à venir</small></span></label>
+              </div>
+              <div className="cf-grid" style={{ marginTop: ".6rem" }}>
+                <T p={p} n="supprimeLe" l="Supprimé le" type="date" />
+              </div>
+            </fieldset>
+          </div>
+          <div>
+            <fieldset>
               <legend>Options de l&apos;article</legend>
               <div className="af-cases">
                 {CASES.map((c) => (
@@ -632,22 +646,13 @@ export function ArticleForm({
                 ))}
               </div>
             </fieldset>
+            <div className="cf-grid af-bas">
+              <div className="field"><label htmlFor="a-comment">Commentaire</label><textarea id="a-comment" name="commentaire" rows={2} defaultValue={str(p, "commentaire")} /></div>
+              <div className="field"><label htmlFor="a-mots">Mots-clés</label><input id="a-mots" name="motsCles" defaultValue={str(p, "motsCles")} placeholder="Séparés par des espaces" /></div>
+            </div>
           </div>
-
           <div>
             <fieldset>
-              <legend>Vente</legend>
-              <div className="af-cases">
-                <label className="chk"><input type="checkbox" name="active" defaultChecked={a?.active ?? true} /><span>Visible en caisse</span></label>
-                <label className="chk"><input type="checkbox" name="suspendu" defaultChecked={p.suspendu === true} /><span>Suspension de la vente<small>Retiré de la caisse sans être supprimé</small></span></label>
-                <label className="chk"><input type="checkbox" name="ferme" defaultChecked={p.ferme === true} /><span>Fermé<small>Article qui n&apos;est plus utilisé</small></span></label>
-                <label className="chk"><input type="checkbox" name="invisibleWeb" defaultChecked={p.invisibleWeb === true} /><span>Invisible en vente en ligne<small className="soon-txt">Vente en ligne à venir</small></span></label>
-              </div>
-              <div className="cf-grid" style={{ marginTop: ".6rem" }}>
-                <T p={p} n="supprimeLe" l="Supprimé le" type="date" />
-              </div>
-            </fieldset>
-            <fieldset style={{ marginTop: "1rem" }}>
               <legend>Code-barres et fournisseur</legend>
               <div className="cf-grid">
                 <div className="field wide">
@@ -680,92 +685,106 @@ export function ArticleForm({
                   <select id="a-subst" name="substitution" defaultValue={str(p, "substitution")}><option value="">— Aucun —</option>{others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
                 </div>
               </div>
-              <p className="hint">Le code à barres se scanne dans la recherche de l&apos;écran de vente. Impression des étiquettes : à venir.</p>
             </fieldset>
           </div>
         </div>
-        <div className="field" style={{ marginTop: "1rem" }}><label htmlFor="a-mots">Mots-clés</label><input id="a-mots" name="motsCles" defaultValue={str(p, "motsCles")} placeholder="Mots utilisés par la recherche (séparés par des espaces)" /></div>
       </div>
 
-      {/* ---------------- Tarification ---------------- */}
-      <div hidden={tab !== "tarif"} data-tab="tarif">
-        <div className="cf-cols">
-          <div>
-            <fieldset>
-              <legend>Prix de vente</legend>
-              <div className="cf-grid">
-                <div className="field"><label htmlFor="a-ttc">Prix de vente TTC (€)</label><input id="a-ttc" name="price" required inputMode="decimal" value={ttc} onChange={(e) => onTtc(e.target.value)} /></div>
-                <div className="field"><label htmlFor="a-ht">Prix de vente HT (€)</label><input id="a-ht" inputMode="decimal" value={ht} onChange={(e) => onHt(e.target.value)} /></div>
-                <div className="field">
-                  <label htmlFor="a-vat">TVA</label>
-                  <select id="a-vat" name="vatRate" value={vat} onChange={(e) => onVat(Number(e.target.value))}>{vatRates.map((r) => <option key={r.rate} value={r.rate}>{r.label}</option>)}</select>
-                </div>
-                <div className="field"><label htmlFor="a-remmax">Remise maximale (%)</label><input id="a-remmax" name="remiseMax" inputMode="decimal" defaultValue={str(p, "remiseMax")} placeholder="Sans limite" /></div>
-                <S p={p} n="unite" l="Unité de facturation" opts={listes.unites} v={str(p, "unite") || listes.unites[0] || ""} />
-                <div className="field"><label htmlFor="a-qref">Prix indiqué pour une quantité de</label><input id="a-qref" name="qteRef" inputMode="decimal" defaultValue={str(p, "qteRef") || "1"} /></div>
-                <S p={p} n="categorieTarif" l="Catégorie de tarif" opts={listes.tarifs} />
-                <div className="field"><label>Devise</label><input value="Euro (€)" disabled /><small className="soon-txt">Multi-devises à venir</small></div>
-              </div>
-            </fieldset>
+      {/* ---------------- Tarification (GYL 10 déc. : « mieux organiser ») : achat | revient et marge | vente, puis le calcul en une ligne ---------------- */}
+      <div hidden={tab !== "tarif"} data-tab="tarif" className="af-tarif">
+        <div className="af-t3">
+          <fieldset>
+            <legend>Achat</legend>
+            <div className="cf-grid af-1">
+              <div className="field"><label htmlFor="a-cost">Prix d&apos;achat HT (€)</label><input id="a-cost" name="cost" inputMode="decimal" required={costRequired} value={cost} onChange={(e) => setCost(e.target.value)} /></div>
+              <div className="field"><label>Dernier prix d&apos;achat HT</label><input value={p.dernierAchatCents != null ? `${eur(p.dernierAchatCents as number)} €` : "—"} disabled /></div>
+              <div className="field"><label>Prix moyen pondéré</label><input value={pmp != null ? `${eur(pmp)} €` : "—"} disabled /></div>
+              <div className="field"><label htmlFor="a-eco">Éco-participation HT (€)</label><input id="a-eco" name="eco" inputMode="decimal" defaultValue={eur(p.ecoCents as number | undefined)} /></div>
+            </div>
+            {tarifsFourn.length > 0 && (
+              <table className="list af-tf">
+                <thead><tr><th>Tarif fournisseur</th><th>Réf.</th><th className="num">PA HT</th></tr></thead>
+                <tbody>{tarifsFourn.map(([f, t]) => <tr key={f}><td>{f}</td><td>{t.ref ?? ""}</td><td className="num">{t.paCents != null ? `${eur(t.paCents)} €` : "—"}</td></tr>)}</tbody>
+              </table>
+            )}
+          </fieldset>
 
-            <fieldset style={{ marginTop: "1rem" }}>
-              <legend>Calcul du prix de vente</legend>
-              <div className="cf-grid">
-                <div className="field">
-                  <label htmlFor="a-coefbase">Calculé à partir du</label>
-                  <select id="a-coefbase" name="coefBase" value={coefBase} onChange={(e) => setCoefBase(e.target.value)}><option value="achat">Prix d&apos;achat HT</option><option value="revient">Prix de revient HT</option></select>
-                </div>
-                <div className="field"><label htmlFor="a-coef">Coefficient</label><input id="a-coef" name="coef" inputMode="decimal" value={coef} onChange={(e) => setCoef(e.target.value)} placeholder="Ex. 2,2" /></div>
-                <div className="field">
-                  <label htmlFor="a-arr">Arrondi du prix TTC</label>
-                  <select id="a-arr" name="arrondi" value={arrondi} onChange={(e) => setArrondi(e.target.value)}>{ARRONDIS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}</select>
-                </div>
-                <div className="field af-calc"><button type="button" className="btn" onClick={calcule} disabled={!baseCoef || !Number(coef.replace(",", "."))}>Calculer le prix de vente</button></div>
-              </div>
-              <label className="chk"><input type="checkbox" name="recalcAuto" defaultChecked={p.recalcAuto === true} /><span>Recalcul automatique<small>À chaque réception avec un nouveau prix d&apos;achat, le prix de vente est recalculé avec ce coefficient.</small></span></label>
-            </fieldset>
-          </div>
+          <fieldset>
+            <legend>Prix de revient</legend>
+            <div className="cf-grid af-1">
+              <div className="field"><label htmlFor="a-rev">Revient de base HT (€)</label><input id="a-rev" name="revient" inputMode="decimal" value={revient} onChange={(e) => setRevient(e.target.value)} placeholder="Achat + frais" /></div>
+              <div className="field"><label>Dernier revient calculé</label><input value={p.dernierRevientCents != null ? `${eur(p.dernierRevientCents as number)} €` : "—"} disabled /></div>
+              {p.dernierRevientCents != null && <div className="field"><label>Calculé le</label><input value={`${String(p.revientDate ?? "").split("-").reverse().join("/")}${p.revientRef ? ` · ${String(p.revientRef)}` : ""}`} disabled title={p.revientDetail ? String(p.revientDetail) : undefined} /></div>}
+            </div>
+          </fieldset>
 
-          <div>
-            <fieldset>
-              <legend>Prix d&apos;achat</legend>
-              <div className="cf-grid">
-                <div className="field"><label htmlFor="a-cost">Prix d&apos;achat HT par défaut (€)</label><input id="a-cost" name="cost" inputMode="decimal" required={costRequired} value={cost} onChange={(e) => setCost(e.target.value)} /></div>
-                <div className="field"><label>Dernier prix d&apos;achat HT</label><input value={p.dernierAchatCents != null ? `${eur(p.dernierAchatCents as number)} €` : "—"} disabled /></div>
-                <div className="field"><label>Prix moyen pondéré (PMP)</label><input value={pmp != null ? `${eur(pmp)} €` : "—"} disabled /><small className="muted">Calculé à chaque réception</small></div>
+          <fieldset>
+            <legend>Vente</legend>
+            <div className="cf-grid af-1">
+              <div className="field">
+                <label htmlFor="a-vat">TVA</label>
+                <select id="a-vat" name="vatRate" value={vat} onChange={(e) => onVat(Number(e.target.value))}>{vatRates.map((r) => <option key={r.rate} value={r.rate}>{r.label}</option>)}</select>
               </div>
-            </fieldset>
-            <fieldset style={{ marginTop: "1rem" }}>
-              <legend>Prix de revient</legend>
-              <div className="cf-grid">
-                <div className="field"><label htmlFor="a-rev">Prix de revient de base HT (€)</label><input id="a-rev" name="revient" inputMode="decimal" value={revient} onChange={(e) => setRevient(e.target.value)} placeholder="Achat + frais (transport…)" /></div>
-                <div className="field"><label>Dernier prix de revient calculé</label><input value={p.dernierRevientCents != null ? `${eur(p.dernierRevientCents as number)} €` : "—"} disabled />
-                  {p.dernierRevientCents != null && <small className="muted">Le {String(p.revientDate ?? "").split("-").reverse().join("/")}{p.revientRef ? `, réception ${String(p.revientRef)}` : ""}{p.revientDetail ? ` (${String(p.revientDetail)})` : ""}</small>}</div>
-                <div className="field"><label htmlFor="a-eco">Éco-participation HT (€)</label><input id="a-eco" name="eco" inputMode="decimal" defaultValue={eur(p.ecoCents as number | undefined)} /></div>
-              </div>
-            </fieldset>
-            <fieldset style={{ marginTop: "1rem" }} className={sousMin ? "af-alert" : ""}>
-              <legend>Contrôle de la marge</legend>
-              <div className="cf-grid">
-                <div className="field">
-                  <label htmlFor="a-msur">Marge calculée sur</label>
-                  <select id="a-msur" name="margeSur" value={margeSur} onChange={(e) => setMargeSur(e.target.value)}>
-                    <option value="achat">Prix d&apos;achat par défaut</option>
-                    <option value="pmp">Prix moyen pondéré</option>
-                    <option value="revient">Prix de revient</option>
-                  </select>
-                </div>
-                <div className="field"><label htmlFor="a-mmin">Marge minimale (taux de marque %)</label><input id="a-mmin" name="margeMin" inputMode="decimal" value={margeMin} onChange={(e) => setMargeMin(e.target.value)} /></div>
-              </div>
-              <div className="af-marge">
-                <div><small>Marge HT</small><b>{m.marge == null ? "—" : `${eur(m.marge)} €`}</b></div>
-                <div><small>Taux de marque</small><b>{pct(m.taux)}</b></div>
-                <div><small>Coefficient</small><b>{m.coef == null ? "—" : m.coef.toFixed(2).replace(".", ",")}</b></div>
-              </div>
-              {sousMin && <p className="err-txt" role="alert">⚠ Marge inférieure au minimum fixé ({margeMin} %).</p>}
-            </fieldset>
-          </div>
+              <div className="field"><label htmlFor="a-ht">Prix de vente HT (€)</label><input id="a-ht" inputMode="decimal" value={ht} onChange={(e) => onHt(e.target.value)} /></div>
+              <div className="field"><label htmlFor="a-ttc">Prix de vente TTC (€)</label><input id="a-ttc" name="price" required inputMode="decimal" value={ttc} onChange={(e) => onTtc(e.target.value)} /></div>
+              <div className="field"><label htmlFor="a-remmax">Remise maximale (%)</label><input id="a-remmax" name="remiseMax" inputMode="decimal" defaultValue={str(p, "remiseMax")} placeholder="Sans limite" /></div>
+            </div>
+          </fieldset>
         </div>
+
+        <fieldset className="af-chaine">
+          <legend>Calcul du prix de vente</legend>
+          <div className="af-flux">
+            <div className="field">
+              <label htmlFor="a-coefbase">Base</label>
+              <select id="a-coefbase" name="coefBase" value={coefBase} onChange={(e) => setCoefBase(e.target.value)}><option value="achat">Prix d&apos;achat HT</option><option value="revient">Prix de revient HT</option></select>
+            </div>
+            <span className="af-op"><b>{baseCoef ? `${eur(baseCoef)} €` : "—"}</b></span>
+            <span className="af-op">×</span>
+            <div className="field"><label htmlFor="a-coef">Coefficient</label><input id="a-coef" name="coef" inputMode="decimal" value={coef} onChange={(e) => setCoef(e.target.value)} placeholder="Ex. 2,2" style={{ width: "5.5rem" }} /></div>
+            <div className="field">
+              <label htmlFor="a-arr">Arrondi TTC</label>
+              <select id="a-arr" name="arrondi" value={arrondi} onChange={(e) => setArrondi(e.target.value)}>{ARRONDIS.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}</select>
+            </div>
+            <span className="af-op">=</span>
+            <span className="af-op"><b>{prixPropose != null ? `${eur(prixPropose)} € TTC` : "—"}</b></span>
+            <button type="button" className="btn btn-sm" onClick={calcule} disabled={prixPropose == null}>Appliquer</button>
+            <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="recalcAuto" defaultChecked={p.recalcAuto === true} /><span>Recalcul automatique à chaque réception</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset className={`af-chaine ${sousMin ? "af-alert" : ""}`}>
+          <legend>Marge</legend>
+          <div className="af-flux">
+            <div className="field">
+              <label htmlFor="a-msur">Calculée sur</label>
+              <select id="a-msur" name="margeSur" value={margeSur} onChange={(e) => setMargeSur(e.target.value)}>
+                <option value="achat">Prix d&apos;achat</option>
+                <option value="pmp">Prix moyen pondéré</option>
+                <option value="revient">Prix de revient</option>
+              </select>
+            </div>
+            <span className="af-op">{costForMargin != null ? `${eur(costForMargin)} €` : "—"}</span>
+            <div className="af-marge">
+              <div><small>Marge HT</small><b>{m.marge == null ? "—" : `${eur(m.marge)} €`}</b></div>
+              <div><small>Taux de marque</small><b>{pct(m.taux)}</b></div>
+              <div><small>Taux de marge</small><b>{pct(m.marge != null && costForMargin ? (m.marge * 100) / costForMargin : null)}</b></div>
+              <div><small>Coefficient réel</small><b>{m.coef == null ? "—" : m.coef.toFixed(2).replace(".", ",")}</b></div>
+            </div>
+            <div className="field"><label htmlFor="a-mmin">Marge mini (%)</label><input id="a-mmin" name="margeMin" inputMode="decimal" value={margeMin} onChange={(e) => setMargeMin(e.target.value)} style={{ width: "4.5rem" }} /></div>
+            {sousMin && <span className="err-txt" role="alert">⚠ Sous le minimum ({margeMin} %)</span>}
+          </div>
+        </fieldset>
+
+        <fieldset className="af-chaine">
+          <legend>Conditions de vente</legend>
+          <div className="cf-grid af-c4">
+            <S p={p} n="unite" l="Unité de facturation" opts={listes.unites} v={str(p, "unite") || listes.unites[0] || ""} />
+            <div className="field"><label htmlFor="a-qref">Prix pour une qté de</label><input id="a-qref" name="qteRef" inputMode="decimal" defaultValue={str(p, "qteRef") || "1"} /></div>
+            <S p={p} n="categorieTarif" l="Catégorie de tarif" opts={listes.tarifs} />
+            <div className="field"><label>Devise</label><input value="Euro (€)" disabled /></div>
+          </div>
+        </fieldset>
       </div>
 
       {/* ---------------- Caractéristiques ---------------- */}
