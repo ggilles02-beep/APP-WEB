@@ -1653,3 +1653,41 @@ table.list.rv-frais { width: auto; }
 .rq-garde { font-size: .75rem; }
 .btn-danger { background: #b42318; color: #fff; border-color: #b42318; }
 @media (max-width: 900px) { .rq { grid-template-columns: 1fr; } }
+
+/* GYL 10 déc. « serre partout où c'est nécessaire » : champs, recherches, critères et formulaires serrés en compact comme en aéré (hors écran de caisse). */
+@media (min-width: 761px) {
+  .shell main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select):not(:is([class*="pos-"], .tk, [class*="tk-"]) *) { min-height: 0; height: 28px; padding: .05rem .45rem; font-size: .86rem; border-radius: 5px; }
+  .shell main textarea:not(:is(.rq, [class*="pos-"], .tk) *) { padding: .3rem .5rem; font-size: .86rem; border-radius: 5px; }
+  .shell main label { font-size: .82rem; margin-bottom: .1rem; }
+  .shell main .field { margin-bottom: .4rem; }
+  .shell main .grid2, .shell main .grid3 { gap: 0 .8rem; }
+  .shell main .tabs { gap: .15rem; }
+  .shell main .tab { padding: .25rem .75rem; min-height: 28px; font-size: .86rem; }
+  .shell main .chk { gap: .4rem; font-size: .84rem; }
+  .shell main .chk small { font-size: .74rem; }
+  .shell main input[type=checkbox], .shell main input[type=radio] { width: 16px; height: 16px; }
+  /* Recherche multicritère (articles, caisse exclue) */
+  .shell main .rs-bar { gap: .35rem; margin-bottom: .35rem; }
+  .shell main .rs-quick { min-width: 200px; border-radius: 6px; padding: 0 .5rem; gap: .35rem; }
+  .shell main .rs-quick svg { width: 15px; height: 15px; }
+  .shell main .rs-quick input { height: 28px; min-height: 0; border: 0; padding: 0; box-shadow: none; }
+  .shell main .rs-crit { border-radius: 8px; padding: .1rem .7rem .2rem; margin-bottom: .4rem; }
+  .shell main .rs-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 .6rem; padding-top: .35rem; }
+  .shell main .rs-grid .field { margin-bottom: .3rem; }
+  .shell main .rs-count { margin: .15rem 0 .25rem; font-size: .86rem; }
+  .shell main .rs-saved .chip { padding: .05rem .25rem .05rem .55rem; }
+  /* Barres de filtres des listes */
+  .shell main .se-filtres, .shell main .filtres { gap: .3rem; margin-bottom: .3rem; }
+  .shell main form.row { gap: .35rem; }
+  .shell main fieldset { padding: .3rem .6rem .4rem; margin: 0 0 .5rem; }
+  .shell main legend { font-size: .8rem; padding: 0 .3rem; }
+  .shell main .card { margin-bottom: .5rem; }
+  .shell main .af-plus { width: 28px; min-height: 28px; border-radius: 6px; }
+}
+/* Menu gauche serré sur ordinateur (même demande) */
+@media (min-width: 761px) {
+  .sb-group .sb-item { min-height: 30px; padding: .2rem .6rem .2rem .8rem; font-size: .86rem; gap: .5rem; line-height: 1.2; }
+  .sb-group .sb-item svg { width: 16px; height: 16px; }
+  .sb-group .sb-section-head { min-height: 26px; }
+  .sb-mod { min-height: 38px; }
+}
