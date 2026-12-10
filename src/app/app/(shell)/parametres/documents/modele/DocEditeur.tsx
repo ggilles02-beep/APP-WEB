@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { DocRendu } from "@/components/DocRendu";
-import { CHAMPS, colonnesPar, POLICES, type DocConfig, type DocData, type DocModele } from "@/lib/documents";
+import { BLOCS_DOC, BLOCS_ENTETE, CHAMPS, colonnesPar, enteteDepart, INFOS_DOC, infoVisible, largeurPage, ORDRE_DEFAUT, POLICES, type BlocDoc, type BlocEntete, type DocConfig, type DocData, type DocModele } from "@/lib/documents";
 import { enregistrerModele } from "../actions";
 
 type Texte = "titre" | "intro" | "conditions" | "mentions" | "pied";
@@ -12,7 +12,35 @@ type Texte = "titre" | "intro" | "conditions" | "mentions" | "pied";
 export function DocEditeur({ modele, natureLabel, estDefaut, data, logoUrl, ok }: { modele: DocModele; natureLabel: string; estDefaut: boolean; data: DocData; logoUrl: string | null; ok: boolean }) {
   const [c, setC] = useState<DocConfig>(modele.config);
   const [nom, setNom] = useState(modele.fourni ? `${modele.nom} personnalisé` : modele.nom);
-  const [onglet, setOnglet] = useState<"page" | "entete" | "lignes" | "textes">("page");
+  const [onglet, setOnglet] = useState<"page" | "entete" | "disposition" | "lignes" | "textes">("page");
+  const feuille = useRef<HTMLDivElement>(null);
+  const [glisseBloc, setGlisseBloc] = useState<BlocDoc | null>(null);
+  const ordre = c.ordre ?? ORDRE_DEFAUT;
+  const deplacerBloc = (k: BlocDoc, vers: number) => setC((x) => { const o = [...(x.ordre ?? ORDRE_DEFAUT)].filter((b) => b !== k); o.splice(Math.max(0, Math.min(o.length, vers)), 0, k); return { ...x, ordre: o }; });
+  // En-tête libre : les blocs de l'aperçu se déplacent à la souris.
+  useEffect(() => {
+    const zone = feuille.current;
+    if (!zone || !c.entete?.libre) return;
+    let g: { k: BlocEntete; x0: number; y0: number; px: number; py: number; mm: number } | null = null;
+    const down = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>("[data-bloc]");
+      if (!el) return;
+      e.preventDefault();
+      const page = zone.querySelector<HTMLElement>(".dr-page")!;
+      const mm = page.getBoundingClientRect().width / largeurPage(c);
+      const k = el.dataset.bloc as BlocEntete;
+      const q = c.entete!.pos[k] ?? { x: 0, y: 0, w: 60 };
+      g = { k, x0: e.clientX, y0: e.clientY, px: q.x, py: q.y, mm };
+    };
+    const move = (e: PointerEvent) => {
+      if (!g) return;
+      const k = g.k, x = Math.max(0, Math.round((g.px + (e.clientX - g.x0) / g.mm) * 2) / 2), y = Math.max(0, Math.round((g.py + (e.clientY - g.y0) / g.mm) * 2) / 2);
+      setC((cc) => ({ ...cc, entete: { ...cc.entete!, pos: { ...cc.entete!.pos, [k]: { ...(cc.entete!.pos[k] ?? { w: 60 }), x, y } } } }));
+    };
+    const up = () => { g = null; };
+    zone.addEventListener("pointerdown", down); window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    return () => { zone.removeEventListener("pointerdown", down); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+  }, [c]);
   const [focus, setFocus] = useState<Texte>("intro");
   const refs = useRef<Partial<Record<Texte, HTMLTextAreaElement | HTMLInputElement | null>>>({});
   const set = (p: Partial<DocConfig>) => setC((x) => ({ ...x, ...p }));
@@ -64,7 +92,7 @@ export function DocEditeur({ modele, natureLabel, estDefaut, data, logoUrl, ok }
           <div className="field"><label htmlFor="nom">Nom du modèle</label><input id="nom" name="nom" value={nom} onChange={(e) => setNom(e.target.value)} /></div>
           <label className="docm-coche"><input type="checkbox" name="defaut" defaultChecked={estDefaut} /> Modèle par défaut pour « {natureLabel} »</label>
           <div className="docm-onglets" role="tablist">
-            {([["page", "Page et style"], ["entete", "En-tête"], ["lignes", "Colonnes et totaux"], ["textes", "Textes"]] as const).map(([k, l]) => (
+            {([["page", "Page et style"], ["entete", "En-tête"], ["disposition", "Disposition"], ["lignes", "Colonnes et totaux"], ["textes", "Textes"]] as const).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={onglet === k} className={onglet === k ? "active" : ""} onClick={() => setOnglet(k)}>{l}</button>
             ))}
           </div>
@@ -102,6 +130,47 @@ export function DocEditeur({ modele, natureLabel, estDefaut, data, logoUrl, ok }
               </div>
               <div className="field"><label htmlFor="emTexte">Texte libre sous les coordonnées (site, e-mail, capital…)</label><textarea id="emTexte" rows={2} value={c.emetteur.texte} onChange={(e) => set({ emetteur: { ...c.emetteur, texte: e.target.value } })} /></div>
               {choix("dest", "Bloc du destinataire", c.destinataire, [["droite", "À droite"], ["gauche", "À gauche (enveloppe à fenêtre à gauche)"]], (destinataire) => set({ destinataire }))}
+              <h3>Informations affichées</h3>
+              <div className="docm-coches">
+                {INFOS_DOC.map((i) => coche(i.label, infoVisible(c, i.key), (v) => set({ afficher: { ...(c.afficher ?? {}), [i.key]: v } })))}
+              </div>
+            </>
+          )}
+
+          {onglet === "disposition" && (
+            <>
+              <h3>En-tête</h3>
+              {coche("Placer librement le logo, les coordonnées, le titre et le destinataire (glisser dans l'aperçu)", !!c.entete?.libre, (libre) => set({ entete: libre ? (c.entete ? { ...c.entete, libre: true } : enteteDepart(c)) : { ...(c.entete ?? enteteDepart(c)), libre: false } }))}
+              {c.entete?.libre && (
+                <table className="list grille-saisie docm-pos">
+                  <thead><tr><th>Bloc</th><th className="num">X</th><th className="num">Y</th><th className="num">Largeur</th></tr></thead>
+                  <tbody>
+                    {BLOCS_ENTETE.map((b) => {
+                      const q = c.entete!.pos[b.key] ?? { x: 0, y: 0, w: 60 };
+                      const maj = (k: "x" | "y" | "w", v: string) => set({ entete: { ...c.entete!, pos: { ...c.entete!.pos, [b.key]: { ...q, [k]: Math.max(0, Number(v.replace(",", ".")) || 0) } } } });
+                      return (
+                        <tr key={b.key}>
+                          <td>{b.label}</td>
+                          {(["x", "y", "w"] as const).map((k) => <td key={k} className="num"><input aria-label={`${b.label} ${k}`} inputMode="decimal" value={q[k]} onChange={(e) => maj(k, e.target.value)} /></td>)}
+                        </tr>
+                      );
+                    })}
+                    <tr><td>Hauteur de l&apos;en-tête</td><td colSpan={3} className="num"><input aria-label="Hauteur de l'en-tête" inputMode="decimal" value={c.entete.hauteur} onChange={(e) => set({ entete: { ...c.entete!, hauteur: Math.max(20, Number(e.target.value) || 72) } })} /> mm</td></tr>
+                  </tbody>
+                </table>
+              )}
+              {c.entete?.libre && <button type="button" className="btn btn-sm" onClick={() => set({ entete: enteteDepart(c) })}>Replacer l&apos;en-tête</button>}
+              <h3>Ordre des blocs</h3>
+              <ul className="docm-ordre">
+                {ordre.map((k, i) => (
+                  <li key={k} draggable onDragStart={() => setGlisseBloc(k)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (glisseBloc) deplacerBloc(glisseBloc, i); setGlisseBloc(null); }} className={glisseBloc === k ? "glisse" : ""}>
+                    <span className="docm-poignee" aria-hidden>⋮⋮</span>{BLOCS_DOC.find((b) => b.key === k)?.label}
+                    <span className="spacer" />
+                    <button type="button" className="icon-btn" aria-label="Monter" onClick={() => deplacerBloc(k, i - 1)} disabled={i === 0}><ArrowUp size={15} /></button>
+                    <button type="button" className="icon-btn" aria-label="Descendre" onClick={() => deplacerBloc(k, i + 1)} disabled={i === ordre.length - 1}><ArrowDown size={15} /></button>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
 
@@ -158,7 +227,7 @@ export function DocEditeur({ modele, natureLabel, estDefaut, data, logoUrl, ok }
         </div>
         <div className="docm-apercu">
           <small className="muted">Aperçu avec une pièce d&apos;exemple</small>
-          <div className="docm-feuille"><DocRendu c={c} d={data} logoUrl={logoUrl} apercu /></div>
+          <div className={`docm-feuille${c.entete?.libre ? " docm-libre" : ""}`} ref={feuille}><DocRendu c={c} d={data} logoUrl={logoUrl} apercu /></div>
         </div>
       </form>
     </>

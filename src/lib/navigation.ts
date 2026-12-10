@@ -416,6 +416,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           icon: "document",
           items: [
             { label: "Modèles d'édition", href: "/app/parametres/documents", icon: "document" },
+            { label: "Modèles d'étiquettes", href: "/app/parametres/etiquettes", icon: "tarifs" },
             { label: "Modèle de ticket", href: "/app/parametres/ticket", icon: "modele" },
             { label: "Natures de pièces", href: "/app/parametres/natures", icon: "liste" },
           ],

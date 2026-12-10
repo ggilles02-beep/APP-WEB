@@ -218,7 +218,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, recept
             </label>
           )}
           <span className="muted">{f.planche ? `Planche A4 · ${f.cols} × ${f.rows} · ${f.w} × ${f.h} mm` : `Rouleau · ${f.w} × ${f.h} mm`}</span>
-          {gerant && <a className="btn" href="/app/parametres/documents/etiquettes">Régler les modèles</a>}
+          {gerant && <a className="btn" href="/app/parametres/etiquettes">Régler les modèles</a>}
         </div>
         <div className={`etq-apercu${f.planche ? " a4" : ""}`} ref={apercuRef}>
           <style>{cssModele(m, ".etq-apercu")}</style>

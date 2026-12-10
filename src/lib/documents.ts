@@ -42,7 +42,41 @@ export type DocConfig = {
   pied: string;
   signature: boolean;
   numeroPage: boolean;
+  /** Informations affichées (GYL 10 déc.) ; absent = affiché. */
+  afficher?: Partial<Record<InfoDoc, boolean>>;
+  /** Ordre des blocs sous l'en-tête (glisser-déposer dans l'éditeur). */
+  ordre?: BlocDoc[];
+  /** En-tête en placement libre : logo, coordonnées, titre et destinataire déplacés à la souris (mm). */
+  entete?: { libre: boolean; hauteur: number; pos: Partial<Record<BlocEntete, { x: number; y: number; w: number }>> };
 };
+export type InfoDoc = "titre" | "date" | "echeance" | "reference" | "codeClient" | "titreDest" | "adresseDest" | "notes";
+export const INFOS_DOC: { key: InfoDoc; label: string }[] = [
+  { key: "titre", label: "Titre et numéro" }, { key: "date", label: "Date" }, { key: "echeance", label: "Échéance / validité" },
+  { key: "reference", label: "Votre référence" }, { key: "titreDest", label: "Mention Client / Fournisseur" }, { key: "codeClient", label: "Code client" },
+  { key: "adresseDest", label: "Adresse du destinataire" }, { key: "notes", label: "Notes de la pièce (remise, port, remarque…)" },
+];
+export type BlocDoc = "intro" | "lignes" | "totaux" | "notes" | "conditions" | "signature" | "mentions";
+export const BLOCS_DOC: { key: BlocDoc; label: string }[] = [
+  { key: "intro", label: "Texte d'introduction" }, { key: "lignes", label: "Tableau des lignes" }, { key: "totaux", label: "Totaux et TVA" },
+  { key: "notes", label: "Notes de la pièce" }, { key: "conditions", label: "Conditions" }, { key: "signature", label: "Cadre de signature" }, { key: "mentions", label: "Mentions légales" },
+];
+export const ORDRE_DEFAUT: BlocDoc[] = BLOCS_DOC.map((b) => b.key);
+export type BlocEntete = "logo" | "emetteur" | "infos" | "dest";
+export const BLOCS_ENTETE: { key: BlocEntete; label: string }[] = [
+  { key: "logo", label: "Logo" }, { key: "emetteur", label: "Coordonnées de l'entreprise" }, { key: "infos", label: "Titre, date, référence" }, { key: "dest", label: "Destinataire" },
+];
+/** Positions de départ de l'en-tête libre (mm, dans la zone utile de la page). */
+export function enteteDepart(c: DocConfig): NonNullable<DocConfig["entete"]> {
+  const L = largeurPage(c) - 2 * c.marges;
+  const g = c.destinataire === "gauche";
+  return { libre: true, hauteur: 72, pos: {
+    logo: { x: c.logo.position === "droite" ? L - 55 : c.logo.position === "centre" ? (L - 55) / 2 : 0, y: 0, w: 55 },
+    emetteur: { x: c.logo.position === "droite" ? 0 : L - 70, y: 0, w: 70 },
+    infos: { x: g ? L * 0.55 : 0, y: 32, w: L * 0.45 },
+    dest: { x: g ? 0 : L * 0.55, y: 32, w: L * 0.45 },
+  } };
+}
+export const infoVisible = (c: DocConfig, k: InfoDoc) => c.afficher?.[k] !== false;
 
 export type DocModele = { id: string; nature: NatureDoc; nom: string; fourni?: boolean; config: DocConfig };
 export type DocsReglages = { modeles: DocModele[]; defauts: Partial<Record<NatureDoc, string>> };
@@ -159,6 +193,10 @@ export function modelesFournis(nature: NatureDoc): DocModele[] {
     { id: `std-${nature}`, nature, nom: "Standard", fourni: true, config: configParDefaut(nature, "classique") },
     { id: `mod-${nature}`, nature, nom: "Moderne", fourni: true, config: configParDefaut(nature, "moderne") },
     { id: `enc-${nature}`, nature, nom: "Encadré", fourni: true, config: configParDefaut(nature, "encadre") },
+    { id: `cmp-${nature}`, nature, nom: "Compact", fourni: true, config: { ...configParDefaut(nature, "classique"), marges: 10, taille: 10, police: "Helvetica", couleur: "#334155", logo: { afficher: true, position: "gauche", hauteur: 40 } } },
+    { id: `ele-${nature}`, nature, nom: "Élégant", fourni: true, config: { ...configParDefaut(nature, "encadre"), police: "Georgia", couleur: "#7a1f2b", couleurTexte: "#1f1f1f", logo: { afficher: true, position: "centre", hauteur: 70 } } },
+    { id: `cen-${nature}`, nature, nom: "Destinataire à gauche", fourni: true, config: { ...configParDefaut(nature, "moderne"), couleur: "#0f766e", destinataire: "gauche", logo: { afficher: true, position: "droite", hauteur: 60 } } },
+    { id: `min-${nature}`, nature, nom: "Épuré", fourni: true, config: { ...configParDefaut(nature, "classique"), police: "Verdana", taille: 11, couleur: "#6b7280", afficher: { codeClient: false, titreDest: false }, ordre: ["intro", "lignes", "totaux", "conditions", "notes", "signature", "mentions"] } },
   ];
 }
 
@@ -271,6 +309,12 @@ export function configPropre(nature: NatureDoc, x: Partial<DocConfig>): DocConfi
     pied: txt(x.pied, d.pied, 500),
     signature: bool(x.signature, d.signature),
     numeroPage: bool(x.numeroPage, false),
+    ...(x.afficher && typeof x.afficher === "object" ? { afficher: Object.fromEntries(INFOS_DOC.filter((i) => typeof x.afficher![i.key] === "boolean").map((i) => [i.key, x.afficher![i.key]])) } : {}),
+    ...(Array.isArray(x.ordre) ? { ordre: [...x.ordre.filter((b): b is BlocDoc => ORDRE_DEFAUT.includes(b as BlocDoc)), ...ORDRE_DEFAUT.filter((b) => !x.ordre!.includes(b))].filter((b, i, a) => a.indexOf(b) === i) } : {}),
+    ...(x.entete && typeof x.entete === "object" ? { entete: {
+      libre: !!x.entete.libre, hauteur: num(x.entete.hauteur, 20, 200, 72),
+      pos: Object.fromEntries(BLOCS_ENTETE.map((b) => { const q = x.entete!.pos?.[b.key]; return [b.key, { x: Math.max(0, Math.min(300, Number(q?.x) || 0)), y: Math.max(0, Math.min(200, Number(q?.y) || 0)), w: Math.max(15, Math.min(300, Number(q?.w) || 60)) }]; })),
+    } } : {}),
   };
 }
 

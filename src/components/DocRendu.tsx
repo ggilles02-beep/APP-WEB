@@ -1,5 +1,6 @@
 // Mise en page d'une pièce selon un modèle de document. Sans état : sert à l'impression et à l'aperçu de l'éditeur.
-import { largeurPage, lib, montant, remplir, type DocConfig, type DocData } from "@/lib/documents";
+import { infoVisible, largeurPage, lib, montant, ORDRE_DEFAUT, remplir, type BlocDoc, type DocConfig, type DocData } from "@/lib/documents";
+import type { ReactNode } from "react";
 
 const pct = (r: number, l: string) => `${(r / 100).toLocaleString(l === "en" ? "en-GB" : l === "es" ? "es-ES" : "fr-FR")} %`;
 
@@ -43,20 +44,51 @@ export function DocRendu({ c, d, logoUrl, apercu = false }: { c: DocConfig; d: D
   ) : null;
   const dest = (
     <div className="dr-dest" style={{ borderColor: encadre ? c.couleur : undefined }}>
-      {d.destinataire.titre && <small>{d.destinataire.titre}</small>}
+      {d.destinataire.titre && infoVisible(c, "titreDest") && <small>{d.destinataire.titre}</small>}
       <b>{d.destinataire.nom}</b>
-      {d.destinataire.code && <div>{lib("codeClient", L)} {d.destinataire.code}</div>}
-      {d.destinataire.adresse.map((x, i) => <div key={i}>{x}</div>)}
+      {d.destinataire.code && infoVisible(c, "codeClient") && <div>{lib("codeClient", L)} {d.destinataire.code}</div>}
+      {infoVisible(c, "adresseDest") && d.destinataire.adresse.map((x, i) => <div key={i}>{x}</div>)}
     </div>
   );
   const infos = (
     <div className="dr-infos">
-      <h1 style={{ color: moderne ? "#fff" : c.couleur, background: moderne ? c.couleur : undefined }}>{t(c.titre)}</h1>
-      <div>{lib("date", L)} : {d.date}</div>
-      {d.echeance && <div>{lib("echeance", L)} : {d.echeance}</div>}
-      {d.reference && <div>{lib("reference", L)} : {d.reference}</div>}
+      {infoVisible(c, "titre") && <h1 style={{ color: moderne ? "#fff" : c.couleur, background: moderne ? c.couleur : undefined }}>{t(c.titre)}</h1>}
+      {infoVisible(c, "date") && <div>{lib("date", L)} : {d.date}</div>}
+      {d.echeance && infoVisible(c, "echeance") && <div>{lib("echeance", L)} : {d.echeance}</div>}
+      {d.reference && infoVisible(c, "reference") && <div>{lib("reference", L)} : {d.reference}</div>}
     </div>
   );
+  const libre = !!c.entete?.libre;
+  const blocs: Record<BlocDoc, ReactNode> = {
+    intro: c.intro ? <p className="dr-texte">{t(c.intro)}</p> : null,
+    lignes: (
+      <table className="dr-table">
+        <thead><tr>{cols.map((k) => <th key={k.key} className={num.has(k.key) ? "num" : ""} style={moderne ? { background: c.couleur, color: "#fff" } : { borderColor: c.couleur }}>{k.label}</th>)}</tr></thead>
+        <tbody>{d.lignes.map((l, i) => <tr key={i}>{cols.map((k) => <td key={k.key} className={num.has(k.key) ? "num" : ""}>{cell(k.key, l)}</td>)}</tr>)}</tbody>
+      </table>
+    ),
+    totaux: showTot ? (
+      <div className="dr-totaux">
+        {c.totaux.detailTva && tot.parTaux.length > 0 ? (
+          <table className="dr-table dr-tva">
+            <thead><tr><th>{lib("taux", L)}</th><th className="num">{lib("base", L)}</th><th className="num">{lib("totalTva", L)}</th></tr></thead>
+            <tbody>{tot.parTaux.map((x) => <tr key={x.taux}><td>{pct(x.taux, L)}</td><td className="num">{montant(x.baseCents, L)}</td><td className="num">{montant(x.tvaCents, L)}</td></tr>)}</tbody>
+          </table>
+        ) : <span />}
+        <table className="dr-table dr-somme">
+          <tbody>
+            {c.totaux.ht && <tr><td>{lib("totalHt", L)}</td><td className="num">{montant(tot.htCents, L)}</td></tr>}
+            {c.totaux.tva && <tr><td>{lib("totalTva", L)}</td><td className="num">{montant(tot.tvaCents, L)}</td></tr>}
+            {c.totaux.ttc && <tr className="dr-ttc" style={moderne ? { background: c.couleur, color: "#fff" } : { borderColor: c.couleur }}><th>{lib("totalTtc", L)}</th><th className="num">{montant(tot.ttcCents, L)}</th></tr>}
+          </tbody>
+        </table>
+      </div>
+    ) : null,
+    notes: infoVisible(c, "notes") ? d.notes.map((n, i) => <p key={i} className="dr-texte">{n}</p>) : null,
+    conditions: c.conditions ? <p className="dr-texte"><b>{t(c.conditions)}</b></p> : null,
+    signature: c.signature ? <div className="dr-signature">{lib("signature", L)} :</div> : null,
+    mentions: c.mentions ? <p className="dr-mentions">{t(c.mentions)}</p> : null,
+  };
   return (
     <div
       className={`dr-page dr-${c.style}${apercu ? " dr-apercu" : ""}`}
@@ -65,6 +97,14 @@ export function DocRendu({ c, d, logoUrl, apercu = false }: { c: DocConfig; d: D
         padding: `${c.marges}mm`, width: apercu ? `${largeurPage(c)}mm` : undefined, ["--dr-c" as string]: c.couleur,
       }}
     >
+      {libre ? (
+        <div className="dr-entete-libre" style={{ height: `${c.entete!.hauteur}mm` }}>
+          {([["logo", logo], ["emetteur", emetteur], ["infos", infos], ["dest", dest]] as const).map(([k, el]) => {
+            const q = c.entete!.pos[k];
+            return el && q ? <div key={k} className={`dr-libre dr-libre-${k}`} data-bloc={k} style={{ left: `${q.x}mm`, top: `${q.y}mm`, width: `${q.w}mm` }}>{el}</div> : null;
+          })}
+        </div>
+      ) : (<>
       <header className="dr-head" style={{ flexDirection: c.logo.position === "droite" ? "row-reverse" : "row", justifyContent: c.logo.position === "centre" ? "center" : "space-between" }}>
         {c.logo.position === "centre" ? (
           <div style={{ textAlign: "center" }}>{logo}{emetteur}</div>
@@ -74,32 +114,8 @@ export function DocRendu({ c, d, logoUrl, apercu = false }: { c: DocConfig; d: D
         {infos}
         {dest}
       </div>
-      {c.intro && <p className="dr-texte">{t(c.intro)}</p>}
-      <table className="dr-table">
-        <thead><tr>{cols.map((k) => <th key={k.key} className={num.has(k.key) ? "num" : ""} style={moderne ? { background: c.couleur, color: "#fff" } : { borderColor: c.couleur }}>{k.label}</th>)}</tr></thead>
-        <tbody>{d.lignes.map((l, i) => <tr key={i}>{cols.map((k) => <td key={k.key} className={num.has(k.key) ? "num" : ""}>{cell(k.key, l)}</td>)}</tr>)}</tbody>
-      </table>
-      {showTot && (
-        <div className="dr-totaux">
-          {c.totaux.detailTva && tot.parTaux.length > 0 ? (
-            <table className="dr-table dr-tva">
-              <thead><tr><th>{lib("taux", L)}</th><th className="num">{lib("base", L)}</th><th className="num">{lib("totalTva", L)}</th></tr></thead>
-              <tbody>{tot.parTaux.map((x) => <tr key={x.taux}><td>{pct(x.taux, L)}</td><td className="num">{montant(x.baseCents, L)}</td><td className="num">{montant(x.tvaCents, L)}</td></tr>)}</tbody>
-            </table>
-          ) : <span />}
-          <table className="dr-table dr-somme">
-            <tbody>
-              {c.totaux.ht && <tr><td>{lib("totalHt", L)}</td><td className="num">{montant(tot.htCents, L)}</td></tr>}
-              {c.totaux.tva && <tr><td>{lib("totalTva", L)}</td><td className="num">{montant(tot.tvaCents, L)}</td></tr>}
-              {c.totaux.ttc && <tr className="dr-ttc" style={moderne ? { background: c.couleur, color: "#fff" } : { borderColor: c.couleur }}><th>{lib("totalTtc", L)}</th><th className="num">{montant(tot.ttcCents, L)}</th></tr>}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {d.notes.map((n, i) => <p key={i} className="dr-texte">{n}</p>)}
-      {c.conditions && <p className="dr-texte"><b>{t(c.conditions)}</b></p>}
-      {c.signature && <div className="dr-signature">{lib("signature", L)} :</div>}
-      {c.mentions && <p className="dr-mentions">{t(c.mentions)}</p>}
+      </>)}
+      {(c.ordre ?? ORDRE_DEFAUT).map((k) => <div key={k} className={`dr-b dr-b-${k}`} data-bloc-corps={k}>{blocs[k]}</div>)}
       {(c.pied || c.numeroPage) && (
         <footer className="dr-pied" style={{ borderColor: c.couleur }}>
           <span>{t(c.pied)}</span>
