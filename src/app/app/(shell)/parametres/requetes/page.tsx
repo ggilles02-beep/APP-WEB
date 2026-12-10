@@ -8,17 +8,23 @@ import { verrouiller } from "./actions";
 
 /** Data › Requêtes SQL : réservé aux comptes listés sur le serveur (REQUETES_SQL_EMAILS). */
 export default async function Requetes() {
-  const { tenant, habilite, deverrouille } = await accesRequetes();
+  const { tenant, user, habilite, deverrouille } = await accesRequetes();
   if (!habilite) {
-    if (!emailsAutorises().length) {
-      return (
-        <>
-          <h1>Requêtes SQL</h1>
-          <p className="card">Module fermé : aucun compte habilité. Pour l&apos;ouvrir, ajoute la variable <code>REQUETES_SQL_EMAILS</code> (ton adresse de connexion) dans les variables d&apos;environnement du serveur, puis redéploie.</p>
-        </>
-      );
-    }
-    redirect("/app?refus=1");
+    if (user.role !== "gerant") redirect("/app?refus=1");
+    const liste = emailsAutorises();
+    return (
+      <>
+        <h1>Requêtes SQL</h1>
+        <div className="card" style={{ maxWidth: "46rem" }}>
+          <p style={{ marginTop: 0 }}><b>Module fermé pour ton compte.</b> {liste.length ? "Ton adresse ne fait pas partie des comptes habilités sur le serveur." : "Aucun compte n'est encore habilité sur le serveur."}</p>
+          <ol style={{ margin: 0, paddingLeft: "1.2rem" }}>
+            <li>Vercel › projet app-web › Settings › Environment Variables.</li>
+            <li>Ajoute <code>REQUETES_SQL_EMAILS</code> = <code>{user.email}</code> (cocher Preview et Production).</li>
+            <li>Redéploie le dernier déploiement (Deployments › ⋯ › Redeploy).</li>
+          </ol>
+        </div>
+      </>
+    );
   }
   if (!(await moduleDisponible())) {
     return (<><h1>Requêtes SQL</h1><p className="card error">Le rôle restreint de la base n&apos;a pas pu être créé : le module reste fermé.</p></>);
