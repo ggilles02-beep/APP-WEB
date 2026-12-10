@@ -7,6 +7,7 @@ import { requireRight } from "@/lib/auth";
 import { productsForLines } from "@/lib/achats";
 import { dimOptions } from "@/lib/dimfiltre";
 import { LinesEditor } from "@/components/LinesEditor";
+import { LieuxTransfert } from "./LieuxTransfert";
 import { euros } from "@/lib/money";
 import { articlesSuivis, numerosEnStock, seriesActives } from "@/lib/series";
 import { STATUTS_TR, depotsInfo, refTr, reglagesTransferts, stockParDepot } from "@/lib/transferts";
@@ -19,7 +20,8 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
   const { tenant, ecrire, user } = await requireRight("gestion");
   const sp = await searchParams;
   const depots = depotsInfo(tenant.settings);
-  const nom = (c: string) => { const d = depots.find((x) => x.code === c); return d ? `${d.code} · ${d.name} (${d.etabName})` : c; };
+  const etab = (c: string) => { const d = depots.find((x) => x.code === c); return d ? `${d.etablissement} · ${d.etabName}` : "—"; };
+  const dep = (c: string) => { const d = depots.find((x) => x.code === c); return d ? `${d.code} · ${d.name}` : c; };
   const t = sp.id ? await db.query.transferts.findFirst({ where: and(eq(schema.transferts.id, sp.id), eq(schema.transferts.tenantId, tenant.id)) }) : undefined;
 
   if (!t) {
@@ -33,9 +35,8 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
         {ecrire ? (
           <form action={creerTransfert} className="card">
             <div className="entete">
-              <div className="field"><label htmlFor="de">Dépôt de départ</label><select id="de" name="de" defaultValue={sp.de ?? ""} required><option value="">— Choisir —</option>{ouverts.map((d) => <option key={d.code} value={d.code}>{nom(d.code)}{d.central ? " · dépôt central" : ""}</option>)}</select></div>
-              <div className="field"><label htmlFor="vers">Dépôt d&apos;arrivée</label><select id="vers" name="vers" defaultValue={sp.vers ?? ""} required><option value="">— Choisir —</option>{ouverts.map((d) => <option key={d.code} value={d.code}>{nom(d.code)}{d.central ? " · dépôt central" : ""}</option>)}</select></div>
-              <EnteteInfos tenant={tenant} utilisateur={user.name} />
+              <LieuxTransfert depots={ouverts} de0={sp.de} vers0={sp.vers} />
+              <EnteteInfos tenant={tenant} utilisateur={user.name} sansEtablissement />
               <div className="field large"><label htmlFor="note">Commentaire</label><input id="note" name="note" placeholder="Ex. : réassort de la vitrine" /></div>
             </div>
             <h3 className="titre-lignes">Articles à transférer</h3>
@@ -76,8 +77,10 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
       {sp.err && <p className="error">{sp.err}</p>}
       <div className="card" style={{ marginBottom: ".6rem" }}>
         <div className="entete-info">
-          <div><div className="muted">De</div><b>{nom(t.depotFrom)}</b></div>
-          <div><div className="muted">Vers</div><b>{nom(t.depotTo)}</b></div>
+          <div><div className="muted">Établissement émetteur</div><b>{etab(t.depotFrom)}</b></div>
+          <div><div className="muted">Dépôt émetteur</div><b>{dep(t.depotFrom)}</b></div>
+          <div><div className="muted">Établissement récepteur</div><b>{etab(t.depotTo)}</b></div>
+          <div><div className="muted">Dépôt récepteur</div><b>{dep(t.depotTo)}</b></div>
           <div><div className="muted">Créé</div>{dt(t.createdAt)}{t.createdBy ? ` par ${t.createdBy}` : ""}</div>
           <div><div className="muted">Émis</div>{t.emisLe ? `${dt(t.emisLe)} par ${t.emisPar ?? ""}` : "—"}</div>
           <div><div className="muted">Reçu</div>{t.recuLe ? `${dt(t.recuLe)} par ${t.recuPar ?? ""}` : "—"}</div>

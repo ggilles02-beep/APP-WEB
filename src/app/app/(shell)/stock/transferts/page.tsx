@@ -45,7 +45,7 @@ export default async function Transferts({ searchParams }: { searchParams: Promi
       </form>
       <div className="grille-scroll">
         <table className="list grille-saisie">
-          <thead><tr><th>N°</th><th>Créé le</th><th>De</th><th>Vers</th><th>Statut</th><th className="num">Lignes</th><th className="num">Qté envoyée</th><th className="num">Qté reçue</th><th className="num">Valeur HT</th><th>Facture</th><th>Émis le</th><th>Reçu le</th></tr></thead>
+          <thead><tr><th>N°</th><th>Créé le</th><th>Émetteur</th><th>Récepteur</th><th>Statut</th><th className="num">Lignes</th><th className="num">Qté envoyée</th><th className="num">Qté reçue</th><th className="num">Valeur HT</th><th>Facture</th><th>Émis le</th><th>Reçu le</th></tr></thead>
           <tbody>
             {rows.map((t) => {
               const st = STATUTS_TR[t.status] ?? STATUTS_TR.demande;

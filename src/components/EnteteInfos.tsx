@@ -10,7 +10,8 @@ import type { TenantSettings } from "@/lib/metiers";
  * Champs communs de l'en-tête des pièces (GYL, 9 déc.) : établissement émetteur (back office multi-magasins),
  * numéro (attribué à la validation), commercial, référence interne et devise. À placer dans un bloc .entete.
  */
-export async function EnteteInfos({ tenant, numero, infos, utilisateur, disabled = false }: { tenant: { id: string; settings: TenantSettings }; numero?: string | null; infos?: InfosPiece | null; utilisateur?: string; disabled?: boolean }) {
+/** sansEtablissement : la pièce donne elle-même son établissement (transfert : celui du dépôt émetteur). */
+export async function EnteteInfos({ tenant, numero, infos, utilisateur, disabled = false, sansEtablissement = false }: { tenant: { id: string; settings: TenantSettings }; numero?: string | null; infos?: InfosPiece | null; utilisateur?: string; disabled?: boolean; sansEtablissement?: boolean }) {
   const [users, pref] = await Promise.all([
     db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), columns: { name: true }, orderBy: asc(schema.users.name) }),
     lirePreference("etablissement"),
@@ -24,7 +25,7 @@ export async function EnteteInfos({ tenant, numero, infos, utilisateur, disabled
   return (
     <>
       <div className="field field-num"><label htmlFor="info-num">N°</label><input id="info-num" className="info-num" value={numero || "à la validation"} readOnly tabIndex={-1} /></div>
-      {ouverts.length > 0 && (
+      {ouverts.length > 0 && !sansEtablissement && (
         <div className="field"><label htmlFor="info-etab">Établissement</label>
           <select id="info-etab" name="info_etab" defaultValue={etab} disabled={disabled}>
             {ouverts.map((e) => <option key={e.code} value={e.code} title={dep(e.code) ? `Dépôt(s) : ${dep(e.code)}` : undefined}>{e.code} · {e.name}</option>)}
