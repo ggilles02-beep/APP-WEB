@@ -1,9 +1,12 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { lotsEtiquettes } from "@/lib/etiquettes-file";
 import { lotsDlc } from "@/lib/dlc";
-import { EtiquettesForm, type EtqRow } from "./EtiquettesForm";
+import { ref } from "@/lib/achats";
+import { refPieceFf, TYPES_FF } from "@/lib/factures-fournisseurs";
+import { depotsInfo, refTr } from "@/lib/transferts";
+import { EtiquettesForm, type EtqRow, type PieceEtq } from "./EtiquettesForm";
 
 export default async function EtiquettesPage({ searchParams }: { searchParams: Promise<{ reception?: string; depuis?: string }> }) {
   const { tenant } = await requireManager();
@@ -54,10 +57,30 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
       lots.unshift({ reception: n, date: r.createdAt.toISOString(), fournisseur: r.supplier, lignes: [...q].map(([id, qte]) => ({ id, qte: Math.min(999, qte) })) });
     }
   }
+  // Étiquettes par pièce (GYL 10 déc.) : pièces des 6 derniers mois, les articles sont chargés à la demande.
+  const depuis = new Date(Date.now() - 183 * 864e5);
+  const T = tenant.id;
+  const [recs, cdes, ans, ffs, trs] = await Promise.all([
+    db.select({ id: schema.receptions.id, n: schema.receptions.number, d: schema.receptions.createdAt, t: schema.receptions.supplier, l: schema.receptions.lines }).from(schema.receptions).where(and(eq(schema.receptions.tenantId, T), gte(schema.receptions.createdAt, depuis))).orderBy(desc(schema.receptions.number)).limit(400),
+    db.select({ id: schema.purchaseOrders.id, n: schema.purchaseOrders.number, d: schema.purchaseOrders.createdAt, t: schema.purchaseOrders.supplier, l: schema.purchaseOrders.lines }).from(schema.purchaseOrders).where(and(eq(schema.purchaseOrders.tenantId, T), gte(schema.purchaseOrders.createdAt, depuis))).orderBy(desc(schema.purchaseOrders.number)).limit(400),
+    db.select({ id: schema.annonces.id, n: schema.annonces.number, d: schema.annonces.createdAt, t: schema.annonces.supplier, l: schema.annonces.lines }).from(schema.annonces).where(and(eq(schema.annonces.tenantId, T), gte(schema.annonces.createdAt, depuis))).orderBy(desc(schema.annonces.number)).limit(400),
+    db.select({ id: schema.facturesFournisseurs.id, n: schema.facturesFournisseurs.number, ty: schema.facturesFournisseurs.type, d: schema.facturesFournisseurs.createdAt, t: schema.facturesFournisseurs.supplier, l: schema.facturesFournisseurs.lines }).from(schema.facturesFournisseurs).where(and(eq(schema.facturesFournisseurs.tenantId, T), gte(schema.facturesFournisseurs.createdAt, depuis))).orderBy(desc(schema.facturesFournisseurs.createdAt)).limit(400),
+    db.select({ id: schema.transferts.id, n: schema.transferts.number, d: schema.transferts.createdAt, st: schema.transferts.status, de: schema.transferts.depotFrom, a: schema.transferts.depotTo, l: schema.transferts.lines }).from(schema.transferts).where(and(eq(schema.transferts.tenantId, T), gte(schema.transferts.createdAt, depuis))).orderBy(desc(schema.transferts.number)).limit(400),
+  ]);
+  const qte = (ls: { qty: number }[]) => ls.reduce((a, l) => a + Math.abs(l.qty), 0);
+  const depots = depotsInfo(tenant.settings);
+  const nomDepot = (c: string) => depots.find((x) => x.code === c)?.name ?? c;
+  const pieces: PieceEtq[] = [
+    ...recs.map((r) => ({ type: "reception" as const, id: r.id, ref: ref("R", r.n), num: r.n, date: r.d.toISOString(), tiers: r.t, nb: r.l.length, qte: qte(r.l) })),
+    ...cdes.map((r) => ({ type: "commande" as const, id: r.id, ref: ref("C", r.n), num: r.n, date: r.d.toISOString(), tiers: r.t, nb: r.l.length, qte: qte(r.l) })),
+    ...ans.map((r) => ({ type: "annonce" as const, id: r.id, ref: ref("AL", r.n), num: r.n, date: r.d.toISOString(), tiers: r.t, nb: r.l.length, qte: qte(r.l) })),
+    ...ffs.map((r) => ({ type: "facture" as const, id: r.id, ref: refPieceFf(r.ty, r.n), num: r.n, date: r.d.toISOString(), tiers: r.t, nb: r.l.length, qte: qte(r.l), sous: TYPES_FF[r.ty as keyof typeof TYPES_FF]?.label })),
+    ...trs.filter((r) => r.st !== "annule" && r.st !== "demande").map((r) => ({ type: "transfert" as const, id: r.id, ref: refTr(r.n), num: r.n, date: r.d.toISOString(), tiers: `${nomDepot(r.de)} → ${nomDepot(r.a)}`, nb: r.l.length, qte: r.l.reduce((a, l) => a + ((r.st === "recu" || r.st === "ecart") ? l.recu ?? l.qty : l.qty), 0) })),
+  ].filter((x) => x.nb > 0);
   return (
     <>
       <div className="row"><h1>Étiquettes articles</h1></div>
-      <EtiquettesForm rows={rows} commerce={tenant.name} modelesEntreprise={modeles?.valeur ?? []} lots={lots} reception={Number.isInteger(n) && n > 0 ? n : undefined} gerant />
+      <EtiquettesForm rows={rows} commerce={tenant.name} modelesEntreprise={modeles?.valeur ?? []} lots={lots} pieces={pieces} modeInitial={sp.depuis === "achat" ? "piece" : "demande"} reception={Number.isInteger(n) && n > 0 ? n : undefined} gerant />
     </>
   );
 }

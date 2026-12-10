@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { euros } from "@/lib/money";
 import { ean13Valide } from "@/lib/barcode";
 import { MODELES_DEFAUT, cssModele, documentImpression, htmlEtiquette, htmlPlanches, lireModele, marges, type ModeleEtq } from "@/lib/etiquettes-modeles";
-import { marquerImprimes } from "./actions";
+import { lignesPiece, marquerImprimes, type TypePieceEtq } from "./actions";
 
 export type EtqRow = {
   id: string; sku: string; name: string; dims: string; code: string; priceCents: number; poids: boolean;
@@ -18,10 +18,15 @@ const CLE = "etiquettes_modele"; // choix de l'utilisateur : modèle et 1re éti
 /** Anciens réglages (format seul) → modèle proposé le plus proche. */
 const ANCIENS: Record<string, string> = { "a4-3x8": "std-codebarre", "a4-4x10": "std-prix", "a4-2x7": "std-rayon", "rl-50x30": "std-rouleau", "rl-40x25": "std-textile" };
 export type LotRow = { reception: number; date: string; fournisseur: string; lignes: { id: string; qte: number }[] };
+/** Pièce dont on peut éditer les étiquettes (GYL 10 déc. : « éditer les étiquettes par document, à savoir une réception »). */
+export type PieceEtq = { type: TypePieceEtq; id: string; ref: string; num: number; date: string; tiers: string; nb: number; qte: number; sous?: string };
+const TYPES_PIECE: [TypePieceEtq, string][] = [["reception", "Réceptions"], ["commande", "Commandes fournisseurs"], ["annonce", "Annonces de livraison"], ["facture", "Factures et avoirs fournisseurs"], ["transfert", "Transferts"]];
+type Mode = "piece" | "demande" | "famille" | "fournisseur";
+const MODES: [Mode, string][] = [["piece", "Par pièce"], ["demande", "À la demande"], ["famille", "Par famille"], ["fournisseur", "Par fournisseur"]];
 
-export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, reception, gerant }: { rows: EtqRow[]; commerce: string; modelesEntreprise: unknown; lots: LotRow[]; reception?: number; gerant: boolean }) {
+export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces = [], modeInitial = "demande", reception, gerant }: { rows: EtqRow[]; commerce: string; modelesEntreprise: unknown; lots: LotRow[]; pieces?: PieceEtq[]; modeInitial?: Mode; reception?: number; gerant: boolean }) {
   // ---- 1. Choix des articles ----
-  const [mode, setMode] = useState<"demande" | "famille" | "fournisseur">("demande");
+  const [mode, setMode] = useState<Mode>(modeInitial);
   const [q, setQ] = useState("");
   const [famille, setFamille] = useState("");
   const [fourn, setFourn] = useState("");
@@ -31,19 +36,51 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, recept
   const [liste, setListe] = useState<{ id: string; qte: number }[]>(() => (lotInit ? lotInit.lignes.filter((x) => byId.has(x.id)) : []));
   const [lotsCharges, setLotsCharges] = useState<number[]>(lotInit ? [lotInit.reception] : []);
   const [lotsImprimes, setLotsImprimes] = useState<number[]>([]);
-  const chargerLot = (l: LotRow) => {
-    const m = new Map(liste.map((x) => [x.id, x.qte]));
-    for (const x of l.lignes) if (byId.has(x.id)) m.set(x.id, (m.get(x.id) ?? 0) + x.qte);
-    setListe([...m].map(([id, qte]) => ({ id, qte })));
-    setLotsCharges([...new Set([...lotsCharges, l.reception])]);
+  const fusionner = (lignes: { id: string; qte: number }[]) => setListe((ls) => {
+    const m = new Map(ls.map((x) => [x.id, x.qte]));
+    for (const x of lignes) if (byId.has(x.id)) m.set(x.id, Math.min(999, (m.get(x.id) ?? 0) + x.qte));
+    return [...m].map(([id, qte]) => ({ id, qte }));
+  });
+  const lotsVisibles = lots.filter((l) => !lotsImprimes.includes(l.reception));
+  const enAttente = new Set(lotsVisibles.map((l) => l.reception));
+
+  // ---- Par pièce ----
+  const [typePiece, setTypePiece] = useState<TypePieceEtq>("reception");
+  const [qp, setQp] = useState("");
+  const [attenteSeule, setAttenteSeule] = useState(false);
+  const [chargees, setChargees] = useState<string[]>(() => (lotInit ? [`reception:${lotInit.reception}`] : []));
+  const [chargement, setChargement] = useState("");
+  // Réceptions dont le lot d'étiquettes n'est plus dans la liste des pièces (au-delà de 6 mois) : on les montre quand même.
+  const piecesTout = useMemo(() => {
+    const connues = new Set(pieces.filter((x) => x.type === "reception").map((x) => x.num));
+    const extra: PieceEtq[] = lots.filter((l) => !connues.has(l.reception)).map((l) => ({ type: "reception", id: "", ref: "R" + String(l.reception).padStart(5, "0"), num: l.reception, date: l.date, tiers: l.fournisseur, nb: l.lignes.length, qte: l.lignes.reduce((t, x) => t + x.qte, 0) }));
+    return [...extra, ...pieces];
+  }, [pieces, lots]);
+  const qpn = qp.trim().toLowerCase();
+  const piecesVues = piecesTout
+    .filter((x) => x.type === typePiece)
+    .filter((x) => !attenteSeule || (x.type === "reception" && enAttente.has(x.num)))
+    .filter((x) => !qpn || `${x.ref} ${x.tiers}`.toLowerCase().includes(qpn))
+    .sort((a, b) => Number(b.type === "reception" && enAttente.has(b.num)) - Number(a.type === "reception" && enAttente.has(a.num)) || b.date.localeCompare(a.date))
+    .slice(0, 300);
+  const cleP = (x: PieceEtq) => `${x.type}:${x.type === "reception" ? x.num : x.id}`;
+  const chargerPiece = async (x: PieceEtq) => {
+    const lot = x.type === "reception" ? lotsVisibles.find((l) => l.reception === x.num) : undefined;
+    setChargement(cleP(x));
+    try {
+      if (lot) { fusionner(lot.lignes); setLotsCharges((c) => [...new Set([...c, lot.reception])]); }
+      else if (x.id) fusionner(await lignesPiece(x.type, x.id));
+      setChargees((c) => [...c, cleP(x)]);
+    } finally { setChargement(""); }
   };
+
   const base = rows.filter((r) => inactifs || r.active);
   const familles = useMemo(() => [...new Set(rows.map((r) => r.famille).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")), [rows]);
   const fournisseurs = useMemo(() => [...new Set(rows.map((r) => r.fournisseur).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")), [rows]);
   const candidats =
     mode === "famille" ? (famille ? base.filter((r) => r.famille === famille) : [])
     : mode === "fournisseur" ? (fourn ? base.filter((r) => r.fournisseur === fourn) : [])
-    : q.trim().length >= 1 ? base.filter((r) => `${r.sku} ${r.name} ${r.code}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 50) : [];
+    : mode === "demande" && q.trim().length >= 1 ? base.filter((r) => `${r.sku} ${r.name} ${r.code}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 50) : [];
 
   // ---- 2. Quantités ----
   const [qteDef, setQteDef] = useState("1");
@@ -56,6 +93,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, recept
   const appliquerQte = () => setListe(liste.map((x) => ({ ...x, qte: qteDe(byId.get(x.id)!) })));
   const setQte = (id: string, v: string) => setListe(liste.map((x) => (x.id === id ? { ...x, qte: Math.max(0, Math.min(999, Math.round(Number(v) || 0))) } : x)));
   const retirer = (id: string) => setListe(liste.filter((x) => x.id !== id));
+  const vider = () => { setListe([]); setChargees([]); setLotsCharges([]); };
 
   // ---- 3. Modèle ----
   const [persos] = useState<ModeleEtq[]>(() => (Array.isArray(modelesEntreprise) ? modelesEntreprise.map(lireModele).filter((m): m is ModeleEtq => !!m) : []));
@@ -94,7 +132,24 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, recept
   const donnees = total ? etiquettes.slice(0, parPage - vides > 0 ? parPage - vides : 1) : Array.from({ length: Math.min(parPage, f.planche ? parPage : 3) }, () => exemple);
   const pagesApercu = htmlPlanches(m, donnees.map((r) => htmlEtiquette(m, r, commerce)), debut);
 
+  // Pleine largeur (GYL 10 déc.) : l'écran tient dans la fenêtre, chaque colonne défile ; la planche A4 est réduite à la largeur de l'aperçu.
+  const colsRef = useRef<HTMLDivElement>(null);
   const apercuRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const cols = colsRef.current, ap = apercuRef.current;
+    if (!cols || !ap) return;
+    const caler = () => {
+      cols.style.setProperty("--etq-top", `${Math.round(cols.getBoundingClientRect().top + window.scrollY)}px`);
+      const largeur = f.planche ? 210 * 3.7795 : f.w * 3.7795 * 2.2;
+      setZoom(Math.max(0.35, Math.min(1, (ap.clientWidth - 22) / largeur)));
+    };
+    caler();
+    const ro = new ResizeObserver(caler); ro.observe(ap); ro.observe(cols);
+    window.addEventListener("resize", caler);
+    return () => { ro.disconnect(); window.removeEventListener("resize", caler); };
+  }, [f.planche, f.w]);
+
   const imprimer = () => {
     const w = window.open("", "_blank", "width=900,height=700");
     if (!w) return;
@@ -102,137 +157,154 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, recept
     w.document.close();
     if (lotsCharges.length) { marquerImprimes(lotsCharges).catch(() => {}); setLotsImprimes([...lotsImprimes, ...lotsCharges]); setLotsCharges([]); }
   };
-  const lotsVisibles = lots.filter((l) => !lotsImprimes.includes(l.reception));
 
   return (
-    <div className="se-page">
-      {lotsVisibles.length > 0 && (
-        <section className="card etq-lots">
-          <h2 className="se-h">Étiquettes des réceptions <span className="badge">{lotsVisibles.length}</span></h2>
-          <div className="se-scroll">
-            <table className="list se-table">
-              <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th className="num">Articles</th><th className="num">Étiquettes</th><th /></tr></thead>
-              <tbody>
-                {lotsVisibles.map((l) => (
-                  <tr key={l.reception}>
-                    <td>R{String(l.reception).padStart(5, "0")}</td><td>{new Date(l.date).toLocaleDateString("fr-FR")}</td><td>{l.fournisseur}</td>
-                    <td className="num">{l.lignes.length}</td><td className="num">{l.lignes.reduce((t, x) => t + x.qte, 0)}</td>
-                    <td className="num">{lotsCharges.includes(l.reception) ? <span className="muted">dans la liste</span> : <button type="button" className="btn" onClick={() => chargerLot(l)}>Ajouter à la liste</button>}</td>
-                  </tr>
+    <div className="se-page etq-page">
+      <div className="etq-cols" ref={colsRef}>
+        <div className="etq-gauche">
+          <section className="card etq-choix">
+            <div className="etq-barre">
+              <div className="cf-kind etq-mode" role="radiogroup" aria-label="Choix des articles">
+                {MODES.map(([k, l]) => (
+                  <label key={k} className={mode === k ? "on" : ""}><input type="radio" name="etq-mode" checked={mode === k} onChange={() => setMode(k)} />{l}</label>
                 ))}
-              </tbody>
-            </table>
+              </div>
+              {mode === "piece" && (
+                <>
+                  <select value={typePiece} onChange={(e) => setTypePiece(e.target.value as TypePieceEtq)} aria-label="Type de pièce">
+                    {TYPES_PIECE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                  <input type="search" placeholder="N° ou fournisseur" value={qp} onChange={(e) => setQp(e.target.value)} aria-label="Rechercher une pièce" />
+                  {typePiece === "reception" && lotsVisibles.length > 0 && <label className="chk se-chk"><input type="checkbox" checked={attenteSeule} onChange={(e) => setAttenteSeule(e.target.checked)} /><span>À imprimer seulement</span></label>}
+                </>
+              )}
+              {mode === "demande" && <input type="search" placeholder="Code, libellé ou code-barres" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un article" autoFocus />}
+              {mode === "famille" && (
+                <select value={famille} onChange={(e) => setFamille(e.target.value)} aria-label="Famille">
+                  <option value="">Choisir une famille…</option>
+                  {familles.map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              )}
+              {mode === "fournisseur" && (
+                <select value={fourn} onChange={(e) => setFourn(e.target.value)} aria-label="Fournisseur">
+                  <option value="">Choisir un fournisseur…</option>
+                  {fournisseurs.map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              )}
+              {mode !== "piece" && <label className="chk se-chk"><input type="checkbox" checked={inactifs} onChange={(e) => setInactifs(e.target.checked)} /><span>Inclure les inactifs</span></label>}
+              {candidats.length > 0 && (
+                <button type="button" className="btn btn-primary" onClick={() => ajouter(candidats)}>
+                  Ajouter {mode === "demande" ? "tous les résultats" : `les ${candidats.length} article${s(candidats.length)}`}
+                </button>
+              )}
+              {mode !== "piece" && lotsVisibles.length > 0 && (
+                <button type="button" className="btn etq-attente" onClick={() => { setMode("piece"); setTypePiece("reception"); setAttenteSeule(true); }}>
+                  {lotsVisibles.length} réception{s(lotsVisibles.length)} à étiqueter
+                </button>
+              )}
+            </div>
+            {mode === "piece" && (
+              <div className="se-scroll etq-cand etq-pieces">
+                <table className="list se-table">
+                  <thead><tr><th>N°</th><th>Date</th><th>{typePiece === "transfert" ? "Trajet" : "Fournisseur"}</th><th className="num">Art.</th><th className="num">Qté</th><th /></tr></thead>
+                  <tbody>
+                    {piecesVues.map((x) => {
+                      const att = x.type === "reception" && enAttente.has(x.num);
+                      return (
+                        <tr key={cleP(x)}>
+                          <td><b>{x.ref}</b>{att && <span className="badge etq-badge-att">À imprimer</span>}{x.sous && x.type === "facture" && x.sous !== "Facture fournisseur" && <small className="muted"> {x.sous.replace("Avoir fournisseur ", "avoir ")}</small>}</td>
+                          <td>{new Date(x.date).toLocaleDateString("fr-FR")}</td><td>{x.tiers}</td>
+                          <td className="num">{x.nb}</td><td className="num">{x.qte.toLocaleString("fr-FR")}</td>
+                          <td className="num">{chargees.includes(cleP(x)) ? <span className="muted">dans la liste</span> : <button type="button" className="btn" disabled={chargement === cleP(x)} onClick={() => chargerPiece(x)}>Ajouter</button>}</td>
+                        </tr>
+                      );
+                    })}
+                    {piecesVues.length === 0 && <tr><td colSpan={6} className="muted">Aucune pièce sur les 6 derniers mois.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {candidats.length > 0 && (
+              <div className="se-scroll etq-cand">
+                <table className="list se-table">
+                  <thead><tr><th>Code</th><th>Libellé</th><th>Code-barres</th><th>Famille</th><th>Fournisseur</th><th className="num">Prix</th><th className="num">Stock</th><th /></tr></thead>
+                  <tbody>
+                    {candidats.map((r) => (
+                      <tr key={r.id} onClick={() => ajouter([r])}>
+                        <td>{r.sku}</td><td>{r.name}</td><td>{r.code || <span className="muted">—</span>}</td><td>{r.famille}</td><td>{r.fournisseur}</td>
+                        <td className="num">{euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
+                        <td className="num">{liste.some((x) => x.id === r.id) ? <span className="muted">ajouté</span> : <button type="button" className="btn">+ Ajouter</button>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {(mode === "famille" || mode === "fournisseur") && ((mode === "famille" && famille) || (mode === "fournisseur" && fourn)) && !candidats.length && <p className="muted">Aucun article pour ce choix.</p>}
+          </section>
+
+          <section className="card etq-liste">
+            <div className="etq-barre">
+              <h2 className="se-h">Étiquettes à imprimer <span className="badge" data-total={total}>{total} étiquette{s(total)}</span></h2>
+              <span className="etq-sep" />
+              <span>Qté par article</span>
+              <input className="etq-qte" inputMode="numeric" value={qteDef} onChange={(e) => setQteDef(e.target.value)} disabled={selonStock} aria-label="Quantité par article" />
+              <label className="chk se-chk"><input type="checkbox" checked={selonStock} onChange={(e) => setSelonStock(e.target.checked)} /><span>Selon le stock</span></label>
+              <button type="button" className="btn" onClick={appliquerQte} disabled={!liste.length}>Appliquer à tout</button>
+              {liste.length > 0 && <button type="button" className="btn" onClick={vider}>Vider la liste</button>}
+            </div>
+            {liste.length ? (
+              <div className="se-scroll etq-liste-scroll">
+                <table className="list se-table">
+                  <thead><tr><th>Code</th><th>Libellé</th><th>Code-barres</th><th className="num">Prix</th><th className="num">Stock</th><th className="num">Étiquettes</th><th /></tr></thead>
+                  <tbody>
+                    {liste.map((x) => {
+                      const r = byId.get(x.id)!;
+                      return (
+                        <tr key={x.id}>
+                          <td>{r.sku}</td><td>{r.name}{r.dims ? <small className="muted"> {r.dims}</small> : null}</td>
+                          <td>{r.code ? r.code : <span className="err-txt">aucun</span>}{r.code && !ean13Valide(r.code) && <small className="muted"> (pas EAN 13)</small>}</td>
+                          <td className="num">{euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
+                          <td className="num"><input className="etq-qte" inputMode="numeric" value={x.qte} onChange={(e) => setQte(x.id, e.target.value)} aria-label={`Étiquettes pour ${r.name}`} /></td>
+                          <td className="num"><button type="button" className="btn" onClick={() => retirer(x.id)} aria-label={`Retirer ${r.name}`}>Retirer</button></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="muted">Aucun article dans la liste.</p>}
+            {sansCode > 0 && <p className="err-txt">{sansCode} article{s(sansCode)} sans code-barres EAN 13 : le code est imprimé en clair, sans barres.</p>}
+          </section>
+        </div>
+
+        <section className="card etq-droite">
+          <div className="etq-barre etq-modele">
+            <select value={choix.modele} onChange={(e) => choisir(e.target.value)} aria-label="Modèle d'étiquette">
+              <optgroup label="Modèles proposés">{MODELES_DEFAUT.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>
+              {persos.length > 0 && <optgroup label="Modèles de l'entreprise">{persos.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>}
+            </select>
+            <span className="etq-sep" />
+            <button type="button" className="btn btn-primary" disabled={!total} onClick={imprimer}>Imprimer {total} étiquette{s(total)}</button>
+          </div>
+          <div className={`etq-apercu${f.planche ? " a4" : ""}`} ref={apercuRef}>
+            <style>{cssModele(m, ".etq-apercu")}</style>
+            {f.planche
+              ? <div className="etq-feuille" style={{ padding: `${g.mh}mm 0 0 ${g.mg}mm`, zoom }} dangerouslySetInnerHTML={{ __html: pagesApercu[0] ?? "" }} />
+              : <div className="etq-rouleau" dangerouslySetInnerHTML={{ __html: donnees.slice(0, 6).map((r) => htmlEtiquette(m, r, commerce)).join("") }} />}
+          </div>
+          <div className="etq-barre etq-note">
+            <span className="muted">{f.planche ? `A4 · ${f.cols} × ${f.rows} · ${f.w} × ${f.h} mm` : `Rouleau · ${f.w} × ${f.h} mm`}{" · "}{!total ? "aperçu avec un article exemple" : nbPages > 1 ? `aperçu de la 1re ${f.planche ? "planche" : "étiquette"}, ${nbPages} ${f.planche ? "planches" : "étiquettes"} à imprimer` : f.planche ? "1 planche" : "1 étiquette"}</span>
+            <span className="etq-sep" />
+            {f.planche && (
+              <label className="etq-debut">Commencer à l&apos;étiquette n°
+                <input inputMode="numeric" value={choix.debut} onChange={(e) => { const c = { ...choix, debut: Math.max(1, Math.min(f.cols * f.rows, Number(e.target.value) || 1)) }; setChoix(c); ecrirePreference(CLE, c).catch(() => {}); }} aria-label="Première étiquette" />
+              </label>
+            )}
+            {gerant && <a className="btn" href="/app/parametres/etiquettes">Régler les modèles</a>}
           </div>
         </section>
-      )}
-      <section className="card">
-        <h2 className="se-h">1. Articles</h2>
-        <div className="cf-kind etq-mode">
-          {([["demande", "À la demande"], ["famille", "Par famille"], ["fournisseur", "Par fournisseur"]] as const).map(([k, l]) => (
-            <label key={k} className={mode === k ? "on" : ""}><input type="radio" name="etq-mode" checked={mode === k} onChange={() => setMode(k)} />{l}</label>
-          ))}
-        </div>
-        <div className="se-filtres">
-          {mode === "demande" && <input type="search" placeholder="Code, libellé ou code-barres" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un article" autoFocus />}
-          {mode === "famille" && (
-            <select value={famille} onChange={(e) => setFamille(e.target.value)} aria-label="Famille">
-              <option value="">Choisir une famille…</option>
-              {familles.map((f) => <option key={f} value={f}>{f}</option>)}
-            </select>
-          )}
-          {mode === "fournisseur" && (
-            <select value={fourn} onChange={(e) => setFourn(e.target.value)} aria-label="Fournisseur">
-              <option value="">Choisir un fournisseur…</option>
-              {fournisseurs.map((f) => <option key={f} value={f}>{f}</option>)}
-            </select>
-          )}
-          <label className="chk se-chk"><input type="checkbox" checked={inactifs} onChange={(e) => setInactifs(e.target.checked)} /><span>Inclure les inactifs</span></label>
-          {candidats.length > 0 && (
-            <button type="button" className="btn btn-primary" onClick={() => ajouter(candidats)}>
-              Ajouter {mode === "demande" ? "tous les résultats" : `les ${candidats.length} article${s(candidats.length)}`}
-            </button>
-          )}
-        </div>
-        {candidats.length > 0 && (
-          <div className="se-scroll etq-cand">
-            <table className="list se-table">
-              <thead><tr><th>Code</th><th>Libellé</th><th>Code-barres</th><th>Famille</th><th>Fournisseur</th><th className="num">Prix</th><th className="num">Stock</th><th /></tr></thead>
-              <tbody>
-                {candidats.map((r) => (
-                  <tr key={r.id} onClick={() => ajouter([r])}>
-                    <td>{r.sku}</td><td>{r.name}</td><td>{r.code || <span className="muted">—</span>}</td><td>{r.famille}</td><td>{r.fournisseur}</td>
-                    <td className="num">{euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
-                    <td className="num">{liste.some((x) => x.id === r.id) ? <span className="muted">ajouté</span> : <button type="button" className="btn">+ Ajouter</button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {mode !== "demande" && ((mode === "famille" && famille) || (mode === "fournisseur" && fourn)) && !candidats.length && <p className="muted">Aucun article pour ce choix.</p>}
-      </section>
-
-      <section className="card">
-        <h2 className="se-h">2. Étiquettes à imprimer <span className="badge">{total} étiquette{s(total)}</span></h2>
-        <div className="se-actions">
-          <span>Quantité par article :</span>
-          <input className="etq-qte" inputMode="numeric" value={qteDef} onChange={(e) => setQteDef(e.target.value)} disabled={selonStock} aria-label="Quantité par article" />
-          <label className="chk se-chk"><input type="checkbox" checked={selonStock} onChange={(e) => setSelonStock(e.target.checked)} /><span>Selon le stock</span></label>
-          <button type="button" className="btn" onClick={appliquerQte} disabled={!liste.length}>Appliquer à toute la liste</button>
-          {liste.length > 0 && <button type="button" className="btn" onClick={() => setListe([])}>Vider la liste</button>}
-        </div>
-        {liste.length ? (
-          <div className="se-scroll">
-            <table className="list se-table">
-              <thead><tr><th>Code</th><th>Libellé</th><th>Code-barres</th><th className="num">Prix</th><th className="num">Stock</th><th className="num">Étiquettes</th><th /></tr></thead>
-              <tbody>
-                {liste.map((x) => {
-                  const r = byId.get(x.id)!;
-                  return (
-                    <tr key={x.id}>
-                      <td>{r.sku}</td><td>{r.name}</td>
-                      <td>{r.code ? r.code : <span className="err-txt">aucun</span>}{r.code && !ean13Valide(r.code) && <small className="muted"> (pas EAN 13)</small>}</td>
-                      <td className="num">{euros(r.priceCents)}</td><td className="num">{r.stock ?? "—"}</td>
-                      <td className="num"><input className="etq-qte" inputMode="numeric" value={x.qte} onChange={(e) => setQte(x.id, e.target.value)} aria-label={`Étiquettes pour ${r.name}`} /></td>
-                      <td className="num"><button type="button" className="btn" onClick={() => retirer(x.id)} aria-label={`Retirer ${r.name}`}>Retirer</button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : <p className="muted">Ajoute des articles à l&apos;étape 1.</p>}
-        {sansCode > 0 && <p className="err-txt">{sansCode} article{s(sansCode)} sans code-barres EAN 13 : le code est imprimé en clair, sans barres.</p>}
-      </section>
-
-      <section className="card">
-        <h2 className="se-h">3. Modèle et aperçu</h2>
-        <div className="etq-modele">
-          <select value={choix.modele} onChange={(e) => choisir(e.target.value)} aria-label="Modèle d'étiquette">
-            <optgroup label="Modèles proposés">{MODELES_DEFAUT.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>
-            {persos.length > 0 && <optgroup label="Modèles de l'entreprise">{persos.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>}
-          </select>
-          {f.planche && (
-            <label className="etq-debut">Commencer à l&apos;étiquette n°
-              <input inputMode="numeric" value={choix.debut} onChange={(e) => { const c = { ...choix, debut: Math.max(1, Math.min(f.cols * f.rows, Number(e.target.value) || 1)) }; setChoix(c); ecrirePreference(CLE, c).catch(() => {}); }} aria-label="Première étiquette" />
-            </label>
-          )}
-          <span className="muted">{f.planche ? `Planche A4 · ${f.cols} × ${f.rows} · ${f.w} × ${f.h} mm` : `Rouleau · ${f.w} × ${f.h} mm`}</span>
-          {gerant && <a className="btn" href="/app/parametres/etiquettes">Régler les modèles</a>}
-        </div>
-        <div className={`etq-apercu${f.planche ? " a4" : ""}`} ref={apercuRef}>
-          <style>{cssModele(m, ".etq-apercu")}</style>
-          {f.planche
-            ? <div className="etq-feuille" style={{ padding: `${g.mh}mm 0 0 ${g.mg}mm` }} dangerouslySetInnerHTML={{ __html: pagesApercu[0] ?? "" }} />
-            : <div className="etq-rouleau" dangerouslySetInnerHTML={{ __html: donnees.slice(0, 6).map((r) => htmlEtiquette(m, r, commerce)).join("") }} />}
-        </div>
-        {!total && <p className="muted">Aperçu avec un article exemple.</p>}
-        {total > 0 && nbPages > 1 && <p className="muted">Aperçu de la 1re {f.planche ? "planche" : "étiquette"} ; {nbPages} {f.planche ? "planches" : "étiquettes"} seront imprimées.</p>}
-        <div className="se-actions se-valider">
-          <button type="button" className="btn btn-primary" disabled={!total} onClick={imprimer}>Imprimer {total} étiquette{s(total)}</button>
-          {f.planche && total > 0 && <span className="muted">{nbPages} planche{s(nbPages)}</span>}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

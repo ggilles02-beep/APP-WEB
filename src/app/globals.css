@@ -1783,3 +1783,32 @@ table.list.rv-frais { width: auto; }
 .tk-apercu { position: sticky; top: 1rem; background: #e5e7eb; border-radius: 8px; padding: .6rem; max-height: calc(100vh - 2rem); overflow: auto; }
 .tk-apercu .ticket { margin: 0 auto; }
 @media (max-width: 1000px) { .tk-edit { grid-template-columns: 1fr; } }
+
+/* ===== GYL 10 déc. : écran des étiquettes en pleine largeur, haut serré, colonnes qui tiennent dans la fenêtre ===== */
+.main:has(.etq-page) { max-width: none; }
+.etq-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 40%); gap: .5rem; align-items: stretch; }
+.etq-gauche { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.etq-barre { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; margin-bottom: .35rem; }
+.etq-barre .se-h { margin: 0; }
+.etq-sep { flex: 1 1 auto; }
+.se-page.se-page .etq-mode { margin: 0; padding: 2px; border-radius: 8px; }
+.se-page.se-page .etq-mode label { padding: .15rem .6rem; font-size: .8rem; border-radius: 6px; }
+.se-page.se-page .etq-barre select { width: auto; max-width: 12rem; }
+.se-page.se-page .etq-barre input[type=search] { width: 14rem; min-width: 0; }
+.etq-badge-att { margin-left: .35rem; background: #fef3c7; color: #92400e; }
+.se-page.se-page .etq-attente { border-color: #f59e0b; color: #92400e; }
+.etq-droite .etq-note { margin: .3rem 0 0; font-size: .78rem; }
+.se-page.se-page .etq-modele select { max-width: 13rem; }
+.se-page.se-page .etq-debut input { width: 3rem; }
+.etq-droite .etq-apercu.a4, .etq-droite .etq-apercu { max-height: none; }
+@media (min-width: 1100px) {
+  .etq-cols { height: calc(100vh - var(--etq-top, 120px) - 14px); min-height: 420px; }
+  .etq-gauche { min-height: 0; }
+  .etq-choix { flex: 0 1 auto; min-height: 0; max-height: 50%; display: flex; flex-direction: column; }
+  .etq-choix .etq-cand { flex: 1 1 auto; min-height: 60px; max-height: none; }
+  .etq-liste { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .etq-liste .etq-liste-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+  .etq-droite { display: flex; flex-direction: column; min-height: 0; }
+  .etq-droite .etq-apercu { flex: 1 1 auto; min-height: 0; }
+}
+@media (max-width: 1099px) { .etq-cols { grid-template-columns: 1fr; } .etq-droite .etq-apercu { max-height: 560px; } }
