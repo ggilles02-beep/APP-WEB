@@ -8,8 +8,8 @@ import FicheFacture from "../factures/fiche/page";
 import Generation from "../generation/page";
 
 const TYPES = [
-  { cle: "commande", label: "Commande fournisseur" },
   { cle: "annonce", label: "Annonce de livraison" },
+  { cle: "commande", label: "Commande fournisseur" },
   { cle: "reception", label: "Réception" },
   { cle: "facture", label: "Facture fournisseur" },
   { cle: "avoir_stock", label: "Avoir fournisseur sur stock" },
@@ -22,7 +22,7 @@ export default async function SaisieAchat({ searchParams }: { searchParams: Prom
   const { type: t0, ...reste } = await searchParams;
   const annonces = annoncesActives(tenant.settings.company);
   const types = TYPES.filter((t) => t.cle !== "annonce" || annonces);
-  const type = types.some((t) => t.cle === t0) ? t0! : "commande";
+  const type = types.some((t) => t.cle === t0) ? t0! : types[0].cle; // GYL 11 déc. : annonce en premier et par défaut
   const sp = Promise.resolve(reste);
   return (
     <div className="saisie-unique">
