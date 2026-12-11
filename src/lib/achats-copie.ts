@@ -6,7 +6,7 @@ import { db, schema } from "@/db";
 import { ref } from "./achats";
 import { refPieceFf } from "./factures-fournisseurs";
 
-export const NATURES_ACHAT = ["commande", "annonce", "reception", "facture", "avoir_stock", "avoir"] as const;
+export const NATURES_ACHAT = ["commande", "annonce", "reception", "facture", "retour", "avoir_stock", "avoir"] as const;
 export type NatureAchat = (typeof NATURES_ACHAT)[number];
 export const estNatureAchat = (v: unknown): v is NatureAchat => NATURES_ACHAT.includes(v as NatureAchat);
 export type LigneCopie = { productId: string; name: string; qty: number; unitCostCents: number | null; ecoCents?: number };
@@ -22,7 +22,7 @@ export async function sourceAchat(tenantId: string, type: string, id: string): P
   } else if (type === "reception") {
     const r = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, id), eq(schema.receptions.tenantId, tenantId)) });
     if (r) s = { supplier: r.supplier, label: ref("R", r.number), lines: r.lines, infos: r.infos };
-  } else if (type === "facture" || type === "avoir" || type === "avoir_stock") {
+  } else if (type === "facture" || type === "retour" || type === "avoir" || type === "avoir_stock") {
     const x = await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, id), eq(schema.facturesFournisseurs.tenantId, tenantId)) });
     if (x) s = { supplier: x.supplier, label: refPieceFf(x.type, x.number), lines: x.lines, infos: x.infos };
   }

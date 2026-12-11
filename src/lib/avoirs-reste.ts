@@ -8,7 +8,7 @@ import { db, schema } from "@/db";
 export type DejaRepris = Map<string, Map<string, number>>;
 
 /** Quantités déjà reprises par les avoirs d'une nature, par pièce d'origine (sourceIds) et article. */
-export async function avoirsDeja(tenantId: string, nature: "avoir" | "avoir_stock"): Promise<DejaRepris> {
+export async function avoirsDeja(tenantId: string, nature: "avoir" | "avoir_stock" | "retour"): Promise<DejaRepris> {
   const deja: DejaRepris = new Map();
   const avs = await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenantId), eq(schema.facturesFournisseurs.type, nature), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])) });
   for (const av of avs) for (const sid of av.sourceIds) {

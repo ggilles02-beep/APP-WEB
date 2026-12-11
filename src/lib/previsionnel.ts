@@ -249,7 +249,7 @@ export async function realise(t: { id: string; settings: TenantSettings }, annee
     const mm = (Number(j.slice(0, 4)) - annee) * 12 + Number(j.slice(5, 7)) - 1 + decal;
     if (mm >= 0 && mm < 12 && nonFact) x.decaiss_fourn[mm] += Math.round(nonFact * (1 + cfg.tvaAchats / 10000));
   }
-  for (const f of ffs) {
+  for (const f of ffs.filter((x) => x.type !== "retour")) { // un retour fournisseur n'a pas de montant à payer : seul son avoir compte
     if (f.status !== "payee") continue;
     const m = moisDe(f.paidAt ?? new Date(f.date + "T12:00:00Z"), annee);
     if (m >= 0) E(principal).decaiss_fourn[m] += (f.type === "facture" ? 1 : -1) * f.totalTtcCents;
@@ -630,7 +630,7 @@ export async function piecesAchatEngagees(t: { id: string; settings: TenantSetti
     out.push({ ...p, mois, enRetard });
   };
   const pad = (n: number) => String(n).padStart(5, "0");
-  for (const f of ffs) ajoute({ type: "facture", ref: refPieceFf(f.type, f.number), lien: `/app/achats/factures/fiche?id=${f.id}`, fournisseur: f.supplier, htCents: signeFf(f.type) * f.totalHtCents, ttcCents: signeFf(f.type) * f.totalTtcCents, livraison: null, echeance: f.dueDate ?? plusJours(f.date, cfg.delaiFournisseurs) });
+  for (const f of ffs.filter((x) => x.type !== "retour")) ajoute({ type: "facture", ref: refPieceFf(f.type, f.number), lien: `/app/achats/factures/fiche?id=${f.id}`, fournisseur: f.supplier, htCents: signeFf(f.type) * f.totalHtCents, ttcCents: signeFf(f.type) * f.totalTtcCents, livraison: null, echeance: f.dueDate ?? plusJours(f.date, cfg.delaiFournisseurs) });
   for (const r of recs) {
     const ht = r.lines.reduce((a, l) => a + Math.round(Math.max(0, l.qty - (l.facture ?? 0)) * (l.unitCostCents ?? 0)), 0);
     if (!ht) continue;

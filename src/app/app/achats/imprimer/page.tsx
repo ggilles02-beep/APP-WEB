@@ -56,9 +56,9 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       if (pf.port) pn.push(`Port : ${(pf.port / 100).toFixed(2).replace(".", ",")} € HT`);
       pn.push(...notesFrais(pf.frais));
       if (pf.acompte) pn.push(`Acompte : ${(pf.acompte / 100).toFixed(2).replace(".", ",")} € · Net à payer : ${(pf.net / 100).toFixed(2).replace(".", ",")} €`);
-      if (ff.type !== "facture") pn.unshift(`${TYPES_FF[ff.type as "avoir"].label}${ff.type === "avoir_stock" ? " : marchandise retournée" : " : sans retour de marchandise"}.`);
+      if (ff.type !== "facture") pn.unshift(`${TYPES_FF[ff.type as "avoir"].label}${ff.type === "avoir_stock" ? " : marchandise retournée" : ff.type === "retour" ? " : marchandise sortie du stock" : " : sans retour de marchandise"}.`);
       const data: DocData = {
-        nature: ff.type === "facture" ? "achat_facture" : "achat_avoir", numero: refPieceFf(ff.type, ff.number), date: ff.date.split("-").reverse().join("/"),
+        nature: ff.type === "facture" ? "achat_facture" : ff.type === "retour" ? "achat_retour" : "achat_avoir", numero: refPieceFf(ff.type, ff.number), date: ff.date.split("-").reverse().join("/"),
         echeance: ff.dueDate ? ff.dueDate.split("-").reverse().join("/") : undefined, reference: ff.supplierRef || undefined, emetteur,
         destinataire: { titre: "Fournisseur", nom: ff.supplier, adresse: [] },
         lignes: ff.lines.map((l) => { const p = pm.get(l.productId); const m = Math.round(l.qty * l.unitCostCents); return { code: p?.sku ?? "", ref: (p && tarifsDe(p.profile)[ff.supplier]?.ref) || "", designation: l.name, qte: l.qty, puCents: l.unitCostCents, tvaRate: l.vatRate, htCents: m, ttcCents: m + Math.round((m * l.vatRate) / 10000) }; }),

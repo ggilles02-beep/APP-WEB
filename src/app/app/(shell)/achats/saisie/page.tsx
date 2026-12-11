@@ -12,6 +12,7 @@ const TYPES = [
   { cle: "commande", label: "Commande fournisseur" },
   { cle: "reception", label: "Réception" },
   { cle: "facture", label: "Facture fournisseur" },
+  { cle: "retour", label: "Retour fournisseur" },
   { cle: "avoir_stock", label: "Avoir fournisseur sur stock" },
   { cle: "avoir", label: "Avoir fournisseur financier" },
 ];
@@ -36,7 +37,7 @@ export default async function SaisieAchat({ searchParams }: { searchParams: Prom
           <Generation searchParams={Promise.resolve({ ...reste, bloc: "receptions" })} />
         </>
       )}
-      {(type === "avoir_stock" || type === "avoir") && <FicheFacture searchParams={Promise.resolve({ ...reste, nature: type })} />}
+      {(type === "retour" || type === "avoir_stock" || type === "avoir") && <FicheFacture searchParams={Promise.resolve({ ...reste, nature: type })} />}
     </div>
   );
 }

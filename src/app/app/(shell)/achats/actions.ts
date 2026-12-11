@@ -43,7 +43,8 @@ export async function dupliquerPiece(f: FormData) {
   const retour = (msg: string) => `/app/achats/duplication?ok=${encodeURIComponent(msg)}`;
   // Réception et avoir sur stock bougent le stock à l'enregistrement : la copie s'ouvre en saisie, enregistrée à la validation.
   if (cible === "reception") redirect(`/app/achats/saisie?type=reception&copie=${type}:${id}`);
-  if (cible === "avoir_stock") redirect(`/app/achats/saisie?type=avoir_stock&copie=${type}:${id}`);
+  // Idem pour le retour, l'avoir sur stock et la facture (une facture sans réception fait entrer la marchandise).
+  if (cible === "avoir_stock" || cible === "retour" || cible === "facture") redirect(`/app/achats/saisie?type=${cible}&copie=${type}:${id}`);
   if (cible === "annonce") {
     const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.annonces.number}), 0)::int` }).from(schema.annonces).where(eq(schema.annonces.tenantId, T));
     const number = (r?.n ?? 0) + 1;
@@ -56,7 +57,7 @@ export async function dupliquerPiece(f: FormData) {
     revalidatePath("/app/achats", "layout");
     redirect(apercuAchat("annonce", n.id, retour(`Copie enregistrée : annonce ${nv} (${src.label}).`)));
   }
-  if (cible === "facture" || cible === "avoir") {
+  if (cible === "avoir") {
     const [c] = await db.select({ n: sql<number>`coalesce(max(${schema.facturesFournisseurs.number}), 0)::int` }).from(schema.facturesFournisseurs)
       .where(and(eq(schema.facturesFournisseurs.tenantId, T), eq(schema.facturesFournisseurs.type, cible)));
     const number = (c?.n ?? 0) + 1;

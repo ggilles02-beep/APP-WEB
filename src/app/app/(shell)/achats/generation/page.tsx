@@ -25,6 +25,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
     db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 300 }),
   ]);
   // GYL 11 déc. : facture → avoirs dans la Génération ; commande → annonce retirée (GYL, soir).
+  const retours = voir("retours") ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "retour"), eq(schema.facturesFournisseurs.status, "a_payer")), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
   const ffs = voir("factures") ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "facture"), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
   // Une facture entièrement reprise dans un avoir d'une nature ne propose plus ce bouton (GYL 11 déc.).
   const [dejaStock, dejaFin] = voir("factures") ? await Promise.all([avoirsDeja(tenant.id, "avoir_stock"), avoirsDeja(tenant.id, "avoir")]) : [new Map(), new Map()];
@@ -87,6 +88,20 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           ))}</tbody>
         </table>
       ) : <p className="card muted">Aucune facture fournisseur.</p>}
+      </>}
+      {voir("retours") && <>
+      <h2 id="retours">Retours fournisseurs → avoirs</h2>
+      {retours.length ? (
+        <table className="list">
+          <thead><tr><th>Retour</th><th>Date</th><th>Fournisseur</th><th className="num">Lignes</th><th className="num">Montant TTC</th><th /></tr></thead>
+          <tbody>{retours.map((x) => (
+            <tr key={x.id}>
+              <td><b>{refPieceFf(x.type, x.number)}</b></td><td>{dateFr(x.date)}</td><td>{x.supplier}</td><td className="num">{x.lines.length}</td><td className="num">{euros(x.totalTtcCents)}</td>
+              <td className="num">{ecrire && <><Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir_stock&depuis=${x.id}`}>Avoir sur stock</Link> <Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir&depuis=${x.id}`}>Avoir financier</Link></>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Aucun retour fournisseur à créditer.</p>}
       </>}
       {voir("reassort") && <>
       <h2 id="reassort">Réassort → commandes fournisseurs</h2>

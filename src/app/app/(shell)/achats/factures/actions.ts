@@ -76,7 +76,9 @@ export async function traiterFactureFournisseur(f: FormData) {
       const nv = r.lines.map((l) => { const q = Math.min(l.facture ?? 0, aRendre.get(l.productId) ?? 0); aRendre.set(l.productId, (aRendre.get(l.productId) ?? 0) - q); return { ...l, facture: Math.round(((l.facture ?? 0) - q) * 1000) / 1000 }; });
       await db.update(schema.receptions).set({ lines: nv }).where(eq(schema.receptions.id, r.id));
     }
-    if (ff.type === "avoir_stock") await stockAvoir(tenant.id, user.id, ff.lines, "entree", `Annulation ${refPieceFf(ff.type, ff.number)} — ${ff.supplier}`);
+    // Règle de stock (GYL 11 déc.) : une facture sans réception avait fait entrer la marchandise, un retour (ou avoir sur stock) l'avait sortie.
+    if (ff.type === "avoir_stock" || ff.type === "retour") await stockAvoir(tenant.id, user.id, ff.lines, "entree", `Annulation ${refPieceFf(ff.type, ff.number)} — ${ff.supplier}`);
+    if (ff.type === "facture" && !ff.sourceIds.length && ff.lines.every((l) => !l.receptionId)) await stockAvoir(tenant.id, user.id, ff.lines, "sortie", `Annulation ${refPieceFf(ff.type, ff.number)} — ${ff.supplier}`, "Annulation de facture fournisseur");
     await db.update(schema.facturesFournisseurs).set({ status: "annulee" }).where(eq(schema.facturesFournisseurs.id, ff.id));
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `${TYPES_FF[ff.type as "facture"]?.label ?? "Facture fournisseur"} ${refPieceFf(ff.type, ff.number)} : ${op === "payee" ? (ff.type === "facture" ? "payée" : "soldé") : "annulé(e)"}` });
@@ -90,13 +92,27 @@ async function prochainNumero(tenantId: string, type: string) {
   return (c?.n ?? 0) + 1;
 }
 
+/** Facture sans réception modifiée : entrée (ou sortie) de la différence de quantité par article. */
+async function ajusterStockFacture(tenantId: string, userId: string, avant: FactureFournLine[], apres: FactureFournLine[], note: string) {
+  const q = new Map<string, number>();
+  for (const l of apres) q.set(l.productId, (q.get(l.productId) ?? 0) + l.qty);
+  for (const l of avant) q.set(l.productId, (q.get(l.productId) ?? 0) - l.qty);
+  const plus: FactureFournLine[] = [], moins: FactureFournLine[] = [];
+  for (const [productId, d] of q) {
+    const l = { productId, name: "", qty: Math.abs(Math.round(d * 1000) / 1000), unitCostCents: 0, vatRate: 0, receptionId: "" };
+    if (d > 0) plus.push(l); else if (d < 0) moins.push(l);
+  }
+  await stockAvoir(tenantId, userId, plus, "entree", note, "Facture fournisseur");
+  await stockAvoir(tenantId, userId, moins, "sortie", note, "Facture fournisseur");
+}
+
 /** Avoir sur stock : la marchandise rendue au fournisseur sort du stock (articles suivis seulement). */
-async function stockAvoir(tenantId: string, userId: string, lines: FactureFournLine[], sens: "sortie" | "entree", note: string) {
+async function stockAvoir(tenantId: string, userId: string, lines: FactureFournLine[], sens: "sortie" | "entree", note: string, motif = "Retour fournisseur") {
   const ids = [...new Set(lines.map((l) => l.productId).filter(Boolean))];
   if (!ids.length) return;
   const suivis = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)), columns: { id: true, stock: true } });
   const ok = new Set(suivis.filter((x) => x.stock !== null).map((x) => x.id));
-  for (const l of lines) if (ok.has(l.productId) && l.qty > 0) await addMovement({ tenantId, userId, productId: l.productId, type: sens, quantity: l.qty, note, motif: "Retour fournisseur" });
+  for (const l of lines) if (ok.has(l.productId) && l.qty > 0) await addMovement({ tenantId, userId, productId: l.productId, type: sens, quantity: l.qty, note, motif });
 }
 
 /**
@@ -106,7 +122,7 @@ async function stockAvoir(tenantId: string, userId: string, lines: FactureFournL
 export async function creerFactureDirecte(f: FormData) {
   const { user, tenant } = await requireManager();
   const type = estTypeFf(str(f, "type")) ? (str(f, "type") as keyof typeof TYPES_FF) : "facture";
-  const back = str(f, "id") ? `/app/achats/factures/fiche?id=${str(f, "id")}&modifier=1` : `/app/achats/saisie?type=${type === "facture" ? "facture" : type === "avoir_stock" ? "avoir_stock" : "avoir"}`;
+  const back = str(f, "id") ? `/app/achats/factures/fiche?id=${str(f, "id")}&modifier=1` : `/app/achats/saisie?type=${type}`;
   const supplier = str(f, "supplier").slice(0, 80);
   if (!supplier) redirect(`${back}&err=${encodeURIComponent("Indique le fournisseur.")}`);
   const num = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return Number.isFinite(x) ? x : 0; };
@@ -125,7 +141,9 @@ export async function creerFactureDirecte(f: FormData) {
   const idModif = str(f, "id");
   if (idModif) {
     const f0 = await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, idModif), eq(schema.facturesFournisseurs.tenantId, tenant.id)) });
-    if (!f0 || f0.status !== "a_payer" || f0.type === "avoir_stock" || f0.lines.some((l) => l.receptionId)) redirect("/app/achats/modification");
+    if (!f0 || f0.status !== "a_payer" || f0.type === "avoir_stock" || f0.type === "retour" || f0.lines.some((l) => l.receptionId)) redirect("/app/achats/modification");
+    // Facture sans réception : le stock suit la correction des quantités (entrée de la différence).
+    if (f0.type === "facture") await ajusterStockFacture(tenant.id, user.id, f0.lines, lines, `${refPieceFf(f0.type, f0.number)} modifiée — ${supplier}`);
     await db.update(schema.facturesFournisseurs).set({
       supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
       lines, totalHtCents: t.htNet, totalTvaCents: t.tva, totalTtcCents: t.ttc, note: str(f, "note").slice(0, 300) || null, infos: lireInfos(f), pied,
@@ -142,7 +160,12 @@ export async function creerFactureDirecte(f: FormData) {
     lines, totalHtCents: t.htNet, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: origine ? [origine] : [], note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f), pied,
   }).returning();
   const ref = refPieceFf(type, number);
-  if (type === "avoir_stock") await stockAvoir(tenant.id, user.id, lines, "sortie", `${TYPES_FF[type].court} ${ref} — ${supplier}`);
+  // Règle de stock (GYL 11 déc.) : seuls réception et facture font entrer la marchandise (facture sans réception : ici),
+  // le retour fournisseur la sort. Un avoir tiré d'un retour ne touche plus au stock (déjà sorti) et solde le retour.
+  const src0 = origine ? await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, origine), eq(schema.facturesFournisseurs.tenantId, tenant.id)) }) : undefined;
+  if (type === "retour" || (type === "avoir_stock" && src0?.type !== "retour")) await stockAvoir(tenant.id, user.id, lines, "sortie", `${TYPES_FF[type].court} ${ref} — ${supplier}`);
+  if (type === "facture") await stockAvoir(tenant.id, user.id, lines, "entree", `Facture ${ref} — ${supplier}`, "Facture fournisseur");
+  if (src0?.type === "retour" && (type === "avoir_stock" || type === "avoir")) await db.update(schema.facturesFournisseurs).set({ status: "payee", paidAt: new Date() }).where(eq(schema.facturesFournisseurs.id, src0.id));
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `${TYPES_FF[type].label} ${ref} saisi(e) (${supplier}, ${lines.length} ligne(s))` });
   revalidatePath("/app/achats", "layout");
   revalidatePath("/app/stock", "layout");

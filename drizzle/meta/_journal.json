@@ -232,6 +232,13 @@
       "when": 1797070000000,
       "tag": "0032_sauvegardes_chiffrees",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797080000000,
+      "tag": "0033_retours_fournisseurs",
+      "breakpoints": true
     }
   ]
 }

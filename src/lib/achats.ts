@@ -97,7 +97,7 @@ export async function propositionsParFournisseur(tenant: { id: string; settings:
 }
 
 /** Pièces d'achat (commandes et réceptions) réunies pour la consultation. */
-export type Piece = { id: string; type: "commande" | "reception" | "annonce" | "facture" | "avoir_stock" | "avoir"; ref: string; date: Date; supplier: string; status: string; nb: number; qty: number; montant: number; orderRef?: string; orderId?: string | null; note?: string | null; modifiable?: boolean };
+export type Piece = { id: string; type: "commande" | "reception" | "annonce" | "facture" | "retour" | "avoir_stock" | "avoir"; ref: string; date: Date; supplier: string; status: string; nb: number; qty: number; montant: number; orderRef?: string; orderId?: string | null; note?: string | null; modifiable?: boolean };
 /** Toutes les pièces d'achat (GYL 10 déc. : la consultation montre aussi annonces, factures et avoirs fournisseurs). */
 export async function piecesAchat(tenantId: string): Promise<Piece[]> {
   const [orders, recs, ans, ffs] = await Promise.all([
@@ -118,7 +118,7 @@ export async function piecesAchat(tenantId: string): Promise<Piece[]> {
       const sg = signeFf(f.type);
       return { id: f.id, type: estTypeFf(f.type) ? f.type : "facture", ref: refPieceFf(f.type, f.number), date: f.createdAt, supplier: f.supplier, status: f.status, nb: ls(f.lines).length, qty: sg * qte(f.lines), montant: sg * tot(f.lines), note: f.supplierRef,
         // Modifiable (GYL 11 déc.) : facture ou avoir financier saisi à la ligne, pas encore payé ; un avoir sur stock a déjà sorti la marchandise.
-        modifiable: f.status === "a_payer" && f.type !== "avoir_stock" && ls(f.lines).every((l) => !l.receptionId) };
+        modifiable: f.status === "a_payer" && f.type !== "avoir_stock" && f.type !== "retour" && ls(f.lines).every((l) => !l.receptionId) };
     }),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 }

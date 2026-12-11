@@ -14,7 +14,7 @@ const MODES = {
   duplication: { titre: "Duplication d'un achat", base: "/app/achats/duplication", aide: "" },
 };
 
-const NATURES: Record<string, string> = { commande: "Commande", annonce: "Annonce", reception: "Réception", facture: "Facture", avoir_stock: "Avoir sur stock", avoir: "Avoir financier" };
+const NATURES: Record<string, string> = { commande: "Commande", annonce: "Annonce", reception: "Réception", facture: "Facture", retour: "Retour fournisseur", avoir_stock: "Avoir sur stock", avoir: "Avoir financier" };
 const STATUTS: Record<string, string> = { annoncee: "Annoncée", partielle: "Reçue en partie", recue: "Reçue", annulee: "Annulée", a_payer: "À payer", payee: "Payée" };
 
 /** Document imprimable d'une pièce d'achat (aperçu PDF). */
