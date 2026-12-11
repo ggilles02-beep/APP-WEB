@@ -2225,3 +2225,7 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .sv-confirme input { width: 7rem; height: 26px; }
 .sv-fichier { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-top: .4rem; font-size: .82rem; }
 .sv-fichier input { height: 28px; }
+.sv-histo td:nth-child(3) { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
+.sv-histo td, .sv-histo th { padding: .2rem .4rem; font-size: .8rem; }
+.sv-dest-ligne input:not([type=checkbox]) { width: 7.5rem; }
+.sv-dest-ligne input.sv-large { width: 17rem; }
