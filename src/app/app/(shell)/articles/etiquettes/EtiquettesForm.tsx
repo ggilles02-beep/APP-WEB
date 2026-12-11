@@ -1,5 +1,7 @@
 "use client";
 
+import { GrilleEtiquettes } from "./GrilleEtiquettes";
+import type { DimInfo, DimOpts } from "@/lib/dimcrit";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { euros } from "@/lib/money";
@@ -11,6 +13,8 @@ export type EtqRow = {
   id: string; sku: string; name: string; dims: string; code: string; priceCents: number; poids: boolean;
   stock: number | null; famille: string; fournisseur: string; marque: string; active: boolean;
   promoCents?: number | null; dlc?: string | null; contenance?: number | null;
+  /** Autres codes (référencement) et dimensions : recherche et ajout par dimension dans la grille « À la demande ». */
+  codes?: string[]; dim?: DimInfo;
 };
 
 const s = (n: number) => (n > 1 ? "s" : "");
@@ -24,7 +28,7 @@ const TYPES_PIECE: [TypePieceEtq, string][] = [["reception", "Réceptions"], ["c
 type Mode = "piece" | "demande" | "famille" | "fournisseur";
 const MODES: [Mode, string][] = [["piece", "Par pièce"], ["demande", "À la demande"], ["famille", "Par famille"], ["fournisseur", "Par fournisseur"]];
 
-export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces = [], modeInitial = "demande", reception, gerant }: { rows: EtqRow[]; commerce: string; modelesEntreprise: unknown; lots: LotRow[]; pieces?: PieceEtq[]; modeInitial?: Mode; reception?: number; gerant: boolean }) {
+export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces = [], modeInitial = "demande", reception, gerant, dimOpts }: { rows: EtqRow[]; commerce: string; modelesEntreprise: unknown; lots: LotRow[]; pieces?: PieceEtq[]; modeInitial?: Mode; reception?: number; gerant: boolean; dimOpts?: DimOpts }) {
   // ---- 1. Choix des articles ----
   const [mode, setMode] = useState<Mode>(modeInitial);
   const [q, setQ] = useState("");
@@ -84,7 +88,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
   const candidats =
     mode === "famille" ? (famille ? filtreP(base.filter((r) => r.famille === famille)) : [])
     : mode === "fournisseur" ? (fourn ? filtreP(base.filter((r) => r.fournisseur === fourn)) : [])
-    : mode === "demande" && (q.trim().length >= 1 || promoF === "promo") ? filtreP(base.filter((r) => `${r.sku} ${r.name} ${r.code}`.toLowerCase().includes(q.trim().toLowerCase()))).slice(0, q.trim() ? 50 : 500) : [];
+    : [];
   const nbPromo = useMemo(() => rows.filter((r) => r.promoCents != null && r.promoCents < r.priceCents).length, [rows]);
 
   // ---- 2. Quantités ----
@@ -166,7 +170,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
   return (
     <div className="se-page etq-page">
       <div className="etq-cols" ref={colsRef}>
-        <div className="etq-gauche">
+        <div className={`etq-gauche${mode === "demande" ? " etq-demande" : ""}`}>
           <section className="card etq-choix">
             <div className="etq-barre">
               <div className="cf-kind etq-mode" role="radiogroup" aria-label="Choix des articles">
@@ -183,7 +187,6 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
                   {typePiece === "reception" && lotsVisibles.length > 0 && <label className="chk se-chk"><input type="checkbox" checked={attenteSeule} onChange={(e) => setAttenteSeule(e.target.checked)} /><span>À imprimer seulement</span></label>}
                 </>
               )}
-              {mode === "demande" && <input type="search" placeholder="Code, libellé ou code-barres" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un article" autoFocus />}
               {mode === "famille" && (
                 <select value={famille} onChange={(e) => setFamille(e.target.value)} aria-label="Famille">
                   <option value="">Choisir une famille…</option>
@@ -196,14 +199,14 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
                   {fournisseurs.map((f) => <option key={f} value={f}>{f}</option>)}
                 </select>
               )}
-              {mode !== "piece" && (
+              {mode !== "piece" && mode !== "demande" && (
                 <select value={promoF} onChange={(e) => setPromoF(e.target.value as typeof promoF)} aria-label="Promotion" data-promo={nbPromo}>
                   <option value="">En promo et hors promo</option>
                   <option value="promo">En promotion ({nbPromo})</option>
                   <option value="hors">Hors promotion</option>
                 </select>
               )}
-              {mode !== "piece" && <label className="chk se-chk"><input type="checkbox" checked={inactifs} onChange={(e) => setInactifs(e.target.checked)} /><span>Inclure les inactifs</span></label>}
+              {mode !== "piece" && mode !== "demande" && <label className="chk se-chk"><input type="checkbox" checked={inactifs} onChange={(e) => setInactifs(e.target.checked)} /><span>Inclure les inactifs</span></label>}
               {candidats.length > 0 && (
                 <button type="button" className="btn btn-primary" onClick={() => ajouter(candidats)}>
                   Ajouter {mode === "demande" ? "tous les résultats" : `les ${candidats.length} article${s(candidats.length)}`}
@@ -215,6 +218,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
                 </button>
               )}
             </div>
+            {mode === "demande" && <GrilleEtiquettes rows={rows} liste={liste} setListe={setListe} qteDe={qteDe} dimOpts={dimOpts} enPromo={enPromo} />}
             {mode === "piece" && (
               <div className="se-scroll etq-cand etq-pieces">
                 <table className="list se-table">
@@ -265,7 +269,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
               <button type="button" className="btn" onClick={appliquerQte} disabled={!liste.length}>Appliquer à tout</button>
               {liste.length > 0 && <button type="button" className="btn" onClick={vider}>Vider la liste</button>}
             </div>
-            {liste.length ? (
+            {mode === "demande" ? null : liste.length ? (
               <div className="se-scroll etq-liste-scroll">
                 <table className="list se-table">
                   <thead><tr><th>Code</th><th>Libellé</th><th>Code-barres</th><th className="num">Prix</th><th className="num">Stock</th><th className="num">Étiquettes</th><th /></tr></thead>

@@ -5,7 +5,8 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { lotsEtiquettes } from "@/lib/etiquettes-file";
 import { lotsDlc } from "@/lib/dlc";
-import { ref } from "@/lib/achats";
+import { codesArticle, ref } from "@/lib/achats";
+import { dimInfos, dimOptions } from "@/lib/dimfiltre";
 import { refPieceFf, TYPES_FF } from "@/lib/factures-fournisseurs";
 import { depotsInfo, refTr } from "@/lib/transferts";
 import { EtiquettesForm, type EtqRow, type PieceEtq } from "./EtiquettesForm";
@@ -22,6 +23,7 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
     db.query.preferences.findFirst({ where: and(eq(schema.preferences.tenantId, tenant.id), eq(schema.preferences.userId, ""), eq(schema.preferences.cle, "etiquettes_modeles")) }),
     lotsDlc(tenant.id, tenant.settings).catch(() => []),
   ]);
+  const di = await dimInfos(tenant.id);
   // DLC imprimée : la plus proche parmi les lots encore en stock.
   const dlcDe = new Map<string, string>();
   for (const l of dlcs) if (l.dlc && l.restant > 0 && (!dlcDe.has(l.productId) || l.dlc < dlcDe.get(l.productId)!)) dlcDe.set(l.productId, l.dlc);
@@ -48,6 +50,8 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
         sku: p.sku ?? "",
         name: p.name,
         dims: (p.variant?.values ?? []).join(" / "),
+        codes: codesArticle(p.profile, p.attributes).codes,
+        dim: di.get(p.id),
         code: str(p.profile.codeBarre) || str(p.attributes.code_barre),
         priceCents: p.priceCents,
         poids: p.type === "poids",
@@ -94,7 +98,7 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
   return (
     <>
       <div className="row"><h1>Étiquettes articles</h1></div>
-      <EtiquettesForm rows={rows} commerce={tenant.name} modelesEntreprise={modeles?.valeur ?? []} lots={lots} pieces={pieces} modeInitial={sp.depuis === "achat" ? "piece" : "demande"} reception={Number.isInteger(n) && n > 0 ? n : undefined} gerant />
+      <EtiquettesForm rows={rows} commerce={tenant.name} modelesEntreprise={modeles?.valeur ?? []} lots={lots} pieces={pieces} modeInitial={sp.depuis === "achat" ? "piece" : "demande"} reception={Number.isInteger(n) && n > 0 ? n : undefined} gerant dimOpts={dimOptions(tenant.settings, tenant.metier)} />
     </>
   );
 }

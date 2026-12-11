@@ -164,6 +164,8 @@ export default function Pos(props: {
   /** Montant saisi par mode de paiement (fenêtre Paiement : plusieurs modes sur un ticket, GYL 11 déc.). */
   const [montants, setMontants] = useState<Record<string, string>>({});
   const [modeActif, setModeActif] = useState<string>("");
+  /** Montant mis automatiquement (reste à payer) : la première touche du pavé le remplace. */
+  const [remplace, setRemplace] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ id: string; number: number; change: number } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -379,10 +381,12 @@ export default function Pos(props: {
     const r = Math.max(0, total - autres);
     setMontants({ ...montants, [m]: r ? enEuros(r) : "" });
     setModeActif(m);
+    setRemplace(m);
   }
   function touche(k: string) {
     if (!modeActif) return;
-    const v = montants[modeActif] ?? "";
+    const v = remplace === modeActif && k !== "⌫" ? "" : montants[modeActif] ?? "";
+    setRemplace("");
     const n = k === "⌫" ? v.slice(0, -1) : k === "C" ? "" : k === "," && v.includes(",") ? v : (v + k).slice(0, 9);
     setMontants({ ...montants, [modeActif]: n });
   }
@@ -638,6 +642,7 @@ export default function Pos(props: {
 
       <section className="pos-left">
         {props.logo && props.logo.where !== "ticket" && <Watermark logo={props.logo} />}
+        <div className="pos-search-ligne">
         <div className="pos-search">
           <Search size={19} />
           <input
@@ -667,6 +672,7 @@ export default function Pos(props: {
               )}
             </>
           )}
+        </div>
         </div>
         <div
           className={`pos-grid size-${layout.tileSize}${layout.lignesTouches ? " lignes-fixes" : ""}`}
@@ -982,9 +988,9 @@ export default function Pos(props: {
               <div className="pm-modes">
                 {MODES.map((m) => (
                   <div key={m} className={`pm-mode${modeActif === m ? " actif" : ""}${parseEuros(montants[m]) > 0 ? " rempli" : ""}`} data-mode={m}>
-                    <button type="button" className="pm-lib" onClick={() => setModeActif(m)}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
+                    <button type="button" className="pm-lib" onClick={() => (due > 0 ? resteSur(m) : setModeActif(m))}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
                     <input inputMode="decimal" aria-label={`Montant ${libellePaiement(settings, m)}`} value={montants[m] ?? ""} placeholder="0,00"
-                      onFocus={() => setModeActif(m)} onChange={(e) => setMontants({ ...montants, [m]: e.target.value.replace(/[^0-9,.]/g, "") })} />
+                      onFocus={(e) => { if (due > 0 && !parseEuros(montants[m])) { resteSur(m); const el = e.currentTarget; window.setTimeout(() => el.select(), 0); } else setModeActif(m); }} onChange={(e) => { setRemplace(""); setMontants({ ...montants, [m]: e.target.value.replace(/[^0-9,.]/g, "") }); }} />
                     <button type="button" className="pm-reste" onClick={() => resteSur(m)} disabled={!due && !parseEuros(montants[m])}>Reste</button>
                     {parseEuros(montants[m]) > 0 && <button type="button" className="icon-btn pm-x" onClick={() => setMontants({ ...montants, [m]: "" })} aria-label="Retirer"><X size={16} /></button>}
                   </div>
