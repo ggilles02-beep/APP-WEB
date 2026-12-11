@@ -14,6 +14,7 @@ export default async function ModesPaiement({ searchParams }: { searchParams: Pr
       {sp.err && <p className="error">{sp.err}</p>}
       <form className="card row filtres" action={ajouterMode}>
         <input name="label" placeholder="Nouveau mode (ex. Bon d'achat)" aria-label="Libellé" maxLength={40} required />
+        <input name="abrev" placeholder="Code" aria-label="Code (3 lettres)" maxLength={3} pattern="[A-Za-z]{3}" title="3 lettres" style={{ width: "4.5rem", textTransform: "uppercase" }} />
         <select name="type" aria-label="Type" defaultValue="autre">{Object.entries(TYPES_MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <button className="btn btn-primary">Créer</button>
       </form>
@@ -23,7 +24,7 @@ export default async function ModesPaiement({ searchParams }: { searchParams: Pr
         <tbody>
           {modes.map((m) => (
             <tr key={m.code} data-code={m.code}>
-              <td>{m.code}</td>
+              <td><input form="modes" name={`c_${m.code}`} defaultValue={m.abrev} maxLength={3} pattern="[A-Za-z]{3}" title="3 lettres" aria-label="Code (3 lettres)" style={{ width: "4.5rem", textTransform: "uppercase" }} /></td>
               <td><input form="modes" name={`l_${m.code}`} defaultValue={m.label} maxLength={40} aria-label="Libellé" /></td>
               <td>{m.fourni ? TYPES_MODE[m.type] : <select form="modes" name={`t_${m.code}`} defaultValue={m.type} aria-label="Type">{Object.entries(TYPES_MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</td>
               <td><input form="modes" type="checkbox" name={`a_${m.code}`} defaultChecked={s.paymentMethods.includes(m.code)} aria-label="Actif" /></td>

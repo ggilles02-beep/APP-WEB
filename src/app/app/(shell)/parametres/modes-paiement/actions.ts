@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { codeDe, modesPaiement, operationsCaisse, TYPES_MODE, type ModePaiement, type OperationCaisse, type TypeMode } from "@/lib/modes-paiement";
+import { ABREV_RE, codeDe, modesPaiement, proposerAbrev, operationsCaisse, TYPES_MODE, type ModePaiement, type OperationCaisse, type TypeMode } from "@/lib/modes-paiement";
 import type { TenantSettings } from "@/lib/metiers";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -29,12 +29,19 @@ export async function enregistrerModes(f: FormData) {
   await enregistrer((s) => {
     const tous = modesPaiement(s);
     const libelles: Record<string, string> = {};
+    const abrevs: Record<string, string> = {};
     const crees: ModePaiement[] = [];
+    const vus = new Set<string>();
     for (const m of tous) {
       const label = str(f, `l_${m.code}`).slice(0, 40) || m.label;
-      if (m.fourni) { if (label !== m.label || s.company!.libellesPaiement?.[m.code]) libelles[m.code] = label; }
-      else crees.push({ code: m.code, label, type: typeDe(str(f, `t_${m.code}`)) });
+      const abrev = str(f, `c_${m.code}`).toUpperCase();
+      if (!ABREV_RE.test(abrev)) return `Code « ${abrev} » : exactement 3 lettres (A à Z), sans chiffre ni symbole.`;
+      if (vus.has(abrev)) return `Le code ${abrev} est déjà pris par un autre mode.`;
+      vus.add(abrev);
+      if (m.fourni) { if (label !== m.label || s.company!.libellesPaiement?.[m.code]) libelles[m.code] = label; abrevs[m.code] = abrev; }
+      else crees.push({ code: m.code, abrev, label, type: typeDe(str(f, `t_${m.code}`)) });
     }
+    s.company!.abrevPaiement = abrevs;
     const actifs = tous.map((m) => m.code).filter((c) => f.get(`a_${c}`) === "on");
     if (!actifs.length) return "Au moins un mode de paiement doit rester actif.";
     s.company!.libellesPaiement = libelles;
@@ -45,11 +52,14 @@ export async function enregistrerModes(f: FormData) {
 
 export async function ajouterMode(f: FormData) {
   const label = str(f, "label").slice(0, 40);
+  const saisi = str(f, "abrev").toUpperCase();
   await enregistrer((s) => {
     if (!label) return "Libellé obligatoire.";
     const tous = modesPaiement(s);
+    if (saisi && !ABREV_RE.test(saisi)) return "Code : exactement 3 lettres (A à Z), sans chiffre ni symbole.";
+    if (saisi && tous.some((m) => m.abrev === saisi)) return `Le code ${saisi} est déjà pris par un autre mode.`;
     if (tous.some((m) => m.label.toLowerCase() === label.toLowerCase())) return "Ce mode de paiement existe déjà.";
-    const m: ModePaiement = { code: codeDe(label, tous.map((x) => x.code)), label, type: typeDe(str(f, "type")) };
+    const m: ModePaiement = { code: codeDe(label, tous.map((x) => x.code)), abrev: saisi || proposerAbrev(label, tous.map((x) => x.abrev)), label, type: typeDe(str(f, "type")) };
     s.company!.modesPaiement = [...(s.company!.modesPaiement ?? []), m];
     s.paymentMethods = [...s.paymentMethods, m.code];
   }, "/app/parametres/modes-paiement", `Mode de paiement créé : ${label}`);

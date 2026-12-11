@@ -3,9 +3,13 @@ import { PAYMENT_LABELS, type TenantSettings } from "./metiers";
 
 export const TYPES_MODE = { especes: "Espèces", carte: "Carte", cheque: "Chèque", titre: "Titre / ticket", avoir: "Avoir", bon: "Bon d'achat", virement: "Virement", autre: "Autre" } as const;
 export type TypeMode = keyof typeof TYPES_MODE;
-export type ModePaiement = { code: string; label: string; type: TypeMode; fourni?: boolean };
+/** `code` = clé interne stable (stockée dans tickets, règlements, clôtures : jamais modifiée, chaîne NF525).
+ *  `abrev` = code de 3 lettres affiché et saisi par l'utilisateur (GYL 11 déc.). */
+export type ModePaiement = { code: string; abrev: string; label: string; type: TypeMode; fourni?: boolean };
+export const ABREV_RE = /^[A-Z]{3}$/;
+const ABREV_FOURNIES: Record<string, string> = { especes: "ESP", cb: "CBC", cheque: "CHQ", ticket_resto: "TKR", avoir: "AVR" };
 
-const FOURNIS: ModePaiement[] = [
+const FOURNIS: Omit<ModePaiement, "abrev">[] = [
   { code: "especes", label: PAYMENT_LABELS.especes, type: "especes", fourni: true },
   { code: "cb", label: PAYMENT_LABELS.cb, type: "carte", fourni: true },
   { code: "cheque", label: PAYMENT_LABELS.cheque, type: "cheque", fourni: true },
@@ -17,7 +21,11 @@ const FOURNIS: ModePaiement[] = [
 export function modesPaiement(s: TenantSettings | null | undefined): ModePaiement[] {
   const libelles = (s?.company?.libellesPaiement ?? {}) as Record<string, string>;
   const crees = (Array.isArray(s?.company?.modesPaiement) ? s!.company!.modesPaiement : []) as ModePaiement[];
-  return [...FOURNIS.map((m) => ({ ...m, label: libelles[m.code] || m.label })), ...crees.filter((m) => m && m.code && !FOURNIS.some((f) => f.code === m.code))];
+  const abrevs = (s?.company?.abrevPaiement ?? {}) as Record<string, string>;
+  const liste = [...FOURNIS.map((m) => ({ ...m, abrev: abrevs[m.code] || ABREV_FOURNIES[m.code], label: libelles[m.code] || m.label })), ...crees.filter((m) => m && m.code && !FOURNIS.some((f) => f.code === m.code)).map((m) => ({ ...m, abrev: m.abrev || "" }))];
+  // Modes créés avant cette règle : code de 3 lettres proposé d'après le libellé, unique.
+  const pris = new Set(liste.map((m) => m.abrev).filter(Boolean));
+  return liste.map((m) => { if (m.abrev) return m; const a = proposerAbrev(m.label, pris); pris.add(a); return { ...m, abrev: a }; });
 }
 export function libellePaiement(s: TenantSettings | null | undefined, code: string) {
   return modesPaiement(s).find((m) => m.code === code)?.label ?? PAYMENT_LABELS[code] ?? code;
@@ -38,4 +46,15 @@ export function codeDe(label: string, pris: string[]) {
   let c = base, i = 2;
   while (pris.includes(c)) c = `${base}_${i++}`;
   return c;
+}
+
+/** 3 lettres majuscules d'après un libellé (« Bon d'achat » → BON), unique parmi `pris`. */
+export function proposerAbrev(label: string, pris: Iterable<string>) {
+  const p = new Set(pris);
+  const l = label.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z]/g, "");
+  const base = (l + "XXX").slice(0, 3);
+  if (!p.has(base)) return base;
+  for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") { const a = base.slice(0, 2) + c; if (!p.has(a)) return a; }
+  for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") for (const d of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") { const a = base[0] + c + d; if (!p.has(a)) return a; }
+  return base;
 }
