@@ -22,10 +22,12 @@ import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
   ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
-  UserPlus,
+  UserPlus, Layers,
 } from "lucide-react";
 import { FUNC_ICONS } from "./func-icons";
 import { usePaveReplie } from "@/components/usePaveReplie";
+import { MENTION_VERSION } from "@/lib/version";
+import { CommandesFenetre } from "@/components/CommandesFenetre";
 type Product = {
   id: string;
   name: string;
@@ -90,6 +92,8 @@ export default function Pos(props: {
   rdvInit?: { id: string; productId: string | null; customerId: string | null; prestataire: string; label: string } | null;
   /** Aperçu en taille réelle depuis le paramétrage (GYL 11 déc.) : code de la caisse, réglages non enregistrés lus dans sessionStorage, rien n'est enregistré. */
   apercu?: string;
+  /** Commandes de fenêtre (installation locale, GYL 11 déc.). */
+  fenetre?: { arret: boolean } | null;
 }) {
   const { settings } = props;
   const isResto = !!settings.modules.tables;
@@ -157,8 +161,9 @@ export default function Pos(props: {
   const [showParked, setShowParked] = useState(false);
   const [parked, setParked] = useState<Parked[]>([]);
   const [lastTicket, setLastTicket] = useState<string | null>(null);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [entry, setEntry] = useState("");
+  /** Montant saisi par mode de paiement (fenêtre Paiement : plusieurs modes sur un ticket, GYL 11 déc.). */
+  const [montants, setMontants] = useState<Record<string, string>>({});
+  const [modeActif, setModeActif] = useState<string>("");
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ id: string; number: number; change: number } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -238,6 +243,7 @@ export default function Pos(props: {
   // La remise sur le total ne porte que sur les articles qui l'acceptent (comme au serveur).
   const eligibleSub = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length)).reduce((s, l) => s + lineNet(l), 0);
   const total = Math.max(0, subtotal - Math.min(globalDiscount, eligibleSub));
+  const payments: Payment[] = MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]) }));
   const paid = payments.reduce((s, p) => s + p.amountCents, 0);
   const due = Math.max(0, total - paid);
   const change = Math.max(0, paid - total);
@@ -358,11 +364,27 @@ export default function Pos(props: {
     setGlobalDiscount(Math.max(0, Math.min(d, eligibleSub)));
   }
 
-  function addPayment(method: string) {
-    const amount = entry ? parseEuros(entry) : due;
-    if (amount <= 0) return;
-    setPayments((ps) => [...ps, { method, amountCents: amount }]);
-    setEntry("");
+  const enEuros = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+  /** Ouvre la fenêtre Paiement (plusieurs modes possibles). */
+  function ouvrirPaiement(depart?: Record<string, string>, actif?: string) {
+    if (!lines.length) return;
+    setMontants(depart ?? {});
+    setModeActif(actif ?? MODES[0] ?? "");
+    setPaying(true);
+  }
+  /** Met le reste à payer sur un mode (en plus de ce qui y est déjà). */
+  function resteSur(m: string) {
+    const deja = parseEuros(montants[m]);
+    const autres = paid - deja;
+    const r = Math.max(0, total - autres);
+    setMontants({ ...montants, [m]: r ? enEuros(r) : "" });
+    setModeActif(m);
+  }
+  function touche(k: string) {
+    if (!modeActif) return;
+    const v = montants[modeActif] ?? "";
+    const n = k === "⌫" ? v.slice(0, -1) : k === "C" ? "" : k === "," && v.includes(",") ? v : (v + k).slice(0, 9);
+    setMontants({ ...montants, [modeActif]: n });
   }
 
   /** Moyen de paiement touché directement sur l'écran de vente : montant du pavé, sinon le reste dû. */
@@ -370,8 +392,8 @@ export default function Pos(props: {
     if (!lines.length) return;
     const n = takeBuffer();
     const amount = n ? Math.round(n * 100) : total;
-    setPayments([{ method, amountCents: amount }]);
-    setPaying(true);
+    const reste = MODES.find((m) => m !== method && m === "especes") ?? MODES.find((m) => m !== method);
+    ouvrirPaiement({ [method]: enEuros(amount) }, amount < total && reste ? reste : method);
   }
 
   function reset() {
@@ -382,8 +404,7 @@ export default function Pos(props: {
     setCustomerId(SALE.defaultCustomerId);
     if (SALE.gridPreposition) { setCat(null); setSearch(""); }
     setFlash("");
-    setPayments([]);
-    setEntry("");
+    setMontants({});
     setPaying(false);
     setCartOpen(false);
     setError("");
@@ -569,7 +590,7 @@ export default function Pos(props: {
       )}
       <header className="pos-bar">
         <Link href="/app/module/encaissement" className="pos-bar-btn" title="Menu Encaissement (rubriques)"><LayoutGrid size={20} /><span>Menu</span></Link>
-        <div className="pos-bar-shop"><b>{props.shopName}</b><small>{now}</small></div>
+        <div className="pos-bar-shop"><b>{props.shopName} <span className="badge-beta">{MENTION_VERSION}</span></b><small>{now}</small></div>
         <span className="spacer" />
         {isResto && (
           <div className="pos-bar-service">
@@ -611,6 +632,7 @@ export default function Pos(props: {
         )}
         <div className="pos-bar-user"><small>Vendeur</small><b>{props.cashier}</b></div>
         <Link href="/app" className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>
+        {props.fenetre && !props.apercu && <CommandesFenetre arret={props.fenetre.arret} />}
       </header>
       {props.message && <div className="pos-message">📣 {props.message}</div>}
 
@@ -852,6 +874,7 @@ export default function Pos(props: {
               {(layout.paiementsRapides?.length ? layout.paiementsRapides.filter((m) => MODES.includes(m)) : MODES.slice(0, 3)).map((m) => (
                 <button key={m} onClick={() => quickPay(m)} disabled={!lines.length}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
               ))}
+              {MODES.length > 1 && <button type="button" className="tk-paymulti" onClick={() => ouvrirPaiement()} disabled={!lines.length} title="Régler avec plusieurs modes de paiement"><Layers size={18} />Paiement</button>}
             </div>}
             {rdvId && R && <p className="tk-rdv">Rendez-vous : {R.label}</p>}
             {tableMode && (
@@ -860,7 +883,7 @@ export default function Pos(props: {
                 <button type="button" className="btn" disabled={tableBusy || !lines.length} onClick={() => envoyerTable("addition")}><Printer size={17} /> Addition</button>
               </div>
             )}
-            <button className="btn btn-primary btn-lg tk-go" disabled={!lines.length} onClick={() => setPaying(true)}>
+            <button className="btn btn-primary btn-lg tk-go" disabled={!lines.length} onClick={() => ouvrirPaiement()}>
               Encaisser
             </button>
           </div>
@@ -944,53 +967,41 @@ export default function Pos(props: {
 
       {paying && (
         <div className="modal-bg">
-          <div className="modal">
+          <div className="modal pay-multi" role="dialog" aria-modal="true" aria-label="Paiement">
             <div className="modal-head">
               <h2>Paiement</h2>
-              <button className="icon-btn" onClick={() => { setPaying(false); setPayments([]); }} aria-label="Fermer"><X size={22} /></button>
+              <button className="icon-btn" onClick={() => { setPaying(false); setMontants({}); }} aria-label="Fermer"><X size={22} /></button>
             </div>
-            <div className="pay-due">
+            <div className="pm-tot">
               <div><small>Total</small><b>{euros(total)}</b></div>
+              <div><small>Réglé</small><b>{euros(paid)}</b></div>
               <div className={`rest ${due ? "" : "zero"}`}><small>Reste à payer</small><b>{euros(due)}</b></div>
+              <div className={change ? "rendu" : ""}><small>Rendu</small><b>{euros(change)}</b></div>
             </div>
-            {payments.length > 0 && (
-              <div className="pay-list">
-                {payments.map((p, i) => (
-                  <div key={i} className="row">
-                    {libellePaiement(settings, p.method)}
-                    <span className="spacer" />
-                    <b>{euros(p.amountCents)}</b>
-                    <button className="icon-btn" onClick={() => setPayments(payments.filter((_, j) => j !== i))} aria-label="Retirer"><X size={18} /></button>
+            <div className="pm-corps">
+              <div className="pm-modes">
+                {MODES.map((m) => (
+                  <div key={m} className={`pm-mode${modeActif === m ? " actif" : ""}${parseEuros(montants[m]) > 0 ? " rempli" : ""}`} data-mode={m}>
+                    <button type="button" className="pm-lib" onClick={() => setModeActif(m)}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
+                    <input inputMode="decimal" aria-label={`Montant ${libellePaiement(settings, m)}`} value={montants[m] ?? ""} placeholder="0,00"
+                      onFocus={() => setModeActif(m)} onChange={(e) => setMontants({ ...montants, [m]: e.target.value.replace(/[^0-9,.]/g, "") })} />
+                    <button type="button" className="pm-reste" onClick={() => resteSur(m)} disabled={!due && !parseEuros(montants[m])}>Reste</button>
+                    {parseEuros(montants[m]) > 0 && <button type="button" className="icon-btn pm-x" onClick={() => setMontants({ ...montants, [m]: "" })} aria-label="Retirer"><X size={16} /></button>}
                   </div>
                 ))}
               </div>
-            )}
-            {change > 0 && <p className="ok">Rendu monnaie : <b>{euros(change)}</b></p>}
-            {due > 0 && (
-              <>
-                <input
-                  className="pay-entry"
-                  placeholder={`Montant (par défaut ${euros(due)})`}
-                  value={entry}
-                  onChange={(e) => setEntry(e.target.value)}
-                  inputMode="decimal"
-                />
-                <div className="keypad">
-                  {["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"].map((k) => (
-                    <button key={k} className="btn" onClick={() => setEntry(k === "⌫" ? entry.slice(0, -1) : entry + k)} aria-label={k === "⌫" ? "Effacer" : k}>
-                      {k === "⌫" ? <Delete size={22} /> : k}
-                    </button>
-                  ))}
-                </div>
-                <div className="pay-methods">
-                  {MODES.map((m) => (
-                    <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{payIcon(m, 22)}{libellePaiement(settings, m)}</button>
-                  ))}
-                </div>
-              </>
-            )}
+              <div className="pm-pave">
+                {["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"].map((k) => (
+                  <button key={k} type="button" className="btn" onClick={() => touche(k)} aria-label={k === "⌫" ? "Effacer" : k}>
+                    {k === "⌫" ? <Delete size={20} /> : k}
+                  </button>
+                ))}
+                <button type="button" className="btn pm-c" onClick={() => touche("C")}>C</button>
+              </div>
+            </div>
+            {change > 0 && !payments.some((p) => p.method === "especes") && <p className="error">Seules les espèces peuvent dépasser le total.</p>}
             {error && <p className="error">{error}</p>}
-            <button className="btn btn-primary btn-lg" style={{ width: "100%" }} disabled={due > 0 || pending} onClick={validate}>
+            <button className="btn btn-primary btn-lg pm-valider" disabled={due > 0 || pending || (change > 0 && (payments.find((p) => p.method === "especes")?.amountCents ?? 0) < change)} onClick={validate}>
               {pending ? "Enregistrement…" : "Valider la vente"}
             </button>
           </div>

@@ -3,12 +3,14 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { buildModules } from "@/lib/navigation";
+import { estFrontOffice } from "@/lib/poste";
 import { LOCALE, tr, traduireModules } from "@/lib/i18n";
 import { langueRequete } from "@/lib/langue-serveur";
 import { euros } from "@/lib/money";
 import { todayParis } from "@/lib/encaissements";
 import { Icon } from "@/components/Icon";
 import { FourmiEuro } from "@/components/FourmiEuro";
+import { MENTION_VERSION } from "@/lib/version";
 import { socBool } from "@/lib/societe";
 import { delaiAlerte, lotsEnAlerte } from "@/lib/dlc";
 
@@ -19,7 +21,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   const { refus } = await searchParams;
   const isManager = d.page("/app/articles/fiche") !== "aucun" && d.page("/app/articles/fiche") !== "voir";
   const lang = await langueRequete(user.id, tenant.settings);
-  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: user.role === "gerant" }), lang);
+  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: user.role === "gerant", frontOffice: await estFrontOffice(tenant.settings) }), lang);
   const s = schema.sales;
   const [today] = await db
     .select({ count: sql<number>`count(*)::int`, total: sql<number>`coalesce(sum(${s.totalCents}),0)::int` })
@@ -42,11 +44,12 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      {refus && <p className="error" role="alert">{tr(lang, "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres > Administration > Droits et autorisations).")}</p>}
+      {refus === "fo" && <p className="error" role="alert">{tr(lang, "Rubrique non disponible sur une caisse : utiliser le back office.")}</p>}
+      {refus && refus !== "fo" && <p className="error" role="alert">{tr(lang, "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres > Administration > Droits et autorisations).")}</p>}
       <div className="mod-center">
         {socBool(tenant.settings, "preferences", "fondFourmi") && <FourmiEuro className="fond-fourmi" />}
         <div className="mod-welcome">
-          <p className="shop">{tenant.name}</p>
+          <p className="shop">{tenant.name} <span className="badge-beta">{MENTION_VERSION}</span></p>
           <p className="muted date">{dateLongue}</p>
           {dlcAlerte.length > 0 && <p><Link className="badge" style={{ background: "#fef3c7", color: "#92400e", padding: ".25rem .7rem" }} href="/app/stock/dlc">⚠ {dlcAlerte.length} lot(s) périmé(s) ou à moins de {delaiAlerte(tenant.settings)} jour(s) de leur date de péremption</Link></p>}
           <p className="hint">{tr(lang, hour >= 18 ? "Bonsoir {n}, choisis un module." : "Bonjour {n}, choisis un module.", { n: firstName })}</p>

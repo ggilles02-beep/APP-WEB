@@ -8,3 +8,9 @@ export async function currentPoste(settings: TenantSettings): Promise<Poste | nu
   if (!id) return null;
   return settings.postes?.find((p) => p.id === id) ?? null;
 }
+
+/** Front office : cet appareil est un poste lié à une caisse existante (GYL 11 déc. : Encaissement + Paramètres seulement). */
+export async function estFrontOffice(settings: TenantSettings): Promise<boolean> {
+  const p = await currentPoste(settings);
+  return !!p?.caisseCode && (settings.caisses ?? []).some((c) => c.code === p.caisseCode);
+}

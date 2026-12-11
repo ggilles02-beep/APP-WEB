@@ -1,4 +1,5 @@
 import { enVente } from "@/lib/articles";
+import { controleLocal } from "@/app/app/fenetre-actions";
 import { lireAxes } from "@/lib/declinaisons";
 import { articleRows } from "@/lib/recherche";
 import { and, asc, eq, isNull } from "drizzle-orm";
@@ -68,6 +69,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
 
   return (
     <Pos
+      fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
       key={tableCode || rdv?.id || "vente"}
       tableInit={tableCode ? { code: tableCode, covers: tt?.covers ?? null, lines: tt?.lines ?? [], discountCents: tt?.discountCents ?? 0, customerId: tt?.customerId ?? null, extra: tt?.extra ?? {} } : null}
       rdvInit={rdv && rdv.status !== "termine" ? { id: rdv.id, productId: rdv.productId, customerId: rdv.customerId, prestataire: rdv.prestataire, label: `${rdv.start} · ${rdv.customerName || "client"} · ${rdv.prestation}` } : null}
