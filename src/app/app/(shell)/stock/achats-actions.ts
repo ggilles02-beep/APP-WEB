@@ -194,6 +194,43 @@ export async function creerInventaire(f: FormData) {
   redirect(`/app/stock/inventaires/fiche?id=${inv.id}`);
 }
 
+/**
+ * Création depuis la fenêtre « Nouvel inventaire » (GYL 11 déc.) : date choisie, tournant ou total, articles cochés
+ * après sélection multicritère. Total : tous les articles suivis en stock (non dimensionnés génériques).
+ */
+export async function creerInventaireSelection(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const total = str(f, "type") === "total";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const ids = [...new Set(f.getAll("ids").map(String).filter(Boolean))];
+  if (!total && !ids.length) redirect("/app/stock/inventaires/nouveau?err=vide");
+  const P = schema.products;
+  let rows = await db
+    .select({ p: P, category: schema.categories.name })
+    .from(P)
+    .leftJoin(schema.categories, eq(schema.categories.id, P.categoryId))
+    .where(and(eq(P.tenantId, tenant.id), isNotNull(P.stock), ...(total ? [] : [inArray(P.id, ids)])))
+    .orderBy(schema.categories.name, P.name);
+  if (total) {
+    const parents = new Set(rows.map(({ p }) => p.parentId).filter(Boolean));
+    rows = rows.filter(({ p }) => !parents.has(p.id) && (p.active || (p.stock ?? 0) !== 0));
+  }
+  if (!rows.length) redirect("/app/stock/inventaires/nouveau?err=vide");
+  const number = await nextNumber(schema.inventories, tenant.id);
+  const jour = date.split("-").reverse().join("/");
+  const [inv] = await db
+    .insert(schema.inventories)
+    .values({
+      tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant", dateInventaire: date,
+      label: str(f, "label").slice(0, 80) || [`Inventaire du ${jour}`, total ? "total" : str(f, "criteres") || "tournant"].filter(Boolean).join(" — ").slice(0, 80),
+      lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: p.stock ?? 0, counted: null })),
+    })
+    .returning();
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Inventaire I${String(number).padStart(5, "0")} créé (${total ? "total" : "tournant"}, ${rows.length} article(s), date ${jour})` });
+  revalidatePath("/app/stock", "layout");
+  redirect(`/app/stock/inventaires/fiche?id=${inv.id}`);
+}
+
 export async function saisirInventaire(f: FormData) {
   const { user, tenant } = await requireManager();
   const id = str(f, "id");

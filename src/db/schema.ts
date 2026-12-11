@@ -445,6 +445,7 @@ export const inventories = pgTable(
     label: text("label").notNull(),
     status: text("status").notNull().default("en_cours"), // en_cours | valide | abandonne
     type: text("type").notNull().default("tournant"), // total | tournant (GYL 10 déc.)
+    dateInventaire: text("date_inventaire"), // AAAA-MM-JJ, choisie à la création (GYL 11 déc.)
     lines: jsonb("lines").$type<InventoryLine[]>().notNull().default([]),
     createdBy: text("created_by").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

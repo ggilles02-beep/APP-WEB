@@ -192,7 +192,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       corps = (
         <>
           <h1>{ecarts ? "État des écarts d'inventaire" : "Feuille de comptage"}</h1>
-          <p>Inventaire {ref("I", inv.number)} · {inv.label} · {inv.type === "total" ? "inventaire total" : "inventaire tournant"} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</p>
+          <p>Inventaire {ref("I", inv.number)} · {inv.label} · {inv.type === "total" ? "inventaire total" : "inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</p>
           <table className="pa-table">
             <thead>{ecarts
               ? <tr><th>Code</th><th>Article</th><th>Catégorie</th><th className="num">Stock bloqué</th><th className="num">Compté</th><th className="num">Mouvements</th><th className="num">Retenu</th><th className="num">Écart</th></tr>

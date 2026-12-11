@@ -1965,3 +1965,6 @@ th.col-cible { box-shadow: inset 3px 0 0 #4f46e5; }
 /* Base de test (Paramètres › Traitements) */
 .base-test{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem;width:fit-content;max-width:100%;margin:.3rem 0}
 table.list.base-test-n{width:auto;min-width:22rem;margin:.3rem 0}
+/* Nouvel inventaire (fenêtre) : critères et sélection d'articles */
+.inv-sel-barre{gap:.4rem;margin:.3rem 0}
+table.list.inv-sel td{white-space:nowrap}

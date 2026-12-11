@@ -31,7 +31,7 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
         <CrumbExtra texte={`Inventaire ${ref("I", inv.number)}`} />
         <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.type === "total" ? "Inventaire total" : "Inventaire tournant"} · {inv.label} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par ${inv.validatedBy}` : ""}</p>
+      <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.type === "total" ? "Inventaire total" : "Inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · {inv.label} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par ${inv.validatedBy}` : ""}</p>
       {sp.ok === "1" && <p className="ok">✅ Comptage enregistré (le stock n&apos;est modifié qu&apos;à la validation).</p>}
       {sp.ok === "valide" && <p className="ok">✅ Inventaire validé : le stock des articles comptés a été mis à jour.</p>}
       {sp.ok === "import" && <p className="ok">✅ Comptage importé.</p>}
