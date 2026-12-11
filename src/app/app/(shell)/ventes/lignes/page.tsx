@@ -8,8 +8,8 @@ import { euros } from "@/lib/money";
 import { formatVat } from "@/lib/metiers";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
-import { ChoixEtablissements } from "@/components/ChoixEtablissements";
-import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
+import { FiltresTickets } from "@/components/FiltresTickets";
+import { idsSelonCriteres, lireCriteresTickets } from "@/lib/tickets-filtres";
 
 type Vue = "lignes" | "vendeur" | "client" | "article";
 const VUES: { key: Vue; label: string }[] = [
@@ -20,24 +20,18 @@ const VUES: { key: Vue; label: string }[] = [
 export default async function LignesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, d } = await requireUser();
   const sp = await searchParams;
-  const f = readFilters(sp);
-  const q = (sp.q ?? "").trim();
-  const clientQ = (sp.client ?? "").trim();
+  // Mêmes critères que la Consultation des tickets (GYL 11 déc.) + recherche d'article (param art).
+  const crit = await lireCriteresTickets(tenant.id, tenant.settings, d, sp);
+  const f = { ...readFilters(sp), from: crit.du, to: crit.au };
+  const q = (sp.art ?? "").trim();
   const clients = tenant.settings.modules.clients;
   const vue: Vue = VUES.some((v) => v.key === sp.vue) && (sp.vue !== "client" || clients) ? (sp.vue as Vue) : "lignes";
   const s = schema.sales;
   const l = schema.saleLines;
   const c = schema.customers;
-  const vendeurs = await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(eq(schema.users.tenantId, tenant.id)).orderBy(schema.users.name);
-  const vendeur = vendeurs.some((v) => v.id === sp.vendeur) ? sp.vendeur! : "";
   const conds: SQL[] = [eq(s.tenantId, tenant.id), betweenDays(s.createdAt, f.from, f.to)];
   if (q) conds.push(ilike(l.label, `%${q}%`));
-  if (vendeur) conds.push(eq(s.userId, vendeur));
-  if (clientQ === "-") conds.push(isNull(s.customerId));
-  else if (clientQ) conds.push(or(ilike(c.name, `%${clientQ}%`), ilike(c.code, `%${clientQ}%`))!);
-  // Établissements choisis (GYL 10 déc. : un, plusieurs ou tous).
-  const per = await perimetreVentes(tenant.settings, d, sp.etab);
-  const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
+  const ids = await idsSelonCriteres(tenant.id, tenant.settings, crit);
   if (ids) conds.push(ids.length ? inArray(s.id, ids) : eq(s.id, "00000000-0000-0000-0000-000000000000"));
   const where = and(...conds);
 
@@ -58,7 +52,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
     : [];
   // Totaux sur toute la sélection (pas seulement les lignes affichées).
   const [tot] = await db
-    .select({ n: sql<number>`count(*)`, qty: sql<number>`coalesce(sum(${l.quantity}), 0)`, total: sql<number>`coalesce(sum(${l.totalCents}), 0)`, remise: sql<number>`coalesce(sum(${l.discountCents}), 0)`, tickets: sql<number>`count(distinct ${s.id})` })
+    .select({ n: sql<number>`count(*)`, qty: sql<number>`coalesce(sum(${l.quantity}), 0)`, total: sql<number>`coalesce(sum(${l.totalCents}), 0)`, remise: sql<number>`coalesce(sum(${l.discountCents}), 0)`, tickets: sql<number>`count(distinct ${s.id})`, nVendeurs: sql<number>`count(distinct coalesce(${s.userId}::text, ''))`, nClients: sql<number>`count(distinct coalesce(${s.customerId}::text, ''))`, nArticles: sql<number>`count(distinct ${l.label})` })
     .from(l).innerJoin(s, eq(s.id, l.saleId)).leftJoin(c, eq(c.id, s.customerId)).where(where);
   const cle = vue === "vendeur" ? sql<string>`coalesce(${schema.users.name}, '—')` : vue === "client" ? sql<string>`coalesce(${c.code} || ' · ', '') || coalesce(${c.name}, 'Client de passage')` : sql<string>`${l.label}`;
   const filtre = vue === "vendeur" ? sql<string>`coalesce(${s.userId}::text, '')` : vue === "client" ? sql<string>`coalesce(${c.code}, ${c.name}, '-')` : sql<string>`${l.label}`;
@@ -70,30 +64,16 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
         .where(where).groupBy(cle, filtre).orderBy(sql`sum(${l.totalCents}) desc`).limit(2000);
   const total = Number(tot.total);
   const pct = (x: number) => (total ? `${((x * 100) / total).toFixed(1).replace(".", ",")} %` : "");
-  const qs = (patch: Record<string, string>) => `?${new URLSearchParams(Object.entries({ du: f.from, au: f.to, etab: per.param, vendeur, client: clientQ, q, vue, ...patch }).filter(([, v]) => v) as [string, string][]).toString()}`;
+  const qs = (patch: Record<string, string>) => `?${new URLSearchParams(Object.entries({ ...crit.params, art: q, vue, ...patch }).filter(([, v]) => v) as [string, string][]).toString()}`;
 
   return (
     <>
       <div className="row">
         <h1>Consultation des lignes de tickets</h1>
         <span className="spacer" />
-        <VuesTri active={vue} vues={VUES.filter((v) => v.key !== "client" || clients).map((v) => ({ key: v.key, label: v.label, href: qs({ vue: v.key }) }))} />
+        <VuesTri active={vue} vues={VUES.filter((v) => v.key !== "client" || clients).map((v) => ({ key: v.key, label: v.label, href: qs({ vue: v.key }), n: Number(v.key === "lignes" ? tot.n : v.key === "vendeur" ? tot.nVendeurs : v.key === "client" ? tot.nClients : tot.nArticles) }))} />
       </div>
-      <form key={qs({})} className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
-        <input type="hidden" name="vue" value={vue} />
-        <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={f.from} style={{ width: "8.4rem" }} /></div>
-        <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={f.to} style={{ width: "8.4rem" }} /></div>
-        {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
-        <div className="field">
-          <select id="vendeur" name="vendeur" aria-label="Vendeur" defaultValue={vendeur} style={{ width: "8.5rem" }}>
-            <option value="">Tous les vendeurs</option>
-            {vendeurs.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </select>
-        </div>
-        {clients && <div className="field"><input id="client" name="client" aria-label="Client" defaultValue={clientQ} placeholder="Client" style={{ width: "6.5rem" }} /></div>}
-        <div className="field"><input id="q" name="q" aria-label="Article" defaultValue={q} placeholder="Article" style={{ width: "6.5rem" }} /></div>
-        <button className="btn btn-primary">Afficher</button>
-      </form>
+      <FiltresTickets c={crit} clients={clients} caches={{ vue }} extra={<div className="field"><input id="art" name="art" aria-label="Article" defaultValue={q} placeholder="Article" style={{ width: "5.5rem" }} /></div>} />
       <ZoneAjustee key={vue} className="vue-fondu">
         {vue === "lignes" ? (
           <table className="list">
@@ -134,7 +114,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
                   <td><b>{g.cle}</b></td>
                   <td className="num">{Number(g.tickets)}</td><td className="num">{Number(g.n)}</td><td className="num">{Number(g.qty).toLocaleString("fr-FR")}</td>
                   <td className="num">{euros(Number(g.remise))}</td><td className="num">{euros(Number(g.total))}</td><td className="num">{pct(Number(g.total))}</td>
-                  <td><Link href={qs({ vue: "lignes", ...(vue === "vendeur" ? { vendeur: g.filtre } : vue === "client" ? { client: g.filtre } : { q: g.filtre }) })}>Lignes</Link></td>
+                  <td><Link href={qs({ vue: "lignes", ...(vue === "vendeur" ? { vendeur: g.filtre } : vue === "client" ? { client: g.filtre } : { art: g.filtre }) })}>Lignes</Link></td>
                 </tr>
               ))}
               {!groupes.length && <tr><td colSpan={8} className="muted">Aucune ligne sur cette période.</td></tr>}

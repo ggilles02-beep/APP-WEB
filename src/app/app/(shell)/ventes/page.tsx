@@ -11,6 +11,8 @@ import { etabVente } from "@/lib/ventes-etab";
 import { perimetreVentes } from "@/lib/ventes-perimetre";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { VuesTri } from "@/components/VuesTri";
+import { FiltresTickets } from "@/components/FiltresTickets";
+import { lireCriteresTickets } from "@/lib/tickets-filtres";
 
 const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const valide = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
@@ -29,6 +31,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
   const caisses = caissesFor(s);
   // Un, plusieurs ou tous les établissements ; sans le droit « ventes des autres établissements », seulement le sien.
   const per = await perimetreVentes(s, d, sp.etab);
+  // Formulaire de critères commun avec Lignes de tickets, Articles vendus et Annulation (GYL 11 déc.).
+  const crit = await lireCriteresTickets(tenant.id, s, d, sp);
   const { autres } = per;
   const etabsVisibles = per.visibles;
   const etab = per.param;
@@ -122,30 +126,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
           ]}
         />
       </div>
-      <form key={qs({})} className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
-        <input type="hidden" name="vue" value={vue} />
-        <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} style={{ width: "8.4rem" }} /></div>
-        <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={au} style={{ width: "8.4rem" }} /></div>
-        {autres && <ChoixEtablissements options={etabsVisibles} value={per.choix} />}
-        {!autres && <div className="field"><label>Établissement</label><b style={{ lineHeight: "26px" }}>{etabsVisibles[0]?.code} · {etabsVisibles[0]?.name}</b></div>}
-        {caisses.length > 1 && (
-          <div className="field">
-            <select id="caisse" name="caisse" aria-label="Caisse" defaultValue={caisse} style={{ width: "8rem" }}>
-              <option value="">Toutes les caisses</option>
-              {caisses.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-            </select>
-          </div>
-        )}
-        <div className="field">
-          <select id="vendeur" name="vendeur" aria-label="Vendeur" defaultValue={vendeur} style={{ width: "8.5rem" }}>
-            <option value="">Tous les vendeurs</option>
-            {vendeurs.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </select>
-        </div>
-        {clients && <div className="field"><input id="client" name="client" aria-label="Client" defaultValue={sp.client ?? ""} placeholder="Client" style={{ width: "6.5rem" }} /></div>}
-        {vue === "tickets" && <div className="field"><input id="q" name="q" aria-label="Recherche" defaultValue={sp.q ?? ""} placeholder="N° de ticket" style={{ width: "6.5rem" }} /></div>}
-        <button className="btn btn-primary">Afficher</button>
-      </form>
+      <FiltresTickets c={crit} clients={clients} caches={{ vue }} sansNumero={vue !== "tickets"} />
       <ZoneAjustee key={vue} className="vue-fondu">
         {vue === "tickets" ? (
           <table className="list">

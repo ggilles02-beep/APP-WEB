@@ -2359,3 +2359,9 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .shell main form.filtres-1l > :is(.field, div) > :is(input:not([type=checkbox]):not([type=radio]):not([type=date]), select) { min-width: 0 !important; max-width: 8rem; }
 .shell main form.filtres-1l > :is(.field, div) > input[type=date] { width: 8.2rem; }
 .shell main form.filtres-1l .btn { white-space: nowrap; }
+@media (max-width: 1500px) {
+  .shell main form.filtres-1l > :is(.field, div) > input[type=date] { width: 7.5rem !important; }
+  .shell main form.filtres-1l > .field > select { max-width: 6.6rem !important; }
+  .shell main form.filtres-1l > .field > input:not([type=date]) { width: 4.9rem !important; }
+  .shell main form.filtres-1l { gap: .25rem .4rem !important; }
+}

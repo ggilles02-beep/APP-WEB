@@ -2,7 +2,7 @@ import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import type { CriteresTickets } from "@/lib/tickets-filtres";
 
 /** Formulaire des critères de tickets, le même que Consultation des tickets (GYL 11 déc.). */
-export function FiltresTickets({ c, clients, caches = {}, sansNumero }: { c: CriteresTickets; clients: boolean; caches?: Record<string, string>; sansNumero?: boolean }) {
+export function FiltresTickets({ c, clients, caches = {}, sansNumero, extra }: { c: CriteresTickets; clients: boolean; caches?: Record<string, string>; sansNumero?: boolean; extra?: React.ReactNode }) {
   const { per } = c;
   return (
     <form key={JSON.stringify(c.params)} className="card row filtres filtres-1l" style={{ width: "fit-content", flexWrap: "nowrap" }}>
@@ -27,6 +27,7 @@ export function FiltresTickets({ c, clients, caches = {}, sansNumero }: { c: Cri
       </div>
       {clients && <div className="field"><input id="client" name="client" aria-label="Client" defaultValue={c.client} placeholder="Client" style={{ width: "5.5rem" }} /></div>}
       {!sansNumero && <div className="field"><input id="q" name="q" aria-label="Recherche" defaultValue={c.q} placeholder="N° ticket" style={{ width: "5rem" }} /></div>}
+      {extra}
       <button className="btn btn-primary">Afficher</button>
     </form>
   );
