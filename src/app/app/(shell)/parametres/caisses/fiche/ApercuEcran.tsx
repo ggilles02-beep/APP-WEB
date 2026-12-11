@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Plus, Save, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Maximize2, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { POS_FUNCTIONS, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
 import { euros } from "@/lib/money";
 import { cleTouches, ecrireTouches, touchesDe } from "@/lib/touches";
 import { FUNC_ICONS } from "@/app/app/caisse/func-icons";
+import { affecterCategorie } from "../../actions";
 import type { ProdTouche } from "./TouchesArticles";
 
-type Choix = { quoi: "touche"; i: number } | { quoi: "bouton"; i: number } | null;
+type Choix = { quoi: "touche"; i: number } | { quoi: "bouton"; i: number } | { quoi: "ranger" } | null;
 
 /**
  * Aperçu modifiable de l'écran de caisse (GYL 11 déc.) : l'écran tel qu'il s'affiche en caisse ;
@@ -20,6 +21,7 @@ export function ApercuEcran(props: {
   titre: string;
   categories: { id: string; name: string; color: string }[];
   produits: ProdTouche[];
+  setProduits: (p: ProdTouche[]) => void;
   rows: ArticleRow[];
   conf: SearchConf;
   touches: Record<string, PosTouches>;
@@ -30,18 +32,22 @@ export function ApercuEcran(props: {
   tileSize: string;
   columns: number;
   showThumb: boolean;
-  onClose: () => void;
+  /** Plein écran (sinon affiché dans l'onglet de la fiche caisse). */
+  plein: boolean;
+  setPlein: (v: boolean) => void;
 }) {
   const { touches, setTouches, boutons, setBoutons, produits } = props;
   const [cat, setCat] = useState<string | null>(null);
   const [choix, setChoix] = useState<Choix>(null);
+  const [drag, setDrag] = useState<number | null>(null);
+  const [msg, setMsg] = useState("");
   const k = cleTouches(cat);
   const defauts = useMemo(() => produits.filter((p) => !p.parentId && (!cat || p.categoryId === cat)), [produits, cat]);
   const liste = touchesDe({ touches }, cat, defauts, produits);
   const couleur = (id: string | null) => props.categories.find((c) => c.id === id)?.color ?? "#64748b";
 
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === "Escape") (choix ? setChoix(null) : props.onClose()); };
+    const f = (e: KeyboardEvent) => { if (e.key === "Escape") (choix ? setChoix(null) : props.setPlein(false)); };
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
   });
@@ -55,6 +61,19 @@ export function ApercuEcran(props: {
     l[i] = p;
     ecrire(l, [], [id]);
   };
+  const deplacer = (a: number, b: number) => {
+    if (a === b) return;
+    const l = [...liste];
+    while (l.length <= b) l.push(null);
+    [l[a], l[b]] = [l[b], l[a]];
+    ecrire(l);
+  };
+  const glisser = (i: number) => ({
+    draggable: i < liste.length,
+    onDragStart: (e: React.DragEvent) => { setDrag(i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); },
+    onDragOver: (e: React.DragEvent) => e.preventDefault(),
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); const a = drag ?? Number(e.dataTransfer.getData("text/plain")); setDrag(null); if (Number.isFinite(a)) deplacer(a, i); },
+  });
   const majBouton = (i: number, p: Partial<PosBouton>) => setBoutons(boutons.map((b, j) => (j === i ? { ...b, ...p } : b)));
   const bougerBouton = (i: number, d: number) => {
     const j = i + d;
@@ -69,13 +88,16 @@ export function ApercuEcran(props: {
   const bouton = choix?.quoi === "bouton" ? boutons[choix.i] : undefined;
 
   return (
-    <div className="ec-plein" role="dialog" aria-modal="true" aria-label="Aperçu de l'écran de caisse">
+    <div className={props.plein ? "ec-plein" : "ec-inline"} role={props.plein ? "dialog" : "region"} aria-modal={props.plein || undefined} aria-label="Écran de caisse">
       <div className="pos ec-pos">
         <header className="pos-bar">
-          <div className="pos-bar-shop"><b>Aperçu de l&apos;écran de caisse</b><small>{props.titre}</small></div>
+          <div className="pos-bar-shop"><b>Écran de caisse</b><small>{props.titre}</small></div>
           <span className="spacer" />
+          {msg && <span className="ec-pos-msg">{msg}</span>}
+          {cat && <button type="button" className="pos-bar-btn" onClick={() => { setMsg(""); setChoix({ quoi: "ranger" }); }}><Plus size={18} /><span>Articles dans la catégorie</span></button>}
+          <button type="button" className="pos-bar-btn" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); }}><span>Ordre automatique</span></button>
           <button className="pos-bar-btn ec-pos-save"><Save size={18} /><span>Enregistrer</span></button>
-          <button type="button" className="pos-bar-close" onClick={props.onClose}><X size={18} /><span>Fermer</span></button>
+          <button type="button" className="pos-bar-btn" onClick={() => props.setPlein(!props.plein)}>{props.plein ? <Minimize2 size={18} /> : <Maximize2 size={18} />}<span>{props.plein ? "Réduire" : "Plein écran"}</span></button>
         </header>
 
         <section className="pos-left">
@@ -85,13 +107,13 @@ export function ApercuEcran(props: {
           >
             {[...liste, null].map((p, i) =>
               p ? (
-                <button type="button" key={`${i}-${p.id}`} data-touche={i} className="pos-product" style={{ "--cat": couleur(p.categoryId) } as React.CSSProperties} onClick={() => setChoix({ quoi: "touche", i })}>
+                <button type="button" key={`${i}-${p.id}`} data-touche={i} className="pos-product" style={{ "--cat": couleur(p.categoryId) } as React.CSSProperties} onClick={() => setChoix({ quoi: "touche", i })} {...glisser(i)}>
                   {props.showThumb && <span className="thumb">{p.name.charAt(0).toUpperCase()}</span>}
                   <span className="name">{p.name}</span>
                   <span className="foot"><span className="price">{euros(p.priceCents)}</span></span>
                 </button>
               ) : (
-                <button type="button" key={`${i}-v`} data-touche={i} className={`ec-pos-vide ${i === liste.length ? "fin" : ""}`} title={i === liste.length ? "Nouvelle touche" : "Touche vide"} onClick={() => setChoix({ quoi: "touche", i })}>
+                <button type="button" key={`${i}-v`} data-touche={i} className={`ec-pos-vide ${i === liste.length ? "fin" : ""}`} title={i === liste.length ? "Nouvelle touche" : "Touche vide"} onClick={() => setChoix({ quoi: "touche", i })} {...glisser(i)}>
                   {i === liste.length ? <Plus size={18} /> : null}
                 </button>
               ),
@@ -146,6 +168,27 @@ export function ApercuEcran(props: {
               <button type="button" className="btn btn-sm" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); setChoix(null); }}>Ordre automatique</button>
             </div>
             <ArticleSearch rows={props.rows} conf={props.conf} mode="caisse" autoFocus onPick={(r) => { placer(choix.i, r.id); setChoix(null); }} />
+          </div>
+        </div>
+      )}
+
+      {choix?.quoi === "ranger" && cat && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setChoix(null)}>
+          <div className="modal pos-search-win" role="dialog" aria-modal="true" aria-label="Ranger des articles dans la catégorie">
+            <div className="modal-head">
+              <h2>Ranger des articles dans « {props.categories.find((c) => c.id === cat)?.name} »</h2>
+              <button type="button" className="icon-btn" onClick={() => setChoix(null)} aria-label="Fermer"><X size={20} /></button>
+            </div>
+            {msg && <p className="ok-inline">{msg}</p>}
+            <ArticleSearch rows={props.rows} conf={props.conf} mode="caisse" autoFocus
+              onPick={async (r) => {
+                const res = await affecterCategorie(r.id, cat);
+                if (!res.ok) return;
+                props.setProduits(produits.map((p) => (p.id === r.id ? { ...p, categoryId: cat } : p)));
+                const t = touches[k];
+                if (t) setTouches({ ...touches, [k]: { ordre: t.ordre.includes(r.id) ? t.ordre : [...t.ordre, r.id], masques: (t.masques ?? []).filter((x) => x !== r.id) } });
+                setMsg(`« ${r.name} » rangé dans la catégorie.`);
+              }} />
           </div>
         </div>
       )}

@@ -2025,3 +2025,11 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .dup-parties { display: grid; gap: .15rem; margin-top: .4rem; }
 .dup-confirme { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .5rem .7rem; border: 1px solid #fca5a5; background: #fef2f2; border-radius: 10px; }
 @media (max-width: 760px) { .dup-cols { grid-template-columns: 1fr; } }
+.ec-inline { height: calc(100vh - 300px); min-height: 430px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: .5rem 0; }
+.ec-inline .ec-pos { height: 100%; grid-template-columns: minmax(0, 1fr) 200px; }
+.ec-inline .pos-bar { min-height: 44px; padding: .25rem .6rem; }
+.ec-inline .pos-bar-btn, .ec-plein .pos-bar-btn { min-height: 34px; padding: 0 .6rem; background: rgba(255,255,255,.12); border: none; cursor: pointer; font: inherit; color: #fff; border-radius: 8px; }
+.ec-pos .pos-bar-btn:disabled { opacity: .4; cursor: default; }
+.ec-pos .pos-bar-btn.ec-pos-save { background: #16a34a; }
+.ec-pos-msg { font-size: .8rem; color: #bbf7d0; }
+.ec-pos .pos-product[draggable=true] { cursor: grab; }

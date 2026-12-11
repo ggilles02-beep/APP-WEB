@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout, type PosTouches } from "@/lib/metiers";
+import { POS_BLOCKS, type PosBlockKey, type PosBouton, type PosLayout, type PosTouches } from "@/lib/metiers";
 import { ApercuEcran } from "./ApercuEcran";
 import { resetEcranCaisse, saveEcranCaisse } from "../../actions";
-import { TouchesArticles, type ProdTouche } from "./TouchesArticles";
+import type { ProdTouche } from "./TouchesArticles";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 
 
@@ -22,18 +21,6 @@ export function EcranCaisse({ caisse, titre, propre, layout, categories, produit
   const [columns, setColumns] = useState(layout.columns);
   const [thumb, setThumb] = useState(layout.showThumb);
   const [apercu, setApercu] = useState(false);
-  const maj = (i: number, p: Partial<PosBouton>) => setBoutons(boutons.map((b, j) => (j === i ? { ...b, ...p } : b)));
-  const bouger = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= boutons.length) return;
-    const l = [...boutons];
-    [l[i], l[j]] = [l[j], l[i]];
-    setBoutons(l);
-  };
-  const choixType = (i: number, v: string) => {
-    if (v === "vide") return maj(i, { type: "vide", key: undefined, productId: undefined, label: "" });
-    maj(i, { type: "fonction", key: v as PosFunctionKey, productId: undefined, label: POS_FUNCTIONS[v as PosFunctionKey] });
-  };
 
   return (
     <>
@@ -80,65 +67,13 @@ export function EcranCaisse({ caisse, titre, propre, layout, categories, produit
           ))}
         </fieldset>
 
-        <TouchesArticles categories={categories} produits={produits} setProduits={setProduits} rows={rows} conf={conf} touches={touches} setTouches={setTouches} colonnes={columns || 7} />
-
-        <fieldset className="ec-touches">
-        <legend>Boutons de fonction (bas de l&apos;écran)</legend>
-        <div className="ec-boutons">
-          <div className="ec-table">
-            <table className="list">
-              <thead><tr><th>N°</th><th>Actif</th><th>Fonction</th><th>Libellé</th><th>Couleur</th><th /></tr></thead>
-              <tbody>
-                {boutons.map((b, i) => {
-                  if (b.type === "article") return null;
-                  return (
-                    <tr key={i} className={b.actif ? "" : "ec-off"}>
-                      <td className="num">{i + 1}</td>
-                      <td><input type="checkbox" checked={b.actif} onChange={(e) => maj(i, { actif: e.target.checked })} aria-label={`Bouton ${i + 1} actif`} /></td>
-                      <td>
-                        <select value={b.type === "fonction" ? b.key : b.type} onChange={(e) => choixType(i, e.target.value)} aria-label={`Bouton ${i + 1} : fonction`}>
-                          <optgroup label="Fonctions">
-                            {(Object.keys(POS_FUNCTIONS) as PosFunctionKey[]).map((k) => <option key={k} value={k}>{POS_FUNCTIONS[k]}</option>)}
-                          </optgroup>
-                          <option value="vide">Emplacement vide</option>
-                        </select>
-                      </td>
-                      <td>{b.type !== "vide" && <input value={b.label} maxLength={30} onChange={(e) => maj(i, { label: e.target.value })} aria-label={`Bouton ${i + 1} : libellé`} />}</td>
-                      <td>{b.type !== "vide" && <input type="color" value={b.color} onChange={(e) => maj(i, { color: e.target.value })} aria-label={`Bouton ${i + 1} : couleur`} />}</td>
-                      <td className="ec-act">
-                        <button type="button" className="icon-btn" onClick={() => bouger(i, -1)} disabled={!i} aria-label="Monter"><ArrowUp size={14} /></button>
-                        <button type="button" className="icon-btn" onClick={() => bouger(i, 1)} disabled={i === boutons.length - 1} aria-label="Descendre"><ArrowDown size={14} /></button>
-                        <button type="button" className="icon-btn" onClick={() => setBoutons(boutons.filter((_, j) => j !== i))} aria-label="Retirer"><X size={14} /></button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <div className="row ec-ajout">
-              <button type="button" className="btn btn-sm" disabled={boutons.length >= 40} onClick={() => setBoutons([...boutons, { type: "fonction", key: "dernier", label: POS_FUNCTIONS.dernier, color: "#0c3558", actif: true }])}><Plus size={14} /> Bouton fonction</button>
-              <button type="button" className="btn btn-sm" disabled={boutons.length >= 40} onClick={() => setBoutons([...boutons, { type: "vide", label: "", color: "#0c3558", actif: true }])}><Plus size={14} /> Emplacement vide</button>
-            </div>
-          </div>
-          <div className="ec-apercu" aria-label="Aperçu des boutons">
-            <div className="ec-apercu-grille" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-              {boutons.filter((b) => b.actif && b.type !== "article").map((b, i) =>
-                b.type === "vide" ? <span key={i} className="vide" /> : <span key={i} style={{ background: b.color }}>{b.label}</span>,
-              )}
-            </div>
-          </div>
-        </div>
-        </fieldset>
+        <ApercuEcran titre={titre} categories={categories} produits={produits} setProduits={setProduits} rows={rows} conf={conf} touches={touches} setTouches={setTouches}
+          boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} plein={apercu} setPlein={setApercu} />
 
         <div className="row" style={{ marginTop: ".6rem" }}>
           <button className="btn btn-primary">Enregistrer</button>
-          <button type="button" className="btn" onClick={() => setApercu(true)}>Voir l&apos;écran de caisse</button>
           <button className="btn btn-danger" formAction={resetEcranCaisse} formNoValidate>{propre ? "Revenir à la disposition commune" : "Revenir à la disposition par défaut"}</button>
         </div>
-        {apercu && (
-          <ApercuEcran titre={titre} categories={categories} produits={produits} rows={rows} conf={conf} touches={touches} setTouches={setTouches}
-            boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} onClose={() => setApercu(false)} />
-        )}
       </form>
     </>
   );
