@@ -42,8 +42,8 @@ export default async function CaissesConnectees({ searchParams }: { searchParams
                 <td>{r.type === "borne" ? "Borne de prix" : "Caisse"}</td>
                 <td>{actif ? <span className="badge ok-badge">Connectée</span> : <span className="badge">Déconnectée</span>}</td>
                 <td>{r.userName ?? ""}</td>
-                <td title={r.appareil ?? ""}>{(r.appareil ?? "").slice(0, 50)}</td>
-                <td>{h(r.openedAt)}</td>
+                <td title={r.appareil ?? ""}>{(r.appareil ?? "").slice(0, 34)}</td>
+                <td>{h(r.openedAt).slice(0, 14)}</td>
                 <td>{h(r.lastSeen)}</td>
                 <td>{r.type === "caisse" ? (ouvertes.has(r.caisseCode) ? "Ouverte" : "Fermée") : ""}</td>
               </tr>
