@@ -7,6 +7,8 @@ import { estFrontOffice } from "@/lib/poste";
 import { LOCALE, tr, traduireModules } from "@/lib/i18n";
 import { langueRequete } from "@/lib/langue-serveur";
 import { Icon } from "@/components/Icon";
+import { FourmiEuro } from "@/components/FourmiEuro";
+import { socBool } from "@/lib/societe";
 
 /** Page d'un module : toutes ses rubriques, rangées par section, en grandes cartes. */
 export default async function ModulePage({ params }: { params: Promise<{ key: string }> }) {
@@ -22,6 +24,7 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
   return (
     <>
       <div className="mod-center">
+        {socBool(tenant.settings, "preferences", "fondFourmi") && <FourmiEuro className="fond-fourmi" />}
       <div className="mod-welcome">
         <p className="shop">{tenant.name}</p>
         <p className="muted date">{today}</p>

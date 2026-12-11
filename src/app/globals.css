@@ -2172,8 +2172,8 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 
 /* Fond de l'accueil : fourmi portant un euro (GYL 11 déc., Paramètres › Société › Préférences) */
 .mod-center { position: relative; isolation: isolate; }
-.fond-fourmi { position: fixed; z-index: -1; right: 24px; bottom: 12px; width: min(30vw, 400px); height: auto; color: var(--primary, #4f46e5); opacity: .09; pointer-events: none; }
-@media (prefers-color-scheme: dark) { .fond-fourmi { opacity: .1; } }
+.fond-fourmi { position: fixed; z-index: -1; right: 28px; bottom: 4px; width: min(16vw, 220px); height: auto; opacity: .4; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .fond-fourmi { opacity: .35; } }
 @media (max-width: 760px) { .fond-fourmi { width: 70vw; right: 50%; transform: translateX(50%); } }
 
 /* GYL 11 déc. « serrer cette zone » : recherche d'article serrée partout (fenêtres comprises) — champs 26 px,

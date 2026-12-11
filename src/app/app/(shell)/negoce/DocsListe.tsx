@@ -11,7 +11,7 @@ type SP = { type?: string; client?: string; statut?: string; du?: string; au?: s
 
 /** Liste des pièces de vente négoce (consultation, ou seulement les pièces modifiables). */
 export async function DocsListe({ mode, searchParams }: { mode: "consultation" | "modification"; searchParams: Promise<SP> }) {
-  const { tenant } = await requireRight("gestion");
+  const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   const base = `/app/negoce/${mode}`;
   const all = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id), orderBy: [desc(schema.salesDocs.date), desc(schema.salesDocs.createdAt)] });
@@ -22,34 +22,34 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
   const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((d) =>
-    (mode !== "modification" || modifiable(d)) && (!sp.type || d.type === sp.type) && (!sp.client || d.customerName === sp.client) &&
+    (!sp.type || d.type === sp.type) && (!sp.client || d.customerName === sp.client) &&
     (!sp.statut || d.status === sp.statut) && (!du || d.date >= du) && (!au || d.date <= au) &&
     (!q || refDoc(d.type, d.number).toLowerCase().includes(q) || (d.customerRef ?? "").toLowerCase().includes(q) || d.lines.some((l) => l.name.toLowerCase().includes(q))));
-  const statuts = estType(sp.type) ? Object.entries(STATUTS[sp.type]) : [];
+  const qte = (d: (typeof all)[number]) => d.lines.reduce((t, l) => t + (Number(l.qty) || 0), 0);
+  // Statuts proposés : ceux de la nature choisie, sinon tous (libellé unique).
+  const statuts: [string, string][] = estType(sp.type)
+    ? Object.entries(STATUTS[sp.type]).map(([k, v]) => [k, v.label])
+    : [...new Map(Object.values(STATUTS).flatMap((m) => Object.entries(m).map(([k, v]) => [k, v.label] as [string, string]))).entries()];
   return (
     <>
-      <div className="row">
-        <h1>{mode === "consultation" ? "Consultation des ventes négoce" : "Modification des ventes négoce"}</h1>
-        <span className="spacer" />
-        <Link className="btn btn-primary" href="/app/negoce/saisie">+ Nouvelle pièce</Link>
-      </div>
+      <h1>{mode === "consultation" ? "Consultation des ventes négoce" : "Modification des ventes négoce"}</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
-      <div className="chips">
-        <Link className={`chip ${!sp.type ? "on" : ""}`} href={`${base}?${new URLSearchParams(Object.entries({ du: sp.du, au: sp.au, client: sp.client, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`}>Toutes</Link>
-        {(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <Link key={t} className={`chip ${sp.type === t ? "on" : ""}`} href={`${base}?${new URLSearchParams(Object.entries({ type: t, du: sp.du, au: sp.au, client: sp.client, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`}>{TYPES[t].pluriel} ({all.filter((d) => d.type === t && (mode !== "modification" || modifiable(d))).length})</Link>)}
-      </div>
       <form data-filtres key={`${sp.type}|${sp.client}|${sp.statut}|${du}|${au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
-        {sp.type && <input type="hidden" name="type" value={sp.type} />}
-        <div className="field"><label htmlFor="n-q">N°, référence ou article</label><input id="n-q" name="q" defaultValue={sp.q ?? ""} /></div>
-        <div className="field"><label htmlFor="n-cl">Client</label><select id="n-cl" name="client" defaultValue={sp.client ?? ""}><option value="">Tous</option>{clients.map((c) => <option key={c}>{c}</option>)}</select></div>
-        {statuts.length > 0 && <div className="field"><label htmlFor="n-st">Statut</label><select id="n-st" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{statuts.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>}
-        <div className="field"><label htmlFor="n-du">Du</label><input id="n-du" type="date" name="du" defaultValue={du} /></div>
-        <div className="field"><label htmlFor="n-au">Au</label><input id="n-au" type="date" name="au" defaultValue={au} /></div>
-        <Link className="btn" href={`${base}?du=&au=${sp.type ? `&type=${sp.type}` : ""}`}>Tout afficher</Link>
+        <div className="field"><label htmlFor="f-type">Pièce</label>
+          <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}</select></div>
+        <div className="field"><label htmlFor="f-cl">Client</label>
+          <select id="f-cl" name="client" defaultValue={sp.client ?? ""}><option value="">Tous</option>{clients.map((c) => <option key={c}>{c}</option>)}</select></div>
+        {mode === "consultation" && (
+          <div className="field"><label htmlFor="f-statut">Statut</label>
+            <select id="f-statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{statuts.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+        )}
+        <div className="field"><label htmlFor="f-du">Du</label><input id="f-du" type="date" name="du" defaultValue={du} /></div>
+        <div className="field"><label htmlFor="f-au">Au</label><input id="f-au" type="date" name="au" defaultValue={au} /></div>
+        <Link className="btn" href={`${base}?du=&au=`}>Tout afficher</Link>
       </form>
       <ZoneAjustee>
         <table className="list an-liste">
-          <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Client</th><th>Réf. client</th><th className="num">Lignes</th><th className="num">Total HT</th><th className="num">Total TTC</th><th>Statut</th><th /></tr></thead>
+          <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Client</th><th>Réf. client</th><th className="num">Lignes</th><th className="num">Quantité</th><th className="num">Montant HT</th><th>Statut</th>{mode === "modification" && <th />}</tr></thead>
           <tbody>
             {rows.map((d) => {
               const st = statut(d.type, d.status);
@@ -61,16 +61,16 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
                   <td>{d.customerName}</td>
                   <td>{d.customerRef ?? ""}</td>
                   <td className="num">{d.lines.length}</td>
+                  <td className="num">{qte(d).toLocaleString("fr-FR")}</td>
                   <td className="num">{euros(signe(d.type) * d.totalHtCents)}</td>
-                  <td className="num">{euros(signe(d.type) * d.totalTtcCents)}</td>
                   <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
-                  <td className="num">{mode === "modification" ? <Link className="btn btn-sm" href={`/app/negoce/fiche?id=${d.id}`}>Modifier</Link> : <a className="btn btn-sm" href={`/app/negoce/imprimer?id=${d.id}`} target="_blank" rel="noreferrer">Imprimer</a>}</td>
+                  {mode === "modification" && <td className="num">{modifiable(d) && ecrire ? <Link className="btn btn-sm" href={`/app/negoce/fiche?id=${d.id}`}>Modifier</Link> : <span className="muted" title={d.type === "facture" || d.type === "avoir" || d.type === "avoir_stock" || d.type === "livraison" || d.type === "retour" ? "Pièce validée : corriger par un avoir ou un retour" : "Pièce soldée, livrée ou annulée"}>Non modifiable</span>}</td>}
                 </Row>
               );
             })}
-            {!rows.length && <tr><td colSpan={10} className="muted">Aucune pièce.</td></tr>}
+            {!rows.length && <tr><td colSpan={10} className="muted">Aucune pièce de vente négoce.</td></tr>}
           </tbody>
-          {rows.length > 1 && <tfoot><tr><th colSpan={6}>{rows.length} pièces</th><th className="num">{euros(rows.reduce((s, d) => s + d.totalHtCents, 0))}</th><th className="num">{euros(rows.reduce((s, d) => s + d.totalTtcCents, 0))}</th><th colSpan={2} /></tr></tfoot>}
+          {rows.length > 1 && <tfoot><tr><th colSpan={6}>{rows.length} pièces</th><th className="num">{rows.reduce((t, d) => t + qte(d), 0).toLocaleString("fr-FR")}</th><th className="num">{euros(rows.reduce((t, d) => t + d.totalHtCents, 0))}</th><th colSpan={2} /></tr></tfoot>}
         </table>
       </ZoneAjustee>
     </>
