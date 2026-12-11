@@ -25,6 +25,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { FUNC_ICONS } from "./func-icons";
+import { usePaveReplie } from "@/components/usePaveReplie";
 type Product = {
   id: string;
   name: string;
@@ -163,6 +164,7 @@ export default function Pos(props: {
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState("");
   const catsRef = useRef<HTMLDivElement>(null);
+  const { ref: asideRef, replie: paveReplie } = usePaveReplie<HTMLElement>(layout.lignesTicket ?? 0);
 
   useEffect(() => {
     // Caisse fixée par le poste de travail ; sinon, seul un gérant peut en choisir une autre sur cet appareil.
@@ -733,7 +735,7 @@ export default function Pos(props: {
         <span className="total">{euros(total)}</span>
       </button>
 
-      <aside className={`pos-right ${cartOpen ? "open" : ""}${layout.lignesTicket ? " lignes-ticket" : ""}${(layout.lignesTicket ?? 0) >= 10 ? " lignes-hautes" : ""}`} style={layout.lignesTicket ? ({ "--ltk": layout.lignesTicket } as React.CSSProperties) : undefined}>
+      <aside className={`pos-right ${cartOpen ? "open" : ""}${layout.lignesTicket ? " lignes-ticket" : ""}${paveReplie ? " lignes-hautes" : ""}`} ref={asideRef} style={layout.lignesTicket ? ({ "--ltk": layout.lignesTicket } as React.CSSProperties) : undefined}>
         <div className="pos-sheet-head">
           <button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Fermer le ticket"><ChevronDown size={24} /></button>
           <b>Ticket en cours</b>

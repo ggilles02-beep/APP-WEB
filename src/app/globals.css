@@ -2118,15 +2118,20 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .tk { --tkh: 30px; }
 .tk .cart-line { padding: .15rem .8rem; min-height: var(--tkh); font-size: .9rem; }
 .tk .cart-line.sel { padding-top: .1rem; padding-bottom: .1rem; }
-.pos-right.lignes-ticket .tk { flex: none; }
-.pos-right.lignes-ticket .pos-cart { flex: none; height: calc(var(--ltk) * (var(--tkh) + 1px)); }
-.pos-right.lignes-ticket .tk-pad { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
-.pos-right.lignes-ticket .tk-keys { grid-auto-rows: minmax(0, 1fr); grid-template-rows: auto; min-height: 0; height: 100%; align-content: stretch; }
-.pos-right.lignes-ticket .tk-keys.tk-keys button { min-height: 0; }
-.pos-right.lignes-ticket .tk-side { min-height: 0; overflow: hidden; }
-.pos-right.lignes-ticket .tk-pay { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
-.pos-right.lignes-ticket .tk-pay.tk-pay button { min-height: 0; }
-.pos-right.lignes-ticket .tk-go.tk-go { min-height: 36px !important; flex: 0 1 64px; }
+/* GYL 11 déc. (« réduit les fenêtres du bas au point d'être illisible ») : ce sont les lignes du ticket
+   qui rétrécissent et défilent quand la place manque, jamais le pavé ni les paiements. */
+.pos-right.lignes-ticket .tk { flex: 0 1 auto; min-height: calc(3 * (var(--tkh) + 1px) + 26px); }
+.pos-right.lignes-ticket .pos-cart { flex: 0 1 auto; height: calc(var(--ltk) * (var(--tkh) + 1px)); min-height: calc(3 * (var(--tkh) + 1px)); overflow-y: auto; }
+.pos-right.lignes-ticket .tk-totals, .pos-right.lignes-ticket .tk-head { flex: none; }
+.pos-right.lignes-ticket .tk-pad { flex: 1 0 auto; grid-template-rows: auto minmax(0, 1fr); }
+.pos-right.lignes-ticket .tk-keys { grid-auto-rows: minmax(40px, 1fr); grid-template-rows: auto; height: 100%; align-content: stretch; }
+.pos-right.lignes-ticket .tk-keys.tk-keys button { min-height: 40px; }
+.pos-right.lignes-ticket .tk-side { min-height: 0; }
+.pos-right.lignes-ticket .tk-pay { flex: 1 0 auto; grid-auto-rows: minmax(34px, 1fr); }
+.pos-right.lignes-ticket .tk-pay.tk-pay button { min-height: 34px; overflow: hidden; }
+.pos-right.lignes-ticket .tk-side > select, .pos-right.lignes-ticket .tk-client { min-height: 32px; flex: none; }
+.pos-right.lignes-ticket .tk-go.tk-go { min-height: 40px !important; flex: 0 1 64px; }
+.ec-lignes .ec-trop { color: #fecaca; font-weight: 700; }
 .ec-pos-ticket .tk-keys button { cursor: default; }
 
 /* Choix du modèle de périphérique (catalogue + pilotes, GYL 11 déc.) */
@@ -2143,9 +2148,9 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
    derrière le bouton « Pavé » (ouvert par-dessus le ticket), totaux et actions sur une ligne. */
 .ec-tk-vide { color: #cbd5e1; border-bottom: 1px dashed #e2e8f0; }
 .ec-pos-ticket:not(.lignes-ticket) .pos-cart { min-height: 96px; }
-@media (min-width: 761px) and (max-height: 950px) {
+@media (min-width: 761px) {
   .pos-right.lignes-hautes .tk-actions .tk-padbtn { display: flex !important; }
-  .pos-right.lignes-hautes .tk-pad { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); position: relative; flex: 1; }
+  .pos-right.lignes-hautes .tk-pad { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; position: relative; flex: none; margin-top: auto; }
   .pos-right.lignes-hautes .tk-side { justify-content: flex-end; }
   .pos-right.lignes-hautes .tk-keys { display: none; }
   .pos-right.lignes-hautes .tk-pad.pad-open .tk-keys { display: grid; position: absolute; left: .7rem; right: .7rem; bottom: calc(100% + 4px); height: 250px; z-index: 30; background: #fff; padding: .4rem; border-radius: 10px; box-shadow: 0 -6px 24px rgba(15,23,42,.25); grid-template-rows: auto; grid-auto-rows: 1fr; }

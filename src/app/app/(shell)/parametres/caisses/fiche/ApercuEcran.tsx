@@ -10,6 +10,7 @@ import { cleTouches, ecrireTouches, touchesDe } from "@/lib/touches";
 import { FUNC_ICONS } from "@/app/app/caisse/func-icons";
 import { affecterCategorie } from "../../actions";
 import type { ProdTouche } from "./TouchesArticles";
+import { usePaveReplie } from "@/components/usePaveReplie";
 
 type Choix = { quoi: "touche"; i: number } | { quoi: "bouton"; i: number } | { quoi: "paiement"; i: number } | { quoi: "ranger" } | null;
 
@@ -54,6 +55,8 @@ export function ApercuEcran(props: {
   const [drag, setDrag] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const finTirage = useRef(0);
+  const { ref: asideRef, replie: paveReplie, maxLignes } = usePaveReplie<HTMLElement>(props.lignesTicket);
+  const tropLignes = maxLignes !== null && props.lignesTicket > maxLignes;
   const k = cleTouches(cat);
   const defauts = useMemo(() => produits.filter((p) => !p.parentId && (!cat || p.categoryId === cat)), [produits, cat]);
   const liste = touchesDe({ touches }, cat, defauts, produits);
@@ -124,7 +127,7 @@ export function ApercuEcran(props: {
           {cat && <button type="button" className="pos-bar-btn" onClick={() => { setMsg(""); setChoix({ quoi: "ranger" }); }}><Plus size={18} /><span>Articles dans la catégorie</span></button>}
           <span className="ec-lignes" aria-label="Lignes du ticket">
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de moins" disabled={props.lignesTicket === 0} onClick={() => props.setLignesTicket(props.lignesTicket <= 1 ? 0 : props.lignesTicket - 1)}>−</button>
-            <span>{props.lignesTicket ? `Lignes du ticket : ${props.lignesTicket}` : "Lignes du ticket : auto"}</span>
+            <span className={tropLignes ? "ec-trop" : undefined} title={maxLignes !== null ? `Maximum sans défilement sur cet écran : ${maxLignes}` : undefined}>{props.lignesTicket ? `Lignes du ticket : ${props.lignesTicket}` : "Lignes du ticket : auto"}{tropLignes ? ` (max ${maxLignes})` : ""}</span>
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de plus" disabled={props.lignesTicket >= 30} onClick={() => props.setLignesTicket(Math.max(1, props.lignesTicket + 1))}>+</button>
           </span>
           <span className="ec-lignes" aria-label="Lignes de touches">
@@ -201,7 +204,7 @@ export function ApercuEcran(props: {
           </div>
         </section>
 
-        <aside className={`pos-right ec-pos-ticket${props.lignesTicket ? " lignes-ticket" : ""}${props.lignesTicket >= 10 ? " lignes-hautes" : ""}`} style={props.lignesTicket ? ({ "--ltk": props.lignesTicket } as React.CSSProperties) : undefined}>
+        <aside className={`pos-right ec-pos-ticket${props.lignesTicket ? " lignes-ticket" : ""}${paveReplie ? " lignes-hautes" : ""}`} ref={asideRef} style={props.lignesTicket ? ({ "--ltk": props.lignesTicket } as React.CSSProperties) : undefined}>
           <div className="ec-tk-poignee" title="Tirer pour élargir ou réduire le ticket" aria-label="Largeur du ticket"
             onPointerDown={(e) => {
               const x0 = e.clientX, w0 = props.largeur;
