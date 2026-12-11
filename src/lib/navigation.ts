@@ -481,7 +481,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Natures de pièces", href: "/app/parametres/natures", icon: "liste" },
           ],
         },
-        { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee")] },
+        { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee"), { label: "Base de test", href: "/app/parametres/base-test", icon: "liste" }] },
         // GYL 10 déc. : requêtes SQL dans Paramètres › Assistance, réservées au compte habilité sur le serveur.
         { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document"), ...(opts.requetesSql ? [{ label: "Requêtes SQL", href: "/app/parametres/requetes", icon: "liste" }] : [])] },
       ],
