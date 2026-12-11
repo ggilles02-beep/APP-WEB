@@ -1,3 +1,4 @@
+import type { PeripheriqueAutre } from "./peripheriques-autres";
 // Profils métiers : c'est ici que le logiciel s'adapte à chaque activité.
 // Ajouter un métier = ajouter une entrée dans METIERS, sans toucher au reste du code.
 
@@ -403,6 +404,8 @@ export type Peripheriques = {
   balance: { type: "aucun" | "serie" | "usb"; protocole: string };
   /** Borne de prix (vérificateur de prix) rattachée à la caisse (GYL 10 déc.). */
   borne: { type: "aucune" | "ecran" | "reseau"; nom: string; adresse: string; message: string; delai: number };
+  /** Périphériques supplémentaires : autres imprimantes ticket, imprimantes A4, bornes… (GYL 11 déc.). */
+  autres?: PeripheriqueAutre[];
 };
 export const DEFAULT_PERIPHERIQUES: Peripheriques = {
   imprimante: { connexion: "systeme", nom: "", adresse: "", largeur: 80, charset: "pc858", coupe: true, vitesse: 9600 },
@@ -415,9 +418,12 @@ export const DEFAULT_PERIPHERIQUES: Peripheriques = {
 };
 export function peripheriquesFor(c: { peripheriques?: Partial<Peripheriques> }): Peripheriques {
   const p = c.peripheriques ?? {};
-  return Object.fromEntries(
-    (Object.keys(DEFAULT_PERIPHERIQUES) as (keyof Peripheriques)[]).map((k) => [k, { ...DEFAULT_PERIPHERIQUES[k], ...(p[k] ?? {}) }]),
-  ) as Peripheriques;
+  return {
+    ...(Object.fromEntries(
+      (Object.keys(DEFAULT_PERIPHERIQUES) as (keyof Peripheriques)[]).filter((k) => k !== "autres").map((k) => [k, { ...DEFAULT_PERIPHERIQUES[k], ...((p[k] as object) ?? {}) }]),
+    ) as unknown as Peripheriques),
+    autres: Array.isArray(p.autres) ? p.autres : [],
+  };
 }
 /** Modèle de ticket à utiliser pour une caisse (le sien, ou le modèle général). */
 export function ticketModelFor(s: TenantSettings, c?: { prefs?: Partial<CaissePrefs> }): TicketModel {

@@ -1,5 +1,7 @@
 "use server";
 
+import { lireAutres } from "@/lib/peripheriques-autres";
+
 import { etablissementDeCaisse } from "@/lib/depots-caisse";
 import { lireTouches } from "@/lib/touches";
 import { etablissementsFor, prochainCodeDepot } from "@/lib/societe";
@@ -162,6 +164,7 @@ export async function saveCaisseFiche(f: FormData) {
       tpe: { type: pick(str(f, "tpe_type"), ["aucun", "autonome", "connecte"] as const, "autonome"), connexion: pick(str(f, "tpe_connexion"), ["", "usb", "serie", "reseau"] as const, ""), adresse: str(f, "tpe_adresse").slice(0, 120) },
       balance: { type: pick(str(f, "bal_type"), ["aucun", "serie", "usb"] as const, "aucun"), protocole: str(f, "bal_protocole").slice(0, 40) },
       borne: { type: pick(str(f, "bor_type"), ["aucune", "ecran", "reseau"] as const, "aucune"), nom: str(f, "bor_nom").slice(0, 40), adresse: str(f, "bor_adresse").slice(0, 120), message: str(f, "bor_message").slice(0, 60) || "Scannez un article", delai: n("bor_delai", 2, 60, 8) },
+      autres: lireAutres(f),
     };
   } else if (["complements", "gestion", "remise", "journees", "fin"].includes(tab)) {
     const pct = (k: string) => Math.max(0, Math.min(100, Number(str(f, k).replace(",", ".")) || 0));

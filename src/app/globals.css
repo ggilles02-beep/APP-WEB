@@ -1988,3 +1988,6 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .periph-corps fieldset{border:none!important;padding:0!important;margin:0}
 .periph-pied{display:flex;align-items:center;gap:.5rem;padding:.45rem .8rem;border-top:1px solid var(--border)}
 .periph-pied .ok,.periph-pied .error{padding:.2rem .5rem;font-size:.85rem}
+.periph-ajout{border-style:dashed;cursor:default;gap:.3rem}
+.periph-ajout select{min-height:26px;height:26px;padding:0 .3rem;font-size:.8rem;width:100%}
+.periph-ajout .btn{min-height:26px;padding:.1rem .6rem}
