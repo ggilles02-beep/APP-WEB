@@ -43,6 +43,7 @@ export default async function FicheFournisseur({ searchParams }: { searchParams:
       )}
       <div className="cf-page">
         <FournisseurForm
+          key={JSON.stringify(f ?? null)}
           f={f ?? null}
           listes={listesFor(tenant.settings)}
           acheteurs={staff.map((u) => u.name)}

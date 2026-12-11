@@ -1,5 +1,7 @@
 "use server";
 
+import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
+
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 
 import { etablissementsFor } from "@/lib/societe";
@@ -180,6 +182,15 @@ export async function saveDroits(f: FormData) {
 }
 
 // ---- Utilisateurs ----
+/** Gestion des doublons (GYL 11 déc.) : commercial ou utilisateur portant le même nom qu'un autre, signalé après l'enregistrement. */
+async function doublonUtilisateur(tenant: { id: string; settings: TenantSettings }, id: string, name: string) {
+  const regles = reglesDoublons(tenant.settings);
+  if (!regles.actif) return "";
+  const us = await db.query.users.findMany({ where: eq(schema.users.tenantId, tenant.id), columns: { id: true, name: true, email: true } });
+  const d = trouverDoublons({ id, nom: name }, us.map((u) => ({ id: u.id, libelle: u.name, nom: u.name, email: u.email })), { ...regles, email: false });
+  return d.length ? `&doublon=${encodeURIComponent(d.map((x) => `« ${x.libelle} »`).join(", "))}` : "";
+}
+
 export async function addUser(f: FormData) {
   const { user, tenant } = await requireManager();
   const email = str(f, "email").toLowerCase();
@@ -189,10 +200,10 @@ export async function addUser(f: FormData) {
   const exists = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
   if (exists) redirect(`${SOCIETE_BASE}/utilisateurs?err=email`);
   const role = f.get("role") === "gerant" ? "gerant" : "vendeur";
-  await db.insert(schema.users).values({ tenantId: tenant.id, email, name, passwordHash: await bcrypt.hash(password, 10), role });
+  const [nu] = await db.insert(schema.users).values({ tenantId: tenant.id, email, name, passwordHash: await bcrypt.hash(password, 10), role }).returning({ id: schema.users.id });
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur créé : ${name} (${role === "gerant" ? "gérant" : "vendeur"})` });
   revalidatePath("/app", "layout");
-  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1`);
+  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1${await doublonUtilisateur(tenant, nu.id, name)}`);
 }
 
 export async function updateUser(f: FormData) {
@@ -216,7 +227,7 @@ export async function updateUser(f: FormData) {
   ].filter(Boolean);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur modifié : ${target.name}${changes.length ? ` (${changes.join(", ")})` : ""}` });
   revalidatePath("/app", "layout");
-  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1`);
+  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1${await doublonUtilisateur(tenant, id, str(f, "name") || target.name)}`);
 }
 
 // ---- Import CSV ----

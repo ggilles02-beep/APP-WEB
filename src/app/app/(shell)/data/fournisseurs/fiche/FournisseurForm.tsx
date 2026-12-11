@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import type { Fournisseur } from "@/lib/societe";
 import { MODES_REGLEMENT } from "@/lib/negoce";
 
@@ -43,11 +43,14 @@ export function FournisseurForm({
   action: (f: FormData) => Promise<{ error: string } | void>;
 }) {
   const [formErr, setFormErr] = useState("");
+  // Doublon signalé : le second « Enregistrer » confirme (Paramètres › Société › Gestion des doublons).
+  const [doublonOk, setDoublonOk] = useState(false);
   const [tab, setTab] = useState<"general" | "infos">("general");
   const p = f?.profile ?? {};
 
   return (
-    <form action={async (fd) => { setFormErr(""); const r = await action(fd); if (r?.error) setFormErr(r.error); }} className="card cf">
+    <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(async () => { setFormErr(""); const r = await action(fd); if (r?.error) { setFormErr(r.error); setDoublonOk(r.error.startsWith("Doublon possible")); } }); }} className="card cf">
+      <input type="hidden" name="doublonOk" value={doublonOk ? "1" : ""} />
       <input type="hidden" name="ancienCode" value={f?.code ?? ""} />
       {choix && <input type="hidden" name="choix" value="1" />}
       <div className="cf-top">

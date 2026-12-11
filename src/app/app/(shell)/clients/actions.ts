@@ -9,6 +9,8 @@ import { requireManager, requireUser } from "@/lib/auth";
 import { readCustomFields } from "@/lib/custom-fields";
 import { DEFAULT_LOYALTY } from "@/lib/metiers";
 import { formatClient, soc, socStr } from "@/lib/societe";
+import { fusionnerClients } from "@/lib/fusion-clients";
+import { messageDoublon, reglesDoublons, trouverDoublons } from "@/lib/doublons";
 
 const PROFILE_KEYS = [
   "civilite", "lastName", "firstName", "birthDate", "legalForm", "name2", "address1", "address2", "address3", "zip", "city", "country",
@@ -52,6 +54,16 @@ export async function saveCustomer(form: FormData) {
     updatedAt: new Date(),
     updatedBy: user.name,
   };
+  // Gestion des doublons (Paramètres › Société) : prévenir avant d'enregistrer, un second envoi confirme.
+  const regles = reglesDoublons(s);
+  if (regles.actif && form.get("doublonOk") !== "1") {
+    const T = schema.customers;
+    const autres = await db.select({ id: T.id, name: T.name, code: T.code, email: T.email, phone: T.phone, profile: T.profile, status: T.status })
+      .from(T).where(and(eq(T.tenantId, tenant.id), eq(T.type, "client"), sql`${T.anonymizedAt} is null`));
+    const d = trouverDoublons({ id: id || undefined, nom: values.name, email: values.email, tel: values.phone, tel2: profile.mobile, siret: profile.siret },
+      autres.map((x) => ({ id: x.id, libelle: `${x.code ? x.code + " · " : ""}${x.name}${x.status === "prospect" ? " (prospect)" : ""}`, nom: x.name, email: x.email, tel: x.phone, tel2: x.profile.mobile, siret: x.profile.siret })), regles);
+    if (d.length) throw new Error(messageDoublon(d));
+  }
   // Code client : automatique (préfixe + compteur) ou saisi, selon Paramètres société > Clients.
   const auto = confClient(s).auto;
   const nextCode = async () => (await prochainsCodesClients(tenant.id, s))[0];
@@ -150,4 +162,16 @@ export async function saveCustomerForm(form: FormData): Promise<{ error: string 
     unstable_rethrow(e);
     return { error: e instanceof Error ? e.message : "Enregistrement impossible" };
   }
+}
+
+/** Fusion de deux clients (GYL 11 déc.) : tout passe sur le client gardé, l'autre fiche est supprimée. */
+export async function fusionnerClientsAction(form: FormData) {
+  const { user, tenant } = await requireManager();
+  const a = String(form.get("garder") ?? ""), b = String(form.get("supprimer") ?? "");
+  const retour = `/app/clients/fusion?a=${a}&b=${b}`;
+  if (form.get("confirme") !== "on") redirect(`${retour}&err=${encodeURIComponent("Coche la confirmation avant de fusionner.")}`);
+  let r: Awaited<ReturnType<typeof fusionnerClients>>;
+  try { r = await fusionnerClients(tenant, user, a, b); } catch (e) { redirect(`${retour}&err=${encodeURIComponent(e instanceof Error ? e.message : "Fusion impossible")}`); }
+  revalidatePath("/app", "layout");
+  redirect(`/app/clients/fusion?a=${r.garde.id}&ok=${encodeURIComponent(`« ${r.supprime.name} » fusionné dans « ${r.garde.name} » : ${r.detail} transférés.`)}`);
 }

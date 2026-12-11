@@ -1968,3 +1968,8 @@ table.list.base-test-n{width:auto;min-width:22rem;margin:.3rem 0}
 /* Nouvel inventaire (fenêtre) : critères et sélection d'articles */
 .inv-sel-barre{gap:.4rem;margin:.3rem 0}
 table.list.inv-sel td{white-space:nowrap}
+/* Fusion de clients */
+.fusion-cartes{align-items:flex-start;gap:.6rem;margin:.3rem 0}
+table.list.fusion-carte{width:auto;min-width:22rem}
+table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
+.fusion-fleche{font-size:1.4rem;align-self:center;color:var(--muted)}

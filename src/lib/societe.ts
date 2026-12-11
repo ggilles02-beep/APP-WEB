@@ -142,6 +142,20 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours" },
         ],
       },
+      {
+        // GYL 11 déc. : gestion des doublons (clients, prospects, fournisseurs, établissements, commerciaux).
+        slug: "doublons",
+        label: "Gestion des doublons",
+        icon: "clients",
+        kind: "form",
+        fields: [
+          { key: "actif", label: "Activer la gestion des doublons", type: "bool", def: false, applied: true },
+          { key: "nom", label: "Même nom (sans tenir compte des accents, majuscules ni de l'ordre nom / prénom)", type: "bool", def: true, applied: true },
+          { key: "email", label: "Même e-mail", type: "bool", def: true, applied: true },
+          { key: "telephone", label: "Même téléphone", type: "bool", def: true, applied: true },
+          { key: "siret", label: "Même SIRET", type: "bool", def: true, applied: true },
+        ],
+      },
       { slug: "listes-clients", label: "Listes de choix (clients)", icon: "liste", kind: "page" },
       {
         slug: "formatage",

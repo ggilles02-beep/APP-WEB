@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
+import { messageDoublon, reglesDoublons, trouverDoublons } from "@/lib/doublons";
 import { etablissementsFor, prochainCodeDepot, TYPES_DEPOT, type Depot, type Etablissement } from "@/lib/societe";
 
 const PROFIL = ["legalForm", "name2", "address2", "address3", "country", "region", "email", "phone", "mobile", "website", "responsable", "type", "nif", "ape", "horaires", "openedOn", "notes", "stockVisible"];
@@ -30,6 +31,12 @@ export async function saveEtablissement(f: FormData): Promise<{ error: string } 
     closed: f.get("closed") === "on",
     ...(avant ? { updatedAt: now(), updatedBy: user.name } : { createdAt: now(), createdBy: user.name }),
   };
+  const regles = reglesDoublons(tenant.settings);
+  if (regles.actif && f.get("doublonOk") !== "1") {
+    const d = trouverDoublons({ id: avant?.code, nom: name, email: fiche.profile?.email, tel: fiche.profile?.phone, tel2: fiche.profile?.mobile, siret: fiche.siret },
+      etablissements.map((x) => ({ id: x.code, libelle: `${x.code} · ${x.name}`, nom: x.name, email: x.profile?.email, tel: x.profile?.phone, tel2: x.profile?.mobile, siret: x.siret })), regles);
+    if (d.length) return { error: messageDoublon(d) };
+  }
   // Dépôts de l'établissement (lignes vides ignorées).
   const dCodes = f.getAll("d_code").map((v) => String(v).trim().toUpperCase().slice(0, 8));
   const dNoms = f.getAll("d_name").map((v) => String(v).trim().slice(0, 60));

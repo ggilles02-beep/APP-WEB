@@ -345,6 +345,8 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                     { label: "Prospects", href: "/app/clients?statut=prospect", icon: "prospects" },
                     { label: "Nouveau client", href: "/app/clients/fiche", icon: "nouveau" },
                     { label: "Carte de fidélité", href: "/app/clients/fidelite", icon: "fidelite" },
+                    { label: "Doublons", href: "/app/clients/doublons", icon: "clients" },
+                    { label: "Fusion de clients", href: "/app/clients/fusion", icon: "clients" },
                   ],
                 }]
               : []),

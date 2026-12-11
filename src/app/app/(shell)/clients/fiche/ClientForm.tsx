@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 
@@ -63,12 +63,15 @@ export function ClientForm({
 }) {
   const [kind, setKind] = useState(c?.kind ?? "particulier");
   const [formErr, setFormErr] = useState("");
+  // Doublon signalé : le second « Enregistrer » confirme (Paramètres › Société › Gestion des doublons).
+  const [doublonOk, setDoublonOk] = useState(false);
   const [tab, setTab] = useState<"general" | "infos">("general");
   const p = c?.profile ?? {};
   const pro = kind === "entreprise";
 
   return (
-    <form action={async (f) => { setFormErr(""); const r = await action(f); if (r?.error) setFormErr(r.error); }} className="card cf">
+    <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(async () => { setFormErr(""); const r = await action(f); if (r?.error) { setFormErr(r.error); setDoublonOk(r.error.startsWith("Doublon possible")); } }); }} className="card cf">
+      <input type="hidden" name="doublonOk" value={doublonOk ? "1" : ""} />
       <input type="hidden" name="id" value={c?.id ?? ""} />
       <div className="cf-top">
         <div className="field cf-code">

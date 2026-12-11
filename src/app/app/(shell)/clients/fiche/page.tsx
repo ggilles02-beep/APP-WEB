@@ -85,6 +85,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
 
       <div className="cf-page">
         <ClientForm
+          key={c ? `${c.id}-${(c.updatedAt ?? c.createdAt).toISOString()}` : "nouveau"}
           c={c ? {
             id: c.id, code: c.code ?? "", kind: c.kind, name: c.name, email: c.email ?? "", phone: c.phone ?? "", notes: c.notes ?? "",
             status: c.status, loyaltyCard: c.loyaltyCard ?? "", closed: c.closed, marketingConsent: c.marketingConsent,

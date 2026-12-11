@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import type { Depot, Etablissement } from "@/lib/societe";
 import { TYPES_DEPOT } from "@/lib/societe";
 
@@ -34,11 +34,14 @@ export function EtablissementForm({ e, depots, listes, nextCode, caisses, action
   action: (f: FormData) => Promise<{ error: string } | void>;
 }) {
   const [formErr, setFormErr] = useState("");
+  // Doublon signalé : le second « Enregistrer » confirme (Paramètres › Société › Gestion des doublons).
+  const [doublonOk, setDoublonOk] = useState(false);
   const [tab, setTab] = useState<"general" | "infos">("general");
   const [lignes, setLignes] = useState(() => [...depots, { code: "", name: "", etablissement: "" }]);
   const p = e?.profile ?? {};
   return (
-    <form action={async (fd) => { setFormErr(""); const r = await action(fd); if (r?.error) setFormErr(r.error); }} className="card cf">
+    <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(async () => { setFormErr(""); const r = await action(fd); if (r?.error) { setFormErr(r.error); setDoublonOk(r.error.startsWith("Doublon possible")); } }); }} className="card cf">
+      <input type="hidden" name="doublonOk" value={doublonOk ? "1" : ""} />
       <input type="hidden" name="ancienCode" value={e?.code ?? ""} />
       <div className="cf-top">
         <div className="field cf-code">

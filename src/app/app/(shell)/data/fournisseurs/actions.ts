@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { type Fournisseur } from "@/lib/societe";
+import { messageDoublon, reglesDoublons, trouverDoublons } from "@/lib/doublons";
 import { enregistrerFournisseur, fournisseursDe, prochainCodeFournisseur } from "@/lib/tiers";
 
 const PROFIL = [
@@ -40,6 +41,12 @@ export async function saveFournisseur(f: FormData): Promise<{ error: string } | 
     closed: f.get("closed") === "on",
     marketing: f.get("marketing") === "on",
   };
+  const regles = reglesDoublons(tenant.settings);
+  if (regles.actif && f.get("doublonOk") !== "1") {
+    const d = trouverDoublons({ id: avant?.code, nom: name, email, tel: fiche.phone, tel2: fiche.profile?.mobile, siret: fiche.profile?.siret },
+      all.map((x) => ({ id: x.code, libelle: `${x.code} · ${x.name}`, nom: x.name, email: x.email, tel: x.phone, tel2: x.profile?.mobile, siret: x.profile?.siret })), regles);
+    if (d.length) return { error: messageDoublon(d) };
+  }
   // GYL 10 déc. : les fournisseurs sont dans la table tiers (type fournisseur).
   await enregistrerFournisseur(tenant.id, fiche, user.name);
   // Renommage : les articles suivent (fournisseur principal).

@@ -27,6 +27,7 @@ export default async function FicheEtablissement({ searchParams }: { searchParam
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <div className="cf-page">
         <EtablissementForm
+          key={JSON.stringify([e ?? null, e ? depots.filter((d) => d.etablissement === e.code) : []])}
           e={e ?? null}
           depots={e ? depots.filter((d) => d.etablissement === e.code) : []}
           listes={listesFor(tenant.settings)}

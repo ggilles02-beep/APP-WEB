@@ -69,6 +69,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
       <h1>{rub.label}</h1>
       {sp.ok && slug !== "import" && <p className="ok">✅ Enregistré</p>}
       {sp.err && errors[sp.err] && <p className="error">{errors[sp.err]}</p>}
+      {sp.doublon && <p className="error">Doublon possible : même nom que {sp.doublon}.</p>}
       {body}
     </>
   );
