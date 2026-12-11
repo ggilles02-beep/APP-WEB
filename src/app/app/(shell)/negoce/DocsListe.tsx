@@ -1,5 +1,6 @@
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
+import { LigneClic } from "@/components/LigneClic";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -15,6 +16,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
   const base = `/app/negoce/${mode}`;
   const all = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id), orderBy: [desc(schema.salesDocs.date), desc(schema.salesDocs.createdAt)] });
   const clients = [...new Set(all.map((d) => d.customerName))].sort((a, b) => a.localeCompare(b, "fr"));
+  const ici = `${base}?${new URLSearchParams(Object.entries({ type: sp.type, client: sp.client, statut: sp.statut, du: sp.du, au: sp.au, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
   const q = (sp.q ?? "").trim().toLowerCase();
   // GYL 10 déc. : par défaut, les dates du filtre sont celles du jour ; « Tout afficher » les vide.
   const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -52,9 +54,9 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
             {rows.map((d) => {
               const st = statut(d.type, d.status);
               return (
-                <tr key={d.id}>
+                <Row key={d.id} consultation={mode === "consultation"} href={`/app/negoce/fiche?id=${d.id}&lecture=1&retour=${encodeURIComponent(ici)}`}>
                   <td>{TYPES[d.type as TypeDoc]?.court ?? d.type}</td>
-                  <td><Link href={`/app/negoce/fiche?id=${d.id}`}>{refDoc(d.type, d.number)}</Link></td>
+                  <td>{mode === "consultation" ? refDoc(d.type, d.number) : <Link href={`/app/negoce/fiche?id=${d.id}`}>{refDoc(d.type, d.number)}</Link>}</td>
                   <td>{d.date.split("-").reverse().join("/")}</td>
                   <td>{d.customerName}</td>
                   <td>{d.customerRef ?? ""}</td>
@@ -63,7 +65,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
                   <td className="num">{euros(signe(d.type) * d.totalTtcCents)}</td>
                   <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span></td>
                   <td className="num">{mode === "modification" ? <Link className="btn btn-sm" href={`/app/negoce/fiche?id=${d.id}`}>Modifier</Link> : <a className="btn btn-sm" href={`/app/negoce/imprimer?id=${d.id}`} target="_blank" rel="noreferrer">Imprimer</a>}</td>
-                </tr>
+                </Row>
               );
             })}
             {!rows.length && <tr><td colSpan={10} className="muted">Aucune pièce.</td></tr>}
@@ -73,4 +75,8 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
       </ZoneAjustee>
     </>
   );
+}
+
+function Row({ consultation, href, children }: { consultation: boolean; href: string; children: React.ReactNode }) {
+  return consultation ? <LigneClic double href={href} titre="Double-clic pour ouvrir la pièce en lecture">{children}</LigneClic> : <tr>{children}</tr>;
 }

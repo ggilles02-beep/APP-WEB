@@ -13,7 +13,7 @@ import { aujourdhui, clientsNegoce, produitsNegoce, plusJours } from "@/lib/nego
 import { NegoceLines } from "@/components/NegoceLines";
 import { creerAcompte, enregistrerDoc, generer, traiter } from "../actions";
 
-type SP = { id?: string; type?: string; depuis?: string; client?: string; ok?: string; err?: string; lecture?: string };
+type SP = { id?: string; type?: string; depuis?: string; client?: string; ok?: string; err?: string; lecture?: string; retour?: string };
 const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const ECHEANCE: Partial<Record<TypeDoc, string>> = { devis: "Valable jusqu'au", proforma: "Valable jusqu'au", facture: "Échéance", acompte: "Échéance", commande: "Livraison souhaitée", preparation: "À préparer pour le", livraison: "Date de livraison" };
 const BOUTON: Partial<Record<TypeDoc, string>> = { livraison: "Valider la livraison (sortie de stock)", facture: "Valider la facture", retour: "Valider le retour (entrée en stock)", avoir: "Valider l'avoir", preparation: "Créer le bon de préparation" };
@@ -32,7 +32,9 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
     clientsNegoce(tenant.id),
     d ? db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id) }) : Promise.resolve([]),
   ]);
-  const edit = ecrire && (!d || modifiable(d));
+  const lecture = !!d && sp.lecture === "1";
+  const retourUrl = sp.retour && sp.retour.startsWith("/app/negoce/") ? sp.retour : "/app/negoce/consultation";
+  const edit = !lecture && ecrire && (!d || modifiable(d));
   const st = d ? statut(d.type, d.status) : null;
   const origines = d ? lies.filter((x) => d.sourceIds.includes(x.id)) : [];
   const suites = d ? lies.filter((x) => x.sourceIds.includes(d.id)) : [];
@@ -101,10 +103,10 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
           <div className="field large"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "avoir_stock" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
         </div>
         <NegoceLines products={products} initial={initial} readOnly={!edit} conditions={edit ? conditionsSaisie(tenant.settings, "vente") : undefined} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined}
-          pied={{ zones: taxesNature(tenant.settings.company, type), remise: true, port: true, acompte: true, tva: true, valider: true, initial: d?.pied, tauxTva: tenant.settings.vatRates, enregistrer: d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer", imprimer: d ? `/app/negoce/imprimer?id=${d.id}` : undefined, fermer: "/app/negoce/consultation" }} />
+          pied={{ zones: taxesNature(tenant.settings.company, type), remise: true, port: true, acompte: true, tva: true, valider: true, initial: d?.pied, tauxTva: tenant.settings.vatRates, enregistrer: d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer", imprimer: d ? `/app/negoce/imprimer?id=${d.id}` : undefined, fermer: lecture ? retourUrl : "/app/negoce/consultation" }} />
         {!d && (type === "facture" || type === "avoir" || type === "avoir_stock") && <p className="muted">Une fois validée, la pièce ne se modifie plus : on la corrige par un avoir.</p>}
       </form>
-      {d && ecrire && (
+      {d && ecrire && !lecture && (
         <div className="soc-actions" style={{ marginTop: "1rem", flexWrap: "wrap" }}>
           {d.type === "devis" && ["brouillon", "envoye", "accepte"].includes(d.status) && <>{aff("devis_commande", "Transformer en commande…")}{gen("devis_commande", "Tout transformer", "btn")}</>}
           {d.type === "proforma" && ["brouillon", "envoye"].includes(d.status) && <>{aff("proforma_commande", "Transformer en commande…")}{aff("proforma_facture", "Transformer en facture…", "btn")}</>}
@@ -135,7 +137,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
           <span className="muted" style={{ alignSelf: "center" }}>Créé(e) le {d.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} par {d.createdBy} · {euros(d.totalTtcCents)} TTC{d.dueDate ? ` · ${ECHEANCE[type]?.toLowerCase() ?? "échéance"} ${jj(d.dueDate)}` : ""}</span>
         </div>
       )}
-      {d && ecrire && d.type === "commande" && ["en_cours", "partielle"].includes(d.status) && on("acompte") && (
+      {d && ecrire && !lecture && d.type === "commande" && ["en_cours", "partielle"].includes(d.status) && on("acompte") && (
         <form action={creerAcompte} className="card row" style={{ marginTop: "1rem", alignItems: "flex-end" }}>
           <input type="hidden" name="id" value={d.id} />
           <b style={{ alignSelf: "center" }}>Facture d&apos;acompte</b>
