@@ -154,6 +154,7 @@ export async function saveCaisseFiche(f: FormData) {
         charset: pick(str(f, "imp_charset"), ["pc858", "pc850", "wpc1252"] as const, "pc858"),
         coupe: on(f, "imp_coupe"),
         vitesse: n("imp_vitesse", 1200, 115200, 9600),
+        modele: str(f, "imp_modele").slice(0, 80),
       },
       tiroir: {
         branchement: pick(str(f, "tir_branchement"), ["imprimante", "independant", "aucun"] as const, "imprimante"),
@@ -161,9 +162,9 @@ export async function saveCaisseFiche(f: FormData) {
         impulsion: n("tir_impulsion", 20, 500, 100),
       },
       lecteur: { mode: pick(str(f, "lec_mode"), ["clavier", "camera", "serie"] as const, "clavier"), suffixe: pick(str(f, "lec_suffixe"), ["entree", "tab", "aucun"] as const, "entree") },
-      afficheur: { type: pick(str(f, "aff_type"), ["aucun", "ecran", "serie"] as const, "aucun"), message: str(f, "aff_message").slice(0, 40) },
+      afficheur: { type: pick(str(f, "aff_type"), ["aucun", "ecran", "serie"] as const, "aucun"), message: str(f, "aff_message").slice(0, 40), modele: str(f, "aff_modele").slice(0, 80) },
       tpe: { type: pick(str(f, "tpe_type"), ["aucun", "autonome", "connecte"] as const, "autonome"), connexion: pick(str(f, "tpe_connexion"), ["", "usb", "serie", "reseau"] as const, ""), adresse: str(f, "tpe_adresse").slice(0, 120) },
-      balance: { type: pick(str(f, "bal_type"), ["aucun", "serie", "usb"] as const, "aucun"), protocole: str(f, "bal_protocole").slice(0, 40) },
+      balance: { type: pick(str(f, "bal_type"), ["aucun", "serie", "usb"] as const, "aucun"), protocole: str(f, "bal_protocole").slice(0, 40), modele: str(f, "bal_modele").slice(0, 80) },
       borne: { type: pick(str(f, "bor_type"), ["aucune", "ecran", "reseau"] as const, "aucune"), nom: str(f, "bor_nom").slice(0, 40), adresse: str(f, "bor_adresse").slice(0, 120), message: str(f, "bor_message").slice(0, 60) || "Scannez un article", delai: n("bor_delai", 2, 60, 8) },
       autres: lireAutres(f),
     };
@@ -490,4 +491,19 @@ export async function dupliquerCaisse(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Paramétrage de la caisse ${src.code} dupliqué sur ${cibles.map((c) => c.code).join(", ")} (${noms})` });
   revalidatePath("/app", "layout");
   redirect(`${retour}&ok=${cibles.length}`);
+}
+
+/** Ajoute un modèle de périphérique personnel (GYL 11 déc.) ; renvoie la liste des modèles personnels. */
+export async function ajouterModelePeripherique(m: { type: string; marque: string; modele: string; protocole: string; connexions: string; pilote: string }) {
+  const { tenant } = await requireManager();
+  const { TYPES_MODELES, lienSur, modelesPerso } = await import("@/lib/catalogue-peripheriques");
+  if (!(m.type in TYPES_MODELES) || !m.modele.trim()) return { ok: false as const, error: "Indique au moins le modèle." };
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const l = modelesPerso(s.company);
+  const t = (v: string, n: number) => String(v ?? "").trim().slice(0, n);
+  l.push({ id: `perso-${randomUUID().slice(0, 8)}`, type: m.type as never, marque: t(m.marque, 40), modele: t(m.modele, 60), protocole: t(m.protocole, 60), connexions: t(m.connexions, 60), pilote: lienSur(t(m.pilote, 300)), perso: true });
+  s.company.modelesPeripheriques = l.slice(-200);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  return { ok: true as const, perso: s.company.modelesPeripheriques as import("@/lib/catalogue-peripheriques").ModelePeripherique[] };
 }

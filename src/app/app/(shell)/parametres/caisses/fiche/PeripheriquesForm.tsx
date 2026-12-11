@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Archive, CreditCard, FileText, Monitor, Plus, Printer, Scale, ScanBarcode, Tag, Trash2, X, type LucideIcon } from "lucide-react";
 import { TYPES_AUTRES, valeurAutre, type PeripheriqueAutre, type TypeAutre } from "@/lib/peripheriques-autres";
 import type { Peripheriques } from "@/lib/metiers";
+import { CATALOGUE, type ModelePeripherique, type TypeModele } from "@/lib/catalogue-peripheriques";
+import { ChoixModele } from "./ChoixModele";
 import { appareilAssocie, associer, envoyer, liaisonDirecte, navigateurCompatible, testLines, ticketBytes, tiroirBytes } from "@/lib/escpos";
 
 const Later = () => <span className="badge-later">à venir</span>;
@@ -36,8 +38,20 @@ function Fenetre({ id, titre, Icone, open, setOpen, msg, outils, children }: { i
 }
 
 /** Onglet Périphériques de la fiche caisse : réglages enregistrés avec la caisse, association et tests sur cet appareil. */
-export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?: string; per: Peripheriques }) {
+export function PeripheriquesForm({ caisse, code, per, perso = [] }: { caisse: string; code?: string; per: Peripheriques; perso?: ModelePeripherique[] }) {
   const box = useRef<HTMLDivElement>(null);
+  // Modèles du catalogue + modèles ajoutés par le gérant.
+  const [mesModeles, setMesModeles] = useState(perso);
+  const modeles = [...CATALOGUE, ...mesModeles];
+  /** Écrit une valeur dans un champ du formulaire (sélection d'un modèle). */
+  const poser = (nom: string, val: string | undefined) => {
+    if (val === undefined) return;
+    const el = box.current?.closest("form")?.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${nom}"]`);
+    if (el && (el.tagName !== "SELECT" || [...(el as HTMLSelectElement).options].some((o) => o.value === val))) el.value = val;
+  };
+  const choix = (type: TypeModele, name: string, valeur: string, onChoix: (m: ModelePeripherique) => void) => (
+    <ChoixModele type={type} name={name} valeur={valeur} modeles={modeles} setModeles={setMesModeles} onChoix={onChoix} />
+  );
   const [cx, setCx] = useState(per.imprimante.connexion);
   const [tir, setTir] = useState(per.tiroir.branchement);
   const [aff, setAff] = useState(per.afficheur.type);
@@ -66,6 +80,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         {TYPES_AUTRES[a.type].champs.map((c) => {
           const id = `pa_${a.id}_${c.k}`;
           const v = valeurAutre(a, c);
+          if (c.k === "modele") return <div key={c.k} style={{ display: "contents" }}>{choix(a.type as TypeModele, id, String(v), (m) => {
+            for (const [k, val] of Object.entries(m.defauts ?? {})) poser(`pa_${a.id}_${k}`, val);
+            if (a.type === "balance") poser(`pa_${a.id}_protocole`, m.defauts?.protocole ?? m.protocole.slice(0, 40));
+          })}</div>;
           if (c.type === "bool") return <label key={c.k} className="chk" style={{ alignSelf: "end" }}><input type="checkbox" name={id} defaultChecked={v === true} /><span>{c.label}</span></label>;
           return (
             <div className="field" key={c.k}>
@@ -169,7 +187,13 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
               <option value="service">Service d&apos;impression en ligne · à venir</option>
             </select>
           </div>
-          <div className="field"><label htmlFor="imp_nom">Nom ou modèle</label><input id="imp_nom" name="imp_nom" defaultValue={imp.nom} maxLength={60} placeholder="Imprimante thermique 80 mm" /></div>
+          {choix("imprimante", "imp_modele", imp.modele ?? "", (m) => {
+            if (m.defauts?.connexion) setCx(m.defauts.connexion as typeof cx);
+            poser("imp_largeur", m.defauts?.largeur); poser("imp_charset", m.defauts?.charset);
+            const nom = box.current?.closest("form")?.querySelector<HTMLInputElement>("#imp_nom");
+            if (nom && !nom.value.trim()) nom.value = `${m.marque} ${m.modele}`.slice(0, 60);
+          })}
+          <div className="field"><label htmlFor="imp_nom">Nom</label><input id="imp_nom" name="imp_nom" defaultValue={imp.nom} maxLength={60} placeholder="Imprimante thermique 80 mm" /></div>
           {(cx === "reseau" || cx === "service") && (
             <div className="field"><label htmlFor="imp_adresse">{cx === "reseau" ? "Adresse IP et port" : "Identifiant du service"}</label><input id="imp_adresse" name="imp_adresse" defaultValue={imp.adresse} maxLength={120} placeholder={cx === "reseau" ? "192.168.1.50:9100" : ""} /></div>
           )}
@@ -249,6 +273,7 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
             <label htmlFor="aff_type">Type</label>
             <select id="aff_type" name="aff_type" value={aff} onChange={(e) => setAff(e.target.value as typeof aff)}><option value="aucun">Aucun</option><option value="ecran">Second écran (fenêtre client) · à venir</option><option value="serie">Afficheur 2 lignes série · à venir</option></select>
           </div>
+          {choix("afficheur", "aff_modele", per.afficheur.modele ?? "", (m) => { if (aff === "aucun") setAff((m.defauts?.type as typeof aff) ?? "serie"); })}
           <div className="field"><label htmlFor="aff_message">Message d&apos;accueil</label><input id="aff_message" name="aff_message" defaultValue={per.afficheur.message} maxLength={40} /></div>
         </div>
         {aff !== "aucun" && <p className="note warn">Réglage conservé ; l&apos;affichage client arrive dans une prochaine version. <Later /></p>}
@@ -277,6 +302,11 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
       <fieldset>
         <div className="form-grid">
           <div className="field"><label htmlFor="bal_type">Type</label><select id="bal_type" name="bal_type" defaultValue={per.balance.type}><option value="aucun">Aucune</option><option value="serie">Série · à venir</option><option value="usb">USB · à venir</option></select></div>
+          {choix("balance", "bal_modele", per.balance.modele ?? "", (m) => {
+            poser("bal_protocole", (m.defauts?.protocole ?? m.protocole).slice(0, 40));
+            const t = box.current?.closest("form")?.querySelector<HTMLSelectElement>("#bal_type");
+            if (t && t.value === "aucun") t.value = "serie";
+          })}
           <div className="field"><label htmlFor="bal_protocole">Protocole ou modèle</label><input id="bal_protocole" name="bal_protocole" defaultValue={per.balance.protocole} maxLength={40} /></div>
         </div>
       </fieldset>

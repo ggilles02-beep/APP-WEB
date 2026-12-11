@@ -7,6 +7,7 @@ export type PeripheriqueAutre = { id: string; type: TypeAutre; nom: string; r: R
 const CONNEXION: [string, string][] = [["systeme", "Imprimante du système"], ["usb", "USB directe"], ["serie", "Série"], ["reseau", "Réseau (IP)"]];
 export const TYPES_AUTRES: Record<TypeAutre, { titre: string; champs: ChampP[] }> = {
   imprimante: { titre: "Imprimante ticket", champs: [
+    { k: "modele", label: "Modèle", type: "text", def: "", max: 80 },
     { k: "usage", label: "Usage", type: "select", options: [["tickets", "Tickets de caisse"], ["cuisine", "Bons cuisine"], ["bar", "Bons bar"], ["etiquettes", "Étiquettes"], ["autre", "Autre"]], def: "tickets" },
     { k: "connexion", label: "Branchement", type: "select", options: CONNEXION, def: "systeme" },
     { k: "adresse", label: "Adresse IP ou port", type: "text", def: "", max: 120 },
@@ -15,6 +16,7 @@ export const TYPES_AUTRES: Record<TypeAutre, { titre: string; champs: ChampP[] }
     { k: "coupe", label: "Coupe automatique du papier", type: "bool", def: true },
   ] },
   a4: { titre: "Imprimante A4", champs: [
+    { k: "modele", label: "Modèle", type: "text", def: "", max: 80 },
     { k: "usage", label: "Documents", type: "select", options: [["tous", "Tous les documents"], ["factures", "Factures et avoirs"], ["devis", "Devis et commandes"], ["livraisons", "Bons de livraison"], ["etiquettes", "Étiquettes"], ["rapports", "Rapports et éditions"]], def: "tous" },
     { k: "connexion", label: "Branchement", type: "select", options: [["systeme", "Imprimante du système"], ["reseau", "Réseau (IP)"]], def: "systeme" },
     { k: "adresse", label: "Adresse IP", type: "text", def: "", max: 120 },
@@ -35,6 +37,7 @@ export const TYPES_AUTRES: Record<TypeAutre, { titre: string; champs: ChampP[] }
     { k: "suffixe", label: "Fin de lecture", type: "select", options: [["entree", "Entrée"], ["tab", "Tabulation"], ["aucun", "Aucune"]], def: "entree" },
   ] },
   afficheur: { titre: "Afficheur client", champs: [
+    { k: "modele", label: "Modèle", type: "text", def: "", max: 80 },
     { k: "type", label: "Type", type: "select", options: [["ecran", "Second écran"], ["serie", "Afficheur 2 lignes série"]], def: "ecran" },
     { k: "message", label: "Message d'accueil", type: "text", def: "Bienvenue", max: 40 },
   ] },
@@ -44,6 +47,7 @@ export const TYPES_AUTRES: Record<TypeAutre, { titre: string; champs: ChampP[] }
     { k: "adresse", label: "Adresse ou port", type: "text", def: "", max: 120 },
   ] },
   balance: { titre: "Balance", champs: [
+    { k: "modele", label: "Modèle", type: "text", def: "", max: 80 },
     { k: "type", label: "Type", type: "select", options: [["serie", "Série"], ["usb", "USB"]], def: "serie" },
     { k: "protocole", label: "Protocole ou modèle", type: "text", def: "", max: 40 },
   ] },

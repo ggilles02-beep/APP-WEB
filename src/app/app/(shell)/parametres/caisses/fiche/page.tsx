@@ -13,6 +13,7 @@ import { PeripheriquesForm } from "./PeripheriquesForm";
 import { etablissementsFor } from "@/lib/societe";
 import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { DepotsCaisse } from "./DepotsCaisse";
+import { modelesPerso } from "@/lib/catalogue-peripheriques";
 import { removeLogo, saveCaisseFiche, saveLogo } from "../../actions";
 
 const TABS: { key: string; label: string; later?: boolean }[] = [
@@ -286,7 +287,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
           </div>
         )}
 
-        {tab.key === "peripheriques" && <PeripheriquesForm caisse={`${c.code} · ${c.label}`} code={c.code} per={peripheriquesFor(c)} />}
+        {tab.key === "peripheriques" && <PeripheriquesForm caisse={`${c.code} · ${c.label}`} code={c.code} per={peripheriquesFor(c)} perso={modelesPerso(tenant.settings.company as Record<string, unknown> | undefined)} />}
 
         {tab.key === "fonds" && (
           <div className="form-cols">

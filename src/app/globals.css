@@ -2128,3 +2128,13 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .pos-right.lignes-ticket .tk-pay.tk-pay button { min-height: 0; }
 .pos-right.lignes-ticket .tk-go.tk-go { min-height: 36px !important; flex: 0 1 64px; }
 .ec-pos-ticket .tk-keys button { cursor: default; }
+
+/* Choix du modèle de périphérique (catalogue + pilotes, GYL 11 déc.) */
+.cm .cm-ligne { display: flex; gap: .25rem; align-items: center; }
+.cm .cm-ligne select { flex: 1; min-width: 0; }
+.cm .cm-ligne .btn { padding: 0 .4rem; height: 26px; white-space: nowrap; }
+.cm-pilote { display: inline-flex; gap: .2rem; align-items: center; text-decoration: none; }
+.cm-info { color: var(--muted, #666); font-size: .72rem; line-height: 1.1; }
+.cm-ajout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin-top: .25rem; }
+.cm-ajout input { height: 26px; font-size: .8rem; }
+.cm-ajout .error { grid-column: 1 / -1; font-size: .75rem; }
