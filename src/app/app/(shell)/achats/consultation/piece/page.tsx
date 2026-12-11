@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -67,7 +66,6 @@ export default async function PieceEnLecture({ searchParams }: { searchParams: P
         <span className="badge" style={{ background: "#eef2f6", color: "#344054" }}>{statut}</span>
         <span className="spacer" />
         <span className="muted">Lecture seule</span>
-        <Link className="btn" href={`/app/achats/modification`}>Modification</Link>
       </div>
       <div className="card entete" style={{ marginBottom: ".4rem" }}>
         <div className="field"><label>Fournisseur</label><input value={fournisseur} readOnly /></div>
