@@ -12,6 +12,7 @@ const FICHES: { test: RegExp; title: string }[] = [
   { test: /^\/app\/articles\/fiche(\?|$)/, title: "Fiche article" },
   { test: /^\/app\/stock\/article(\?|$)/, title: "Stock de l'article" },
   { test: /^\/app\/parametres\/caisses\/fiche(\?|$)/, title: "Fiche caisse" },
+  { test: /^\/app\/parametres\/caisses\/dupliquer(\?|$)/, title: "Dupliquer le paramétrage d'une caisse" },
   { test: /^\/app\/parametres\/categories\/fiche(\?|$)/, title: "Catégorie d'articles" },
   { test: /^\/app\/parametres\/societe\/utilisateur(\?|$)/, title: "Fiche utilisateur" },
   { test: /^\/app\/ventes\/[0-9a-f-]{36}(\?|$)/, title: "Ticket" },

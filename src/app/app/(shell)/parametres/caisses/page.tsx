@@ -15,6 +15,7 @@ export default async function Caisses() {
       <div className="row" style={{ marginBottom: "1rem" }}>
         <h1 style={{ margin: 0 }}>Caisses</h1>
         <span className="spacer" />
+        <Link href="/app/parametres/caisses/dupliquer" className="btn">Dupliquer un paramétrage</Link>
         <form action={createCaisse}><button className="btn btn-primary">+ Nouvelle caisse</button></form>
       </div>
       <ZoneAjustee>

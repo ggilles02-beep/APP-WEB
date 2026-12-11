@@ -2018,3 +2018,10 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .periph-autre { border: none; border-top: 1px dashed var(--border); margin: .5rem 0 0; padding: .5rem 0 0; }
 .periph-autre .periph-suppr { align-self: end; justify-self: start; }
 .periph-autre legend { font-weight: 700; font-size: .85rem; padding: 0; }
+/* Duplication du paramétrage d'une caisse (GYL 11 déc.) */
+.dup-cols { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: .6rem; align-items: start; margin-bottom: .6rem; }
+.dup-cols fieldset { margin: 0; padding: .5rem .7rem; }
+.dup-cols legend { font-weight: 700; font-size: .85rem; }
+.dup-parties { display: grid; gap: .15rem; margin-top: .4rem; }
+.dup-confirme { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .5rem .7rem; border: 1px solid #fca5a5; background: #fef2f2; border-radius: 10px; }
+@media (max-width: 760px) { .dup-cols { grid-template-columns: 1fr; } }

@@ -65,6 +65,8 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         <Link href="/app/parametres/caisses" className="btn">← Caisses</Link>
         <h1 style={{ margin: 0 }}>Caisse {c.code} · {c.label}</h1>
         {c.unavailable && <span className="badge" style={{ background: "#fef2f2", color: "#dc2626" }}>Indisponible</span>}
+        <span className="spacer" />
+        <Link href={`/app/parametres/caisses/dupliquer?source=${c.code}`} className="btn btn-sm">Dupliquer sur d&apos;autres caisses</Link>
       </div>
       {sp.new && <p className="ok">Caisse créée. Donne-lui un intitulé puis enregistre.</p>}
       {sp.ok && <p className="ok">✅ Enregistré</p>}

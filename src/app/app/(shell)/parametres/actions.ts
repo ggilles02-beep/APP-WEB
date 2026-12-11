@@ -4,6 +4,7 @@ import { lireAutres } from "@/lib/peripheriques-autres";
 
 import { etablissementDeCaisse } from "@/lib/depots-caisse";
 import { lireTouches } from "@/lib/touches";
+import { PARTIES_CAISSE, dupliquerParties, estPartie } from "@/lib/dupliquer-caisse";
 import { etablissementsFor, prochainCodeDepot } from "@/lib/societe";
 
 import { randomUUID } from "node:crypto";
@@ -456,4 +457,29 @@ export async function removeLogo(f: FormData) {
   await update(logoRetour(f), (s) => {
     delete s.posLogo;
   });
+}
+
+/** Duplique le paramétrage d'une caisse (parties choisies) sur d'autres caisses (GYL 11 déc.). */
+export async function dupliquerCaisse(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  const list = caissesFor(s);
+  const src = list.find((x) => x.code === str(f, "source"));
+  const parties = f.getAll("parties").map(String).filter(estPartie);
+  const cibles = list.filter((x) => src && x.code !== src.code && f.getAll("cibles").map(String).includes(x.code));
+  const retour = `/app/parametres/caisses/dupliquer?source=${encodeURIComponent(str(f, "source"))}`;
+  if (!src || !parties.length || !cibles.length || !on(f, "confirme")) redirect(`${retour}&err=1`);
+  const now = new Date().toISOString();
+  for (const c of cibles) {
+    dupliquerParties(src, c, parties);
+    c.updatedAt = now;
+    c.updatedBy = user.name;
+  }
+  s.caisses = list;
+  syncRegisters(s);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  const noms = PARTIES_CAISSE.filter((p) => parties.includes(p.k)).map((p) => p.label).join(", ");
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Paramétrage de la caisse ${src.code} dupliqué sur ${cibles.map((c) => c.code).join(", ")} (${noms})` });
+  revalidatePath("/app", "layout");
+  redirect(`${retour}&ok=${cibles.length}`);
 }
