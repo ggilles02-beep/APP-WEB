@@ -2167,3 +2167,29 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .fond-fourmi { position: fixed; z-index: -1; right: 24px; bottom: 12px; width: min(30vw, 400px); height: auto; color: var(--primary, #4f46e5); opacity: .09; pointer-events: none; }
 @media (prefers-color-scheme: dark) { .fond-fourmi { opacity: .1; } }
 @media (max-width: 760px) { .fond-fourmi { width: 70vw; right: 50%; transform: translateX(50%); } }
+
+/* GYL 11 déc. « serrer cette zone » : recherche d'article serrée partout (fenêtres comprises) — champs 26 px,
+   critères en 6 colonnes, onglets fins, liste visible sans défiler en 1366×768. */
+.rs .rs-bar { gap: .3rem; margin-bottom: .3rem; flex-wrap: nowrap; }
+.rs .rs-quick { min-width: 180px; border-radius: 6px; padding: 0 .5rem; gap: .35rem; }
+.rs .rs-quick svg { width: 15px; height: 15px; }
+.rs .rs-quick input { height: 28px; min-height: 0; border: 0; padding: 0; box-shadow: none; font-size: .85rem; }
+.rs .rs-bar .btn { min-height: 28px; height: 28px; padding: 0 .55rem; font-size: .8rem; }
+.rs .rs-crit { border-radius: 8px; padding: 0 .55rem .2rem; margin-bottom: .3rem; }
+.rs .rs-crit .tabs { min-height: 0; gap: .2rem; }
+.rs .rs-crit .tabs .tab { padding: .15rem .45rem; min-height: 24px; font-size: .8rem; }
+.rs .rs-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .15rem .45rem; padding-top: .3rem; }
+.rs .rs-grid .field { margin: 0; gap: 1px; }
+.rs .rs-grid .field label { font-size: .7rem; line-height: 1.1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs .rs-grid .field input, .rs .rs-grid .field select { height: 26px; min-height: 0; padding: 0 .35rem; font-size: .8rem; border-radius: 5px; }
+.rs .rs-grid .chk { font-size: .78rem; }
+.rs .rs-grid .chk small { display: none; }
+.rs .rs-count { margin: .1rem 0 .2rem; font-size: .82rem; }
+.rs .rs-table .list th, .rs .rs-table .list td { padding: .2rem .4rem; font-size: .82rem; }
+.pos-search-win .ec-choix-outils { gap: .3rem; margin-bottom: .3rem; }
+.pos-search-win .ec-choix-outils .btn { min-height: 28px; height: 28px; padding: 0 .55rem; font-size: .8rem; }
+.pos-search-win .modal-head h2 { font-size: 1rem; margin: 0; }
+.pos-search-win .rs-table { max-height: 58dvh; }
+.modal .rs .rs-crit .rs-grid { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
+.pos-search-win.modal { padding-top: .6rem; }
+.pos-search-win .modal-head { margin-bottom: .3rem; min-height: 0; }
