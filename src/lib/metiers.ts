@@ -40,7 +40,7 @@ export type TenantSettings = {
   postes?: Poste[];
   /** Logo de l'entreprise en filigrane sur l'écran de vente (fichier dans la table assets). */
   posLogo?: PosLogo;
-  /** Paramètres société (Paramètres > Administration), rangés par rubrique : voir lib/societe.ts. */
+  /** Paramètres société (Administration), rangés par rubrique : voir lib/societe.ts. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   company?: Record<string, any>;
   /** Modèles d'analyse créés par le commerce (module STATISTICS). */

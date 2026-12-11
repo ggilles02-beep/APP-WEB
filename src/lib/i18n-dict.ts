@@ -26,7 +26,7 @@ export const DICT: Record<string, [string, string, string]> = {
   "Encaissements du jour": ["Today's payments", "Cobros del día", "تحصيلات اليوم"],
   "Clôturer la journée": ["Close the day", "Cerrar la jornada", "إغلاق اليوم"],
   "Choisis une rubrique de « {m} » dans le menu à gauche.": ["Choose a section of “{m}” in the menu on the left.", "Elige una sección de «{m}» en el menú de la izquierda.", "اختر قسمًا من «{m}» في القائمة."],
-  "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres > Administration > Droits et autorisations).": ["Your profile does not give access to this page. Ask the manager to change your rights (Settings > Administration > Rights and permissions).", "Tu perfil no da acceso a esta página. Pide al gerente que cambie tus derechos (Ajustes > Administración > Derechos y autorizaciones).", "لا يمنحك ملفك الوصول إلى هذه الصفحة. اطلب من المدير تعديل صلاحياتك (الإعدادات > الإدارة > الصلاحيات والأذونات)."],
+  "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Administration > Droits et autorisations).": ["Your profile does not give access to this page. Ask the manager to change your rights (Settings > Administration > Rights and permissions).", "Tu perfil no da acceso a esta página. Pide al gerente que cambie tus derechos (Ajustes > Administración > Derechos y autorizaciones).", "لا يمنحك ملفك الوصول إلى هذه الصفحة. اطلب من المدير تعديل صلاحياتك (الإعدادات > الإدارة > الصلاحيات والأذونات)."],
   "Langue": ["Language", "Idioma", "اللغة"],
   "Langue de l'espace": ["Workspace language", "Idioma del espacio", "لغة المساحة"],
   "Automatique (navigateur)": ["Automatic (browser)", "Automático (navegador)", "تلقائي (المتصفح)"],

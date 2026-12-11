@@ -20,7 +20,7 @@ async function loadSale({ user, tenant }: Ctx, id: string, action: string) {
   const sale = await db.query.sales.findFirst({ where: and(eq(schema.sales.id, id), eq(schema.sales.tenantId, tenant.id)) });
   if (!sale) throw new Error("Ticket introuvable");
   const fail = (msg: string) => redirect(`/app/ventes/modifier?action=${action}&ticket=${sale.number}&err=${encodeURIComponent(msg)}`);
-  if (!droitsDe(user, tenant.settings, tenant.metier).action(action === "annulation" ? "annulation" : "corrections")) fail("Tu n'as pas le droit de corriger un ticket (voir Paramètres > Administration > Droits et autorisations)");
+  if (!droitsDe(user, tenant.settings, tenant.metier).action(action === "annulation" ? "annulation" : "corrections")) fail("Tu n'as pas le droit de corriger un ticket (voir Administration > Droits et autorisations)");
   // Date de verrouillage (Paramètres société > Dates et exercice) : plus aucune correction avant.
   const lock = socStr(tenant.settings, "dates", "verrouillage");
   const day = sale.createdAt.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });

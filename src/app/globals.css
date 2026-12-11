@@ -2202,7 +2202,7 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .pos-search-win.modal { padding-top: .6rem; }
 .pos-search-win .modal-head { margin-bottom: .3rem; min-height: 0; }
 
-/* Sauvegardes (GYL 11 déc., Paramètres › Administration) */
+/* Sauvegardes (GYL 11 déc., Administration) */
 .sv-haut { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-bottom: .35rem; }
 .sv-haut form { margin: 0; }
 .sv-etat { font-size: .8rem; }

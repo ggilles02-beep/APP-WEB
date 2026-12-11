@@ -114,7 +114,7 @@ export function DocEditeur({ modele, natureLabel, estDefaut, data, logoUrl, ok }
           {onglet === "entete" && (
             <>
               <h3>Logo</h3>
-              {coche("Afficher le logo (celui du ticket, Paramètres › Administration)", c.logo.afficher, (afficher) => set({ logo: { ...c.logo, afficher } }))}
+              {coche("Afficher le logo (celui du ticket, Administration)", c.logo.afficher, (afficher) => set({ logo: { ...c.logo, afficher } }))}
               {!logoUrl && <p className="muted">Aucun logo n&apos;est encore enregistré.</p>}
               <div className="docm-grille">
                 {choix("logoPos", "Position", c.logo.position, [["gauche", "À gauche"], ["centre", "Au centre"], ["droite", "À droite"]], (position) => set({ logo: { ...c.logo, position } }))}

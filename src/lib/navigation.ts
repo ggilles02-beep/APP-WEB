@@ -475,22 +475,6 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           ],
         },
         {
-          title: "Administration",
-          icon: "general",
-          items: [
-            // Doublons retirés (GYL, 8 déc.) : import et export sont dans Data.
-            ...SOCIETE_TREE.map((g) => ({
-            label: g.label,
-            icon: g.icon,
-            href: `#dossier-${g.key}`,
-            children: g.items.filter((r) => !DANS_DATA.has(r.slug) && !DANS_ARTICLES.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
-          })),
-            { label: "Caisses connectées", href: "/app/parametres/caisses-connectees", icon: "caisse" },
-            { label: "Sauvegardes", href: "/app/parametres/sauvegardes", icon: "export" },
-            { label: "Restauration", href: "/app/parametres/restauration", icon: "nouveau" },
-          ],
-        },
-        {
           title: "Prévisionnel",
           icon: "dashboard",
           items: [
@@ -513,6 +497,35 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
         { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee"), { label: "Base de test", href: "/app/parametres/base-test", icon: "liste" }] },
         // GYL 10 déc. : requêtes SQL dans Paramètres › Assistance, réservées au compte habilité sur le serveur.
         { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document"), ...(opts.requetesSql ? [{ label: "Requêtes SQL", href: "/app/parametres/requetes", icon: "liste" }] : [])] },
+      ],
+    },
+    // GYL 11 déc. : module Administration à part (arbre « Paramètres société », caisses connectées, sauvegardes, restauration).
+    {
+      key: "administration",
+      label: "Administration",
+      icon: "general",
+      color: "#475569",
+      description: "Société, droits, caisses connectées, sauvegardes",
+      home: "/app/module/administration",
+      managerOnly: true,
+      sections: [
+        {
+          title: "Administration",
+          icon: "general",
+          flat: true,
+          items: [
+            // Doublons retirés (GYL, 8 déc.) : import et export sont dans Data.
+            ...SOCIETE_TREE.map((g) => ({
+            label: g.label,
+            icon: g.icon,
+            href: `#dossier-${g.key}`,
+            children: g.items.filter((r) => !DANS_DATA.has(r.slug) && !DANS_ARTICLES.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
+          })),
+            { label: "Caisses connectées", href: "/app/parametres/caisses-connectees", icon: "caisse" },
+            { label: "Sauvegardes", href: "/app/parametres/sauvegardes", icon: "export" },
+            { label: "Restauration", href: "/app/parametres/restauration", icon: "nouveau" },
+          ],
+        },
       ],
     },
   ];
@@ -555,6 +568,10 @@ export function moduleForPath(path: string): string {
   if (path.startsWith("/app/data")) return "data";
   if (path.startsWith("/app/statistiques")) return "statistiques";
   if (path.startsWith("/app/equipe")) return "data";
+  // Administration (GYL 11 déc.) : l'arbre société (sauf ce qui est rangé dans Data ou Articles), les caisses connectées, sauvegardes et restauration.
+  const soc = path.match(/^\/app\/parametres\/societe\/([a-z0-9-]+)/);
+  if (soc && !DANS_DATA.has(soc[1]) && !DANS_ARTICLES.has(soc[1])) return "administration";
+  if (path === "/app/parametres/societe" || path.startsWith("/app/parametres/caisses-connectees") || path.startsWith("/app/parametres/sauvegardes") || path.startsWith("/app/parametres/restauration")) return "administration";
   if (path.startsWith("/app/parametres")) return "parametres";
   return "encaissement";
 }

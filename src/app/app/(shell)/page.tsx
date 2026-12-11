@@ -45,7 +45,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   return (
     <>
       {refus === "fo" && <p className="error" role="alert">{tr(lang, "Rubrique non disponible sur une caisse : utiliser le back office.")}</p>}
-      {refus && refus !== "fo" && <p className="error" role="alert">{tr(lang, "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Paramètres > Administration > Droits et autorisations).")}</p>}
+      {refus && refus !== "fo" && <p className="error" role="alert">{tr(lang, "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Administration > Droits et autorisations).")}</p>}
       <div className="mod-center">
         {socBool(tenant.settings, "preferences", "fondFourmi") && <FourmiEuro className="fond-fourmi" />}
         <div className="mod-welcome">

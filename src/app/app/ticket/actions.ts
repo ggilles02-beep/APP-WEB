@@ -16,7 +16,7 @@ export async function ticketTexte(id: string): Promise<{ ok: true; lines: string
 /** Ouverture du tiroir sans vente : réservée au gérant ou aux vendeurs qui en ont le droit, et journalisée. */
 export async function ouvertureTiroir(caisseCode: string): Promise<{ ok: boolean; error?: string }> {
   const { user, tenant, d } = await requireUser();
-  if (!d.action("tiroir")) return { ok: false, error: "Tu n'as pas le droit d'ouvrir le tiroir sans vente (Paramètres > Administration > Droits et autorisations)." };
+  if (!d.action("tiroir")) return { ok: false, error: "Tu n'as pas le droit d'ouvrir le tiroir sans vente (Administration > Droits et autorisations)." };
   const c = caissesFor(tenant.settings).find((x) => x.code === caisseCode);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "tiroir", message: `Ouverture manuelle du tiroir-caisse, caisse ${c ? `${c.code} · ${c.label}` : caisseCode}` });
   return { ok: true };

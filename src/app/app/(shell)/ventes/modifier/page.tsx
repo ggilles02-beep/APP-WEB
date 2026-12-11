@@ -72,7 +72,7 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
       {(sp.ticket || qNum > 0) && !sale && <p className="error">Aucun ticket N° {sp.ticket || qNum}.</p>}
-      {needsManager && !isManager && <p className="error">Ton profil ne permet pas cette opération (Paramètres &gt; Administration &gt; Droits et autorisations).</p>}
+      {needsManager && !isManager && <p className="error">Ton profil ne permet pas cette opération (Administration &gt; Droits et autorisations).</p>}
 
       {sale && d && (
         <div className="grid2" style={{ gap: "1.5rem", alignItems: "start" }}>

@@ -1,4 +1,4 @@
-// Paramètres société (Paramètres > Administration) : arbre des rubriques et leurs réglages.
+// Paramètres société (Administration) : arbre des rubriques et leurs réglages.
 // Les rubriques « form » sont des formulaires génériques décrits ici ; « page » ont un écran dédié ;
 // « soon » sont affichées dans le menu avec la mention « à venir ».
 import { activeStrings, itemsFromStrings, joinValue, splitValue, type ValueItem } from "@/lib/valeurs";
