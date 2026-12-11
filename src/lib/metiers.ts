@@ -60,7 +60,7 @@ export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "
 export type PosFunction = { key: PosFunctionKey; label: string; color: string; visible: boolean };
 export type PosBlockKey = "keypad" | "client" | "quickPay" | "note" | "park" | "discounts";
 /** Bouton du bas de l'écran de caisse (GYL 10 déc.) : une fonction, un article ou un emplacement vide ; désactivé = masqué. */
-export type PosBouton = { type: "fonction" | "article" | "vide"; key?: PosFunctionKey; productId?: string; label: string; color: string; actif: boolean };
+export type PosBouton = { type: "fonction" | "article" | "vide"; key?: PosFunctionKey; productId?: string; label: string; color: string; actif: boolean; /** Largeur en colonnes de la grille (1 par défaut). */ largeur?: number };
 export type PosTouches = { ordre: (string | null)[]; masques?: string[] };
 export type PosLayout = {
   functions: PosFunction[];
@@ -72,6 +72,8 @@ export type PosLayout = {
   touches?: Record<string, PosTouches>;
   /** Boutons de paiement rapide du ticket (codes des modes, dans l'ordre ; vide = 3 premiers modes acceptés). */
   paiementsRapides?: string[];
+  /** Largeur de la partie ticket en pixels (vide = largeur par défaut). */
+  largeurTicket?: number;
   tileSize: "xs" | "s" | "m" | "l";
   columns: number; // 0 = automatique
   showThumb: boolean;

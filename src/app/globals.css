@@ -2051,3 +2051,34 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .ec-inline .tk-client { min-height: 38px; }
 .ec-inline .tk-pay.tk-pay button { min-height: 36px; }
 .ec-inline .tk-go { min-height: 42px; }
+/* Largeur du ticket réglable (GYL 11 déc.) */
+.pos[style*="--tk-w"] { grid-template-columns: minmax(0, 1fr) var(--tk-w); }
+.ec-inline .ec-pos.ec-pos { grid-template-columns: minmax(0, 1fr) min(var(--tk-w), 60%); }
+.ec-pos-ticket { position: relative; }
+.ec-tk-poignee { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 3; touch-action: none; }
+.ec-tk-poignee::after { content: ""; position: absolute; left: 4px; top: 45%; height: 48px; width: 3px; border-radius: 2px; background: #2563eb; opacity: .55; }
+.ec-tk-poignee:hover::after { opacity: 1; }
+.ec-tk-poignee span { display: none; position: absolute; left: 12px; top: calc(45% + 14px); background: #0c3558; color: #fff; font-size: .72rem; padding: .1rem .35rem; border-radius: 5px; white-space: nowrap; }
+.ec-tk-poignee:hover span, .ec-tk-poignee:active span { display: block; }
+/* Lignes du ticket sur une seule ligne (GYL 11 déc.) */
+.tk .cart-line { padding: .32rem .8rem; align-items: center; }
+.tk .cart-line .a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: .5rem; min-width: 0; }
+.tk .cart-line .a b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk .cart-line .a small { white-space: nowrap; text-align: right; }
+.tk .cart-line .a .note { grid-column: 1 / -1; justify-self: start; }
+.tk .cart-line > .r { padding-left: .6rem; }
+/* Ligne sélectionnée : outils sur la même ligne, compacts (GYL 11 déc.) */
+.tk .cart-line.sel { grid-template-columns: 56px minmax(0, 1fr) auto auto; }
+.tk .cart-line.sel .line-tools { grid-column: auto; grid-row: 1; grid-column-start: 3; margin: 0 0 0 .4rem; gap: .2rem; }
+.tk .cart-line.sel > .r { grid-row: 1; grid-column-start: 4; }
+.tk .cart-line.sel .a small { display: none; }
+.tk .cart-line .line-tools .stepper button { width: 26px; height: 26px; }
+.tk .cart-line .line-tools .stepper span { min-width: 24px; font-size: .85rem; }
+.tk .cart-line .line-tools .line-btn { height: 26px; min-width: 26px; padding: 0 .3rem; border-radius: 7px; }
+.tk .cart-line .line-tools .line-btn svg { width: 14px; height: 14px; }
+.tk .cart-line .line-tools .stepper { border-radius: 7px; }
+/* Largeur des boutons du bas réglable (GYL 11 déc.) */
+.ec-pos-funcs button { position: relative; }
+.ec-bt-poignee { position: absolute; right: -4px; top: 15%; bottom: 15%; width: 9px; cursor: col-resize; touch-action: none; }
+.ec-bt-poignee::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: #93c5fd; opacity: 0; }
+.ec-pos-funcs button:hover .ec-bt-poignee::after { opacity: 1; }

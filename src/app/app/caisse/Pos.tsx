@@ -501,7 +501,7 @@ export default function Pos(props: {
   const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
 
   return (
-    <div className="pos">
+    <div className="pos" style={layout.largeurTicket ? ({ "--tk-w": `${layout.largeurTicket}px` } as React.CSSProperties) : undefined}>
       {verrou && (
         <div className="pos-closed pos-verrou" role="dialog" aria-label="Caisse verrouillée">
           <div className="card">
@@ -676,8 +676,8 @@ export default function Pos(props: {
         {boutons.length > 0 && (
           <div className="pos-funcs" style={{ gridTemplateColumns: `repeat(${layout.colonnesBoutons ?? 3}, minmax(0, 1fr))` }}>
             {boutons.map((f, i) => {
-              const style = { "--fc": f.color } as React.CSSProperties;
-              if (f.type === "vide") return <span key={i} className="pos-func-vide" aria-hidden />;
+              const style = { "--fc": f.color, ...(f.largeur && f.largeur > 1 ? { gridColumn: `span ${Math.min(f.largeur, layout.colonnesBoutons ?? 3)}` } : {}) } as React.CSSProperties;
+              if (f.type === "vide") return <span key={i} className="pos-func-vide" style={style} aria-hidden />;
               if (f.type === "article") {
                 const p = props.products.find((x) => x.id === f.productId)!;
                 return <button key={i} style={style} className="pos-func-art" onClick={() => choose(p)}><ShoppingCart size={18} />{f.label || p.name}</button>;

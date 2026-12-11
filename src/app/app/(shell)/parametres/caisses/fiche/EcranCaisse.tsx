@@ -22,6 +22,7 @@ export function EcranCaisse({ caisse, titre, modes, propre, layout, categories, 
   const [thumb, setThumb] = useState(layout.showThumb);
   const [apercu, setApercu] = useState(false);
   const [blocs, setBlocs] = useState(layout.blocks);
+  const [largeur, setLargeur] = useState<number>(layout.largeurTicket ?? 450);
   const [rapides, setRapides] = useState<string[]>(layout.paiementsRapides?.length ? layout.paiementsRapides.filter((m) => modes.some((x) => x.code === m)) : modes.slice(0, 3).map((m) => m.code));
 
   return (
@@ -61,6 +62,10 @@ export function EcranCaisse({ caisse, titre, modes, propre, layout, categories, 
               {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="largeurTicket">Largeur du ticket (px)</label>
+            <input id="largeurTicket" name="largeurTicket" type="number" min={300} max={900} step={10} size={5} value={largeur} onChange={(e) => setLargeur(Number(e.target.value) || 450)} />
+          </div>
           <label className="chk-inline"><input type="checkbox" name="showThumb" checked={thumb} onChange={(e) => setThumb(e.target.checked)} /> Pastille avec l&apos;initiale</label>
         </div>
         <fieldset className="ec-blocs">
@@ -71,7 +76,7 @@ export function EcranCaisse({ caisse, titre, modes, propre, layout, categories, 
         </fieldset>
 
         <ApercuEcran titre={titre} categories={categories} produits={produits} setProduits={setProduits} rows={rows} conf={conf} touches={touches} setTouches={setTouches}
-          boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} blocs={blocs} modes={modes} rapides={rapides} setRapides={setRapides} plein={apercu} setPlein={setApercu} />
+          boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} blocs={blocs} modes={modes} rapides={rapides} setRapides={setRapides} largeur={largeur} setLargeur={setLargeur} plein={apercu} setPlein={setApercu} />
 
         <div className="row" style={{ marginTop: ".6rem" }}>
           <button className="btn btn-primary">Enregistrer</button>

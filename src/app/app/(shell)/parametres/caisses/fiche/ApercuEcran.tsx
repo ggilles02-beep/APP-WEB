@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Pause, Percent, Printer, Trash2, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
@@ -36,6 +36,8 @@ export function ApercuEcran(props: {
   modes: { code: string; label: string }[];
   rapides: string[];
   setRapides: (l: string[]) => void;
+  largeur: number;
+  setLargeur: (n: number) => void;
   /** Plein écran (sinon affiché dans l'onglet de la fiche caisse). */
   plein: boolean;
   setPlein: (v: boolean) => void;
@@ -45,6 +47,7 @@ export function ApercuEcran(props: {
   const [choix, setChoix] = useState<Choix>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
+  const finTirage = useRef(0);
   const k = cleTouches(cat);
   const defauts = useMemo(() => produits.filter((p) => !p.parentId && (!cat || p.categoryId === cat)), [produits, cat]);
   const liste = touchesDe({ touches }, cat, defauts, produits);
@@ -107,7 +110,7 @@ export function ApercuEcran(props: {
 
   return (
     <div className={props.plein ? "ec-plein" : "ec-inline"} role={props.plein ? "dialog" : "region"} aria-modal={props.plein || undefined} aria-label="Écran de caisse">
-      <div className="pos ec-pos">
+      <div className="pos ec-pos" style={{ "--tk-w": `${props.largeur}px` } as React.CSSProperties}>
         <header className="pos-bar">
           <div className="pos-bar-shop"><b>Écran de caisse</b><small>{props.titre}</small></div>
           <span className="spacer" />
@@ -154,8 +157,21 @@ export function ApercuEcran(props: {
               if (b.type === "article") return null;
               const cl = `${b.type === "vide" ? "ec-pos-fvide" : ""} ${b.actif ? "" : "ec-pos-off"} ${choix?.quoi === "bouton" && choix.i === i ? "sel" : ""}`;
               return (
-                <button type="button" key={i} data-bouton={i} className={cl} style={{ "--fc": b.color } as React.CSSProperties} onClick={() => setChoix({ quoi: "bouton", i })}>
+                <button type="button" key={i} data-bouton={i} className={cl}
+                  style={{ "--fc": b.color, ...((b.largeur ?? 1) > 1 ? { gridColumn: `span ${Math.min(b.largeur!, props.colonnesBoutons)}` } : {}) } as React.CSSProperties}
+                  onClick={() => { if (Date.now() - finTirage.current > 250) setChoix({ quoi: "bouton", i }); }}>
                   {b.type === "fonction" && b.key ? <>{FUNC_ICONS[b.key]}{b.label}</> : null}
+                  <span className="ec-bt-poignee" title="Tirer pour élargir le bouton" onClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      const grille = (e.currentTarget.closest(".pos-funcs") as HTMLElement).getBoundingClientRect().width;
+                      const col = grille / props.colonnesBoutons;
+                      const x0 = e.clientX, n0 = b.largeur ?? 1;
+                      const move = (ev: PointerEvent) => majBouton(i, { largeur: Math.max(1, Math.min(props.colonnesBoutons, n0 + Math.round((ev.clientX - x0) / col))) });
+                      const up = () => { finTirage.current = Date.now(); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+                      window.addEventListener("pointermove", move);
+                      window.addEventListener("pointerup", up);
+                    }} />
                 </button>
               );
             })}
@@ -169,6 +185,15 @@ export function ApercuEcran(props: {
         </section>
 
         <aside className="pos-right ec-pos-ticket">
+          <div className="ec-tk-poignee" title="Tirer pour élargir ou réduire le ticket" aria-label="Largeur du ticket"
+            onPointerDown={(e) => {
+              const x0 = e.clientX, w0 = props.largeur;
+              (e.target as HTMLElement).setPointerCapture(e.pointerId);
+              const move = (ev: PointerEvent) => props.setLargeur(Math.max(300, Math.min(900, Math.round((w0 + x0 - ev.clientX) / 10) * 10)));
+              const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+              window.addEventListener("pointermove", move);
+              window.addEventListener("pointerup", up);
+            }}><span>{props.largeur} px</span></div>
           <div className="tk">
             <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
             <div className="pos-cart">
@@ -299,6 +324,9 @@ export function ApercuEcran(props: {
                   <input type="color" value={bouton.color} onChange={(e) => majBouton(choix.i, { color: e.target.value })} aria-label="Couleur" />
                 </>
               )}
+              <select aria-label="Largeur du bouton" value={bouton.largeur ?? 1} onChange={(e) => majBouton(choix.i, { largeur: Number(e.target.value) })}>
+                {Array.from({ length: props.colonnesBoutons }, (_, n) => n + 1).map((n) => <option key={n} value={n}>{n === 1 ? "1 colonne" : `${n} colonnes`}</option>)}
+              </select>
               <span className="spacer" />
               <button type="button" className="icon-btn" disabled={!choix.i} onClick={() => bougerBouton(choix.i, -1)} aria-label="Avancer"><ArrowLeft size={16} /></button>
               <button type="button" className="icon-btn" disabled={choix.i >= boutons.length - 1} onClick={() => bougerBouton(choix.i, 1)} aria-label="Reculer"><ArrowRight size={16} /></button>

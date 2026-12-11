@@ -248,7 +248,8 @@ export async function saveEcranCaisse(f: FormData) {
       const o = (x ?? {}) as Record<string, unknown>;
       const type = o.type === "article" || o.type === "vide" ? o.type : "fonction";
       const label = String(o.label ?? "").trim().slice(0, 30);
-      const base = { label, color: color(o.color), actif: o.actif !== false };
+      const lg = Math.round(Number(o.largeur));
+      const base = { label, color: color(o.color), actif: o.actif !== false, ...(lg >= 2 && lg <= 8 ? { largeur: lg } : {}) };
       if (type === "vide") return [{ type, ...base, label: "" }];
       if (type === "article") return []; // les articles se placent dans les touches d'articles (GYL 10 déc.)
       const key = String(o.key ?? "") as PosFunctionKey;
@@ -269,6 +270,7 @@ export async function saveEcranCaisse(f: FormData) {
       functions,
       boutons,
       ...(paiementsRapides.length ? { paiementsRapides } : {}),
+      ...(Number(str(f, "largeurTicket")) >= 300 && Number(str(f, "largeurTicket")) <= 900 ? { largeurTicket: Math.round(Number(str(f, "largeurTicket"))) } : {}),
       touches: lireTouches(touches),
       colonnesBoutons: cb >= 2 && cb <= 8 ? cb : 3,
       tileSize: size === "xs" || size === "s" || size === "l" ? size : "m",
