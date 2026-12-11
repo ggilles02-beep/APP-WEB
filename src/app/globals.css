@@ -1937,3 +1937,5 @@ th.col-cible { box-shadow: inset 3px 0 0 #4f46e5; }
 .inv-outils { gap: .4rem; margin: .2rem 0 .5rem; align-items: center; flex-wrap: wrap; }
 .inv-import { gap: .35rem; align-items: center; }
 .inv-import input[type=file] { width: 15rem; font-size: .82rem; }
+.valo-methodes{width:auto;margin:.2rem 0}.valo-methodes th,.valo-methodes td{white-space:nowrap}
+.age-stock th,.age-stock td{white-space:nowrap}

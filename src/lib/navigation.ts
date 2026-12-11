@@ -300,6 +300,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Tableau de bord du stock", href: "/app/stock/tableau", icon: "dashboard" },
                 { label: "Tableau de bord par article", href: "/app/stock/par-article", icon: "dashboard" },
                 { label: "Valorisation du stock", href: "/app/stock/valorisation", icon: "valorisation" },
+                { label: "Âge du stock", href: "/app/stock/age", icon: "dashboard" },
                 soon("Tableau de bord à la dimension", "dashboard"),
                 soon("Tableau de bord des mouvements internes", "dashboard"),
                 soon("Tableau de bord avancé", "dashboard"),
@@ -511,7 +512,7 @@ export function moduleForPath(path: string): string {
   const mm = path.match(/^\/app\/module\/([a-z]+)/);
   if (mm) return mm[1];
   if (path.startsWith("/app/stock/commandes") || path.startsWith("/app/stock/receptions")) return "gestion";
-  if (["/app/stock/tableau", "/app/stock/par-article", "/app/stock/valorisation"].some((x) => path.startsWith(x))) return "statistiques";
+  if (["/app/stock/tableau", "/app/stock/par-article", "/app/stock/valorisation", "/app/stock/age"].some((x) => path.startsWith(x))) return "statistiques";
   if (path.startsWith("/app/stock")) return "stock";
   if (path.startsWith("/app/ventes/promotions")) return "gestion";
   if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
