@@ -23,6 +23,33 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
   const { tenant, ecrire, user } = await requireRight("gestion");
   const sp = await searchParams;
   const ff = sp.id ? await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, sp.id), eq(schema.facturesFournisseurs.tenantId, tenant.id)) }) : undefined;
+  // Modification (GYL 11 déc.) : facture ou avoir financier saisi à la ligne et pas encore payé.
+  if (ff && sp.modifier && ecrire && ff.status === "a_payer" && ff.type !== "avoir_stock" && ff.lines.every((l) => !l.receptionId)) {
+    const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
+    const nat = ff.type === "avoir" ? "avoir" : "facture";
+    return (
+      <>
+        <h1>Modifier {nat === "facture" ? "la facture" : "l'avoir"} {refPieceFf(ff.type, ff.number)}</h1>
+        <CrumbExtra texte={`Modifier ${refPieceFf(ff.type, ff.number)}`} />
+        {sp.err && <p className="error">{sp.err}</p>}
+        <form action={creerFactureDirecte} className="card">
+          <input type="hidden" name="id" value={ff.id} />
+          <input type="hidden" name="type" value={nat} />
+          <div className="entete">
+            <div className="field"><label htmlFor="supplier">Fournisseur</label><input id="supplier" name="supplier" list="suppliers" required defaultValue={ff.supplier} /><datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></div>
+            <div className="field"><label htmlFor="supplierRef">{nat === "facture" ? "N° facture fournisseur" : "N° avoir fournisseur"}</label><input id="supplierRef" name="supplierRef" defaultValue={ff.supplierRef ?? ""} /></div>
+            <div className="field"><label htmlFor="date">Date</label><input id="date" name="date" type="date" defaultValue={ff.date} /></div>
+            <div className="field"><label htmlFor="dueDate">Échéance</label><input id="dueDate" name="dueDate" type="date" defaultValue={ff.dueDate ?? ""} /></div>
+            <EnteteInfos tenant={tenant} numero={refPieceFf(ff.type, ff.number)} infos={ff.infos} utilisateur={user.name} />
+            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={ff.note ?? ""} /></div>
+          </div>
+          <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products}
+            initial={ff.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents }))}
+            pied={{ zones: taxesNature(tenant.settings.company, nat === "facture" ? "achat_facture" : "achat_avoir"), remise: true, port: true, acompte: true, tva: true, valider: true, initial: ff.pied, tauxTva: tenant.settings.vatRates, fermer: "/app/achats/modification" }} />
+        </form>
+      </>
+    );
+  }
   if (ff) {
     const st0 = STATUTS_FF[ff.status] ?? STATUTS_FF.a_payer;
     const st = ff.type !== "facture" && ff.status === "a_payer" ? { ...st0, label: "À imputer ou rembourser" } : ff.type !== "facture" && ff.status === "payee" ? { ...st0, label: "Soldé" } : st0;

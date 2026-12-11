@@ -9,7 +9,8 @@
     "lint": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
-    "db:demo": "tsx scripts/demo.ts"
+    "db:demo": "tsx scripts/demo.ts",
+    "db:tickets-test": "node --conditions=react-server --import tsx scripts/tickets-test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

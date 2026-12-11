@@ -830,6 +830,7 @@ export default function Pos(props: {
           <div className="tk-actions">
             {B.keypad && <button type="button" className="tk-padbtn" onClick={() => setPadOpen(!padOpen)} aria-pressed={padOpen}><Hash size={17} />Pavé</button>}
             {B.park && <button onClick={park} disabled={!lines.length}><Pause size={17} />Attente</button>}
+            {B.park && <button className="tk-reprise" onClick={() => setShowParked(true)} title="Reprise de tickets en attente"><Play size={17} />Reprise{parked.length ? ` (${parked.length})` : ""}</button>}
             <button onClick={() => removeLine(selected)} disabled={!sel}><Ban size={17} />Annuler ligne</button>
             {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}><X size={17} />Quantité</button>}
             {B.discounts && <button onClick={() => lineDiscount(selected)} disabled={!sel}><Percent size={17} />Remise ligne</button>}

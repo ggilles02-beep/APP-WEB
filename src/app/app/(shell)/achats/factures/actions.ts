@@ -1,5 +1,6 @@
 "use server";
 
+import { apercuAchat } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
 
 import { revalidatePath } from "next/cache";
@@ -57,7 +58,7 @@ export async function genererFactureFournisseur(f: FormData) {
   for (const [id, l] of majRecs) await db.update(schema.receptions).set({ lines: l }).where(eq(schema.receptions.id, id));
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facture fournisseur ${refFf(number)} générée (${supplier}, ${lines.length} ligne(s))` });
   revalidatePath("/app/achats", "layout");
-  redirect(`/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`Facture ${refFf(number)} générée.`)}`);
+  redirect(apercuAchat("facture", ff.id, `/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`Facture ${refFf(number)} générée.`)}`));
 }
 
 /** Facture payée, ou annulée (les quantités redeviennent à facturer sur les réceptions). */
@@ -105,7 +106,7 @@ async function stockAvoir(tenantId: string, userId: string, lines: FactureFournL
 export async function creerFactureDirecte(f: FormData) {
   const { user, tenant } = await requireManager();
   const type = estTypeFf(str(f, "type")) ? (str(f, "type") as keyof typeof TYPES_FF) : "facture";
-  const back = `/app/achats/saisie?type=${type === "facture" ? "facture" : type === "avoir_stock" ? "avoir_stock" : "avoir"}`;
+  const back = str(f, "id") ? `/app/achats/factures/fiche?id=${str(f, "id")}&modifier=1` : `/app/achats/saisie?type=${type === "facture" ? "facture" : type === "avoir_stock" ? "avoir_stock" : "avoir"}`;
   const supplier = str(f, "supplier").slice(0, 80);
   if (!supplier) redirect(`${back}&err=${encodeURIComponent("Indique le fournisseur.")}`);
   const num = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return Number.isFinite(x) ? x : 0; };
@@ -120,6 +121,20 @@ export async function creerFactureDirecte(f: FormData) {
   const pied = lirePied(f);
   const t = calculPied([...parTaux.entries()], pied);
   const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  // Modification d'une facture ou d'un avoir financier saisi à la ligne, non payé (GYL 11 déc.).
+  const idModif = str(f, "id");
+  if (idModif) {
+    const f0 = await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, idModif), eq(schema.facturesFournisseurs.tenantId, tenant.id)) });
+    if (!f0 || f0.status !== "a_payer" || f0.type === "avoir_stock" || f0.lines.some((l) => l.receptionId)) redirect("/app/achats/modification");
+    await db.update(schema.facturesFournisseurs).set({
+      supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
+      lines, totalHtCents: t.htNet, totalTvaCents: t.tva, totalTtcCents: t.ttc, note: str(f, "note").slice(0, 300) || null, infos: lireInfos(f), pied,
+    }).where(eq(schema.facturesFournisseurs.id, f0.id));
+    const r0 = refPieceFf(f0.type, f0.number);
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `${TYPES_FF[f0.type as "facture"]?.label ?? "Facture fournisseur"} ${r0} modifié(e) (${supplier}, ${lines.length} ligne(s))` });
+    revalidatePath("/app/achats", "layout");
+    redirect(str(f, "apres") === "fermer" ? `/app/achats/modification?ok=${encodeURIComponent(`${r0} modifié(e).`)}` : `/app/achats/factures/fiche?id=${f0.id}&ok=${encodeURIComponent(`${r0} modifié(e).`)}`);
+  }
   const number = await prochainNumero(tenant.id, type);
   const origine = str(f, "depuis");
   const [ff] = await db.insert(schema.facturesFournisseurs).values({
@@ -131,5 +146,5 @@ export async function creerFactureDirecte(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `${TYPES_FF[type].label} ${ref} saisi(e) (${supplier}, ${lines.length} ligne(s))` });
   revalidatePath("/app/achats", "layout");
   revalidatePath("/app/stock", "layout");
-  redirect(str(f, "apres") === "fermer" ? "/app/achats/factures" : `/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`${TYPES_FF[type].court} ${ref} enregistré(e).`)}`);
+  redirect(apercuAchat("facture", ff.id, str(f, "apres") === "fermer" ? "/app/achats/factures" : `/app/achats/factures/fiche?id=${ff.id}&ok=${encodeURIComponent(`${TYPES_FF[type].court} ${ref} enregistré(e).`)}`));
 }

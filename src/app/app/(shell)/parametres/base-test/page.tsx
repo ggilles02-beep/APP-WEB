@@ -24,6 +24,10 @@ export default async function BaseTest({ searchParams }: { searchParams: Promise
         ))}
         <button className="btn btn-primary">Alimenter la base</button>
       </form>
+      <form action={alimenter} className="card row filtres base-test">
+        {CHAMPS.map(([k]) => <input key={k} type="hidden" name={k} value={k === "tickets" ? "8" : k === "jours" ? "1" : "0"} />)}
+        <button className="btn">Créer 8 tickets du jour</button>
+      </form>
       <table className="list base-test-n">
         <thead><tr><th>Données de test présentes</th><th className="num">Nombre</th></tr></thead>
         <tbody>

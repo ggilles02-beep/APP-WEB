@@ -19,6 +19,33 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
   const { tenant, ecrire, user } = await requireRight("gestion");
   const sp = await searchParams;
   const a = sp.id ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, sp.id), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
+  // Modification (GYL 11 déc.) : une annonce rien encore reçu se corrige comme à la saisie.
+  if (a && sp.modifier && ecrire && a.status === "annoncee" && a.lines.every((l) => !l.recu)) {
+    const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
+    return (
+      <>
+        <h1>Modifier l&apos;annonce {refAl(a.number)}</h1>
+        <CrumbExtra texte={`Modifier l'annonce ${refAl(a.number)}`} />
+        {sp.err === "fournisseur" && <p className="error">Indique le fournisseur.</p>}
+        {sp.err === "vide" && <p className="error">Indique au moins un article et une quantité.</p>}
+        <form action={creerAnnonce} className="card">
+          <input type="hidden" name="id" value={a.id} />
+          <input type="hidden" name="orderId" value={a.orderId ?? ""} />
+          <div className="entete">
+            <div className="field"><label htmlFor="supplier">Fournisseur</label>{a.orderId ? <input id="supplier" value={a.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required defaultValue={a.supplier} /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></>}</div>
+            <div className="field"><label htmlFor="reference">N° d&apos;expédition du fournisseur</label><input id="reference" name="reference" defaultValue={a.reference ?? ""} /></div>
+            <div className="field"><label htmlFor="expectedDate">Livraison prévue le</label><input id="expectedDate" name="expectedDate" type="date" defaultValue={a.expectedDate ?? ""} /></div>
+            <EnteteInfos tenant={tenant} numero={refAl(a.number)} infos={a.infos} utilisateur={user.name} />
+            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={a.note ?? ""} /></div>
+          </div>
+          <h3 className="titre-lignes">Articles annoncés</h3>
+          <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products}
+            initial={a.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents }))} qtyLabel="Annoncé"
+            pied={{ zones: taxesNature(tenant.settings.company, "annonce"), remise: true, port: true, acompte: true, tva: true, valider: true, initial: a.pied, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/achats/modification" }} />
+        </form>
+      </>
+    );
+  }
   if (a) {
     const st = STATUTS_AL[a.status] ?? STATUTS_AL.annoncee;
     const cmd = a.orderId ? await db.query.purchaseOrders.findFirst({ where: eq(schema.purchaseOrders.id, a.orderId), columns: { id: true, number: true } }) : undefined;

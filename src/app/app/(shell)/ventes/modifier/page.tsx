@@ -7,6 +7,8 @@ import { euros } from "@/lib/money";
 import { PAYMENT_LABELS } from "@/lib/metiers";
 import { freeFields, freeFieldsLabel } from "@/lib/navigation";
 import { getSaleDetail } from "@/lib/sale-detail";
+import { FiltresTickets } from "@/components/FiltresTickets";
+import { lireCriteresTickets, ticketsSelonCriteres } from "@/lib/tickets-filtres";
 import { annulerTicket, changerVendeur, modifierLibres, modifierReglement, rattacherClient } from "./actions";
 
 const TITLES: Record<string, string> = {
@@ -24,7 +26,11 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
   const isManager = action === "annulation" ? droits.action("annulation") : droits.action("corrections");
   const needsManager = ["annulation", "vendeur", "reglement"].includes(action);
 
-  const num = Number(sp.ticket);
+  // Mêmes critères que Consultation des tickets, tickets du jour par défaut (GYL 11 déc.).
+  const crit = await lireCriteresTickets(tenant.id, tenant.settings, droits, sp);
+  const liste = await ticketsSelonCriteres(tenant.id, tenant.settings, crit);
+  const qNum = /^\d+$/.test(crit.q) ? Number(crit.q) : 0;
+  const num = Number(sp.ticket) || qNum || (liste.length === 1 ? liste[0].number : 0);
   const sale = Number.isInteger(num) && num > 0
     ? await db.query.sales.findFirst({ where: and(eq(schema.sales.tenantId, tenant.id), eq(schema.sales.number, num)) })
     : undefined;
@@ -32,23 +38,40 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
   const cancelledBy = sale
     ? await db.query.sales.findFirst({ where: and(eq(schema.sales.tenantId, tenant.id), eq(schema.sales.cancelsSaleId, sale.id)) })
     : undefined;
+  const lien = (n: number) => `?${new URLSearchParams({ action, ...crit.params, ticket: String(n) }).toString()}`;
+  const clients = tenant.settings.modules.clients;
 
   return (
     <>
-      <h1>{title}</h1>
-      <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end" }}>
-        <input type="hidden" name="action" value={action} />
-        <div>
-          <label>N° de ticket</label>
-          <input name="ticket" type="number" min={1} defaultValue={sp.ticket} autoFocus style={{ width: 160 }} />
-        </div>
-        <button className="btn btn-primary">Rechercher</button>
-        <Link className="btn" href={`/app/ventes`}>Voir la liste des tickets</Link>
-      </form>
+      <div className="row">
+        <h1>{title}</h1>
+        <span className="spacer" />
+        <Link className="btn" href={`/app/ventes`}>Consultation des tickets</Link>
+      </div>
+      <FiltresTickets c={crit} clients={clients} caches={{ action }} />
+      <div className="card mt-liste">
+        <table className="list">
+          <thead><tr><th>Ticket</th><th>Heure</th><th>Caisse</th><th>Vendeur</th>{clients && <th>Client</th>}<th>Statut</th><th className="num">Montant TTC</th></tr></thead>
+          <tbody>
+            {liste.map((r) => (
+              <tr key={r.id} className={sale?.id === r.id ? "sel" : ""}>
+                <td><Link href={lien(r.number)} data-pleine-page>N° {r.number}</Link></td>
+                <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                <td>{crit.caisses.find((c) => c.code === r.caisse)?.label ?? r.caisse}</td>
+                <td>{r.seller ?? "—"}</td>
+                {clients && <td>{r.customer ?? ""}</td>}
+                <td>{r.cancels ? "Annulation" : r.annule ? "Annulé" : ""}</td>
+                <td className="num">{euros(r.total)}</td>
+              </tr>
+            ))}
+            {!liste.length && <tr><td colSpan={7} className="muted">Aucun ticket.</td></tr>}
+          </tbody>
+        </table>
+      </div>
 
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      {sp.ticket && !sale && <p className="error">Aucun ticket N° {sp.ticket}.</p>}
+      {(sp.ticket || qNum > 0) && !sale && <p className="error">Aucun ticket N° {sp.ticket || qNum}.</p>}
       {needsManager && !isManager && <p className="error">Ton profil ne permet pas cette opération (Paramètres &gt; Administration &gt; Droits et autorisations).</p>}
 
       {sale && d && (

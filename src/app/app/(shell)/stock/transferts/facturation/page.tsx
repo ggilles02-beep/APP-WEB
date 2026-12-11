@@ -19,7 +19,7 @@ export default async function FacturationTransferts({ searchParams }: { searchPa
   const raw = await searchParams;
   const un = (k: string) => (Array.isArray(raw[k]) ? (raw[k] as string[])[0] : (raw[k] as string | undefined));
   const ids = ([] as string[]).concat(raw.t ?? []).filter(Boolean);
-  const f = readFilters({ du: un("du") ?? new Date(Date.now() - 90 * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: un("au") ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
+  const f = readFilters({ du: un("du") ?? new Date(Date.now()).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: un("au") ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
   const depart = un("depart") ?? "", arrivee = un("arrivee") ?? "", tous = un("tous") === "1";
   const mode = lireMode(un("mode")), pct = Number(String(un("pct") ?? "0").replace(",", ".")) || 0;
   const reg = reglagesTransferts(tenant.settings);

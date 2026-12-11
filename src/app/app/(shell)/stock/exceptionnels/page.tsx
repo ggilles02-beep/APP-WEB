@@ -20,7 +20,7 @@ type Piece = { cle: string; numero: string; date: Date; sens: string; motif: str
 export default async function Exceptionnels({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
-  const f = readFilters({ du: sp.du ?? new Date(Date.now() - 30 * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
+  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
   const sorties = tenant.settings.markdownReasons ?? DEFAULT_MARKDOWN;
   const entrees = tenant.settings.entryReasons ?? DEFAULT_ENTREES;
   const { etablissements } = etablissementsFor(tenant.settings);

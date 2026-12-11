@@ -55,7 +55,9 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   const prefMod = modules.find((m) => m.key === pref);
   const parDefaut = modules.find((m) => m.key === moduleForPath(path));
   // Chaque rubrique n'a qu'une place : on retient le module qui la contient (ex. Étiquettes → Data), sinon le module par défaut de l'adresse.
-  const current = (prefMod && owns(prefMod) ? prefMod : undefined) ?? (parDefaut && owns(parDefaut) ? parDefaut : undefined) ?? modules.find(owns) ?? parDefaut ?? modules[0];
+  // Fiches de commande et de réception fournisseur : pièces d'achat, donc Gestion (GYL 11 déc. : « je sors de Gestion et ça me met dans Stock »).
+  const force = /^\/app\/stock\/(commandes|receptions)(\/|$)/.test(path) ? modules.find((m) => m.key === "gestion") : undefined;
+  const current = force ?? (prefMod && owns(prefMod) ? prefMod : undefined) ?? (parDefaut && owns(parDefaut) ? parDefaut : undefined) ?? modules.find(owns) ?? parDefaut ?? modules[0];
   // Rubrique en cours : adresse exacte, sinon même page (ex. après « ?ok=1 ») si aucune rubrique n'a l'adresse exacte.
   const allHrefs = modules.flatMap((m) => m.sections.flatMap((s) => flatItems(s.items))).map((i) => i.href);
   const exact = allHrefs.includes(fullPath);

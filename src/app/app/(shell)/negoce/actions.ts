@@ -1,5 +1,6 @@
 "use server";
 
+import { apercuNegoce } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
 
 import { lirePied } from "@/lib/pied";
@@ -105,7 +106,7 @@ export async function enregistrerDoc(f: FormData) {
   if (src?.type === "preparation") await maj(src.id, { status: "livree" });
   if (src?.type === "retour" && type === "avoir") await maj(src.id, { status: "credite" });
   await journal(tenant.id, user, `${TYPES[type].label} ${refDoc(type, d.number)} créé(e) pour ${client.name}${src ? ` depuis ${refDoc(src.type, src.number)}` : ""}`);
-  fini(fermer ? "/app/negoce/consultation" : `/app/negoce/fiche?id=${d.id}&ok=1`);
+  fini(apercuNegoce(d.id, fermer ? "/app/negoce/consultation" : `/app/negoce/fiche?id=${d.id}&ok=1`));
 }
 
 /** Facture d'acompte sur une commande : pourcentage ou montant TTC. */

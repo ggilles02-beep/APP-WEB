@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Monitor, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X, Layers } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Monitor, Pause, Percent, Play, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X, Layers } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
@@ -235,6 +235,7 @@ export function ApercuEcran(props: {
             <div className="tk-actions">
               {B.keypad && <button type="button" className="tk-padbtn" disabled><Hash size={16} />Pavé</button>}
               {B.park && <button type="button" disabled><Pause size={16} />Attente</button>}
+              {B.park && <button type="button" disabled title="Reprise de tickets en attente"><Play size={16} />Reprise</button>}
               {B.discounts && <button type="button" disabled><Percent size={16} />Remise ligne</button>}
               {B.discounts && <button type="button" disabled><Percent size={16} />Remise ticket</button>}
               <button type="button" className="danger" disabled><Trash2 size={16} />Vider</button>

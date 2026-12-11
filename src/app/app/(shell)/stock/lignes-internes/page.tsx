@@ -9,7 +9,7 @@ import { lignesInternes, TRIS } from "@/lib/lignes-internes";
 export default async function LignesInternes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
-  const f = readFilters({ du: sp.du ?? new Date(Date.now() - 30 * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
+  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
   const motifs = [...(tenant.settings.markdownReasons ?? DEFAULT_MARKDOWN), ...(tenant.settings.entryReasons ?? DEFAULT_ENTREES), "Écart de transfert"];
   const filtres = { from: f.from, to: f.to, type: sp.type, q: sp.q, motif: sp.motif, par: sp.par, tri: sp.tri, sens: sp.sens };
   const toutes = await lignesInternes(tenant.id, { from: f.from, to: f.to }, motifs);

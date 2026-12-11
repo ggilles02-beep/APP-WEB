@@ -4,11 +4,12 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { ORDER_STATUS, knownSuppliers, piecesAchat } from "@/lib/achats";
 import { dupliquerPiece } from "./actions";
+import { apercuAchat } from "@/lib/apercu";
 
 type SP = { type?: string; fournisseur?: string; statut?: string; du?: string; au?: string; ok?: string };
 const MODES = {
   consultation: { titre: "Consultation des achats", base: "/app/achats/consultation", aide: "Commandes, annonces et réceptions fournisseurs, toutes ensemble. Clique sur une pièce pour l'ouvrir." },
-  modification: { titre: "Modification des achats", base: "/app/achats/modification", aide: "Seules les commandes en brouillon ou envoyées se modifient. Une réception enregistrée ne se modifie pas : passe un mouvement exceptionnel pour corriger le stock." },
+  modification: { titre: "Modification des achats", base: "/app/achats/modification", aide: "" },
   editions: { titre: "Éditions des pièces d'achat", base: "/app/achats/editions", aide: "" },
   duplication: { titre: "Duplication d'un achat", base: "/app/achats/duplication", aide: "Copie une commande ou une réception en nouvelle commande brouillon (mêmes articles, quantités et prix), pour renouveler un achat." },
 };
@@ -29,11 +30,18 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
   const auj = jour(new Date());
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((p) =>
-    (mode !== "modification" || (p.type === "commande" && (p.status === "brouillon" || p.status === "envoyee"))) &&
     (mode !== "duplication" || p.type === "commande" || p.type === "reception") &&
     (!sp.type || p.type === sp.type) && (!sp.fournisseur || p.supplier === sp.fournisseur) && (!sp.statut || p.status === sp.statut) &&
     (!du || jour(p.date) >= du) && (!au || jour(p.date) <= au));
-  // Chaque pièce s'ouvre sur sa propre fiche (la réception : son bon, en lecture).
+  // Consultation (GYL 11 déc.) : toutes les pièces s'ouvrent de la même façon, en aperçu, et « Fermer » revient à cette liste.
+  const ici = `${M.base}?${new URLSearchParams(Object.entries({ type: sp.type, fournisseur: sp.fournisseur, statut: sp.statut, du, au }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
+  const apercu = (p: (typeof rows)[number]) => apercuAchat(docImpression(p.type) as "commande", p.id, ici);
+  // Modification : la fiche de la pièce, en saisie.
+  const modif = (p: (typeof rows)[number]) =>
+    p.type === "commande" ? `/app/stock/commandes/fiche?id=${p.id}`
+    : p.type === "annonce" ? `/app/achats/annonces/fiche?id=${p.id}&modifier=1`
+    : `/app/achats/factures/fiche?id=${p.id}&modifier=1`;
+  // Fiche de la pièce (lecture) : statut, actions de suite.
   const lien = (p: (typeof rows)[number]) =>
     p.type === "commande" ? `/app/stock/commandes/fiche?id=${p.id}`
     : p.type === "annonce" ? `/app/achats/annonces/fiche?id=${p.id}`
@@ -44,10 +52,8 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
       <h1>{M.titre}</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
-        {mode !== "modification" && (
-          <div className="field"><label htmlFor="f-type">Pièce</label>
-            <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-        )}
+        <div className="field"><label htmlFor="f-type">Pièce</label>
+          <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).filter(([k]) => mode !== "duplication" || k === "commande" || k === "reception").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="field"><label htmlFor="f-four">Fournisseur</label>
           <select id="f-four" name="fournisseur" defaultValue={sp.fournisseur ?? ""}><option value="">Tous</option>{suppliers.map((s) => <option key={s}>{s}</option>)}</select></div>
         {mode === "consultation" && (
@@ -68,7 +74,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
             return (
               <tr key={p.type + p.id}>
                 <td>{NATURES[p.type]}</td>
-                <td>{mode === "editions" ? <a href={`/app/achats/imprimer?doc=${docImpression(p.type)}&id=${p.id}`} target="_blank" rel="noreferrer" title="Aperçu à imprimer">{p.ref}</a> : p.type === "reception" ? <a href={lien(p)} target="_blank" rel="noreferrer">{p.ref}</a> : <Link href={lien(p)}>{p.ref}</Link>}</td>
+                <td>{mode === "editions" ? <a href={`/app/achats/imprimer?doc=${docImpression(p.type)}&id=${p.id}`} target="_blank" rel="noreferrer" title="Aperçu à imprimer">{p.ref}</a> : <a href={apercu(p)}>{p.ref}</a>}{mode === "consultation" && p.type !== "reception" && <Link className="pl-fiche" href={lien(p)} title="Fiche de la pièce (statut, suite)">fiche</Link>}</td>
                 <td>{p.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
                 <td>{p.supplier}</td>
                 <td>{p.type === "reception" ? [p.orderRef, p.note && `BL ${p.note}`].filter(Boolean).join(" · ") || "—" : p.type === "annonce" ? p.orderRef ?? "—" : p.note ?? ""}</td>
@@ -76,7 +82,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
                 <td className="num">{p.qty.toLocaleString("fr-FR")}</td>
                 <td className="num">{euros(p.montant)}</td>
                 <td><span className="badge" style={{ background: st.bg, color: st.color }}>{p.type === "reception" ? "Entrée en stock" : st.label}</span></td>
-                {mode === "modification" && <td className="num"><Link className="btn btn-sm" href={lien(p)}>Modifier</Link></td>}
+                {mode === "modification" && <td className="num">{p.modifiable && ecrire ? <Link className="btn btn-sm" href={modif(p)}>Modifier</Link> : <span className="muted" title={p.type === "reception" || p.type === "avoir_stock" ? "Stock déjà mouvementé : corriger par un mouvement exceptionnel ou un avoir" : "Pièce soldée, reçue ou annulée"}>Non modifiable</span>}</td>}
                 {mode === "duplication" && (
                   <td className="num">
                     {ecrire && (

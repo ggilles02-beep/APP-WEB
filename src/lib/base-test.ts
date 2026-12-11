@@ -80,8 +80,10 @@ export async function alimenterBaseTest(tenant: { id: string; settings: TenantSe
       profile: { baseTest: true, famille: FAMILLES[i % FAMILLES.length], ...(four ? { fournisseur: four } : {}), codeBarre: ean13(`20${lot}${String(i + 1).padStart(5, "0")}`), remisableLigne: true, remisablePied: true },
     };
   });
-  const articles = valeurs.length ? await db.insert(schema.products).values(valeurs).returning() : [];
-  rapport.push(`${articles.length} article(s)`);
+  // Sans nouveaux articles (ex. tickets seuls, GYL 11 déc.) : on vend les articles existants en stock.
+  const articles = valeurs.length ? await db.insert(schema.products).values(valeurs).returning()
+    : (await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true), sql`${schema.products.priceCents} > 0`, sql`${schema.products.stock} >= 3`), limit: 300 })).filter((p) => p.type !== "generique");
+  rapport.push(`${valeurs.length} article(s)`);
   const parFourn = new Map<string, typeof articles>();
   for (const a of articles) { const f = String(a.profile.fournisseur ?? ""); parFourn.set(f, [...(parFourn.get(f) ?? []), a]); }
 
@@ -170,7 +172,10 @@ export async function alimenterBaseTest(tenant: { id: string; settings: TenantSe
       const client = k % 3 === 0 && clients.length ? clients[k % clients.length].id : null;
       try {
         await recordSale(tenantId, user.id, tenant.settings, {
-          lines: lignes, payments: [{ method: mode, amountCents: mode === "especes" ? Math.ceil(total / 500) * 500 : total }],
+          // Un ticket sur trois réglé en carte + espèces (paiement multiple), quand les deux sont possibles.
+          lines: lignes, payments: k % 3 === 2 && mode !== "especes" && moyens.includes("especes")
+            ? [{ method: mode, amountCents: Math.floor(total / 2) }, { method: "especes", amountCents: total - Math.floor(total / 2) }]
+            : [{ method: mode, amountCents: mode === "especes" ? Math.ceil(total / 500) * 500 : total }],
           customerId: client, caisseCode: caisse.code, extra: { baseTest: "true" },
         });
         for (const l of lignes) stock.set(l.productId, (stock.get(l.productId) ?? 0) - l.quantity);

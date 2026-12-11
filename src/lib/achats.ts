@@ -97,7 +97,7 @@ export async function propositionsParFournisseur(tenant: { id: string; settings:
 }
 
 /** Pièces d'achat (commandes et réceptions) réunies pour la consultation. */
-export type Piece = { id: string; type: "commande" | "reception" | "annonce" | "facture" | "avoir_stock" | "avoir"; ref: string; date: Date; supplier: string; status: string; nb: number; qty: number; montant: number; orderRef?: string; orderId?: string | null; note?: string | null };
+export type Piece = { id: string; type: "commande" | "reception" | "annonce" | "facture" | "avoir_stock" | "avoir"; ref: string; date: Date; supplier: string; status: string; nb: number; qty: number; montant: number; orderRef?: string; orderId?: string | null; note?: string | null; modifiable?: boolean };
 /** Toutes les pièces d'achat (GYL 10 déc. : la consultation montre aussi annonces, factures et avoirs fournisseurs). */
 export async function piecesAchat(tenantId: string): Promise<Piece[]> {
   const [orders, recs, ans, ffs] = await Promise.all([
@@ -111,12 +111,14 @@ export async function piecesAchat(tenantId: string): Promise<Piece[]> {
   const tot = (l: { qty: number; unitCostCents?: number | null }[]) => ls(l).reduce((s, x) => s + Math.round((Number(x?.qty) || 0) * (x?.unitCostCents ?? 0)), 0);
   const qte = (l: { qty: number }[]) => ls(l).reduce((s, x) => s + (Number(x?.qty) || 0), 0);
   return [
-    ...orders.map((o): Piece => ({ id: o.id, type: "commande", ref: ref("C", o.number), date: o.createdAt, supplier: o.supplier, status: o.status, nb: ls(o.lines).length, qty: qte(o.lines), montant: tot(o.lines), note: o.note })),
+    ...orders.map((o): Piece => ({ id: o.id, type: "commande", ref: ref("C", o.number), date: o.createdAt, supplier: o.supplier, status: o.status, nb: ls(o.lines).length, qty: qte(o.lines), montant: tot(o.lines), note: o.note, modifiable: o.status === "brouillon" || o.status === "envoyee" })),
     ...recs.map((r): Piece => ({ id: r.id, type: "reception", ref: ref("R", r.number), date: r.createdAt, supplier: r.supplier, status: "recue", nb: ls(r.lines).length, qty: qte(r.lines), montant: tot(r.lines), orderId: r.orderId, orderRef: r.orderId && num.get(r.orderId) ? ref("C", num.get(r.orderId)!) : undefined, note: r.deliveryNote })),
-    ...ans.map((a): Piece => ({ id: a.id, type: "annonce", ref: ref("AL", a.number), date: a.createdAt, supplier: a.supplier, status: a.status, nb: ls(a.lines).length, qty: qte(a.lines), montant: tot(a.lines), orderId: a.orderId, orderRef: a.orderId && num.get(a.orderId) ? ref("C", num.get(a.orderId)!) : undefined })),
+    ...ans.map((a): Piece => ({ id: a.id, type: "annonce", ref: ref("AL", a.number), date: a.createdAt, supplier: a.supplier, status: a.status, nb: ls(a.lines).length, qty: qte(a.lines), montant: tot(a.lines), orderId: a.orderId, orderRef: a.orderId && num.get(a.orderId) ? ref("C", num.get(a.orderId)!) : undefined, modifiable: a.status === "annoncee" && ls(a.lines).every((l) => !(l as { recu?: number }).recu) })),
     ...ffs.map((f): Piece => {
       const sg = signeFf(f.type);
-      return { id: f.id, type: estTypeFf(f.type) ? f.type : "facture", ref: refPieceFf(f.type, f.number), date: f.createdAt, supplier: f.supplier, status: f.status, nb: ls(f.lines).length, qty: sg * qte(f.lines), montant: sg * tot(f.lines), note: f.supplierRef };
+      return { id: f.id, type: estTypeFf(f.type) ? f.type : "facture", ref: refPieceFf(f.type, f.number), date: f.createdAt, supplier: f.supplier, status: f.status, nb: ls(f.lines).length, qty: sg * qte(f.lines), montant: sg * tot(f.lines), note: f.supplierRef,
+        // Modifiable (GYL 11 déc.) : facture ou avoir financier saisi à la ligne, pas encore payé ; un avoir sur stock a déjà sorti la marchandise.
+        modifiable: f.status === "a_payer" && f.type !== "avoir_stock" && ls(f.lines).every((l) => !l.receptionId) };
     }),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 }

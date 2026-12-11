@@ -13,8 +13,9 @@ import { bornes } from "@/lib/analyses";
 import { ApercuBarre } from "@/components/ApercuBarre";
 import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
+import { retourSur } from "@/lib/apercu";
 
-type SP = { doc?: string; id?: string; du?: string; au?: string; fournisseur?: string; modele?: string };
+type SP = { retour?: string; doc?: string; id?: string; du?: string; au?: string; fournisseur?: string; modele?: string };
 const notesFrais = (f: Record<string, number>) => [["frais", "Frais"], ["taxes", "Taxes"], ["eco", "Éco-participation"]].filter(([k]) => f[k]).map(([k, l]) => `${l} : ${(f[k] / 100).toFixed(2).replace(".", ",")} €.`);
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
@@ -37,7 +38,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
         totaux: { htCents: ht, tvaCents: 0, ttcCents: ht, parTaux: [] },
         notes: a.note ? [`Remarque : ${a.note}`] : [],
       };
-      return <DocImpression company={tenant.settings.company} nature="annonce" data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
+      return <DocImpression company={tenant.settings.company} nature="annonce" data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} retour={retourSur(sp.retour)} />;
     }
   }
   if (sp.doc === "facture" && sp.id) {
@@ -64,7 +65,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
         totaux: { htCents: ff.totalHtCents, tvaCents: ff.totalTvaCents, ttcCents: ff.totalTtcCents, parTaux: pf.parTaux.map((t) => ({ taux: t.taux, baseCents: t.base, tvaCents: t.tva })) },
         notes: [...pn, ...(ff.note ? [`Remarque : ${ff.note}`] : [])],
       };
-      return <DocImpression company={tenant.settings.company} nature={data.nature} data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
+      return <DocImpression company={tenant.settings.company} nature={data.nature} data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} retour={retourSur(sp.retour)} />;
     }
   }
   // Bon de commande et bon de réception : mis en page avec le modèle de document choisi (Paramètres › Documents).
@@ -108,7 +109,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
           ...(commande?.note ? [`Remarque : ${commande.note}`] : []),
         ],
       };
-      return <DocImpression company={tenant.settings.company} nature={data.nature} data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} />;
+      return <DocImpression company={tenant.settings.company} nature={data.nature} data={data} logoUrl={logoUrl} modeleId={sp.modele} gerant={droits.gerant} retour={retourSur(sp.retour)} />;
     }
   }
   const entete = (

@@ -1,5 +1,6 @@
 "use server";
 
+import { apercuAchat } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
 
 import { lirePied } from "@/lib/pied";
@@ -89,7 +90,9 @@ export async function saveCommande(f: FormData) {
     await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Commande fournisseur C${pad(number)} créée (${supplier})` });
   }
   revalidatePath("/app/stock", "layout");
-  redirect(str(f, "apres") === "fermer" ? "/app/stock/commandes" : `/app/stock/commandes/fiche?id=${orderId}&ok=1`);
+  const suite = str(f, "apres") === "fermer" ? "/app/stock/commandes" : `/app/stock/commandes/fiche?id=${orderId}&ok=1`;
+  // Nouvelle pièce : aperçu PDF tout de suite (GYL 11 déc.).
+  redirect(id ? suite : apercuAchat("commande", orderId, suite));
 }
 
 export async function statutCommande(f: FormData) {
@@ -116,7 +119,7 @@ export async function commandeDepuisReassort(f: FormData) {
     .values({ tenantId: tenant.id, number, supplier: str(f, "supplier").slice(0, 80) || "À préciser", lines: lines.map((l) => ({ ...l, received: 0 })), createdBy: user.name, note: "Créée depuis les propositions de réassort" })
     .returning();
   revalidatePath("/app/stock", "layout");
-  redirect(`/app/stock/commandes/fiche?id=${o.id}&ok=1`);
+  redirect(apercuAchat("commande", o.id, `/app/stock/commandes/fiche?id=${o.id}&ok=1`));
 }
 
 // ---------- Réceptions ----------
@@ -139,7 +142,9 @@ export async function receptionner(f: FormData) {
     const rec = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, number)), columns: { id: true } });
     if (rec) redirect(`/app/stock/series/saisie?reception=${rec.id}&ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : saisis maintenant les numéros de série.`)}`);
   }
-  redirect(str(f, "apres") === "fermer" ? "/app/stock/receptions" : `/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}${etiquettesReceptionActives(tenant.settings.company as Record<string, unknown> | undefined) ? `&etq=${number}` : ""}`);
+  const suite = str(f, "apres") === "fermer" ? "/app/stock/receptions" : `/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}${etiquettesReceptionActives(tenant.settings.company as Record<string, unknown> | undefined) ? `&etq=${number}` : ""}`;
+  const recCree = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, number)), columns: { id: true } });
+  redirect(recCree ? apercuAchat("reception", recCree.id, suite) : suite);
 }
 
 // ---------- Inventaires ----------
@@ -360,7 +365,21 @@ export async function creerAnnonce(f: FormData) {
   const back = `/app/achats/annonces/fiche?${orderId ? `commande=${orderId}&` : ""}`;
   if (!supplier) redirect(`${back}err=fournisseur`);
   const lines = await readLines(f, tenant.id);
+  const id = str(f, "id");
+  if (id && !lines.length) redirect(`/app/achats/annonces/fiche?id=${id}&modifier=1&err=vide`);
   if (!lines.length) redirect(`${back}err=vide`);
+  // Modification d'une annonce rien encore reçu (GYL 11 déc.).
+  if (id) {
+    const a0 = await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, id), eq(schema.annonces.tenantId, tenant.id)) });
+    if (!a0 || a0.status !== "annoncee" || a0.lines.some((l) => l.recu)) redirect("/app/achats/modification");
+    await db.update(schema.annonces).set({
+      supplier: a0.orderId ? a0.supplier : supplier, reference: str(f, "reference").slice(0, 60) || null, expectedDate: str(f, "expectedDate") || null,
+      note: str(f, "note").slice(0, 300) || null, infos: lireInfos(f), pied: lirePied(f), lines: lines.map((l) => ({ ...l, recu: 0 })),
+    }).where(eq(schema.annonces.id, id));
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(a0.number)} modifiée (${lines.length} article(s))` });
+    revalidatePath("/app/achats", "layout");
+    redirect(str(f, "apres") === "fermer" ? `/app/achats/modification?ok=${encodeURIComponent(`Annonce AL${pad(a0.number)} modifiée.`)}` : `/app/achats/annonces/fiche?id=${id}&ok=${encodeURIComponent(`Annonce AL${pad(a0.number)} modifiée.`)}`);
+  }
   const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.annonces.number}), 0)::int` }).from(schema.annonces).where(eq(schema.annonces.tenantId, tenant.id));
   const number = (r?.n ?? 0) + 1;
   const [a] = await db.insert(schema.annonces).values({
@@ -370,8 +389,7 @@ export async function creerAnnonce(f: FormData) {
   }).returning();
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(number)} : ${supplier}, ${lines.length} article(s)` });
   revalidatePath("/app/achats", "layout");
-  if (str(f, "apres") === "fermer") redirect("/app/achats/annonces");
-  redirect(`/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent(`Annonce AL${pad(number)} enregistrée : le stock bougera à la réception.`)}`);
+  redirect(apercuAchat("annonce", a.id, str(f, "apres") === "fermer" ? "/app/achats/annonces" : `/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent(`Annonce AL${pad(number)} enregistrée : le stock bougera à la réception.`)}`));
 }
 
 export async function annulerAnnonce(f: FormData) {

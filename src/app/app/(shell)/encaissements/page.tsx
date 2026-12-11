@@ -40,11 +40,17 @@ export default async function EncaissementsPage({
     <>
       <div className="row">
         <h1>Encaissements</h1>
+        <span className="muted" style={{ fontSize: ".85rem" }}>
+          {f.from === f.to
+            ? f.from === todayParis() ? "Aujourd'hui" : `Le ${fmtDate(f.from)}`
+            : `Du ${fmtDate(f.from)} au ${fmtDate(f.to)}`}
+          {" "}— {tickets} ticket(s)
+        </span>
         <span className="spacer" />
         <a className="btn" href={`/app/encaissements-export?${qs}`}>⬇ Exporter (Excel)</a>
       </div>
 
-      <form className="card row" style={{ marginBottom: "1.2rem" }}>
+      <form className="card row filtres filtres-1l" style={{ marginBottom: ".5rem" }}>
         <div>
           <label>Du</label>
           <input type="date" name="du" defaultValue={f.from} />
@@ -63,18 +69,9 @@ export default async function EncaissementsPage({
           </select>
         </div>
         {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
-        <div style={{ alignSelf: "flex-end" }} className="row">
-          <button className="btn btn-primary">Afficher</button>
-          <Link className="btn" href="/app/encaissements">Aujourd&apos;hui</Link>
-        </div>
+        <button className="btn btn-primary">Afficher</button>
+        <Link className="btn" href="/app/encaissements">Aujourd&apos;hui</Link>
       </form>
-
-      <p className="muted">
-        {f.from === f.to
-          ? f.from === todayParis() ? "Aujourd'hui" : `Le ${fmtDate(f.from)}`
-          : `Du ${fmtDate(f.from)} au ${fmtDate(f.to)}`}
-        {" "}— {tickets} ticket(s)
-      </p>
 
       <div className="stats">
         <div className="card stat" style={{ borderColor: "#4f46e5" }}>

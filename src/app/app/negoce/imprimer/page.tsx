@@ -7,14 +7,15 @@ import { requireRight } from "@/lib/auth";
 import { MODES_REGLEMENT, ligneHt, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
 import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
+import { retourSur } from "@/lib/apercu";
 
 const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : undefined);
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /** Pièce de vente négoce mise en page avec le modèle de document de sa nature (Paramètres › Documents). */
-export default async function ImprimerNegoce({ searchParams }: { searchParams: Promise<{ id?: string; modele?: string }> }) {
+export default async function ImprimerNegoce({ searchParams }: { searchParams: Promise<{ id?: string; modele?: string; retour?: string }> }) {
   const { tenant, d: droits } = await requireRight("gestion");
-  const { id, modele } = await searchParams;
+  const { id, modele, retour } = await searchParams;
   const d = id ? await db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, id), eq(schema.salesDocs.tenantId, tenant.id)) }) : undefined;
   if (!d) return <main className="pa-page"><p>Pièce introuvable.</p></main>;
   const client = d.customerId ? await db.query.customers.findFirst({ where: eq(schema.customers.id, d.customerId) }) : undefined;
@@ -47,5 +48,5 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
     totaux: { htCents: t.ht, tvaCents: t.tva, ttcCents: t.ttc, parTaux: t.parTaux.map(([taux, x]) => ({ taux, baseCents: x.base, tvaCents: x.tva })) },
     notes,
   };
-  return <DocImpression company={tenant.settings.company} nature={d.type as TypeDoc} data={data} logoUrl={logoUrl} modeleId={modele} gerant={droits.gerant} />;
+  return <DocImpression company={tenant.settings.company} nature={d.type as TypeDoc} data={data} logoUrl={logoUrl} modeleId={modele} gerant={droits.gerant} retour={retourSur(retour)} />;
 }

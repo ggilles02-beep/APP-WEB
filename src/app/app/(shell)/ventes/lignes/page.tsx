@@ -1,4 +1,5 @@
 import { ZoneAjustee } from "@/components/ZoneAjustee";
+import { VuesTri } from "@/components/VuesTri";
 import Link from "next/link";
 import { and, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -76,9 +77,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
       <div className="row">
         <h1>Consultation des lignes de tickets</h1>
         <span className="spacer" />
-        <div className="tabs" style={{ margin: 0 }}>
-          {VUES.filter((v) => v.key !== "client" || clients).map((v) => <Link key={v.key} className={`tab ${vue === v.key ? "on" : ""}`} href={qs({ vue: v.key })}>{v.label}</Link>)}
-        </div>
+        <VuesTri active={vue} vues={VUES.filter((v) => v.key !== "client" || clients).map((v) => ({ key: v.key, label: v.label, href: qs({ vue: v.key }) }))} />
       </div>
       <form key={qs({})} className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
         <input type="hidden" name="vue" value={vue} />
@@ -95,7 +94,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
         <div className="field"><input id="q" name="q" aria-label="Article" defaultValue={q} placeholder="Article" style={{ width: "6.5rem" }} /></div>
         <button className="btn btn-primary">Afficher</button>
       </form>
-      <ZoneAjustee>
+      <ZoneAjustee key={vue} className="vue-fondu">
         {vue === "lignes" ? (
           <table className="list">
             <thead>

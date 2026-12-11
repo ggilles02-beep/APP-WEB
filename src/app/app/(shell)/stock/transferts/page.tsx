@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { VuesTri } from "@/components/VuesTri";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { readFilters } from "@/lib/encaissements";
@@ -11,7 +12,7 @@ const dt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europ
 export default async function Transferts({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
-  const f = readFilters({ du: sp.du ?? new Date(Date.now() - 90 * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
+  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
   const vue = sp.vue === "recus" ? "recus" : sp.vue === "emis" ? "emis" : "";
   const { etablissements } = etablissementsFor(tenant.settings);
   const depots = depotsInfo(tenant.settings);
@@ -28,11 +29,7 @@ export default async function Transferts({ searchParams }: { searchParams: Promi
         {ecrire && <Link className="btn btn-primary" href="/app/stock/transferts/fiche">+ Nouveau transfert</Link>}
         <a className="btn" href={`/app/stock-transferts-export?${qs}`}>⬇ Export CSV</a>
       </div>
-      <div className="tabs" style={{ marginBottom: ".8rem" }}>
-        <Link className={`tab ${vue === "" ? "on" : ""}`} href="/app/stock/transferts">Tous</Link>
-        <Link className={`tab ${vue === "emis" ? "on" : ""}`} href="/app/stock/transferts?vue=emis">Émis</Link>
-        <Link className={`tab ${vue === "recus" ? "on" : ""}`} href="/app/stock/transferts?vue=recus">Reçus</Link>
-      </div>
+      <VuesTri style={{ marginBottom: ".6rem" }} active={vue} vues={[{ key: "", label: "Tous", href: "/app/stock/transferts" }, { key: "emis", label: "Émis", href: "/app/stock/transferts?vue=emis" }, { key: "recus", label: "Reçus", href: "/app/stock/transferts?vue=recus" }]} />
       {sp.err && <p className="error">{sp.err}</p>}
       <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         {vue && <input type="hidden" name="vue" value={vue} />}

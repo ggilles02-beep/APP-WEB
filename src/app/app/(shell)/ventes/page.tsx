@@ -10,6 +10,7 @@ import { etablissementsFor } from "@/lib/societe";
 import { etabVente } from "@/lib/ventes-etab";
 import { perimetreVentes } from "@/lib/ventes-perimetre";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { VuesTri } from "@/components/VuesTri";
 
 const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const valide = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
@@ -111,12 +112,15 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
       <div className="row">
         <h1>Consultation des tickets</h1>
         <span className="spacer" />
-        <div className="tabs" style={{ margin: 0 }}>
-          <Link className={`tab ${vue === "tickets" ? "on" : ""}`} href={qs({ vue: "tickets" })}>Tickets</Link>
-          <Link className={`tab ${vue === "etab" ? "on" : ""}`} href={qs({ vue: "etab" })}>Ventes par établissement</Link>
-          <Link className={`tab ${vue === "vendeur" ? "on" : ""}`} href={qs({ vue: "vendeur" })}>Par vendeur</Link>
-          {clients && <Link className={`tab ${vue === "client" ? "on" : ""}`} href={qs({ vue: "client" })}>Par client</Link>}
-        </div>
+        <VuesTri
+          active={vue}
+          vues={[
+            { key: "tickets", label: "Tickets", href: qs({ vue: "tickets" }), n: lignes.length },
+            { key: "etab", label: "Ventes par établissement", href: qs({ vue: "etab" }), n: parEtab.size },
+            { key: "vendeur", label: "Par vendeur", href: qs({ vue: "vendeur" }), n: parVendeur.size },
+            ...(clients ? [{ key: "client", label: "Par client", href: qs({ vue: "client" }), n: parClient.size }] : []),
+          ]}
+        />
       </div>
       <form key={qs({})} className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
         <input type="hidden" name="vue" value={vue} />
@@ -142,7 +146,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
         {vue === "tickets" && <div className="field"><input id="q" name="q" aria-label="Recherche" defaultValue={sp.q ?? ""} placeholder="N° de ticket" style={{ width: "6.5rem" }} /></div>}
         <button className="btn btn-primary">Afficher</button>
       </form>
-      <ZoneAjustee>
+      <ZoneAjustee key={vue} className="vue-fondu">
         {vue === "tickets" ? (
           <table className="list">
             <thead>

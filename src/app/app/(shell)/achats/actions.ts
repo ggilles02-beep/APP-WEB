@@ -1,5 +1,6 @@
 "use server";
 
+import { apercuAchat } from "@/lib/apercu";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -48,7 +49,8 @@ export async function dupliquerPiece(f: FormData) {
   const o = await nouvelleCommande(tenant.id, user.name, src.supplier, lines, `Copie de ${src.label}`);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Commande fournisseur ${ref("C", o.number)} créée par duplication de ${src.label}` });
   revalidatePath("/app/achats", "layout");
-  redirect(`/app/stock/commandes/fiche?id=${o.id}&ok=1`);
+  // Copie enregistrée tout de suite (GYL 11 déc.) : son aperçu PDF s'ouvre, puis retour à la liste des duplications.
+  redirect(apercuAchat("commande", o.id, `/app/achats/duplication?ok=${encodeURIComponent(`Copie enregistrée : commande ${ref("C", o.number)} (${src.label}).`)}`));
 }
 
 /** Génération : une commande brouillon par fournisseur coché, à partir des propositions de réassort. */
