@@ -700,6 +700,7 @@ export const promotions = pgTable(
     createdBy: text("created_by"),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
     updatedBy: text("updated_by"),
+    historique: jsonb("historique").$type<{ date: string; par: string; changes: string[]; ajoutes?: string[]; retires?: string[] }[]>().notNull().default([]),
   },
   (t) => [uniqueIndex("promotions_tenant_number_idx").on(t.tenantId, t.number)],
 );

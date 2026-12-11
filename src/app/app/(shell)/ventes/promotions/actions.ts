@@ -53,6 +53,23 @@ function controle(nom: string, r: RegleP, debut: string | null, fin: string | nu
   return null;
 }
 
+const fr = (d: string | null) => (d ? d.split("-").reverse().join("/") : "…");
+type Avant = { nom: string; actif: boolean; debut: string | null; fin: string | null; regle: Record<string, unknown> };
+/** Ce qui change entre l'ancienne et la nouvelle promotion (texte lisible). */
+function diffPromo(a: Avant, b: Avant, par: string) {
+  const changes: string[] = [];
+  if (a.nom !== b.nom) changes.push(`Nom : « ${a.nom} » → « ${b.nom} »`);
+  if (a.actif !== b.actif) changes.push(b.actif ? "Activée" : "Désactivée");
+  if (a.debut !== b.debut || a.fin !== b.fin) changes.push(`Période : ${fr(a.debut)} – ${fr(a.fin)} → ${fr(b.debut)} – ${fr(b.fin)}${b.fin && a.fin && b.fin > a.fin ? " (prolongée)" : b.fin && a.fin && b.fin < a.fin ? " (réduite)" : ""}`);
+  const va = (a.regle.valeurs as string[] | undefined) ?? [], vb = (b.regle.valeurs as string[] | undefined) ?? [];
+  const ajoutes = vb.filter((x) => !va.includes(x)), retires = va.filter((x) => !vb.includes(x));
+  if (ajoutes.length) changes.push(`${ajoutes.length} élément(s) ajouté(s)`);
+  if (retires.length) changes.push(`${retires.length} élément(s) retiré(s)`);
+  const autres = [...new Set([...Object.keys(a.regle), ...Object.keys(b.regle)])].filter((k) => k !== "valeurs" && JSON.stringify(a.regle[k]) !== JSON.stringify(b.regle[k]));
+  if (autres.length) changes.push(`Réglages modifiés : ${autres.join(", ")}`);
+  return { date: new Date().toISOString(), par, changes, ...(ajoutes.length ? { ajoutes } : {}), ...(retires.length ? { retires } : {}) };
+}
+
 export async function enregistrerPromo(f: FormData) {
   const { user, tenant, ecrire } = await requireManager();
   const id = str(f, "id");
@@ -66,7 +83,12 @@ export async function enregistrerPromo(f: FormData) {
   const actif = f.get("actif") === "on";
   let n: number;
   if (id) {
-    const [r] = await db.update(schema.promotions).set({ nom, actif, debut, fin, regle, updatedAt: new Date(), updatedBy: user.name })
+    // Modification d'une promotion, même en cours (GYL 11 déc.) : les ventes suivantes en tiennent compte, les tickets émis ne bougent pas.
+    // Trace : qui, quand, ce qui change (période, activation, articles ajoutés / retirés, autres réglages).
+    const avant = await db.query.promotions.findFirst({ where: and(eq(schema.promotions.id, id), eq(schema.promotions.tenantId, tenant.id)) });
+    const trace = avant ? diffPromo(avant, { nom, actif, debut, fin, regle }, user.name) : null;
+    const histo = avant ? (trace?.changes.length ? [...(avant.historique ?? []), trace] : (avant.historique ?? [])).slice(-100) : [];
+    const [r] = await db.update(schema.promotions).set({ nom, actif, debut, fin, regle, historique: histo, updatedAt: new Date(), updatedBy: user.name })
       .where(and(eq(schema.promotions.id, id), eq(schema.promotions.tenantId, tenant.id))).returning({ number: schema.promotions.number });
     if (!r) redirect(`${LISTE}?err=${encodeURIComponent("Promotion introuvable")}`);
     n = r.number;
@@ -81,7 +103,7 @@ export async function enregistrerPromo(f: FormData) {
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Promotion ${id ? "modifiée" : "créée"} : N° ${n} ${nom}` });
   revalidatePath("/app", "layout");
-  redirect(`${LISTE}?ok=${encodeURIComponent(`Promotion N° ${n} enregistrée`)}`);
+  redirect(`${LISTE}?etat=toutes&ok=${encodeURIComponent(`Promotion N° ${n} enregistrée`)}`);
 }
 
 export async function dupliquerPromo(f: FormData) {

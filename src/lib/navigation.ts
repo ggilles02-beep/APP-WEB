@@ -166,7 +166,16 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Clôtures Z", href: "/app/cloture", icon: "cloture" },
               ],
             },
-            { label: "Promotions", href: "/app/ventes/promotions", icon: "tarifs" },
+            {
+              label: "Promotions",
+              href: "#dossier-promotions-vd",
+              icon: "tarifs",
+              children: [
+                { label: "Saisir une promotion", href: "/app/ventes/promotions/saisie", icon: "nouveau" },
+                { label: "Promotions en cours", href: "/app/ventes/promotions", icon: "liste" },
+                { label: "Modifier une promotion", href: "/app/ventes/promotions/modification", icon: "modifier" },
+              ],
+            },
             {
               label: "Analyses",
               href: "#dossier-analyses-vd",

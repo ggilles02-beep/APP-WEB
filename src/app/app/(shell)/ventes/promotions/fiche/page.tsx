@@ -31,7 +31,25 @@ export default async function FichePromo({ searchParams }: { searchParams: Promi
       </div>
       {sp.ok && <p className="ok">✅ Copie créée, inactive : ajuste-la puis active-la.</p>}
       {sp.err && <p className="error">{sp.err}</p>}
+      {e?.k === "encours" && ecrire && <p className="muted" style={{ margin: ".2rem 0" }}>Promotion en cours : période, articles et réglages restent modifiables ; les changements valent pour les ventes suivantes, les tickets déjà émis ne bougent pas.</p>}
       <PromoForm promo={promo} valeurs={valeurs} etablissements={etablissements.map((x) => ({ code: x.code, name: x.name }))} depots={depots.map((x) => ({ code: x.code, name: x.name, etablissement: x.etablissement }))} voirPA={voirPA} ecrire={ecrire} />
+      {row && (row.historique ?? []).length > 0 && (
+        <details className="card" style={{ marginTop: ".6rem" }}>
+          <summary><b>Historique des modifications</b> ({row.historique.length})</summary>
+          <table className="list" style={{ marginTop: ".4rem" }}>
+            <thead><tr><th>Date</th><th>Par</th><th>Modification</th></tr></thead>
+            <tbody>{[...row.historique].reverse().map((h, i) => {
+              const nom = (id: string) => valeurs.articles.find((a) => a.id === id)?.name ?? id;
+              return (
+                <tr key={i}>
+                  <td style={{ whiteSpace: "nowrap" }}>{new Date(h.date).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td><td>{h.par}</td>
+                  <td>{h.changes.join(" · ")}{h.ajoutes?.length ? ` · + ${h.ajoutes.slice(0, 8).map(nom).join(", ")}${h.ajoutes.length > 8 ? "…" : ""}` : ""}{h.retires?.length ? ` · − ${h.retires.slice(0, 8).map(nom).join(", ")}${h.retires.length > 8 ? "…" : ""}` : ""}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </details>
+      )}
     </>
   );
 }
