@@ -12,6 +12,8 @@ import { SauvegardePosteAuto } from "@/components/SauvegardePosteAuto";
 import { confSauvegarde } from "@/lib/sauvegarde";
 import AppChrome from "@/components/Sidebar";
 import { FiltresAuto } from "@/components/FiltresAuto";
+import { socBool } from "@/lib/societe";
+import { AideFourmi } from "@/components/AideFourmi";
 import { controleLocal } from "@/app/app/fenetre-actions";
 import { logout } from "@/app/(auth)/actions";
 
@@ -49,6 +51,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       >
         {sv?.auto && sv.poste.actif && <SauvegardePosteAuto heures={{ "6h": 6, "12h": 12, jour: 24, semaine: 168 }[sv.frequence]} conserver={sv.conserver} />}
         <FiltresAuto />
+        {socBool(tenant.settings, "preferences", "aideFourmi") && <AideFourmi userId={user.id} />}
         {children}
       </AppChrome>
     </Suspense>

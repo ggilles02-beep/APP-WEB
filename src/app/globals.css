@@ -2374,3 +2374,17 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .shell main form.filtres-1l .field { min-width: 0 !important; }
 .dup-ligne { display: inline-flex; gap: .3rem; align-items: center; }
 .dup-ligne select { height: 24px; font-size: .78rem; padding: 0 .3rem; max-width: 11rem; }
+
+/* Fourmi qui répond (GYL 11 déc.) */
+.aide-bouton { position: fixed; right: 14px; bottom: 12px; z-index: 40; width: 70px; height: 56px; padding: 4px; border-radius: 16px; border: 1px solid var(--border, #e4e7ec); background: #fff; box-shadow: 0 4px 14px rgba(16, 24, 40, .18); cursor: pointer; }
+.aide-bouton:hover { box-shadow: 0 6px 18px rgba(16, 24, 40, .26); }
+.aide-ico { width: 100%; height: 100%; }
+.aide-panneau { position: fixed; right: 14px; bottom: 12px; z-index: 40; width: min(380px, calc(100vw - 28px)); height: min(520px, calc(100vh - 80px)); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--border, #e4e7ec); border-radius: 14px; box-shadow: 0 10px 30px rgba(16, 24, 40, .25); overflow: hidden; }
+.aide-panneau header { display: flex; align-items: center; gap: .4rem; padding: .45rem .6rem; border-bottom: 1px solid var(--border, #e4e7ec); }
+.aide-fil { flex: 1; overflow: auto; padding: .5rem .6rem; display: flex; flex-direction: column; gap: .4rem; }
+.aide-msg { margin: 0; padding: .4rem .6rem; border-radius: 10px; max-width: 88%; white-space: pre-wrap; font-size: .92rem; }
+.aide-msg.user { align-self: flex-end; background: #e0e7ff; }
+.aide-msg.assistant { align-self: flex-start; background: #f2f4f7; }
+.aide-saisie { display: flex; gap: .4rem; padding: .5rem; border-top: 1px solid var(--border, #e4e7ec); }
+.aide-saisie input { flex: 1; }
+.fond-fourmi { right: 100px !important; }
