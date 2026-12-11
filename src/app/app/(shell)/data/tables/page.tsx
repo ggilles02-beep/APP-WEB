@@ -47,10 +47,9 @@ export default async function Tables({ searchParams }: { searchParams: Promise<S
         <Link className="btn" href="/app/data/tables">Toutes les tables</Link>
         <a className="btn btn-primary" href={`/app/data-export?${exp}`}>Exporter (CSV)</a>
       </div>
-      <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: ".8rem" }}>
+      <form data-filtres className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: ".8rem" }}>
         <input type="hidden" name="t" value={t.nom} />
         <div className="field" style={{ flex: 1 }}><label htmlFor="tb-q">Rechercher dans toutes les colonnes</label><input id="tb-q" name="q" defaultValue={sp.q ?? ""} /></div>
-        <button className="btn">Rechercher</button>
         <span className="muted">{r.total.toLocaleString("fr-FR")} ligne(s) · page {r.page} / {pages}</span>
       </form>
       <div className="tb-grille">

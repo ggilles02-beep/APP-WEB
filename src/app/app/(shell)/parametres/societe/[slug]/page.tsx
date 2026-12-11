@@ -492,7 +492,7 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
   const rows = await db.select().from(e).where(and(...conds)).orderBy(desc(e.createdAt)).limit(300);
   return (
     <>
-      <form className="card soc-card soc-filter" method="get">
+      <form data-filtres className="card soc-card soc-filter" method="get">
         <div className="field"><label>Du</label><input type="date" name="du" defaultValue={du} /></div>
         <div className="field"><label>Au</label><input type="date" name="au" defaultValue={au} /></div>
         <div className="field">
@@ -502,7 +502,6 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
             {Object.entries(EVENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
-        <button className="btn">Filtrer</button>
       </form>
       <div className="table-wrap" style={{ marginTop: "1rem" }}>
         <table className="list">

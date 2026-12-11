@@ -40,11 +40,10 @@ export default async function Referencement({ searchParams }: { searchParams: Pr
         <span className="spacer" />
         <Link className="btn" href="/app/achats/tarifs">Tarifs d&apos;achat par fournisseur</Link>
       </div>
-      <form className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
+      <form data-filtres className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
         <div className="field"><label htmlFor="fournisseur">Fournisseur</label><select id="fournisseur" name="fournisseur" defaultValue={four} style={{ maxWidth: "12rem" }}><option value="">Tous</option>{tousFourn.map((f) => <option key={f} value={f}>{f}</option>)}</select></div>
         <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="Article, réf. ou code-barres" style={{ width: "14rem" }} /></div>
         <label className="chk"><input type="checkbox" name="sans" value="1" defaultChecked={sans} /><span>Articles sans fournisseur</span></label>
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <ZoneAjustee>
         <table className="list">

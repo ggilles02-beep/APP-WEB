@@ -101,7 +101,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
               </div>
             </fieldset>
           </div>
-          <div className="row"><button className="btn btn-primary">Afficher</button><Link className="btn" href={`/app/statistiques/analyse?modele=${base.id}&adapter=1`}>Revenir au modèle</Link></div>
+          <div className="row"><Link className="btn" href={`/app/statistiques/analyse?modele=${base.id}&adapter=1`}>Revenir au modèle</Link></div>
         </form>
         {canSave && (
           <form action={enregistrerModele} className="an-save">

@@ -47,7 +47,7 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
       <>
         {vues}
         {sp.ok && <p className="ok">✅ Prix de revient de la réception {sp.ok} enregistré sur la fiche des articles. {sp.rapport && <Link href={`/app/rapport?id=${sp.rapport}`}>Revoir le rapport imprimable</Link>}</p>}
-        <form className="row" style={{ gap: ".5rem", marginBottom: ".5rem" }}>
+        <form data-filtres className="row" style={{ gap: ".5rem", marginBottom: ".5rem" }}>
           <input type="hidden" name="type" value="revient" />
           {sp.calcules === "1" && <input type="hidden" name="calcules" value="1" />}
           {sp.facturees === "1" && <input type="hidden" name="facturees" value="1" />}
@@ -58,7 +58,6 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
             </Link>
           ))}
           <input name="q" defaultValue={sp.q} placeholder="N° de réception, fournisseur, BL" aria-label="Recherche" style={{ width: "16rem", height: 26, minHeight: 0 }} />
-          <button className="btn btn-sm">Afficher</button>
         </form>
         <ZoneAjustee>
         <table className="list grille-saisie">

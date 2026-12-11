@@ -448,6 +448,8 @@ export type CaisseOptions = {
   remise: { ligneMaxPct: number; ticketMaxPct: number; offrir: boolean };
   journees: { ouverture: "manuelle" | "automatique"; heureFermeture: string };
   fin: { comptageObligatoire: boolean; ecartTolereCents: number; zAuto: boolean };
+  /** Retour client (GYL 11 déc.) : avec contrôle = ticket d'origine scanné ; sans contrôle = retour libre (droit « retourSansControle »). */
+  retours: { mode: "controle" | "libre"; delaiJours: number };
 };
 export const DEFAULT_CAISSE_OPTIONS: CaisseOptions = {
   complements: { paiements: [], afficherStock: true },
@@ -455,6 +457,7 @@ export const DEFAULT_CAISSE_OPTIONS: CaisseOptions = {
   remise: { ligneMaxPct: 100, ticketMaxPct: 100, offrir: true },
   journees: { ouverture: "manuelle", heureFermeture: "" },
   fin: { comptageObligatoire: false, ecartTolereCents: 0, zAuto: true },
+  retours: { mode: "controle", delaiJours: 0 },
 };
 export function optionsCaisse(c?: { options?: Partial<{ [K in keyof CaisseOptions]: Partial<CaisseOptions[K]> }> } | null): CaisseOptions {
   const o = c?.options ?? {};

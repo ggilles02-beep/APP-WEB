@@ -50,7 +50,7 @@ export default async function EncaissementsPage({
         <a className="btn" href={`/app/encaissements-export?${qs}`}>⬇ Exporter (Excel)</a>
       </div>
 
-      <form className="card row filtres filtres-1l" style={{ marginBottom: ".5rem" }}>
+      <form data-filtres className="card row filtres filtres-1l" style={{ marginBottom: ".5rem" }}>
         <div>
           <label>Du</label>
           <input type="date" name="du" defaultValue={f.from} />
@@ -69,7 +69,6 @@ export default async function EncaissementsPage({
           </select>
         </div>
         {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
-        <button className="btn btn-primary">Afficher</button>
         <Link className="btn" href="/app/encaissements">Aujourd&apos;hui</Link>
       </form>
 

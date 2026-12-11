@@ -168,7 +168,7 @@ export async function saveCaisseFiche(f: FormData) {
       borne: { type: pick(str(f, "bor_type"), ["aucune", "ecran", "reseau"] as const, "aucune"), nom: str(f, "bor_nom").slice(0, 40), adresse: str(f, "bor_adresse").slice(0, 120), message: str(f, "bor_message").slice(0, 60) || "Scannez un article", delai: n("bor_delai", 2, 60, 8) },
       autres: lireAutres(f),
     };
-  } else if (["complements", "gestion", "remise", "journees", "fin"].includes(tab)) {
+  } else if (["complements", "gestion", "remise", "journees", "fin", "retours"].includes(tab)) {
     const pct = (k: string) => Math.max(0, Math.min(100, Number(str(f, k).replace(",", ".")) || 0));
     const o = optionsCaisse(c);
     if (tab === "complements") o.complements = { paiements: f.getAll("paiements").map(String).filter((m) => s.paymentMethods.includes(m)), afficherStock: on(f, "afficherStock") };
@@ -176,6 +176,7 @@ export async function saveCaisseFiche(f: FormData) {
       const sn = str(f, "stockNegatif");
       o.gestion = { stockNegatif: sn === "avertir" || sn === "bloquer" ? sn : "autoriser", verrouillageMin: Math.max(0, Math.min(240, Math.round(Number(str(f, "verrouillageMin")) || 0))), parametrageCaisse: on(f, "parametrageCaisse") };
     }
+    if (tab === "retours") o.retours = { mode: str(f, "retourMode") === "libre" ? "libre" : "controle", delaiJours: Math.max(0, Math.min(3650, Math.round(Number(str(f, "delaiJours")) || 0))) };
     if (tab === "remise") o.remise = { ligneMaxPct: pct("ligneMaxPct"), ticketMaxPct: pct("ticketMaxPct"), offrir: on(f, "offrir") };
     if (tab === "journees") o.journees = { ouverture: str(f, "ouverture") === "automatique" ? "automatique" : "manuelle", heureFermeture: /^\d{2}:\d{2}$/.test(str(f, "heureFermeture")) ? str(f, "heureFermeture") : "" };
     if (tab === "fin") o.fin = { comptageObligatoire: on(f, "comptageObligatoire"), ecartTolereCents: cents(str(f, "ecartTolere")), zAuto: on(f, "zAuto") };

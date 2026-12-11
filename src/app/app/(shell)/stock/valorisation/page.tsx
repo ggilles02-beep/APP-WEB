@@ -44,14 +44,13 @@ export default async function Valorisation({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>Valorisation du stock</h1>
-      <form className="card row filtres" method="get">
+      <form data-filtres className="card row filtres" method="get">
         <select name="methode" defaultValue={methode} aria-label="Méthode">
           {(Object.keys(METHODES_VALO) as MethodeValo[]).map((m) => <option key={m} value={m}>{METHODES_VALO[m]}</option>)}
         </select>
         <select name="par" defaultValue={par} aria-label="Regroupement">
           {(Object.keys(REGROUPEMENTS) as Regroupement[]).map((r) => <option key={r} value={r}>Par {REGROUPEMENTS[r].toLowerCase()}</option>)}
         </select>
-        <button className="btn">Afficher</button>
       </form>
       <table className="list valo-methodes">
         <thead><tr>{(Object.keys(METHODES_VALO) as MethodeValo[]).map((m) => <th key={m} className="num" title={METHODES_VALO[m]}>{m === methode ? <strong>{METHODES_COURTES[m]}</strong> : <a href={`?methode=${m}&par=${par}`}>{METHODES_COURTES[m]}</a>}</th>)}</tr></thead>

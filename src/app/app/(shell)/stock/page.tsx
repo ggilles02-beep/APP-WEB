@@ -28,7 +28,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
       {!tenant.settings.modules.stock && (
         <p className="error">Le module Stock est désactivé. Active-le dans Paramètres pour que les ventes décomptent le stock.</p>
       )}
-      <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+      <form data-filtres className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end", flexWrap: "wrap" }}>
         <div style={{ flex: 1 }}><label>Article ou référence</label><input name="q" defaultValue={q} placeholder="Rechercher…" /></div>
         <div>
           <label>Afficher</label>
@@ -39,7 +39,6 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
           </select>
         </div>
         <DimSelects opts={dopts} values={dc} idPrefix="sd" />
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <ZoneAjustee>
         <table className="list">

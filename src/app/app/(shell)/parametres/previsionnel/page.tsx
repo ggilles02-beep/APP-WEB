@@ -47,12 +47,11 @@ export default async function ObjectifsPrev({ searchParams }: { searchParams: Pr
       <h1>Prévisionnel : objectifs {annee}</h1>
       <PrevOnglets zone="parametres" actif="objectifs" />
       {sp.ok && <p className="ok">✅ {sp.ok === "1" ? "Objectifs enregistrés." : sp.ok}</p>}
-      <form className="row card" style={{ gap: ".8rem", alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".8rem" }}>
+      <form data-filtres className="row card" style={{ gap: ".8rem", alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".8rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="pv-annee">Année</label><select id="pv-annee" name="annee" defaultValue={annee}>{[annee - 1, annee, annee + 1, annee + 2].map((a) => <option key={a}>{a}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="pv-sc">Scénario</label><select id="pv-sc" name="scenario" defaultValue={scenario}>{scenariosDe(tenant.settings).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="pv-etab">Établissement</label><select id="pv-etab" name="etab" defaultValue={etab}>{list.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
         <input type="hidden" name="axe" value={axe} />
-        <button className="btn">Afficher</button>
       </form>
       <div className="tabs" style={{ marginBottom: ".6rem" }}>
         {[["global", "Indicateurs généraux"], ["famille", "Par famille d'articles"], ["vendeur", "Par vendeur"]].map(([k, l]) => <Link key={k} className={`tab${axe === k ? " on" : ""}`} href={`/app/parametres/previsionnel?${qs({ axe: k })}`}>{l}</Link>)}

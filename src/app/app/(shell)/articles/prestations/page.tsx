@@ -76,14 +76,13 @@ export default async function PrestationsPage({ searchParams }: { searchParams: 
   return (
     <>
       <h1>Prestations</h1>
-      <form key={`${q}|${voir}`} className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
+      <form data-filtres key={`${q}|${voir}`} className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
         <div className="field"><input name="q" defaultValue={sp.q ?? ""} placeholder="Code ou libellé" aria-label="Recherche" style={{ width: "10rem" }} /></div>
         <div className="field">
           <select name="voir" defaultValue={voir} aria-label="Statut">
             <option value="actives">Actives</option><option value="inactives">Inactives</option><option value="toutes">Toutes</option>
           </select>
         </div>
-        <button className="btn btn-primary">Afficher</button>
         <span className="muted">{liste.length} prestation{liste.length > 1 ? "s" : ""}</span>
       </form>
       {sp.ok && MSG[sp.ok] && <p className="ok">{MSG[sp.ok]}</p>}

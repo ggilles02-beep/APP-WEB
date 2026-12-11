@@ -63,12 +63,11 @@ export async function RevientSelection({ tenantId, company, sp, ecrire }: { tena
     (!sp.famille || str(p, "famille") === sp.famille) && (!sp.fournisseur || str(p, "fournisseur") === sp.fournisseur));
   return (
     <>
-      <form className="row rv-filtres">
+      <form data-filtres className="row rv-filtres">
         <input type="hidden" name="type" value="revient" /><input type="hidden" name="vue" value="selection" />
         <input name="q" defaultValue={sp.q} placeholder="Code, libellé, code-barres" aria-label="Recherche article" />
         <select name="famille" defaultValue={sp.famille ?? ""} aria-label="Famille"><option value="">Toutes les familles</option>{familles.map((f) => <option key={f}>{f}</option>)}</select>
         <select name="fournisseur" defaultValue={sp.fournisseur ?? ""} aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{fournisseurs.map((f) => <option key={f}>{f}</option>)}</select>
-        <button className="btn btn-sm">Afficher</button>
         <span className="muted">{liste.length} article(s)</span>
       </form>
       <form id="rv-sel" action="/app/achats/traitements" className="rv-sel">

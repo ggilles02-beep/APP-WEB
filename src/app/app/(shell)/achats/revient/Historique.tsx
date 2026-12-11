@@ -67,10 +67,9 @@ export default async function HistoriqueRevients({ tenantId, sp }: { tenantId: s
   }).sort((a, b) => a.p.name.localeCompare(b.p.name, "fr"));
   return (
     <>
-      <form className="row" style={{ gap: ".5rem", marginBottom: ".5rem" }}>
+      <form data-filtres className="row" style={{ gap: ".5rem", marginBottom: ".5rem" }}>
         <input type="hidden" name="type" value="revient" /><input type="hidden" name="vue" value="articles" />
         <input name="q" defaultValue={sp.q} placeholder="Code ou nom d'article" aria-label="Recherche" style={{ width: "16rem", height: 26, minHeight: 0 }} />
-        <button className="btn btn-sm">Afficher</button>
       </form>
       <ZoneAjustee>
         <table className="list grille-saisie">

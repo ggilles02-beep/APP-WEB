@@ -25,10 +25,9 @@ export default async function Annonces({ searchParams }: { searchParams: Promise
         {ecrire && actif && <Link className="btn" href="/app/achats/import?cible=annonce">Importer (CSV, Excel)</Link>}
       </div>
       {!actif && <p className="error">La nature « Annonce de livraison » est désactivée (Gestion › Vente négoce › Natures de pièces).</p>}
-      <form className="row" style={{ gap: ".5rem", marginBottom: "1rem", flexWrap: "wrap" }}>
+      <form data-filtres className="row" style={{ gap: ".5rem", marginBottom: "1rem", flexWrap: "wrap" }}>
         <select name="statut" defaultValue={sp.statut ?? ""} aria-label="Statut"><option value="">Tous les statuts</option>{Object.entries(STATUTS_AL).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
         <input name="q" defaultValue={sp.q} placeholder="N°, fournisseur, n° d'expédition" aria-label="Recherche" />
-        <button className="btn">Afficher</button>
       </form>
       <ZoneAjustee>
         <table className="list">

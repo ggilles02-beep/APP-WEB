@@ -1364,6 +1364,8 @@ table.list.grille-saisie input:not([type=checkbox]):not([type=radio]), table.lis
 .aff-on td { background: #f0fdf4; }
 tr.ligne-clic { cursor: pointer; }
 tr.ligne-clic:hover td { background: #f5f8ff; }
+tr.ligne-sel td, tr.ligne-sel:hover td { background: #e0e7ff; }
+tr.ligne-clic[data-href] { user-select: none; }
 /* Prévisionnel */
 .prev-grille td:first-child { min-width: 190px; position: sticky; left: 0; background: var(--card); z-index: 1; }
 .prev-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .7rem; margin-bottom: 1rem; }

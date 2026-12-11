@@ -33,7 +33,7 @@ export default async function LignesInternes({ searchParams }: { searchParams: P
         <span className="spacer" />
         <a className="btn" href={`/app/stock-lignes-export${qs({})}`}>⬇ Export CSV</a>
       </div>
-      <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={f.from} /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={f.to} /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="type">Sens</label><select id="type" name="type" defaultValue={sp.type ?? ""}><option value="">Entrées et sorties</option><option value="sortie">Sorties</option><option value="entree">Entrées</option></select></div>
@@ -41,7 +41,6 @@ export default async function LignesInternes({ searchParams }: { searchParams: P
         <div className="field" style={{ margin: 0 }}><label htmlFor="par">Utilisateur</label><select id="par" name="par" defaultValue={sp.par ?? ""}><option value="">Tous</option>{users.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 200 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="N° de pièce, code, nom…" /></div>
         {sp.tri && <input type="hidden" name="tri" value={sp.tri} />}{sp.sens && <input type="hidden" name="sens" value={sp.sens} />}
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <div className="stats">
         <div className="card stat"><div className="muted">Lignes</div><div className="value">{rows.length}</div></div>

@@ -45,11 +45,10 @@ export default async function Dlc({ searchParams }: { searchParams: Promise<Reco
           <Link key={k} className={`chip ${vue === k ? "on" : ""}`} href={`/app/stock/dlc?vue=${k}`}>{l} ({nb(k)})</Link>
         ))}
       </div>
-      <form className="row filtres">
+      <form data-filtres className="row filtres">
         <input type="hidden" name="vue" value={vue} />
         <div className="field"><label htmlFor="dlc-q">Article ou réception</label><input id="dlc-q" name="q" defaultValue={sp.q ?? ""} /></div>
         <div className="field"><label htmlFor="dlc-f">Famille</label><select id="dlc-f" name="famille" defaultValue={sp.famille ?? ""}><option value="">Toutes</option>{familles.map((f) => <option key={f}>{f}</option>)}</select></div>
-        <button className="btn btn-sm">Filtrer</button>
       </form>
       <form action={enregistrerDlc}>
         <input type="hidden" name="retour" value={retour} />

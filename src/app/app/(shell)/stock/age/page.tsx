@@ -40,7 +40,7 @@ export default async function AgeStock({ searchParams }: { searchParams: Promise
   return (
     <>
       <h1>Âge du stock</h1>
-      <form className="card row filtres" method="get">
+      <form data-filtres className="card row filtres" method="get">
         <select name="par" defaultValue={par} aria-label="Regroupement">
           {(Object.keys(REGROUPEMENTS) as Regroupement[]).map((r) => <option key={r} value={r}>Par {REGROUPEMENTS[r].toLowerCase()}</option>)}
         </select>
@@ -48,7 +48,6 @@ export default async function AgeStock({ searchParams }: { searchParams: Promise
           <option value="qte">En quantités</option>
           <option value="valeur">En valeur (prix de revient)</option>
         </select>
-        <button className="btn">Afficher</button>
       </form>
       <ZoneAjustee>
         <table className="list age-stock">

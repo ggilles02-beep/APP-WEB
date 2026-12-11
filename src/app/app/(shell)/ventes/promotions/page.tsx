@@ -53,12 +53,11 @@ export default async function Promotions({ searchParams, modification = false }:
       </div>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      <form className="card row filtres filtres-1l" style={{ width: "fit-content" }}>
+      <form data-filtres className="card row filtres filtres-1l" style={{ width: "fit-content" }}>
         <input type="hidden" name="etat" value={etat || "toutes"} />
         <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
         <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={sp.au ?? ""} /></div>
         <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="N° ou nom" style={{ width: "12rem" }} /></div>
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <VuesTri active={etat || "toutes"} vues={[
         { key: "encours", label: "En cours", href: lien("encours"), n: compte("encours") },

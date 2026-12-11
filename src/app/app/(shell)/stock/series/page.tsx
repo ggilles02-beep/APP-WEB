@@ -30,11 +30,10 @@ export default async function Series({ searchParams }: { searchParams: Promise<R
       {!seriesActives(tenant.settings) && <p className="error">Le module « Numéros de série » n&apos;est pas actif : active-le dans Paramètres › Activité et modules, puis coche « Suivi par numéro de série » dans la fiche des articles concernés.</p>}
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err && <p className="error">{sp.err}</p>}
-      <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0, minWidth: 240 }}><label htmlFor="q">N° de série ou article</label><input id="q" name="q" defaultValue={sp.q} autoFocus placeholder="Scanne ou tape un numéro" /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="statut">Statut</label><select id="statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{Object.entries(STATUTS_SERIE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="depot">Dépôt</label><select id="depot" name="depot" defaultValue={sp.depot ?? ""}><option value="">Tous</option>{depots.map((d) => <option key={d.code} value={d.code}>{d.name} ({d.etabName})</option>)}</select></div>
-        <button className="btn btn-primary">Rechercher</button>
       </form>
       <div className="grille-scroll">
         <table className="list grille-saisie">

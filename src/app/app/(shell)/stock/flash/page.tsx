@@ -30,9 +30,8 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Flash article (stock)</h1>
-      <form className="card row" style={{ marginBottom: "1.2rem", alignItems: "flex-end" }}>
+      <form data-filtres className="card row" style={{ marginBottom: "1.2rem", alignItems: "flex-end" }}>
         <div style={{ flex: 1, minWidth: 220 }}><label htmlFor="q">Article, référence ou catégorie</label><input id="q" name="q" defaultValue={q} placeholder="Rechercher ou scanner…" autoFocus /></div>
-        <button className="btn btn-primary">Chercher</button>
       </form>
       <ZoneAjustee>
         <table className="list">

@@ -30,12 +30,11 @@ export default async function TarifsAchat({ searchParams }: { searchParams: Prom
       <h1>Tarifs d&apos;achat par fournisseur</h1>
       {sp.ok && <p className="ok">✅ {sp.ok} article(s) mis à jour</p>}
       {sp.err === "fournisseur" && <p className="error">Choisis un fournisseur.</p>}
-      <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form data-filtres className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field"><label htmlFor="t-four">Fournisseur</label>
           <select id="t-four" name="fournisseur" defaultValue={four} required><option value="">Choisir…</option>{suppliers.map((s) => <option key={s}>{s}</option>)}</select></div>
         <div className="field"><label htmlFor="t-q">Article ou code</label><input id="t-q" name="q" defaultValue={sp.q ?? ""} /></div>
         <label className="chk"><input type="checkbox" name="tous" value="1" defaultChecked={sp.tous === "1"} /><span>Tous les articles (pas seulement ceux de ce fournisseur)</span></label>
-        <button className="btn">Afficher</button>
       </form>
       {!suppliers.length && <p className="muted">Aucun fournisseur : crée-les dans <Link href="/app/parametres/societe/fournisseurs">le fichier fournisseurs</Link>.</p>}
       {four && (

@@ -11,6 +11,7 @@ export const PARTIES_CAISSE = [
   { k: "complements", label: "Compléments" },
   { k: "gestion", label: "Gestion" },
   { k: "remise", label: "Remise" },
+  { k: "retours", label: "Retours" },
   { k: "journees", label: "Journées" },
   { k: "fin", label: "Fin de journée" },
   { k: "fonds", label: "Fonds de caisse" },

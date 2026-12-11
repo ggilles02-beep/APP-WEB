@@ -54,13 +54,12 @@ export default async function FacturationTransferts({ searchParams }: { searchPa
       {!reg.facturation && <p className="error">La facturation des transferts n&apos;est pas activée : <Link href="/app/stock/transferts/prix">Prix et facturation</Link>.</p>}
       {un("err") && <p className="error">{un("err")}</p>}
       {faits.length > 0 && <p className="ok">✅ {faits.length > 1 ? "Factures créées" : "Facture créée"} : {faits.map((n) => <a key={n} className="btn btn-sm" style={{ marginLeft: ".3rem" }} href={`/app/transferts-imprimer?ft=${n}&doc=facture`}>Imprimer {refFt(n)}</a>)}</p>}
-      <form className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
+      <form data-filtres className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
         <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={f.from} /></div>
         <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={f.to} /></div>
         <div className="field"><label htmlFor="depart">Départ</label><select id="depart" name="depart" style={{ maxWidth: "12rem" }} defaultValue={depart}><option value="">Tous</option>{etablissements.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
         <div className="field"><label htmlFor="arrivee">Arrivée</label><select id="arrivee" name="arrivee" style={{ maxWidth: "12rem" }} defaultValue={arrivee}><option value="">Tous</option>{etablissements.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
         <label className="chk"><input type="checkbox" name="tous" value="1" defaultChecked={tous} /><span>Déjà facturés</span></label>
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <form id="ftsel">
         {cache}

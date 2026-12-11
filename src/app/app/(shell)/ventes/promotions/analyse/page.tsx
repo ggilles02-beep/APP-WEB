@@ -53,12 +53,11 @@ export default async function AnalysePromos({ searchParams }: { searchParams: Pr
         <span className="spacer" />
         <Link className="btn" href="/app/ventes/promotions">Promotions</Link>
       </div>
-      <form className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
+      <form data-filtres className="card row filtres" style={{ width: "fit-content", flexWrap: "nowrap" }}>
         <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
         <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={au} /></div>
         {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
         {promo && <input type="hidden" name="promo" value={promo.id} />}
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <ZoneAjustee>
         <table className="list">

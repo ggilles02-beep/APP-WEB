@@ -34,13 +34,12 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
         {autres && <Link className="btn" href="/app/stock/etablissements">Tous les établissements</Link>}
       </div>
       <p className="muted" style={{ marginTop: "-.5rem" }}>Établissement de travail : <b>{etablissements.find((x) => x.code === mien)?.name}</b>.</p>
-      <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="etab">Établissement</label><select id="etab" name="etab" defaultValue={etab} disabled={choix.length < 2}>{choix.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name}{x.profile?.type === "Dépôt central" ? " (dépôt central)" : ""}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="famille">Famille</label><select id="famille" name="famille" defaultValue={sp.famille ?? ""}><option value="">Toutes</option>{familles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="dispo">Disponible</label><select id="dispo" name="dispo" defaultValue={sp.dispo ?? ""}><option value="">Tous les articles</option><option value="positif">En stock</option><option value="rupture">En rupture</option><option value="negatif">Stock négatif</option></select></div>
         <div className="field" style={{ margin: 0, minWidth: 200 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="Code, nom, dimension…" /></div>
         {choix.length > 1 && <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="mien" value="1" /><span>En faire mon établissement</span></label>}
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <div className="stats">
         <div className="card stat"><div className="muted">Articles</div><div className="value">{rows.length}</div></div>

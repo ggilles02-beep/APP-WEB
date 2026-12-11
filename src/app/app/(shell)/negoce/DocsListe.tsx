@@ -33,17 +33,16 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
       </div>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <div className="chips">
-        <Link className={`chip ${!sp.type ? "on" : ""}`} href={base}>Toutes</Link>
-        {(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <Link key={t} className={`chip ${sp.type === t ? "on" : ""}`} href={`${base}?type=${t}`}>{TYPES[t].pluriel} ({all.filter((d) => d.type === t && (mode !== "modification" || modifiable(d))).length})</Link>)}
+        <Link className={`chip ${!sp.type ? "on" : ""}`} href={`${base}?${new URLSearchParams(Object.entries({ du: sp.du, au: sp.au, client: sp.client, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`}>Toutes</Link>
+        {(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <Link key={t} className={`chip ${sp.type === t ? "on" : ""}`} href={`${base}?${new URLSearchParams(Object.entries({ type: t, du: sp.du, au: sp.au, client: sp.client, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`}>{TYPES[t].pluriel} ({all.filter((d) => d.type === t && (mode !== "modification" || modifiable(d))).length})</Link>)}
       </div>
-      <form className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
+      <form data-filtres key={`${sp.type}|${sp.client}|${sp.statut}|${du}|${au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         {sp.type && <input type="hidden" name="type" value={sp.type} />}
         <div className="field"><label htmlFor="n-q">N°, référence ou article</label><input id="n-q" name="q" defaultValue={sp.q ?? ""} /></div>
         <div className="field"><label htmlFor="n-cl">Client</label><select id="n-cl" name="client" defaultValue={sp.client ?? ""}><option value="">Tous</option>{clients.map((c) => <option key={c}>{c}</option>)}</select></div>
         {statuts.length > 0 && <div className="field"><label htmlFor="n-st">Statut</label><select id="n-st" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{statuts.map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>}
         <div className="field"><label htmlFor="n-du">Du</label><input id="n-du" type="date" name="du" defaultValue={du} /></div>
         <div className="field"><label htmlFor="n-au">Au</label><input id="n-au" type="date" name="au" defaultValue={au} /></div>
-        <button className="btn">Filtrer</button>
         <Link className="btn" href={`${base}?du=&au=${sp.type ? `&type=${sp.type}` : ""}`}>Tout afficher</Link>
       </form>
       <ZoneAjustee>

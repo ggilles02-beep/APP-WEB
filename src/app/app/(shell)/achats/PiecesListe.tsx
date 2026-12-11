@@ -5,6 +5,9 @@ import { euros } from "@/lib/money";
 import { ORDER_STATUS, knownSuppliers, piecesAchat } from "@/lib/achats";
 import { dupliquerPiece } from "./actions";
 import { apercuAchat } from "@/lib/apercu";
+import { LigneClic } from "@/components/LigneClic";
+
+const Row = ({ href, children }: { href?: string; children: React.ReactNode }) => (href ? <LigneClic href={href} double titre="Double-clic pour ouvrir la pièce en lecture">{children}</LigneClic> : <tr>{children}</tr>);
 
 type SP = { type?: string; fournisseur?: string; statut?: string; du?: string; au?: string; ok?: string };
 const MODES = {
@@ -35,6 +38,8 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
   // Consultation (GYL 11 déc.) : toutes les pièces s'ouvrent de la même façon, en aperçu, et « Fermer » revient à cette liste.
   const ici = `${M.base}?${new URLSearchParams(Object.entries({ type: sp.type, fournisseur: sp.fournisseur, statut: sp.statut, du, au }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
   const apercu = (p: (typeof rows)[number]) => apercuAchat(docImpression(p.type) as "commande", p.id, ici);
+  // Consultation : la pièce s'ouvre dans sa grille de saisie, en lecture seule (GYL 11 déc.).
+  const lecture = (p: (typeof rows)[number]) => `/app/achats/consultation/piece?type=${p.type}&id=${p.id}&retour=${encodeURIComponent(ici)}`;
   // Modification : la fiche de la pièce, en saisie.
   const modif = (p: (typeof rows)[number]) =>
     p.type === "commande" ? `/app/stock/commandes/fiche?id=${p.id}`
@@ -50,7 +55,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
     <>
       <h1>{M.titre}</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
-      <form className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
+      <form data-filtres key={`${sp.type}|${sp.fournisseur}|${sp.statut}|${du}|${au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         <div className="field"><label htmlFor="f-type">Pièce</label>
           <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="field"><label htmlFor="f-four">Fournisseur</label>
@@ -61,7 +66,6 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
         )}
         <div className="field"><label htmlFor="f-du">Du</label><input id="f-du" type="date" name="du" defaultValue={du} /></div>
         <div className="field"><label htmlFor="f-au">Au</label><input id="f-au" type="date" name="au" defaultValue={au} /></div>
-        <button className="btn">Filtrer</button>
         <Link className="btn" href={`${M.base}?du=&au=`}>Tout afficher</Link>
       </form>
       <ZoneAjustee>
@@ -71,9 +75,9 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
           {rows.map((p) => {
             const st = p.type === "commande" ? ORDER_STATUS[p.status] ?? ORDER_STATUS.recue : { label: STATUTS[p.status] ?? p.status, bg: "#eef2f6", color: "#344054" };
             return (
-              <tr key={p.type + p.id}>
+              <Row key={p.type + p.id} href={mode === "consultation" ? lecture(p) : undefined}>
                 <td>{NATURES[p.type]}</td>
-                <td>{mode === "editions" ? <a href={`/app/achats/imprimer?doc=${docImpression(p.type)}&id=${p.id}`} target="_blank" rel="noreferrer" title="Aperçu à imprimer">{p.ref}</a> : <a href={apercu(p)}>{p.ref}</a>}{mode === "consultation" && p.type !== "reception" && <Link className="pl-fiche" href={lien(p)} title="Fiche de la pièce (statut, suite)">fiche</Link>}</td>
+                <td>{mode === "editions" ? <a href={`/app/achats/imprimer?doc=${docImpression(p.type)}&id=${p.id}`} target="_blank" rel="noreferrer" title="Aperçu à imprimer">{p.ref}</a> : mode === "consultation" ? p.ref : <a href={apercu(p)}>{p.ref}</a>}</td>
                 <td>{p.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
                 <td>{p.supplier}</td>
                 <td>{p.type === "reception" ? [p.orderRef, p.note && `BL ${p.note}`].filter(Boolean).join(" · ") || "—" : p.type === "annonce" ? p.orderRef ?? "—" : p.note ?? ""}</td>
@@ -91,7 +95,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
                     )}
                   </td>
                 )}
-              </tr>
+              </Row>
             );
           })}
           {!rows.length && <tr><td colSpan={10} className="muted">Aucune pièce d&apos;achat.</td></tr>}

@@ -11,6 +11,7 @@ import { setLangue } from "./langue-actions";
 import { SauvegardePosteAuto } from "@/components/SauvegardePosteAuto";
 import { confSauvegarde } from "@/lib/sauvegarde";
 import AppChrome from "@/components/Sidebar";
+import { FiltresAuto } from "@/components/FiltresAuto";
 import { controleLocal } from "@/app/app/fenetre-actions";
 import { logout } from "@/app/(auth)/actions";
 
@@ -47,6 +48,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
       >
         {sv?.auto && sv.poste.actif && <SauvegardePosteAuto heures={{ "6h": 6, "12h": 12, jour: 24, semaine: 168 }[sv.frequence]} conserver={sv.conserver} />}
+        <FiltresAuto />
         {children}
       </AppChrome>
     </Suspense>

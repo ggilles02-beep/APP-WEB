@@ -23,6 +23,7 @@ const TABS: { key: string; label: string; later?: boolean }[] = [
   { key: "complements", label: "Compléments" },
   { key: "gestion", label: "Gestion" },
   { key: "remise", label: "Remise" },
+  { key: "retours", label: "Retours" },
   { key: "journees", label: "Journées" },
   { key: "fin", label: "Fin de journée" },
   { key: "fonds", label: "Fonds de caisse" },
@@ -276,6 +277,19 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
               </select>
             </div>
             <div className="field"><label htmlFor="heureFermeture">Rappel de fermeture à</label><input id="heureFermeture" name="heureFermeture" type="time" defaultValue={O.journees.heureFermeture} /></div>
+          </div>
+        )}
+
+        {tab.key === "retours" && (
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="retourMode">Retour client</label>
+              <select id="retourMode" name="retourMode" defaultValue={O.retours.mode}>
+                <option value="controle">Avec contrôle : ticket d&apos;origine scanné</option>
+                <option value="libre">Sans contrôle : retour libre</option>
+              </select>
+            </div>
+            <div className="field"><label htmlFor="delaiJours">Délai de retour (jours, 0 = illimité)</label><input id="delaiJours" name="delaiJours" type="number" min={0} max={3650} defaultValue={O.retours.delaiJours} /></div>
           </div>
         )}
 

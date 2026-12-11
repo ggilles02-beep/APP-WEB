@@ -16,9 +16,8 @@ export default async function FichierEtablissements({ searchParams }: { searchPa
         <span className="spacer" />
         <Link className="btn btn-primary" href="/app/data/etablissements/fiche">+ Nouvel établissement</Link>
       </div>
-      <form className="row" style={{ marginBottom: "1rem" }}>
+      <form data-filtres className="row" style={{ marginBottom: "1rem" }}>
         <input name="q" defaultValue={sp.q} placeholder="Code, nom, ville, SIRET…" aria-label="Rechercher un établissement" style={{ maxWidth: 320 }} />
-        <button className="btn">Rechercher</button>
       </form>
       <ZoneAjustee>
         <table className="list">

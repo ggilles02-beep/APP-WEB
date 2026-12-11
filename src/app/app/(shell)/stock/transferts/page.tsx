@@ -31,14 +31,13 @@ export default async function Transferts({ searchParams }: { searchParams: Promi
       </div>
       <VuesTri style={{ marginBottom: ".6rem" }} active={vue} vues={[{ key: "", label: "Tous", href: "/app/stock/transferts" }, { key: "emis", label: "Émis", href: "/app/stock/transferts?vue=emis" }, { key: "recus", label: "Reçus", href: "/app/stock/transferts?vue=recus" }]} />
       {sp.err && <p className="error">{sp.err}</p>}
-      <form className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         {vue && <input type="hidden" name="vue" value={vue} />}
         <div className="field" style={{ margin: 0 }}><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={f.from} /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={f.to} /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="etab">{vue === "recus" ? "Établissement d'arrivée" : vue === "emis" ? "Établissement de départ" : "Établissement"}</label><select id="etab" name="etab" defaultValue={sp.etab ?? ""}><option value="">Tous</option>{etablissements.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="statut">Statut</label><select id="statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{Object.entries(STATUTS_TR).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 200 }}><label htmlFor="q">N° ou article</label><input id="q" name="q" defaultValue={sp.q} /></div>
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <div className="grille-scroll">
         <table className="list grille-saisie">

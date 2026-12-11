@@ -36,7 +36,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         <span className="spacer" />
         <Link className="btn btn-primary" href="/app/clients/fiche">+ Nouveau client</Link>
       </div>
-      <form className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end" }}>
+      <form data-filtres className="card row" style={{ marginBottom: "1rem", alignItems: "flex-end" }}>
         <div style={{ flex: 1 }}><label>Nom, téléphone, e-mail ou carte</label><input name="q" defaultValue={q} placeholder="Rechercher…" /></div>
         <div>
           <label>Type</label>
@@ -46,7 +46,6 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             <option value="prospect">Prospects</option>
           </select>
         </div>
-        <button className="btn btn-primary">Afficher</button>
       </form>
       <ZoneAjustee>
         <table className="list">

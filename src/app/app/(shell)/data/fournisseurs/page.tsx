@@ -19,10 +19,9 @@ export default async function FichierFournisseurs({ searchParams }: { searchPara
         <span className="spacer" />
         <Link className="btn btn-primary" href="/app/data/fournisseurs/fiche">+ Nouveau fournisseur</Link>
       </div>
-      <form className="row" style={{ marginBottom: "1rem", flexWrap: "wrap" }}>
+      <form data-filtres className="row" style={{ marginBottom: "1rem", flexWrap: "wrap" }}>
         <input name="q" defaultValue={sp.q} placeholder="Code, nom, contact, ville…" aria-label="Rechercher un fournisseur" style={{ maxWidth: 320 }} />
         <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="fermes" value="1" defaultChecked={!!sp.fermes} /><span>Afficher les fournisseurs fermés</span></label>
-        <button className="btn">Rechercher</button>
         <span className="muted">{rows.length} / {all.length} fournisseur(s)</span>
       </form>
       <ZoneAjustee>

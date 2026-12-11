@@ -17,7 +17,7 @@ export function PeriodFilter({
   children?: React.ReactNode;
 }) {
   return (
-    <form className="card row filtres" style={{ marginBottom: ".5rem", alignItems: "flex-end" }}>
+    <form data-filtres className="card row filtres" style={{ marginBottom: ".5rem", alignItems: "flex-end" }}>
       <div><label>Du</label><input type="date" name="du" defaultValue={from} /></div>
       <div><label>Au</label><input type="date" name="au" defaultValue={to} /></div>
       {searchLabel && (
@@ -27,7 +27,6 @@ export function PeriodFilter({
         </div>
       )}
       {children}
-      <button className="btn btn-primary">Afficher</button>
       <Link className="btn" href={base}>Aujourd&apos;hui</Link>
     </form>
   );
