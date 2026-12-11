@@ -198,7 +198,7 @@ export function ApercuEcran(props: {
           </div>
         </section>
 
-        <aside className={`pos-right ec-pos-ticket${props.lignesTicket ? " lignes-ticket" : ""}`} style={props.lignesTicket ? ({ "--ltk": props.lignesTicket } as React.CSSProperties) : undefined}>
+        <aside className={`pos-right ec-pos-ticket${props.lignesTicket ? " lignes-ticket" : ""}${props.lignesTicket >= 10 ? " lignes-hautes" : ""}`} style={props.lignesTicket ? ({ "--ltk": props.lignesTicket } as React.CSSProperties) : undefined}>
           <div className="ec-tk-poignee" title="Tirer pour élargir ou réduire le ticket" aria-label="Largeur du ticket"
             onPointerDown={(e) => {
               const x0 = e.clientX, w0 = props.largeur;
@@ -214,7 +214,10 @@ export function ApercuEcran(props: {
               {exemple.map((p, i) => (
                 <div key={p.id} className="cart-line"><span className="q">{i + 1}</span><span className="a"><b>{p.name}</b><small>{euros(p.priceCents)}</small></span><b className="r">{euros(p.priceCents * (i + 1))}</b></div>
               ))}
-              {!exemple.length && <div className="cart-empty"><ShoppingCart size={32} /></div>}
+              {Array.from({ length: Math.max(0, props.lignesTicket - exemple.length) }, (_, i) => (
+                <div key={`v${i}`} className="cart-line ec-tk-vide"><span className="q">{exemple.length + i + 1}</span><span className="a" /><b className="r" /></div>
+              ))}
+              {!exemple.length && !props.lignesTicket && <div className="cart-empty"><ShoppingCart size={32} /></div>}
             </div>
           </div>
           <div className="tk-totals">
@@ -224,7 +227,7 @@ export function ApercuEcran(props: {
           </div>
           <div className="tk-pad">
             <div className="tk-actions">
-              {B.keypad && <button type="button" disabled><Hash size={16} />Pavé</button>}
+              {B.keypad && <button type="button" className="tk-padbtn" disabled><Hash size={16} />Pavé</button>}
               {B.park && <button type="button" disabled><Pause size={16} />Attente</button>}
               {B.discounts && <button type="button" disabled><Percent size={16} />Remise ligne</button>}
               {B.discounts && <button type="button" disabled><Percent size={16} />Remise ticket</button>}
