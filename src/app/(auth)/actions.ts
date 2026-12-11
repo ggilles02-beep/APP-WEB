@@ -43,7 +43,9 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   }
   await createSession(user.id, user.tenantId);
   await logEvent({ tenantId: user.tenantId, userId: user.id, userName: user.name, type: "connexion", message: "Connexion" });
-  redirect("/app");
+  // Page demandée après connexion (ex. /app/caisse pour le raccourci « Caisse » de l'installation Windows) : seulement une page de l'appli.
+  const suite = String(form.get("suite") ?? "");
+  redirect(/^\/app(\/[\w\-\/]*)?$/.test(suite) ? suite : "/app");
 }
 
 export async function logout() {

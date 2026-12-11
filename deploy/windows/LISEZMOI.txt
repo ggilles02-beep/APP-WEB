@@ -1,0 +1,23 @@
+CAISSE WEB - INSTALLATION DE TEST (un seul poste)
+=================================================
+
+Version de test uniquement : données de démonstration, ne pas utiliser pour de vraies ventes
+(pas de certificat NF525).
+
+Raccourcis sur le bureau
+- « Caisse web - Back office » : démarre la base et l'application, ouvre le back office
+  dans le navigateur.
+- « Caisse web - Caisse » : ouvre l'écran de caisse (front office) en plein écran, dans une
+  fenêtre Edge à part, comme un second poste. F11 sort du plein écran, Alt+F4 ferme.
+- Une petite fenêtre noire (réduite dans la barre des tâches) fait tourner le tout :
+  la garder ouverte. La fermer arrête la caisse web.
+- Menu Démarrer > Caisse web (test) > « Arrêter la caisse web » arrête proprement.
+
+Comptes de démonstration (mot de passe : demo1234)
+- demo-detail@caisse.test    (commerce de détail)
+- demo-resto@caisse.test     (restauration)
+- demo-services@caisse.test  (services)
+On peut aussi créer un nouvel espace avec « Créer un espace ».
+
+Adresses : back office http://localhost:3210/app , caisse http://localhost:3210/app/caisse
+Données et journaux : %LOCALAPPDATA%\CaisseWebTest (conservés à la mise à jour).

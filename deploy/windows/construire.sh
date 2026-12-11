@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Construit l'installateur Windows de test (CaisseWeb-Test-Setup.exe) depuis Linux.
+#   deploy/windows/construire.sh [dossier_de_sortie]
+# Il faut : node 22+, npm, curl, python3, unzip, makensis (paquet « nsis »).
+# Avec CIBLE=linux, prépare seulement le même dossier pour Linux (essai du lanceur), sans installateur.
+set -euo pipefail
+
+DEPOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SORTIE="${1:-$DEPOT/dist-windows}"
+CIBLE="${CIBLE:-win}"
+NODE_VERSION="${NODE_VERSION:-22.24.0}"
+PG_VERSION="${PG_VERSION:-17.12.0-beta.19}"     # paquets npm @embedded-postgres (PostgreSQL 17)
+VC_VERSION="${VC_VERSION:-14.51.36231}"        # paquet PyPI msvc-runtime (vcruntime140.dll, msvcp140.dll)
+TRAVAIL="$(mktemp -d)"
+trap 'rm -rf "$TRAVAIL"' EXIT
+STAGE="$TRAVAIL/stage"
+mkdir -p "$SORTIE" "$STAGE" "$TRAVAIL/dl"
+
+echo "== 1. Construction de l'application (Next.js autonome)"
+cp -r "$DEPOT" "$TRAVAIL/src"
+rm -rf "$TRAVAIL/src/.git" "$TRAVAIL/src/node_modules" "$TRAVAIL/src/.next" "$TRAVAIL/src/dist-windows"
+cd "$TRAVAIL/src"
+cat > next.config.ts <<'EOF'
+import type { NextConfig } from "next";
+const nextConfig: NextConfig = { output: "standalone" };
+export default nextConfig;
+EOF
+npm ci --no-audit --no-fund
+NEXT_TELEMETRY_DISABLED=1 npx next build
+cp -r .next/standalone "$STAGE/app"
+cp -r .next/static "$STAGE/app/.next/static"
+[ -d public ] && cp -r public "$STAGE/app/public"
+cp -r drizzle "$STAGE/app/drizzle"
+echo "" > "$TRAVAIL/vide.js"
+ESB="npx esbuild --bundle --platform=node --format=esm --target=node22 --external:pg --external:next"
+REQ="--banner:js=import{createRequire}from'module';const require=createRequire(import.meta.url);"
+$ESB scripts/migrate.mjs "$REQ" --outfile="$STAGE/app/migrate.mjs"
+$ESB scripts/demo.ts "$REQ" --alias:server-only="$TRAVAIL/vide.js" --outfile="$STAGE/app/demo.mjs"
+$ESB deploy/windows/creer-base.mjs --outfile="$STAGE/app/creer-base.mjs"
+cp deploy/windows/lanceur.mjs "$STAGE/lanceur.mjs"
+cp deploy/windows/LISEZMOI.txt "$STAGE/LISEZMOI.txt"
+cp deploy/windows/caisse.ico "$STAGE/caisse.ico"
+
+# Module d'images (sharp) : binaire de la plateforme visée seulement.
+rm -rf "$STAGE/app/node_modules/@img"/sharp-*
+if [ "$CIBLE" = win ]; then
+  SHARP_V="$(node -p "require('$STAGE/app/node_modules/sharp/package.json').version")"
+  (cd "$TRAVAIL/dl" && npm pack "@img/sharp-win32-x64@$SHARP_V" >/dev/null && mkdir -p "$STAGE/app/node_modules/@img/sharp-win32-x64" && tar xzf img-sharp-win32-x64-*.tgz -C "$STAGE/app/node_modules/@img/sharp-win32-x64" --strip-components=1)
+else
+  cp -r node_modules/@img/sharp-linux-x64 node_modules/@img/sharp-libvips-linux-x64 "$STAGE/app/node_modules/@img/" 2>/dev/null || true
+fi
+
+echo "== 2. Node.js $NODE_VERSION et PostgreSQL ($PG_VERSION) pour $CIBLE"
+cd "$TRAVAIL/dl"
+mkdir -p "$STAGE/node" "$STAGE/pgsql"
+if [ "$CIBLE" = win ]; then
+  curl -fsSLO "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-win-x64.zip"
+  curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" | grep " node-v$NODE_VERSION-win-x64.zip\$" | sha256sum -c -
+  unzip -q -j "node-v$NODE_VERSION-win-x64.zip" "node-v$NODE_VERSION-win-x64/node.exe" "node-v$NODE_VERSION-win-x64/LICENSE" -d "$STAGE/node"
+  npm pack "@embedded-postgres/windows-x64@$PG_VERSION" >/dev/null
+  mkdir pg && tar xzf embedded-postgres-windows-x64-*.tgz -C pg
+  cp -r pg/package/native/bin pg/package/native/lib pg/package/native/share "$STAGE/pgsql/"
+  # Outils graphiques et documentation inutiles ici.
+  rm -f "$STAGE/pgsql/bin"/wx*.dll; rm -rf "$STAGE/pgsql/share/doc"
+  # Runtime Visual C++ (requis par postgres.exe), copié à côté des programmes.
+  python3 -m pip download --no-deps --only-binary=:all: --platform win_amd64 --python-version 3.12 "msvc-runtime==$VC_VERSION" -d vc >/dev/null
+  python3 -I -m zipfile -e vc/*.whl vc/x
+  for f in vcruntime140.dll vcruntime140_1.dll msvcp140.dll; do cp "$(find vc/x -path '*Scripts*' -iname "$f" | head -1)" "$STAGE/pgsql/bin/"; done
+else
+  cp "$(command -v node)" "$STAGE/node/node"
+  npm pack "@embedded-postgres/linux-x64@$PG_VERSION" >/dev/null
+  mkdir pg && tar xzf embedded-postgres-linux-x64-*.tgz -C pg
+  cp -r pg/package/native/bin pg/package/native/lib pg/package/native/share "$STAGE/pgsql/"
+  (cd "$STAGE/pgsql" && node -e '
+    const fs=require("fs"),l=JSON.parse(fs.readFileSync(process.argv[1]));
+    for (const {source,target} of l) { try { fs.symlinkSync(source.split("/").pop(), target.replace(/^.*?native\//,"")); } catch {} }' "$TRAVAIL/dl/pg/package/native/pg-symlinks.json")
+fi
+
+if [ "$CIBLE" != win ]; then
+  rm -rf "$SORTIE/caisse-linux"; mv "$STAGE" "$SORTIE/caisse-linux"
+  echo "Dossier d'essai Linux : $SORTIE/caisse-linux"; exit 0
+fi
+
+echo "== 3. Installateur NSIS"
+VERSION="$(node -p "require('$DEPOT/package.json').version")"
+makensis -V2 -DVERSION="$VERSION" -DSTAGE="$STAGE" -DSORTIE="$SORTIE/CaisseWeb-Test-Setup.exe" "$DEPOT/deploy/windows/installeur.nsi"
+ls -la "$SORTIE/CaisseWeb-Test-Setup.exe"

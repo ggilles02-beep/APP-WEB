@@ -6,6 +6,8 @@ import { db, schema } from "../src/db";
 import { createTenant } from "../src/lib/onboarding";
 import { recordSale } from "../src/lib/sales";
 import { exemplePretAPorter } from "../src/lib/declinaisons";
+import { caissesFor } from "../src/lib/metiers";
+import { todayParis } from "../src/lib/encaissements";
 
 const DEMOS = [
   { metier: "detail", shopName: "Boutique Lumière", email: "demo-detail@caisse.test" },
@@ -27,6 +29,11 @@ async function main() {
         { tenantId: tenant.id, name: "Marie Dupont", phone: "06 12 34 56 78" },
         { tenantId: tenant.id, name: "Karim Benali", phone: "07 98 76 54 32" },
       ]);
+    }
+    // Une vente demande une journée ouverte sur la caisse (Encaissement > Journée).
+    const caisse = caissesFor(tenant.settings).find((c) => !c.unavailable);
+    if (caisse) {
+      await db.insert(schema.days).values({ tenantId: tenant.id, caisseCode: caisse.code, caisseLabel: caisse.label, workDate: todayParis(), openingFundCents: 15000, sellerName: user.name, openedBy: user.name });
     }
     for (let i = 0; i < 5; i++) {
       const picks = prods.filter((p) => p.type !== "poids").sort(() => Math.random() - 0.5).slice(0, 1 + (i % 3));

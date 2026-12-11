@@ -38,7 +38,11 @@ export async function destroySession() {
 /** Utilisateur connecté et son commerce, sans contrôle de la page (préférences personnelles). */
 export async function currentUser() {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) redirect("/connexion");
+  if (!token) {
+    // Revenir à la page demandée après connexion (ex. écran de caisse ouvert par le raccourci « Caisse »).
+    const path = (await headers()).get("x-path") ?? "";
+    redirect(/^\/app\/[\w\-\/]+$/.test(path) ? `/connexion?suite=${encodeURIComponent(path)}` : "/connexion");
+  }
   let uid: string, tid: string;
   try {
     const { payload } = await jwtVerify(token, secret());
