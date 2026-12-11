@@ -89,6 +89,8 @@ if [ "$CIBLE" != win ]; then
 fi
 
 echo "== 3. Installateur NSIS"
-VERSION="$(node -p "require('$DEPOT/package.json').version")"
-makensis -V2 -DVERSION="$VERSION" -DSTAGE="$STAGE" -DSORTIE="$SORTIE/CaisseWeb-Test-Setup.exe" "$DEPOT/deploy/windows/installeur.nsi"
-ls -la "$SORTIE/CaisseWeb-Test-Setup.exe"
+# Numéro de version : src/lib/version.ts (affiché « Version bêta x.y.z » dans l'appli).
+VERSION="$(sed -n 's/^export const VERSION = "\(.*\)";/\1/p' "$DEPOT/src/lib/version.ts")"
+VERSION="${VERSION:-$(node -p "require('$DEPOT/package.json').version")}"
+makensis -V2 -DVERSION="$VERSION" -DSTAGE="$STAGE" -DSORTIE="$SORTIE/CaisseWeb-Beta-$VERSION-Setup.exe" "$DEPOT/deploy/windows/installeur.nsi"
+ls -la "$SORTIE/CaisseWeb-Beta-$VERSION-Setup.exe"

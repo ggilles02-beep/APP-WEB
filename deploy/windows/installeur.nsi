@@ -11,17 +11,17 @@ RequestExecutionLevel user
   !define STAGE "stage"
 !endif
 !ifndef SORTIE
-  !define SORTIE "CaisseWeb-Test-Setup.exe"
+  !define SORTIE "CaisseWeb-Beta-${VERSION}-Setup.exe"
 !endif
 
-!define NOM "Caisse web (test)"
+!define NOM "Caisse web (test) - Version bêta ${VERSION}"
 !define CLE_DESINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\CaisseWebTest"
 
 Name "${NOM}"
 OutFile "${SORTIE}"
 InstallDir "$LOCALAPPDATA\Programs\CaisseWebTest"
 InstallDirRegKey HKCU "Software\CaisseWebTest" "Dossier"
-BrandingText "Caisse web ${VERSION} - installation de test"
+BrandingText "Caisse web - Version bêta ${VERSION} - installation de test"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${NOM}"
 VIAddVersionKey "FileDescription" "Installation de test de la caisse web"
@@ -33,7 +33,7 @@ VIAddVersionKey "LegalCopyright" "Rivtek"
 !define MUI_ICON "${STAGE}\caisse.ico"
 !define MUI_UNICON "${STAGE}\caisse.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "Installer la caisse web (test)"
+!define MUI_WELCOMEPAGE_TITLE "Installer la caisse web (version bêta ${VERSION})"
 !define MUI_WELCOMEPAGE_TEXT "Cet assistant installe sur ce poste le back office et le front office (écran de caisse) de la caisse web, avec sa propre base de données.$\r$\n$\r$\nTout reste sur cet ordinateur : rien n'est envoyé sur Internet. Trois espaces de démonstration sont créés au premier lancement.$\r$\n$\r$\nVersion de test uniquement : ne pas utiliser pour de vraies ventes."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Lancer la caisse web (back office)"
@@ -65,6 +65,7 @@ Section "Caisse web" SecPrincipale
   CreateDirectory "$SMPROGRAMS\Caisse web (test)"
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Back office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Caisse (front office).lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "$SMPROGRAMS\Caisse web (test)\Caisse en mode kiosque.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse --kiosque' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Arrêter la caisse web.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --arreter' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Dossier des données et journaux.lnk" "$LOCALAPPDATA\CaisseWebTest"
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Désinstaller.lnk" "$INSTDIR\desinstaller.exe" "" "$INSTDIR\caisse.ico" 0

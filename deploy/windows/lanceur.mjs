@@ -82,8 +82,11 @@ function ouvrirNavigateur() {
     if (nav) {
       // Profil de navigateur à part : la caisse est un « poste » distinct du back office (sa propre connexion, sa caisse liée).
       const profil = path.join(DONNEES, "profil-caisse");
-      spawn(nav, [`--app=${url}`, "--start-fullscreen", `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check"], { detached: true, stdio: "ignore" }).unref();
-      dire("Écran de caisse ouvert en plein écran (touche F11 pour en sortir, Alt+F4 pour le fermer).");
+      // Fenêtre d'application avec barre de titre (Réduire, Fermer) ; plein écran par le bouton de l'appli ou F11.
+      // CAISSE_KIOSQUE=1 : mode kiosque (plein écran verrouillé, Alt+F4 pour sortir).
+      const kiosque = process.env.CAISSE_KIOSQUE === "1" || args.includes("--kiosque");
+      spawn(nav, [`--app=${url}`, ...(kiosque ? ["--kiosk"] : []), `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check"], { detached: true, stdio: "ignore" }).unref();
+      dire(kiosque ? "Écran de caisse ouvert en mode kiosque (Alt+F4 pour le fermer)." : "Écran de caisse ouvert dans sa propre fenêtre (F11 ou le bouton de l'appli pour le plein écran).");
       return;
     }
   }
@@ -181,6 +184,8 @@ async function demarrer() {
     SESSION_SECRET: conf.secretSession,
     PORT: String(conf.portApp),
     HOSTNAME: "127.0.0.1",
+    // Active « Quitter et arrêter le serveur » dans l'appli (elle appelle <url>/arreter, géré plus haut).
+    CAISSE_CONTROLE_URL: `http://127.0.0.1:${conf.portControle}`,
   };
 
   // 3. Base « caisse » et tables (mises à jour à chaque lancement, données conservées).
