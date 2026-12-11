@@ -5,7 +5,8 @@ import { propositionsParFournisseur } from "@/lib/achats";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ref } from "@/lib/achats";
-import { resteAFacturer } from "@/lib/factures-fournisseurs";
+import { refPieceFf, resteAFacturer } from "@/lib/factures-fournisseurs";
+import { annoncesActives } from "@/lib/annonces";
 import { LigneClic } from "@/components/LigneClic";
 import { genererCommandes } from "../actions";
 
@@ -23,6 +24,9 @@ export default async function Generation({ searchParams }: { searchParams: Promi
     db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 }),
     db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 300 }),
   ]);
+  // GYL 11 déc. : commande → annonce de livraison, et facture → avoirs, dans la Génération.
+  const annonces = annoncesActives(tenant.settings.company);
+  const ffs = voir("factures") ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "facture"), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
   const aFacturer = recs.map((r) => ({ r, reste: r.lines.reduce((s, l) => s + resteAFacturer(l), 0), montant: r.lines.reduce((s, l) => s + Math.round(resteAFacturer(l) * (l.unitCostCents ?? 0)), 0) })).filter((x) => x.reste > 0);
   const resteCde = (l: { qty: number; received: number }) => Math.max(0, l.qty - (l.received ?? 0));
   const resteAn = (l: { qty: number; recu: number }) => Math.max(0, l.qty - (l.recu ?? 0));
@@ -41,6 +45,19 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           ))}</tbody>
         </table>
       ) : <p className="card muted">Aucune commande envoyée en attente de réception.</p>}
+      </>}
+      {annonces && voir("commandes-annonces") && <>
+      <h2 id="commandes-annonces">Commandes → annonces de livraison</h2>
+      {cdes.length ? (
+        <table className="list">
+          <thead><tr><th>Commande</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
+          <tbody>{cdes.map((c) => (
+            <LigneClic key={c.id} href={`/app/achats/annonces/fiche?commande=${c.id}`}>
+              <td><b>{ref("C", c.number)}</b></td><td>{dateFr(c.createdAt)}</td><td>{c.supplier}</td><td>{dateFr(c.expectedDate)}</td><td className="num">{c.lines.length}</td><td className="num">{c.lines.reduce((s, l) => s + resteCde(l), 0).toLocaleString("fr-FR")}</td>
+            </LigneClic>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Aucune commande envoyée en attente de livraison.</p>}
       </>}
       {voir("annonces") && <>
       <h2 id="annonces">Annonces de livraison → réceptions</h2>
@@ -67,6 +84,20 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           ))}</tbody>
         </table>
       ) : <p className="card muted">Toutes les réceptions sont facturées.</p>}
+      </>}
+      {voir("factures") && <>
+      <h2 id="factures">Factures fournisseurs → avoirs</h2>
+      {ffs.length ? (
+        <table className="list">
+          <thead><tr><th>Facture</th><th>Date</th><th>Fournisseur</th><th>N° fournisseur</th><th className="num">Lignes</th><th className="num">Montant TTC</th><th /></tr></thead>
+          <tbody>{ffs.map((x) => (
+            <tr key={x.id}>
+              <td><b>{refPieceFf(x.type, x.number)}</b></td><td>{dateFr(x.date)}</td><td>{x.supplier}</td><td>{x.supplierRef ?? "—"}</td><td className="num">{x.lines.length}</td><td className="num">{euros(x.totalTtcCents)}</td>
+              <td className="num">{ecrire && <><Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir_stock&depuis=${x.id}`}>Avoir sur stock</Link> <Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir&depuis=${x.id}`}>Avoir financier</Link></>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Aucune facture fournisseur.</p>}
       </>}
       {voir("reassort") && <>
       <h2 id="reassort">Réassort → commandes fournisseurs</h2>
