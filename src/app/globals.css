@@ -1939,3 +1939,18 @@ th.col-cible { box-shadow: inset 3px 0 0 #4f46e5; }
 .inv-import input[type=file] { width: 15rem; font-size: .82rem; }
 .valo-methodes{width:auto;margin:.2rem 0}.valo-methodes th,.valo-methodes td{white-space:nowrap}
 .age-stock th,.age-stock td{white-space:nowrap}
+.pos-bar-alerte{color:#b45309!important;background:#fffbeb!important}
+.pos-bar-maj{font-size:.72rem;color:#b45309;white-space:nowrap}
+.pos-verrou{z-index:60}
+.borne{position:fixed;inset:0;display:flex;flex-direction:column;background:#0f172a;color:#fff;font-family:inherit}
+.borne header{display:flex;align-items:center;gap:.8rem;padding:1rem 1.5rem;font-size:1.3rem}
+.borne header img{height:48px}
+.borne main{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem}
+.borne-attente{font-size:2.4rem;opacity:.8}
+.borne-inconnu{font-size:2.2rem;color:#fca5a5}
+.borne-prix h1{font-size:2.6rem;margin:0 0 1rem}
+.borne-prix p{font-size:4rem;margin:0}
+.borne-prix strong{color:#fde047}
+.borne-prix s{opacity:.6;font-size:2.6rem;margin-right:1rem}
+.borne-champ{position:absolute;left:0;bottom:0;width:100%;height:28px;opacity:.02;border:0}
+.ok-badge{background:#dcfce7!important;color:#166534!important}.caisses-connectees td{white-space:nowrap}

@@ -6,12 +6,13 @@ import { appareilAssocie, associer, envoyer, liaisonDirecte, navigateurCompatibl
 const Later = () => <span className="badge-later">à venir</span>;
 
 /** Onglet Périphériques de la fiche caisse : réglages enregistrés avec la caisse, association et tests sur cet appareil. */
-export function PeripheriquesForm({ caisse, per }: { caisse: string; per: Peripheriques }) {
+export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?: string; per: Peripheriques }) {
   const box = useRef<HTMLDivElement>(null);
   const [cx, setCx] = useState(per.imprimante.connexion);
   const [tir, setTir] = useState(per.tiroir.branchement);
   const [aff, setAff] = useState(per.afficheur.type);
   const [tpe, setTpe] = useState(per.tpe.type);
+  const [borne, setBorne] = useState(per.borne.type);
   const [assoc, setAssoc] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [compat, setCompat] = useState(true);
@@ -178,6 +179,21 @@ export function PeripheriquesForm({ caisse, per }: { caisse: string; per: Periph
           <div className="field"><label htmlFor="bal_type">Type</label><select id="bal_type" name="bal_type" defaultValue={per.balance.type}><option value="aucun">Aucune</option><option value="serie">Série · à venir</option><option value="usb">USB · à venir</option></select></div>
           <div className="field"><label htmlFor="bal_protocole">Protocole ou modèle</label><input id="bal_protocole" name="bal_protocole" defaultValue={per.balance.protocole} maxLength={40} /></div>
         </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Borne de prix</legend>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="bor_type">Type</label>
+            <select id="bor_type" name="bor_type" value={borne} onChange={(e) => setBorne(e.target.value as typeof borne)}><option value="aucune">Aucune</option><option value="ecran">Tablette ou écran (page borne)</option><option value="reseau">Borne réseau (IP) · à venir</option></select>
+          </div>
+          <div className="field"><label htmlFor="bor_nom">Nom</label><input id="bor_nom" name="bor_nom" defaultValue={per.borne.nom} maxLength={40} /></div>
+          {borne === "reseau" && <div className="field"><label htmlFor="bor_adresse">Adresse IP et port</label><input id="bor_adresse" name="bor_adresse" defaultValue={per.borne.adresse} maxLength={120} /></div>}
+          <div className="field"><label htmlFor="bor_message">Message d&apos;attente</label><input id="bor_message" name="bor_message" defaultValue={per.borne.message} maxLength={60} /></div>
+          <div className="field"><label htmlFor="bor_delai">Affichage du prix (s)</label><input id="bor_delai" name="bor_delai" type="number" min={2} max={60} defaultValue={per.borne.delai} /></div>
+        </div>
+        {borne === "ecran" && code && <p className="note good"><a href={`/app/borne?caisse=${code}`} target="_blank" rel="noreferrer">Ouvrir la borne de prix</a></p>}
       </fieldset>
 
       {msg && <p className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}

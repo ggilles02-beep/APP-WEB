@@ -12,7 +12,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { POSTE_COOKIE, caissesFor, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
+import { POSTE_COOKIE, caissesFor, optionsCaisse, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 
 const PAGES: Record<string, string> = {
   etablissement: "Établissement", demarque: "Motifs de démarque", especes: "Pièces et billets", ticket: "Modèle de ticket",
@@ -161,7 +161,22 @@ export async function saveCaisseFiche(f: FormData) {
       afficheur: { type: pick(str(f, "aff_type"), ["aucun", "ecran", "serie"] as const, "aucun"), message: str(f, "aff_message").slice(0, 40) },
       tpe: { type: pick(str(f, "tpe_type"), ["aucun", "autonome", "connecte"] as const, "autonome"), connexion: pick(str(f, "tpe_connexion"), ["", "usb", "serie", "reseau"] as const, ""), adresse: str(f, "tpe_adresse").slice(0, 120) },
       balance: { type: pick(str(f, "bal_type"), ["aucun", "serie", "usb"] as const, "aucun"), protocole: str(f, "bal_protocole").slice(0, 40) },
+      borne: { type: pick(str(f, "bor_type"), ["aucune", "ecran", "reseau"] as const, "aucune"), nom: str(f, "bor_nom").slice(0, 40), adresse: str(f, "bor_adresse").slice(0, 120), message: str(f, "bor_message").slice(0, 60) || "Scannez un article", delai: n("bor_delai", 2, 60, 8) },
     };
+  } else if (["complements", "gestion", "remise", "journees", "fin"].includes(tab)) {
+    const pct = (k: string) => Math.max(0, Math.min(100, Number(str(f, k).replace(",", ".")) || 0));
+    const o = optionsCaisse(c);
+    if (tab === "complements") o.complements = { paiements: f.getAll("paiements").map(String).filter((m) => s.paymentMethods.includes(m)), afficherStock: on(f, "afficherStock") };
+    if (tab === "gestion") {
+      const sn = str(f, "stockNegatif");
+      o.gestion = { stockNegatif: sn === "avertir" || sn === "bloquer" ? sn : "autoriser", verrouillageMin: Math.max(0, Math.min(240, Math.round(Number(str(f, "verrouillageMin")) || 0))), parametrageCaisse: on(f, "parametrageCaisse") };
+    }
+    if (tab === "remise") o.remise = { ligneMaxPct: pct("ligneMaxPct"), ticketMaxPct: pct("ticketMaxPct"), offrir: on(f, "offrir") };
+    if (tab === "journees") o.journees = { ouverture: str(f, "ouverture") === "automatique" ? "automatique" : "manuelle", heureFermeture: /^\d{2}:\d{2}$/.test(str(f, "heureFermeture")) ? str(f, "heureFermeture") : "" };
+    if (tab === "fin") o.fin = { comptageObligatoire: on(f, "comptageObligatoire"), ecartTolereCents: cents(str(f, "ecartTolere")), zAuto: on(f, "zAuto") };
+    // Si toutes les caisses sont listées comme acceptant tout, on garde une liste vide (= tous les modes).
+    if (o.complements.paiements.length === s.paymentMethods.length) o.complements.paiements = [];
+    c.options = o;
   } else if (tab === "fonds") {
     c.fund = { amountCents: cents(str(f, "fundAmount")), countAtOpening: on(f, "countAtOpening"), keepAtClosure: on(f, "keepAtClosure") };
   }

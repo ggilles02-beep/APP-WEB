@@ -5,7 +5,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
-import { caissesFor, type TenantSettings } from "./metiers";
+import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { ajusterDepot, principalDe } from "./transferts";
 import { etablissementDeCaisse } from "./depots-caisse";
@@ -48,6 +48,9 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       ? await tx.query.days.findFirst({ where: and(eq(schema.days.tenantId, tenantId), eq(schema.days.caisseCode, caisse.code), eq(schema.days.status, "open")) })
       : undefined;
     if (!day) throw new Error(`La journée n'est pas ouverte sur la caisse « ${caisse?.label ?? "?"} ». Ouvre-la dans Encaissement > Journée.`);
+    // Réglages de la fiche caisse (onglets Remise et Compléments) : bornent la remise et les modes de paiement de ce poste.
+    const OC = optionsCaisse(caisse);
+    maxDiscountPct = Math.min(maxDiscountPct, Math.max(OC.remise.ligneMaxPct, OC.remise.ticketMaxPct));
     const ids = [...new Set(input.lines.map((l) => l.productId))];
     const prods = await tx
       .select()
@@ -135,6 +138,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     // 3. Paiements : seul l'espèces peut dépasser (rendu de monnaie)
     for (const pay of input.payments) {
       if (!settings.paymentMethods.includes(pay.method)) throw new Error("Moyen de paiement non autorisé");
+      if (OC.complements.paiements.length && !OC.complements.paiements.includes(pay.method)) throw new Error("Moyen de paiement non accepté sur cette caisse");
     }
     const paid = input.payments.reduce((s, p) => s + p.amountCents, 0);
     if (paid < total) throw new Error("Le montant payé est insuffisant");

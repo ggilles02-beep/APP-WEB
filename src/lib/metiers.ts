@@ -400,6 +400,8 @@ export type Peripheriques = {
   afficheur: { type: "aucun" | "ecran" | "serie"; message: string };
   tpe: { type: "aucun" | "autonome" | "connecte"; connexion: "" | "usb" | "serie" | "reseau"; adresse: string };
   balance: { type: "aucun" | "serie" | "usb"; protocole: string };
+  /** Borne de prix (vérificateur de prix) rattachée à la caisse (GYL 10 déc.). */
+  borne: { type: "aucune" | "ecran" | "reseau"; nom: string; adresse: string; message: string; delai: number };
 };
 export const DEFAULT_PERIPHERIQUES: Peripheriques = {
   imprimante: { connexion: "systeme", nom: "", adresse: "", largeur: 80, charset: "pc858", coupe: true, vitesse: 9600 },
@@ -408,6 +410,7 @@ export const DEFAULT_PERIPHERIQUES: Peripheriques = {
   afficheur: { type: "aucun", message: "Bienvenue" },
   tpe: { type: "autonome", connexion: "", adresse: "" },
   balance: { type: "aucun", protocole: "" },
+  borne: { type: "aucune", nom: "", adresse: "", message: "Scannez un article", delai: 8 },
 };
 export function peripheriquesFor(c: { peripheriques?: Partial<Peripheriques> }): Peripheriques {
   const p = c.peripheriques ?? {};
@@ -422,6 +425,27 @@ export function ticketModelFor(s: TenantSettings, c?: { prefs?: Partial<CaissePr
   if (c?.prefs?.ownTicket && c.prefs.ticket) return { ...general, ...c.prefs.ticket };
   // La mise en page choisie sur la fiche de la caisse vaut même sans modèle de ticket propre.
   return c?.prefs?.ticket?.mise ? { ...general, mise: c.prefs.ticket.mise } : general;
+}
+/** Onglets Compléments, Gestion, Remise, Journées et Fin de journée de la fiche caisse (GYL 10 déc.). */
+export type CaisseOptions = {
+  complements: { paiements: string[]; afficherStock: boolean };
+  gestion: { stockNegatif: "autoriser" | "avertir" | "bloquer"; verrouillageMin: number; parametrageCaisse: boolean };
+  remise: { ligneMaxPct: number; ticketMaxPct: number; offrir: boolean };
+  journees: { ouverture: "manuelle" | "automatique"; heureFermeture: string };
+  fin: { comptageObligatoire: boolean; ecartTolereCents: number; zAuto: boolean };
+};
+export const DEFAULT_CAISSE_OPTIONS: CaisseOptions = {
+  complements: { paiements: [], afficherStock: true },
+  gestion: { stockNegatif: "autoriser", verrouillageMin: 0, parametrageCaisse: true },
+  remise: { ligneMaxPct: 100, ticketMaxPct: 100, offrir: true },
+  journees: { ouverture: "manuelle", heureFermeture: "" },
+  fin: { comptageObligatoire: false, ecartTolereCents: 0, zAuto: true },
+};
+export function optionsCaisse(c?: { options?: Partial<{ [K in keyof CaisseOptions]: Partial<CaisseOptions[K]> }> } | null): CaisseOptions {
+  const o = c?.options ?? {};
+  return Object.fromEntries(
+    (Object.keys(DEFAULT_CAISSE_OPTIONS) as (keyof CaisseOptions)[]).map((k) => [k, { ...DEFAULT_CAISSE_OPTIONS[k], ...(o[k] ?? {}) }]),
+  ) as CaisseOptions;
 }
 export type CaisseFund = {
   amountCents: number; // fonds de caisse habituel
@@ -443,6 +467,7 @@ export type Caisse = {
   fund: CaisseFund;
   layout?: PosLayout;
   peripheriques?: Partial<Peripheriques>;
+  options?: Partial<{ [K in keyof CaisseOptions]: Partial<CaisseOptions[K]> }>;
   createdAt: string;
   createdBy: string;
   updatedAt: string;

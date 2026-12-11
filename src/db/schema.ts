@@ -241,6 +241,23 @@ export const events = pgTable(
 );
 
 // Journées de caisse : ouverture (fonds de départ) puis fermeture (comptage, écart, Z).
+/** Postes connectés (caisses et bornes de prix) : dernier signal reçu (Administration › Caisses connectées). */
+export const caissesConnexions = pgTable(
+  "caisses_connexions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    poste: text("poste").notNull(),
+    type: text("type").notNull().default("caisse"), // caisse | borne
+    caisseCode: text("caisse_code").notNull(),
+    userName: text("user_name"),
+    appareil: text("appareil"),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("caisses_connexions_poste_idx").on(t.tenantId, t.poste)],
+);
+
 export const days = pgTable(
   "days",
   {

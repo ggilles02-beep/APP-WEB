@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
-import { caissesFor, peripheriquesFor, posLayoutFor, ticketModelFor } from "@/lib/metiers";
+import { PAYMENT_LABELS, caissesFor, optionsCaisse, peripheriquesFor, posLayoutFor, ticketModelFor } from "@/lib/metiers";
 import { EcranCaisse } from "./EcranCaisse";
 import { articleRows } from "@/lib/recherche";
 import type { TenantSettings } from "@/lib/metiers";
@@ -14,15 +14,15 @@ import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots
 import { DepotsCaisse } from "./DepotsCaisse";
 import { removeLogo, saveCaisseFiche, saveLogo } from "../../actions";
 
-const TABS = [
+const TABS: { key: string; label: string; later?: boolean }[] = [
   { key: "generalites", label: "Généralités" },
   { key: "preferences", label: "Préférences" },
   { key: "ecran", label: "Écran de caisse" },
-  { key: "complements", label: "Compléments", later: true },
-  { key: "gestion", label: "Gestion", later: true },
-  { key: "remise", label: "Remise", later: true },
-  { key: "journees", label: "Journées", later: true },
-  { key: "fin", label: "Fin de journée", later: true },
+  { key: "complements", label: "Compléments" },
+  { key: "gestion", label: "Gestion" },
+  { key: "remise", label: "Remise" },
+  { key: "journees", label: "Journées" },
+  { key: "fin", label: "Fin de journée" },
   { key: "fonds", label: "Fonds de caisse" },
   { key: "peripheriques", label: "Périphériques" },
 ];
@@ -31,10 +31,10 @@ const fmt = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const money = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
-function Check({ name, label, checked, hint }: { name: string; label: string; checked: boolean; hint?: string }) {
+function Check({ name, label, checked, hint, value }: { name: string; label: string; checked: boolean; hint?: string; value?: string }) {
   return (
     <label className="chk">
-      <input type="checkbox" name={name} defaultChecked={checked} />
+      <input type="checkbox" name={name} value={value} defaultChecked={checked} />
       <span>{label}{hint && <small>{hint}</small>}</span>
     </label>
   );
@@ -56,6 +56,8 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
   const P = c.prefs;
   const M = ticketModelFor(tenant.settings, c);
   const resto = !!(tenant.settings.modules.tables || tenant.settings.modules.salle);
+  const O = optionsCaisse(c);
+  const modes = tenant.settings.paymentMethods;
 
   return (
     <>
@@ -228,7 +230,61 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
           </>
         )}
 
-        {tab.key === "peripheriques" && <PeripheriquesForm caisse={`${c.code} · ${c.label}`} per={peripheriquesFor(c)} />}
+        {tab.key === "complements" && (
+          <div className="form-cols">
+            <fieldset>
+              <legend>Modes de paiement acceptés</legend>
+              {modes.map((m) => <Check key={m} name="paiements" value={m} label={PAYMENT_LABELS[m] ?? m} checked={!O.complements.paiements.length || O.complements.paiements.includes(m)} />)}
+            </fieldset>
+            <div>
+              <Check name="afficherStock" label="Afficher le stock sur les touches articles" checked={O.complements.afficherStock} />
+            </div>
+          </div>
+        )}
+
+        {tab.key === "gestion" && (
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="stockNegatif">Vente sans stock</label>
+              <select id="stockNegatif" name="stockNegatif" defaultValue={O.gestion.stockNegatif}>
+                <option value="autoriser">Autoriser</option><option value="avertir">Avertir</option><option value="bloquer">Bloquer</option>
+              </select>
+            </div>
+            <div className="field"><label htmlFor="verrouillageMin">Verrouillage après inactivité (min, 0 = jamais)</label><input id="verrouillageMin" name="verrouillageMin" type="number" min={0} max={240} defaultValue={O.gestion.verrouillageMin} /></div>
+            <div className="field" style={{ alignSelf: "end" }}><Check name="parametrageCaisse" label="Paramétrage depuis la caisse (administrateur)" checked={O.gestion.parametrageCaisse} /></div>
+          </div>
+        )}
+
+        {tab.key === "remise" && (
+          <div className="form-grid">
+            <div className="field"><label htmlFor="ligneMaxPct">Remise maxi par ligne (%)</label><input id="ligneMaxPct" name="ligneMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ligneMaxPct} /></div>
+            <div className="field"><label htmlFor="ticketMaxPct">Remise maxi sur le ticket (%)</label><input id="ticketMaxPct" name="ticketMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ticketMaxPct} /></div>
+            <div className="field" style={{ alignSelf: "end" }}><Check name="offrir" label="Offrir un article" checked={O.remise.offrir} /></div>
+          </div>
+        )}
+
+        {tab.key === "journees" && (
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="ouverture">Ouverture de la journée</label>
+              <select id="ouverture" name="ouverture" defaultValue={O.journees.ouverture}>
+                <option value="manuelle">Manuelle (date, vendeur, fonds)</option>
+                <option value="automatique">Automatique à l&apos;arrivée sur la caisse</option>
+              </select>
+            </div>
+            <div className="field"><label htmlFor="heureFermeture">Rappel de fermeture à</label><input id="heureFermeture" name="heureFermeture" type="time" defaultValue={O.journees.heureFermeture} /></div>
+          </div>
+        )}
+
+        {tab.key === "fin" && (
+          <div className="form-grid">
+            <div className="field" style={{ alignSelf: "end" }}><Check name="comptageObligatoire" label="Comptage du tiroir obligatoire" checked={O.fin.comptageObligatoire} /></div>
+            <div className="field"><label htmlFor="ecartTolere">Écart toléré sans remarque (€, 0 = aucun contrôle)</label><input id="ecartTolere" name="ecartTolere" inputMode="decimal" defaultValue={money(O.fin.ecartTolereCents)} /></div>
+            <div className="field" style={{ alignSelf: "end" }}><Check name="zAuto" label="Proposer la clôture Z à la dernière fermeture" checked={O.fin.zAuto} /></div>
+          </div>
+        )}
+
+        {tab.key === "peripheriques" && <PeripheriquesForm caisse={`${c.code} · ${c.label}`} code={c.code} per={peripheriquesFor(c)} />}
 
         {tab.key === "fonds" && (
           <div className="form-cols">

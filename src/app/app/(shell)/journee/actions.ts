@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { caissesFor } from "@/lib/metiers";
+import { caissesFor, optionsCaisse } from "@/lib/metiers";
 import { parseEuros } from "@/lib/money";
 import { currentPoste } from "@/lib/poste";
 import { logEvent } from "@/lib/events";
@@ -50,6 +50,10 @@ export async function fermerJournee(f: FormData) {
   const t = await openTotals(tenant.id, day.id);
   const expected = day.openingFundCents + (t.byPayment.especes ?? 0);
   const counted = str(f, "counted") ? Number(str(f, "counted")) : null;
+  // Fiche caisse › Fin de journée : comptage obligatoire, écart toléré sans remarque.
+  const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;
+  if (OF.comptageObligatoire && counted === null) redirect(`/app/journee/fermeture?id=${day.id}&err=comptage`);
+  if (OF.ecartTolereCents > 0 && counted !== null && Math.abs(counted - expected) > OF.ecartTolereCents && !str(f, "note")) redirect(`/app/journee/fermeture?id=${day.id}&err=ecart`);
   await db
     .update(schema.days)
     .set({

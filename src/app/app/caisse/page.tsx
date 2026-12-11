@@ -6,7 +6,7 @@ import { remiseMaxDe } from "@/lib/droits";
 import { openDays } from "@/lib/journees";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { caissesFor, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
+import { caissesFor, optionsCaisse, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
 import { articlesSuivis, seriesActives } from "@/lib/series";
@@ -54,7 +54,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const search = await articleRows(tenant.id, s, tenant.metier);
   const caisses = caissesFor(s)
     .filter((c) => !c.unavailable)
-    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c), etablissement: etablissementDeCaisse(s, c), depot: depotCaisse(s, c) }));
+    .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c), opt: optionsCaisse(c), etablissement: etablissementDeCaisse(s, c), depot: depotCaisse(s, c) }));
   // Promotions actives (le serveur refait le calcul à l'enregistrement du ticket).
   const RP = reglagesPromo(s.company);
   const promos = RP.actif ? (await chargerPromos(tenant.id, { actives: true })).filter((p) => !p.fin || p.fin >= new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })) : [];
@@ -75,6 +75,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
       canChooseCaisse={d.action("choixCaisse")}
       canDrawer={d.action("tiroir")}
+      canSetup={user.role === "gerant"}
       maxDiscountPct={remiseMaxDe(d)}
       openCaisses={(await openDays(tenant.id)).map((d) => d.caisseCode)}
       logo={s.posLogo ? { url: `/app/fichier/logo?v=${s.posLogo.version}`, opacity: s.posLogo.opacity, size: s.posLogo.size, position: s.posLogo.position, where: s.posLogo.where } : null}

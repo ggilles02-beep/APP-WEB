@@ -119,6 +119,8 @@ const ALIAS: Record<string, [string, string[]]> = {
   "/app/negoce/fiche": ["gestion", ["/app/negoce/saisie", "/app/negoce/modification", "/app/negoce/generation"]],
   "/app/negoce/imprimer": ["gestion", ["/app/negoce/consultation"]],
   "/app/achats/imprimer": ["gestion", ["/app/achats/editions"]],
+  // Borne de prix (Périphériques de la caisse) : ouverte par qui peut vendre.
+  "/app/borne": ["encaissement", ["/app/caisse"]],
   // Listes retirées du menu Achat (GYL 10 déc.) : accessibles depuis la saisie et la consultation.
   "/app/stock/commandes": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],
   "/app/stock/receptions": ["gestion", ["/app/achats/saisie", "/app/achats/consultation"]],

@@ -4,6 +4,7 @@ import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions"
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
+import { ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
 import { saveTableTicket } from "./salle-actions";
 import { useRouter } from "next/navigation";
 import { FicheWindow } from "@/components/FicheWindow";
@@ -15,11 +16,11 @@ import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impres
 import { ouvertureTiroir } from "../ticket/actions";
 import { touchesDe } from "@/lib/touches";
 import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
-import { PAYMENT_LABELS, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
+import { PAYMENT_LABELS, type CaisseOptions, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
-  ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash,
+  ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
 } from "lucide-react";
 type Product = {
   id: string;
@@ -58,7 +59,9 @@ const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
 export default function Pos(props: {
   shopName: string;
   metier: string;
-  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques; etablissement?: string; depot?: string }[];
+  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques; opt: CaisseOptions; etablissement?: string; depot?: string }[];
+  /** Administrateur : peut ouvrir la fiche de la caisse depuis l'écran de vente. */
+  canSetup?: boolean;
   /** Promotions actives et leur paramétrage (le serveur refait le calcul à l'enregistrement). */
   promos?: PromoDef[];
   reglagesPromo?: ReglagesPromo;
@@ -90,9 +93,13 @@ export default function Pos(props: {
   const [register, setRegister] = useState(props.poste?.caisseCode ?? props.caisses[0]?.code ?? "");
   const caisse = props.caisses.find((c) => c.code === register) ?? props.caisses[0];
   const layout = caisse.layout;
-  const maxPct = props.maxDiscountPct ?? 100;
-  const B = { ...layout.blocks, discounts: layout.blocks.discounts && maxPct > 0 };
-  const tooMuch = (d: number, base: number) => maxPct < 100 && d * 100 > base * maxPct + 1;
+  const OPT = caisse.opt;
+  // Remise maxi : la plus petite entre le profil du vendeur et la fiche caisse (onglet Remise).
+  const maxPct = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ligneMaxPct);
+  const maxPctT = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct);
+  const B = { ...layout.blocks, discounts: layout.blocks.discounts && (maxPct > 0 || maxPctT > 0) };
+  const tooMuch = (d: number, base: number, m = maxPct) => m < 100 && d * 100 > base * m + 1;
+  const MODES = OPT.complements.paiements.length ? settings.paymentMethods.filter((m) => OPT.complements.paiements.includes(m)) : settings.paymentMethods;
   const SALE = caisse.sale;
   const PREFS = caisse.prefs;
   const IMP = { prefs: caisse.prefs, per: caisse.per };
@@ -264,6 +271,11 @@ export default function Pos(props: {
       return;
     }
     const q = n ? Math.max(1, Math.round(n)) : 1;
+    // Vente sans stock (fiche caisse › Gestion).
+    if (settings.modules.stock && p.stock !== null && OPT.gestion.stockNegatif !== "autoriser" && p.stock - qtyInCart(p.id) - q < 0) {
+      if (OPT.gestion.stockNegatif === "bloquer") { setFlash(`« ${p.name} » : stock insuffisant (${p.stock}), vente bloquée sur cette caisse.`); return; }
+      if (!window.confirm(`« ${p.name} » : stock insuffisant (${p.stock}). L'ajouter quand même ?`)) return;
+    }
     setLines((ls) => {
       const i = SALE.autoNewLine ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
       if (i >= 0) { setSelected(ls[i].key); return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + q } : l)); }
@@ -309,12 +321,12 @@ export default function Pos(props: {
         const d = v.trim().endsWith("%")
           ? Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100)
           : parseEuros(v);
-        if (tooMuch(d, gross)) { setFlash(`Remise limitée à ${maxPct} % pour ton profil.`); return l; }
+        if (tooMuch(d, gross)) { setFlash(`Remise limitée à ${maxPct} %.`); return l; }
         return { ...l, discountCents: Math.max(0, Math.min(d, gross)) };
       }),
     );
   }
-  const offer = (key: number | null) => { if (key === null || promoBloque(key)) return; if (maxPct < 100) { setFlash("Tu n'as pas le droit d'offrir un article."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
+  const offer = (key: number | null) => { if (key === null || promoBloque(key)) return; if (maxPct < 100 || !OPT.remise.offrir) { setFlash("Offrir un article n'est pas autorisé ici."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
 
   function lineNote(key: number) {
     const current = lines.find((l) => l.key === key)?.note ?? "";
@@ -330,7 +342,7 @@ export default function Pos(props: {
     const d = v.trim().endsWith("%")
       ? Math.round((eligibleSub * Number(v.replace("%", "").replace(",", "."))) / 100)
       : parseEuros(v);
-    if (tooMuch(d, eligibleSub)) { setFlash(`Remise limitée à ${maxPct} % pour ton profil.`); return; }
+    if (tooMuch(d, eligibleSub, maxPctT)) { setFlash(`Remise sur le ticket limitée à ${maxPctT} %.`); return; }
     setGlobalDiscount(Math.max(0, Math.min(d, eligibleSub)));
   }
 
@@ -422,12 +434,73 @@ export default function Pos(props: {
 
   const boutons = (layout.boutons ?? []).filter((b) => b.actif && (b.type !== "fonction" || b.key !== "attente" || B.park) && (b.type !== "article" || props.products.some((p) => p.id === b.productId)));
   const keypad = useMemo(() => ["7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", ","], []);
+  // Présence du poste (Administration › Caisses connectées) et prise en compte des réglages changés ailleurs.
+  const versionRef = useRef("");
+  const [majReglages, setMajReglages] = useState(false);
+  useEffect(() => {
+    let posteId = "";
+    try { posteId = window.localStorage.getItem("poste_id") ?? ""; if (!posteId) { posteId = crypto.randomUUID(); window.localStorage.setItem("poste_id", posteId); } } catch { posteId = `${Date.now()}`; }
+    const appareil = `${navigator.platform || ""} · ${window.screen.width}×${window.screen.height} · ${navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/)?.[0] ?? ""}`;
+    let fini = false;
+    const signal = () => signalerPoste({ poste: posteId, caisse: caisse.code, type: "caisse", appareil }).then((r) => {
+      if (fini || !r.version) return;
+      if (!versionRef.current) versionRef.current = r.version;
+      else if (r.version !== versionRef.current) { versionRef.current = r.version; setMajReglages(true); }
+    }).catch(() => {});
+    signal();
+    const t = window.setInterval(signal, 20000);
+    const bye = () => { quitterPoste(posteId).catch(() => {}); };
+    window.addEventListener("pagehide", bye);
+    return () => { fini = true; window.clearInterval(t); window.removeEventListener("pagehide", bye); };
+  }, [caisse.code]);
+  // Réglages modifiés (back office ou autre poste) : appliqués tout de suite si aucun ticket n'est en cours.
+  useEffect(() => {
+    if (majReglages && !lines.length && !done && !paying) { setMajReglages(false); router.refresh(); }
+  }, [majReglages, lines.length, done, paying, router]);
+  // Ouverture automatique de la journée (fiche caisse › Journées).
+  const autoTente = useRef<string>("");
+  const journeeOuverte = props.openCaisses.includes(caisse.code);
+  const auto = OPT.journees.ouverture === "automatique";
+  useEffect(() => {
+    if (journeeOuverte || !auto || autoTente.current === caisse.code) return;
+    autoTente.current = caisse.code;
+    ouvrirJourneeAuto(caisse.code).then((r) => { if (r.ok) router.refresh(); }).catch(() => {});
+  }, [journeeOuverte, auto, caisse.code, router]);
+  // Verrouillage après inactivité (fiche caisse › Gestion).
+  const [verrou, setVerrou] = useState(false);
+  const derniereAction = useRef(Date.now());
+  useEffect(() => {
+    const min = OPT.gestion.verrouillageMin;
+    if (!min) return;
+    const bouge = () => { derniereAction.current = Date.now(); };
+    window.addEventListener("pointerdown", bouge);
+    window.addEventListener("keydown", bouge);
+    const t = window.setInterval(() => { if (Date.now() - derniereAction.current > min * 60000) setVerrou(true); }, 15000);
+    return () => { window.removeEventListener("pointerdown", bouge); window.removeEventListener("keydown", bouge); window.clearInterval(t); };
+  }, [OPT.gestion.verrouillageMin]);
+  // Rappel de fermeture de la journée à l'heure prévue.
+  const hhmm = now ? new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }) : "";
+  const aFermer = !!OPT.journees.heureFermeture && journeeOuverte && hhmm >= OPT.journees.heureFermeture;
+  const [reglagesWin, setReglagesWin] = useState<{ href: string; title: string } | null>(null);
+
   const payIcon = (m: string, size = 20) => (m === "especes" ? <Banknote size={size} /> : m === "cb" ? <CreditCard size={size} /> : <Wallet size={size} />);
   const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
 
   return (
     <div className="pos">
-      {!props.openCaisses.includes(caisse.code) && (
+      {verrou && (
+        <div className="pos-closed pos-verrou" role="dialog" aria-label="Caisse verrouillée">
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Caisse verrouillée</h2>
+            <button className="btn btn-primary btn-lg" onClick={() => { derniereAction.current = Date.now(); setVerrou(false); }}>Reprendre</button>
+          </div>
+        </div>
+      )}
+      {reglagesWin && <FicheWindow win={reglagesWin} onClose={(changed) => { setReglagesWin(null); if (changed) router.refresh(); }} />}
+      {!journeeOuverte && auto && (
+        <div className="pos-closed" role="dialog" aria-label="Ouverture de la journée"><div className="card"><h2 style={{ marginTop: 0 }}>Ouverture de la journée…</h2></div></div>
+      )}
+      {!journeeOuverte && !auto && (
         <div className="pos-closed" role="dialog" aria-label="Journée non ouverte">
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Journée non ouverte</h2>
@@ -452,6 +525,9 @@ export default function Pos(props: {
             )}
           </div>
         )}
+        {aFermer && <Link href="/app/journee/fermeture" className="pos-bar-btn pos-bar-alerte" title={`Fermeture prévue à ${OPT.journees.heureFermeture}`}><Clock size={20} /><span>Fermer la journée</span></Link>}
+        {majReglages && lines.length > 0 && <span className="pos-bar-maj" title="Réglages de la caisse modifiés : appliqués après ce ticket">Réglages à jour après ce ticket</span>}
+        {props.canSetup && OPT.gestion.parametrageCaisse && <button type="button" className="pos-bar-btn" title="Paramétrage de cette caisse" onClick={() => setReglagesWin({ href: `/app/parametres/caisses/fiche?code=${caisse.code}`, title: `Caisse ${caisse.label}` })}><Settings size={20} /><span>Réglages</span></button>}
         {settings.modules.salle && <Link href="/app/caisse/salle" className="pos-bar-btn pos-bar-mod" title="Plan de salle : tables libres et occupées"><Armchair size={20} /><span>Tables</span></Link>}
         {settings.modules.planning && <Link href="/app/caisse/planning" className="pos-bar-btn pos-bar-mod" title="Planning des rendez-vous"><CalendarClock size={20} /><span>Planning</span></Link>}
         {props.caisses.length > 1 && props.canChooseCaisse ? (
@@ -528,7 +604,7 @@ export default function Pos(props: {
                     <span className="price">{euros(p.priceCents)}</span>
                     {p.type === "poids" && <small> /kg</small>}
                   </span>
-                  {p.stock !== null && settings.modules.stock && (
+                  {p.stock !== null && settings.modules.stock && OPT.complements.afficherStock && (
                     <small className={p.stock <= 0 ? "out" : ""}>Stock {p.stock}</small>
                   )}
                 </span>
@@ -712,7 +788,7 @@ export default function Pos(props: {
               </select>
             )}
             {B.quickPay && <div className="tk-pay">
-              {settings.paymentMethods.slice(0, 3).map((m) => (
+              {MODES.slice(0, 3).map((m) => (
                 <button key={m} onClick={() => quickPay(m)} disabled={!lines.length}>{payIcon(m, 18)}{PAYMENT_LABELS[m] ?? m}</button>
               ))}
             </div>}
@@ -846,7 +922,7 @@ export default function Pos(props: {
                   ))}
                 </div>
                 <div className="pay-methods">
-                  {settings.paymentMethods.map((m) => (
+                  {MODES.map((m) => (
                     <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{payIcon(m, 22)}{PAYMENT_LABELS[m] ?? m}</button>
                   ))}
                 </div>

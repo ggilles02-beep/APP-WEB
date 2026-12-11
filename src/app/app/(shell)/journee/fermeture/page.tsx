@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { DEFAULT_DENOMINATIONS } from "@/lib/metiers";
+import { DEFAULT_DENOMINATIONS, caissesFor, optionsCaisse } from "@/lib/metiers";
 import { euros } from "@/lib/money";
 import { openTotals } from "@/lib/sales";
 import { openDays } from "@/lib/journees";
@@ -11,10 +11,10 @@ import { fermerJournee } from "../actions";
 
 const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default async function Fermeture({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+export default async function Fermeture({ searchParams }: { searchParams: Promise<{ id?: string; err?: string }> }) {
   const { user, tenant, d } = await requireUser();
   if (!d.action("cloture")) redirect("/app");
-  const { id } = await searchParams;
+  const { id, err } = await searchParams;
   const open = await openDays(tenant.id);
   if (!open.length)
     return (
@@ -28,6 +28,7 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
   const cash = t.byPayment.especes ?? 0;
   const expected = day.openingFundCents + cash;
   const last = open.length === 1;
+  const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;
 
   return (
     <>
@@ -55,6 +56,8 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
         </table>
         {t.salesCount > 0 && <div style={{ marginTop: "1rem" }}><Totals byPayment={t.byPayment} byVat={t.byVat} /></div>}
 
+        {err === "comptage" && <p className="error">Comptage du tiroir obligatoire sur cette caisse.</p>}
+        {err === "ecart" && <p className="error">Écart supérieur à {euros(OF.ecartTolereCents)} : remarque obligatoire.</p>}
         <form action={fermerJournee}>
           <input type="hidden" name="id" value={day.id} />
           <CashCount
@@ -63,9 +66,9 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
             title="Comptage du tiroir"
             hint="Compte tout le tiroir, fonds de caisse compris. L'écart est calculé avec les espèces attendues."
           />
-          <div className="field" style={{ marginTop: "1rem" }}><label>Remarque (facultatif)</label><input name="note" maxLength={500} placeholder="Ex. billet abîmé, erreur de rendu…" /></div>
+          <div className="field" style={{ marginTop: "1rem" }}><label>Remarque{OF.ecartTolereCents > 0 ? "" : " (facultatif)"}</label><input name="note" maxLength={500} placeholder="Ex. billet abîmé, erreur de rendu…" /></div>
           <label className="chk">
-            <input type="checkbox" name="z" defaultChecked={last} disabled={!last} />
+            <input type="checkbox" name="z" defaultChecked={last && OF.zAuto} disabled={!last} />
             <span>
               Faire aussi la clôture Z
               <small>{last ? "C'est la dernière journée ouverte : le Z regroupe toutes les ventes non clôturées." : `Possible quand toutes les journées sont fermées (encore ouvertes : ${open.filter((d) => d.id !== day.id).map((d) => d.caisseLabel).join(", ")}).`}</small>
