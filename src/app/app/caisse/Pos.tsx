@@ -391,13 +391,19 @@ export default function Pos(props: {
     setMontants({ ...montants, [modeActif]: n });
   }
 
-  /** Moyen de paiement touché directement sur l'écran de vente : montant du pavé, sinon le reste dû. */
+  /** Bouton de paiement direct (GYL 11 déc.) : un clic règle tout le reste à payer avec ce mode (ou le montant du pavé), sans fenêtre.
+   *  Seul « Paiement » ouvre la fenêtre multi-modes. Un montant saisi inférieur au total ne peut pas solder : la fenêtre s'ouvre alors. */
   function quickPay(method: string) {
     if (!lines.length) return;
     const n = takeBuffer();
     const amount = n ? Math.round(n * 100) : total;
-    const reste = MODES.find((m) => m !== method && m === "especes") ?? MODES.find((m) => m !== method);
-    ouvrirPaiement({ [method]: enEuros(amount) }, amount < total && reste ? reste : method);
+    if (amount < total) {
+      const reste = MODES.find((m) => m !== method && m === "especes") ?? MODES.find((m) => m !== method);
+      ouvrirPaiement({ [method]: enEuros(amount) }, reste ?? method);
+      return;
+    }
+    if (amount > total && method !== "especes") { setError("Seules les espèces peuvent dépasser le total."); return; }
+    validate([{ method, amountCents: amount }]);
   }
 
   function reset() {
@@ -431,8 +437,9 @@ export default function Pos(props: {
     setShowParked(false);
   }
 
-  function validate() {
+  function validate(direct?: Payment[]) {
     setError("");
+    const pays = direct ?? payments;
     if (SALE.customerThresholdCents > 0 && total >= SALE.customerThresholdCents && !customerId) {
       setError(`Au-delà de ${euros(SALE.customerThresholdCents)}, il faut choisir un client sur cette caisse.`);
       return;
@@ -442,7 +449,7 @@ export default function Pos(props: {
       const r = await createSale({
         lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}) })),
         discountCents: globalDiscount,
-        payments,
+        payments: pays,
         customerId: customerId || null,
         caisseCode: caisse.code,
         extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
@@ -455,7 +462,7 @@ export default function Pos(props: {
       window.localStorage.setItem("caisse_dernier", r.id);
       setLastTicket(r.id);
       setDone({ id: r.id, number: r.number, change: r.change });
-      const tiroir = tiroirAOuvrir(PREFS, caisse.per, payments.map((p) => p.method));
+      const tiroir = tiroirAOuvrir(PREFS, caisse.per, pays.map((p) => p.method));
       const auto = PREFS.printEnabled && PREFS.autoPrint;
       if (auto && PREFS.apercu === "auto") {
         setApercu({ id: r.id, number: r.number });
@@ -1008,7 +1015,7 @@ export default function Pos(props: {
             </div>
             {change > 0 && !payments.some((p) => p.method === "especes") && <p className="error">Seules les espèces peuvent dépasser le total.</p>}
             {error && <p className="error">{error}</p>}
-            <button className="btn btn-primary btn-lg pm-valider" disabled={due > 0 || pending || (change > 0 && (payments.find((p) => p.method === "especes")?.amountCents ?? 0) < change)} onClick={validate}>
+            <button className="btn btn-primary btn-lg pm-valider" disabled={due > 0 || pending || (change > 0 && (payments.find((p) => p.method === "especes")?.amountCents ?? 0) < change)} onClick={() => validate()}>
               {pending ? "Enregistrement…" : "Valider la vente"}
             </button>
           </div>
