@@ -262,9 +262,13 @@ export async function saveEcranCaisse(f: FormData) {
     const cb = Number(str(f, "colonnesBoutons"));
     let touches: unknown = {};
     try { touches = JSON.parse(str(f, "touches") || "{}"); } catch { touches = {}; }
+    let pr: unknown = [];
+    try { pr = JSON.parse(str(f, "paiementsRapides") || "[]"); } catch { pr = []; }
+    const paiementsRapides = [...new Set((Array.isArray(pr) ? pr : []).map(String).filter((m) => s.paymentMethods.includes(m)))].slice(0, 12);
     const layout: PosLayout = {
       functions,
       boutons,
+      ...(paiementsRapides.length ? { paiementsRapides } : {}),
       touches: lireTouches(touches),
       colonnesBoutons: cb >= 2 && cb <= 8 ? cb : 3,
       tileSize: size === "xs" || size === "s" || size === "l" ? size : "m",

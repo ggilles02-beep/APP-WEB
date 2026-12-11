@@ -9,8 +9,8 @@ import type { ArticleRow, SearchConf } from "@/lib/recherche";
 
 
 /** Onglet « Écran de caisse » de la fiche caisse (GYL 10 déc.) : touches d'articles, boutons de fonction du bas (fonction ou vide), blocs. */
-export function EcranCaisse({ caisse, titre, propre, layout, categories, produits: produits0, rows, conf }: {
-  caisse: string; titre: string; propre: boolean; layout: PosLayout;
+export function EcranCaisse({ caisse, titre, modes, propre, layout, categories, produits: produits0, rows, conf }: {
+  caisse: string; titre: string; modes: { code: string; label: string }[]; propre: boolean; layout: PosLayout;
   categories: { id: string; name: string; color: string }[]; produits: ProdTouche[]; rows: ArticleRow[]; conf: SearchConf;
 }) {
   const [boutons, setBoutons] = useState<PosBouton[]>(layout.boutons ?? []);
@@ -21,6 +21,8 @@ export function EcranCaisse({ caisse, titre, propre, layout, categories, produit
   const [columns, setColumns] = useState(layout.columns);
   const [thumb, setThumb] = useState(layout.showThumb);
   const [apercu, setApercu] = useState(false);
+  const [blocs, setBlocs] = useState(layout.blocks);
+  const [rapides, setRapides] = useState<string[]>(layout.paiementsRapides?.length ? layout.paiementsRapides.filter((m) => modes.some((x) => x.code === m)) : modes.slice(0, 3).map((m) => m.code));
 
   return (
     <>
@@ -28,6 +30,7 @@ export function EcranCaisse({ caisse, titre, propre, layout, categories, produit
         <input type="hidden" name="caisse" value={caisse} />
         <input type="hidden" name="boutons" value={JSON.stringify(boutons)} />
         <input type="hidden" name="touches" value={JSON.stringify(touches)} />
+        <input type="hidden" name="paiementsRapides" value={JSON.stringify(rapides)} />
         <div className="ec-reglages">
           <div className="field">
             <label htmlFor="portee">Disposition</label>
@@ -63,12 +66,12 @@ export function EcranCaisse({ caisse, titre, propre, layout, categories, produit
         <fieldset className="ec-blocs">
           <legend>Blocs affichés</legend>
           {(Object.keys(POS_BLOCKS) as PosBlockKey[]).map((k) => (
-            <label key={k} className="chk-inline"><input type="checkbox" name={`block_${k}`} defaultChecked={layout.blocks[k]} /> {POS_BLOCKS[k]}</label>
+            <label key={k} className="chk-inline"><input type="checkbox" name={`block_${k}`} checked={blocs[k]} onChange={(e) => setBlocs({ ...blocs, [k]: e.target.checked })} /> {POS_BLOCKS[k]}</label>
           ))}
         </fieldset>
 
         <ApercuEcran titre={titre} categories={categories} produits={produits} setProduits={setProduits} rows={rows} conf={conf} touches={touches} setTouches={setTouches}
-          boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} plein={apercu} setPlein={setApercu} />
+          boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} blocs={blocs} modes={modes} rapides={rapides} setRapides={setRapides} plein={apercu} setPlein={setApercu} />
 
         <div className="row" style={{ marginTop: ".6rem" }}>
           <button className="btn btn-primary">Enregistrer</button>

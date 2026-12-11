@@ -2003,7 +2003,6 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .ec-pos-funcs button.ec-pos-off { opacity: .35; }
 .ec-pos-funcs button.sel, .ec-pos-funcs button:hover { outline: 2px solid #2563eb; outline-offset: 1px; }
 .ec-pos-funcs button.ec-pos-fplus { background: transparent; border: 1.5px dashed #2563eb; color: #2563eb; }
-.ec-pos-ticket { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .ec-pos-save { background: #16a34a; border: none; cursor: pointer; font: inherit; }
 .ec-plein .modal-bg { z-index: 70; }
 .ec-choix-outils { margin: 0 0 .5rem; gap: .4rem; }
@@ -2026,10 +2025,29 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .dup-confirme { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .5rem .7rem; border: 1px solid #fca5a5; background: #fef2f2; border-radius: 10px; }
 @media (max-width: 760px) { .dup-cols { grid-template-columns: 1fr; } }
 .ec-inline { height: calc(100vh - 300px); min-height: 430px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: .5rem 0; }
-.ec-inline .ec-pos { height: 100%; grid-template-columns: minmax(0, 1fr) 200px; }
+.ec-inline .ec-pos { height: 100%; }
 .ec-inline .pos-bar { min-height: 44px; padding: .25rem .6rem; }
 .ec-inline .pos-bar-btn, .ec-plein .pos-bar-btn { min-height: 34px; padding: 0 .6rem; background: rgba(255,255,255,.12); border: none; cursor: pointer; font: inherit; color: #fff; border-radius: 8px; }
 .ec-pos .pos-bar-btn:disabled { opacity: .4; cursor: default; }
 .ec-pos .pos-bar-btn.ec-pos-save { background: #16a34a; }
 .ec-pos-msg { font-size: .8rem; color: #bbf7d0; }
 .ec-pos .pos-product[draggable=true] { cursor: grab; }
+/* Plus de 3 boutons de paiement rapide (GYL 11 déc.) : sur 2 colonnes */
+.tk-pay:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
+.tk-pay.tk-pay:has(> :nth-child(4)) button { min-height: 40px; font-size: .82rem; padding: .2rem .4rem; }
+.ec-inline .ec-pos { grid-template-columns: minmax(0, 1fr) 330px; }
+.ec-pos-ticket { display: flex; flex-direction: column; min-height: 0; }
+.ec-pos-ticket .tk { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ec-pos-ticket .pos-cart { flex: 1; overflow: auto; }
+.ec-pos-ticket .cart-line { cursor: default; }
+.ec-pos-pay button:not(:disabled) { cursor: pointer; }
+.ec-pos-pay button.sel, .ec-pos-pay button:hover { outline: 2px solid #2563eb; outline-offset: 1px; }
+.ec-pos-pay.ec-pos-off { opacity: .45; }
+.ec-pos-pay .ec-pos-fplus { background: transparent; border: 1.5px dashed #2563eb; color: #2563eb; }
+.ec-choix-fonctions button:disabled { opacity: .35; cursor: not-allowed; }
+.ec-inline .tk-totals .box b { font-size: 1.15rem; }
+.ec-inline .tk-totals .box { padding: .25rem .5rem; }
+.ec-inline .tk-actions button { min-height: 38px; font-size: .72rem; }
+.ec-inline .tk-client { min-height: 38px; }
+.ec-inline .tk-pay.tk-pay button { min-height: 36px; }
+.ec-inline .tk-go { min-height: 42px; }

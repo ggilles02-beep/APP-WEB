@@ -827,7 +827,7 @@ export default function Pos(props: {
               </select>
             )}
             {B.quickPay && <div className="tk-pay">
-              {MODES.slice(0, 3).map((m) => (
+              {(layout.paiementsRapides?.length ? layout.paiementsRapides.filter((m) => MODES.includes(m)) : MODES.slice(0, 3)).map((m) => (
                 <button key={m} onClick={() => quickPay(m)} disabled={!lines.length}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
               ))}
             </div>}

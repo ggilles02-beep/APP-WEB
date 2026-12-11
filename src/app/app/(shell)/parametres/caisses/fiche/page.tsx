@@ -6,6 +6,7 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { PAYMENT_LABELS, caissesFor, optionsCaisse, peripheriquesFor, posLayoutFor, ticketModelFor } from "@/lib/metiers";
 import { EcranCaisse } from "./EcranCaisse";
+import { libellePaiement } from "@/lib/modes-paiement";
 import { articleRows } from "@/lib/recherche";
 import type { TenantSettings } from "@/lib/metiers";
 import { PeripheriquesForm } from "./PeripheriquesForm";
@@ -86,6 +87,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
           <EcranCaisse
             caisse={c.code}
             titre={`Caisse ${c.code} · ${c.label}`}
+            modes={(O.complements.paiements.length ? modes.filter((m) => O.complements.paiements.includes(m)) : modes).map((m) => ({ code: m, label: libellePaiement(tenant.settings, m) }))}
             propre={!!(P.ownLayout && c.layout)}
             layout={posLayoutFor(tenant.metier, tenant.settings, c)}
             {...await touchesData(tenant.id, tenant.settings, tenant.metier)}

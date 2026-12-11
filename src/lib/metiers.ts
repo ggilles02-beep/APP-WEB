@@ -70,6 +70,8 @@ export type PosLayout = {
   colonnesBoutons?: number;
   /** Touches d'articles par catégorie (clé « tout » ou id de catégorie) : ordre choisi (null = touche vide) et articles retirés. */
   touches?: Record<string, PosTouches>;
+  /** Boutons de paiement rapide du ticket (codes des modes, dans l'ordre ; vide = 3 premiers modes acceptés). */
+  paiementsRapides?: string[];
   tileSize: "xs" | "s" | "m" | "l";
   columns: number; // 0 = automatique
   showThumb: boolean;

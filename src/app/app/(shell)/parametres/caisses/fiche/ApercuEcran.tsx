@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Maximize2, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Pause, Percent, Printer, Trash2, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
-import { POS_FUNCTIONS, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
+import { POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
 import { euros } from "@/lib/money";
 import { cleTouches, ecrireTouches, touchesDe } from "@/lib/touches";
 import { FUNC_ICONS } from "@/app/app/caisse/func-icons";
 import { affecterCategorie } from "../../actions";
 import type { ProdTouche } from "./TouchesArticles";
 
-type Choix = { quoi: "touche"; i: number } | { quoi: "bouton"; i: number } | { quoi: "ranger" } | null;
+type Choix = { quoi: "touche"; i: number } | { quoi: "bouton"; i: number } | { quoi: "paiement"; i: number } | { quoi: "ranger" } | null;
 
 /**
  * Aperçu modifiable de l'écran de caisse (GYL 11 déc.) : l'écran tel qu'il s'affiche en caisse ;
@@ -32,6 +32,10 @@ export function ApercuEcran(props: {
   tileSize: string;
   columns: number;
   showThumb: boolean;
+  blocs: Record<PosBlockKey, boolean>;
+  modes: { code: string; label: string }[];
+  rapides: string[];
+  setRapides: (l: string[]) => void;
   /** Plein écran (sinon affiché dans l'onglet de la fiche caisse). */
   plein: boolean;
   setPlein: (v: boolean) => void;
@@ -84,6 +88,20 @@ export function ApercuEcran(props: {
     setChoix({ quoi: "bouton", i: j });
   };
 
+  const B = props.blocs;
+  const exemple = produits.filter((p) => !p.parentId).slice(0, 2);
+  const totalEx = exemple.reduce((t, p, i) => t + p.priceCents * (i + 1), 0);
+  const nomMode = (m: string) => props.modes.find((x) => x.code === m)?.label ?? m;
+  const iconePaiement = (m: string) => (m === "especes" ? <Banknote size={16} /> : m === "cb" || m === "carte" ? <CreditCard size={16} /> : m.includes("bon") || m.includes("cadeau") ? <Gift size={16} /> : <Wallet size={16} />);
+  const libres = props.modes.filter((m) => !props.rapides.includes(m.code));
+  const bougerPaiement = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= props.rapides.length) return;
+    const l = [...props.rapides];
+    [l[i], l[j]] = [l[j], l[i]];
+    props.setRapides(l);
+    setChoix({ quoi: "paiement", i: j });
+  };
   const touche = choix?.quoi === "touche" ? liste[choix.i] ?? null : null;
   const bouton = choix?.quoi === "bouton" ? boutons[choix.i] : undefined;
 
@@ -151,7 +169,41 @@ export function ApercuEcran(props: {
         </section>
 
         <aside className="pos-right ec-pos-ticket">
-          <div className="cart-empty"><ShoppingCart size={40} /><div>Ticket</div></div>
+          <div className="tk">
+            <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
+            <div className="pos-cart">
+              {exemple.map((p, i) => (
+                <div key={p.id} className="cart-line"><span className="q">{i + 1}</span><span className="a"><b>{p.name}</b><small>{euros(p.priceCents)}</small></span><b className="r">{euros(p.priceCents * (i + 1))}</b></div>
+              ))}
+              {!exemple.length && <div className="cart-empty"><ShoppingCart size={32} /></div>}
+            </div>
+          </div>
+          <div className="tk-totals">
+            <div className="box"><small>Total</small><b>{euros(totalEx)}</b></div>
+            <div className="box due"><small>À payer · {exemple.length ? 3 : 0} art.</small><b>{euros(totalEx)}</b></div>
+            {B.note && <button type="button" className="note-btn" disabled><Printer size={18} />Devis / note</button>}
+          </div>
+          <div className="tk-pad">
+            <div className="tk-actions">
+              {B.keypad && <button type="button" disabled><Hash size={16} />Pavé</button>}
+              {B.park && <button type="button" disabled><Pause size={16} />Attente</button>}
+              {B.discounts && <button type="button" disabled><Percent size={16} />Remise ligne</button>}
+              {B.discounts && <button type="button" disabled><Percent size={16} />Remise ticket</button>}
+              <button type="button" className="danger" disabled><Trash2 size={16} />Vider</button>
+            </div>
+            <div className="tk-side">
+              {B.client && <div className="tk-client"><UserRound size={16} /><span className="tk-client-name muted">Client de passage</span></div>}
+              <div className={`tk-pay ec-pos-pay ${B.quickPay ? "" : "ec-pos-off"}`} title={B.quickPay ? undefined : "Bloc « Boutons de paiement rapide » non affiché"}>
+                {props.rapides.map((m, i) => (
+                  <button type="button" key={`${m}-${i}`} data-paiement={i} className={choix?.quoi === "paiement" && choix.i === i ? "sel" : ""} onClick={() => setChoix({ quoi: "paiement", i })}>{iconePaiement(m)}{nomMode(m)}</button>
+                ))}
+                {props.rapides.length < 12 && libres.length > 0 && (
+                  <button type="button" className="ec-pos-fplus" title="Nouveau bouton de paiement" onClick={() => { props.setRapides([...props.rapides, libres[0].code]); setChoix({ quoi: "paiement", i: props.rapides.length }); }}><Plus size={16} /></button>
+                )}
+              </div>
+              <button type="button" className="btn btn-primary btn-lg tk-go" disabled>Encaisser</button>
+            </div>
+          </div>
         </aside>
       </div>
 
@@ -168,6 +220,36 @@ export function ApercuEcran(props: {
               <button type="button" className="btn btn-sm" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); setChoix(null); }}>Ordre automatique</button>
             </div>
             <ArticleSearch rows={props.rows} conf={props.conf} mode="caisse" autoFocus onPick={(r) => { placer(choix.i, r.id); setChoix(null); }} />
+          </div>
+        </div>
+      )}
+
+      {choix?.quoi === "paiement" && props.rapides[choix.i] !== undefined && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setChoix(null)}>
+          <div className="modal ec-choix-bouton" role="dialog" aria-modal="true" aria-label="Choisir le mode de paiement du bouton">
+            <div className="modal-head">
+              <h2>Bouton de paiement {choix.i + 1}</h2>
+              <button type="button" className="icon-btn" onClick={() => setChoix(null)} aria-label="Fermer"><X size={20} /></button>
+            </div>
+            <div className="ec-choix-fonctions">
+              {props.modes.map((m) => {
+                const pris = props.rapides.includes(m.code) && props.rapides[choix.i] !== m.code;
+                return (
+                  <button type="button" key={m.code} disabled={pris} className={props.rapides[choix.i] === m.code ? "on" : ""}
+                    onClick={() => props.setRapides(props.rapides.map((x, j) => (j === choix.i ? m.code : x)))}>
+                    {iconePaiement(m.code)}{m.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="row ec-choix-champs">
+              <a href="/app/parametres/modes-paiement" target="_blank" rel="noreferrer" className="btn btn-sm">Modes de paiement…</a>
+              <span className="spacer" />
+              <button type="button" className="icon-btn" disabled={!choix.i} onClick={() => bougerPaiement(choix.i, -1)} aria-label="Avancer"><ArrowLeft size={16} /></button>
+              <button type="button" className="icon-btn" disabled={choix.i >= props.rapides.length - 1} onClick={() => bougerPaiement(choix.i, 1)} aria-label="Reculer"><ArrowRight size={16} /></button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => { props.setRapides(props.rapides.filter((_, j) => j !== choix.i)); setChoix(null); }}>Retirer</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => setChoix(null)}>OK</button>
+            </div>
           </div>
         </div>
       )}
