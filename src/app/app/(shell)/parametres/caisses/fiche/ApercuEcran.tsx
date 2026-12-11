@@ -122,12 +122,12 @@ export function ApercuEcran(props: {
           {cat && <button type="button" className="pos-bar-btn" onClick={() => { setMsg(""); setChoix({ quoi: "ranger" }); }}><Plus size={18} /><span>Articles dans la catégorie</span></button>}
           <span className="ec-lignes" aria-label="Lignes du ticket">
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de moins" disabled={props.lignesTicket === 0} onClick={() => props.setLignesTicket(props.lignesTicket <= 1 ? 0 : props.lignesTicket - 1)}>−</button>
-            <span>{props.lignesTicket ? `Ticket : ${props.lignesTicket} ligne${props.lignesTicket > 1 ? "s" : ""}` : "Ticket : lignes auto"}</span>
+            <span>{props.lignesTicket ? `Lignes du ticket : ${props.lignesTicket}` : "Lignes du ticket : auto"}</span>
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de plus" disabled={props.lignesTicket >= 30} onClick={() => props.setLignesTicket(Math.max(1, props.lignesTicket + 1))}>+</button>
           </span>
           <span className="ec-lignes" aria-label="Lignes de touches">
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de moins" disabled={props.lignes === 0} onClick={() => props.setLignes(props.lignes <= 1 ? 0 : props.lignes - 1)}>−</button>
-            <span>{props.lignes ? `${props.lignes} ligne${props.lignes > 1 ? "s" : ""}` : "Lignes auto"}</span>
+            <span>{props.lignes ? `Lignes d'articles : ${props.lignes}` : "Lignes d'articles : auto"}</span>
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de plus" disabled={props.lignes >= 20} onClick={() => props.setLignes(Math.max(1, props.lignes + 1))}>+</button>
           </span>
           <button type="button" className="pos-bar-btn" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); }}><span>Ordre automatique</span></button>
