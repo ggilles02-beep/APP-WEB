@@ -67,7 +67,7 @@ Section "Caisse web" SecPrincipale
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Caisse (front office).lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Arrêter la caisse web.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --arreter' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "$SMPROGRAMS\Caisse web (test)\Dossier des données et journaux.lnk" "$LOCALAPPDATA\CaisseWebTest"
-  CreateShortCut "$SMPROGRAMS\Caisse web (test)\Désinstaller.lnk" "$INSTDIR\desinstaller.exe"
+  CreateShortCut "$SMPROGRAMS\Caisse web (test)\Désinstaller.lnk" "$INSTDIR\desinstaller.exe" "" "$INSTDIR\caisse.ico" 0
 
   WriteUninstaller "$INSTDIR\desinstaller.exe"
   WriteRegStr HKCU "Software\CaisseWebTest" "Dossier" "$INSTDIR"

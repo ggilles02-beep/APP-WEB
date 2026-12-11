@@ -1,0 +1,21 @@
+<!-- Icône de l'installation Windows et de l'appli : la fourmi qui porte une pièce en euro (même dessin que le fond de l'accueil, components/FourmiEuro.tsx). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="8" y="8" width="496" height="496" rx="104" fill="#4f46e5"/>
+  <g transform="translate(-60 30) scale(1.5)">
+    <!-- Pièce -->
+    <circle cx="292" cy="62" r="46" fill="#fbbf24" stroke="#fff" stroke-width="7"/>
+    <path d="M309 42a24 24 0 1 0 0 40" stroke="#4f46e5" stroke-width="9"/>
+    <path d="M266 56h30M266 70h30" stroke="#4f46e5" stroke-width="8"/>
+    <g stroke="#fff">
+      <path d="M300 150c4-16 6-28 2-40M318 148c8-14 10-26 6-38" stroke-width="7"/>
+      <path d="M296 156c-10-26-28-40-50-44M314 154c4-30 22-46 46-50" stroke-width="6"/>
+      <ellipse cx="306" cy="172" rx="30" ry="24" fill="#fff"/>
+      <path d="M278 182l-14 6" stroke-width="9"/>
+      <ellipse cx="236" cy="196" rx="34" ry="20" fill="#fff" transform="rotate(-8 236 196)"/>
+      <path d="M204 204l-12 4" stroke-width="9"/>
+      <ellipse cx="136" cy="200" rx="62" ry="40" fill="#fff" transform="rotate(10 136 200)"/>
+      <path d="M248 208l18 30 22 26M232 212l-2 36 -14 30M218 206l-34 24 -26 38" stroke-width="7"/>
+      <path d="M244 186l28-22 30-4M226 186l-14-28 -30-16" stroke-width="6" opacity=".6"/>
+    </g>
+  </g>
+</svg>
