@@ -1,0 +1,141 @@
+// Contenu d'un ticket de caisse selon sa mise en page (Paramètres › Documents › Modèle de ticket).
+// La mise en page « Classique » reproduit le ticket d'origine à l'identique.
+import { Fragment, type ReactNode } from "react";
+import { euros } from "@/lib/money";
+import { blocVisible, SUIT_OPTIONS, type BlocTicket, type MiseTicket, type TicketData } from "@/lib/tickets-modeles";
+
+const GROUPE: Record<BlocTicket, string> = {
+  logo: "tete", entete: "tete", coordonnees: "tete", titre: "tete",
+  numero: "meta", date: "meta", vendeur: "meta", client: "meta", infos: "meta",
+  lignes: "lignes", total: "tot", reglements: "tot", points: "points", tva: "tva", pied: "pied", empreinte: "empreinte",
+};
+
+const promoDe = (l: TicketData["lignes"][number]) => (l.promos ?? []).reduce((t, p) => t + p.cents, 0);
+
+export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
+  const vis = (k: BlocTicket) => {
+    if (!blocVisible(m, k)) return false;
+    const o = SUIT_OPTIONS[k];
+    if (o && !d.options[o]) return false;
+    if (m.sansPrix && (k === "total" || k === "reglements" || k === "tva" || k === "points")) return false;
+    switch (k) {
+      case "logo": return !!d.logoUrl;
+      case "titre": return !!m.titre;
+      case "vendeur": return !!d.vendeur;
+      case "client": return !!d.client;
+      case "infos": return d.infos.length > 0;
+      case "points": return !!d.points;
+      default: return true;
+    }
+  };
+  // Blocs visibles, regroupés comme sur le ticket d'origine (en-tête, informations, articles, total…).
+  const groupes: { g: string; blocs: BlocTicket[] }[] = [];
+  for (const k of m.ordre) {
+    if (!vis(k)) continue;
+    const g = GROUPE[k];
+    const der = groupes[groupes.length - 1];
+    if (der && der.g === g) der.blocs.push(k); else groupes.push({ g, blocs: [k] });
+  }
+  const sep = (i: number) => (m.separateur === "aucun" ? <div key={`s${i}`} style={{ height: 6 }} /> : <hr key={`s${i}`} style={m.separateur === "plein" ? { borderTopStyle: "solid" } : undefined} />);
+  const tete = (b: BlocTicket[]) => (
+    <div className={m.alignEntete === "centre" ? "c" : undefined}>
+      {b.map((k) => (
+        <Fragment key={k}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {k === "logo" && <img src={d.logoUrl!} alt="" className="ticket-logo" />}
+          {k === "entete" && <b style={{ fontSize: 15 }}>{d.header}</b>}
+          {k === "coordonnees" && <div style={{ fontSize: 11 }}>{d.shopLines.map((l, i) => <div key={i}>{l}</div>)}</div>}
+          {k === "titre" && <div style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>{m.titre}</div>}
+        </Fragment>
+      ))}
+    </div>
+  );
+  const meta = (b: BlocTicket[]) => {
+    const parts: ReactNode[] = [];
+    for (const k of b) {
+      if (k === "numero") parts.push(<Fragment key={k}>Ticket N° {d.numero}</Fragment>);
+      if (k === "date") parts.push(<Fragment key={k}>{d.date}</Fragment>);
+      if (k === "vendeur") parts.push(<Fragment key={k}>Vendeur : {d.vendeur}</Fragment>);
+      if (k === "client") parts.push(<Fragment key={k}>Client : {d.client}</Fragment>);
+      if (k === "infos") d.infos.forEach((l) => parts.push(<span key={l}>{l}</span>));
+    }
+    return <div>{parts.map((p, i) => <Fragment key={i}>{i > 0 && <br />}{p}</Fragment>)}</div>;
+  };
+  const lignes = (
+    <table>
+      <tbody>
+        {d.lignes.map((l, i) => (
+          <Fragment key={i}>
+            <tr>
+              <td>
+                {l.label}
+                {m.detailLigne && !m.sansPrix && (
+                  <>
+                    <br />
+                    <small>
+                      {l.qte.toLocaleString("fr-FR")} × {euros(l.puCents)}
+                      {!m.remisesEnAvant && l.remiseCents > 0 && ` (remise −${euros(l.remiseCents)})`}
+                    </small>
+                  </>
+                )}
+                {m.sansPrix && <><br /><small>Quantité : {l.qte.toLocaleString("fr-FR")}</small></>}
+                {!m.sansPrix && !m.remisesEnAvant && d.promoDetail && l.promos?.map((p, j) => <Fragment key={j}><br /><small>Promo {p.nom} −{euros(p.cents)}</small></Fragment>)}
+                {l.note && <><br /><small>  * {l.note}</small></>}
+              </td>
+              {!m.sansPrix && (
+                <td style={{ textAlign: "right" }}>
+                  {m.remisesEnAvant && l.remiseCents + promoDe(l) > 0 && <><s style={{ fontSize: "0.85em" }}>{euros(l.totalCents + l.remiseCents + promoDe(l))}</s><br /></>}
+                  {euros(l.totalCents)}
+                </td>
+              )}
+            </tr>
+            {m.remisesEnAvant && !m.sansPrix && l.promos?.map((p, j) => <tr key={`p${j}`}><td style={{ paddingLeft: 8, fontWeight: 700 }}>{d.promoDetail ? `Promo ${p.nom}` : "Promotion"}</td><td style={{ textAlign: "right", fontWeight: 700 }}>−{euros(p.cents)}</td></tr>)}
+            {m.remisesEnAvant && !m.sansPrix && l.remiseCents > 0 && <tr><td style={{ paddingLeft: 8, fontWeight: 700 }}>Remise</td><td style={{ textAlign: "right", fontWeight: 700 }}>−{euros(l.remiseCents)}</td></tr>}
+          </Fragment>
+        ))}
+      </tbody>
+    </table>
+  );
+  const tot = (b: BlocTicket[]) => (
+    <table>
+      <tbody>
+        {b.includes("total") && <tr style={m.totalGrand ? { fontSize: "1.25em" } : undefined}><td><b>TOTAL TTC</b></td><td style={{ textAlign: "right" }}><b>{euros(d.totalCents)}</b></td></tr>}
+        {b.includes("reglements") && d.reglements.map((p, i) => <tr key={i}><td>{p.label}</td><td style={{ textAlign: "right" }}>{euros(p.montantCents)}</td></tr>)}
+      </tbody>
+    </table>
+  );
+  const promos = d.lignes.reduce((t, l) => t + promoDe(l), 0);
+  const remises = d.lignes.reduce((t, l) => t + l.remiseCents, 0) + promos;
+  // Économies : modèle « remises en avant », ou ticket avec promotion quand le réglage le demande.
+  const economie = !m.sansPrix && remises > 0 && (m.remisesEnAvant || (!!d.promoEconomie && promos > 0));
+  const tva = (
+    <table>
+      <tbody>
+        <tr><td>TVA</td><td style={{ textAlign: "right" }}>HT</td><td style={{ textAlign: "right" }}>TVA</td></tr>
+        {d.tva.map((v) => <tr key={v.taux}><td>{v.taux}</td><td style={{ textAlign: "right" }}>{euros(v.ht)}</td><td style={{ textAlign: "right" }}>{euros(v.tva)}</td></tr>)}
+      </tbody>
+    </table>
+  );
+  const out: ReactNode[] = [];
+  groupes.forEach(({ g, blocs }, i) => {
+    if (i > 0 && g !== "points" && g !== "empreinte") out.push(sep(i));
+    if (g === "tete") out.push(<Fragment key={g + i}>{tete(blocs)}</Fragment>);
+    if (g === "meta") out.push(<Fragment key={g + i}>{meta(blocs)}</Fragment>);
+    if (g === "lignes") out.push(<Fragment key={g + i}>{lignes}</Fragment>);
+    if (g === "tot") out.push(<Fragment key={g + i}>{tot(blocs)}{economie && <div style={{ fontWeight: 700 }}>Vous avez économisé {euros(remises)}</div>}</Fragment>);
+    if (g === "points") out.push(<div key={g + i}>Points fidélité gagnés : {d.points}</div>);
+    if (g === "tva") out.push(<Fragment key={g + i}>{tva}</Fragment>);
+    if (g === "pied") out.push(<div key={g + i} className="c" style={{ whiteSpace: "pre-line" }}>{d.pied}</div>);
+    if (g === "empreinte") out.push(<div key={g + i} className="c" style={{ fontSize: 9, marginTop: 6, wordBreak: "break-all" }}>Empreinte : {d.empreinte}</div>);
+  });
+  if (m.sansPrix) out.push(<div key="cadeau" className="c" style={{ fontSize: 10, marginTop: 6 }}>Ticket sans prix : ne vaut pas justificatif de paiement.</div>);
+  return <>{out}</>;
+}
+
+/** Style du conteneur .ticket selon la mise en page (rien pour la police et la taille d'origine). */
+export function styleTicket(m: MiseTicket): React.CSSProperties | undefined {
+  const s: React.CSSProperties = {};
+  if (m.police === "sans") s.fontFamily = "Arial, Helvetica, sans-serif";
+  if (m.taille !== 12) s.fontSize = m.taille;
+  return Object.keys(s).length ? s : undefined;
+}

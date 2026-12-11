@@ -1,0 +1,1103 @@
+"use client";
+
+import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createSale } from "./actions";
+import { enregistrerOperationCaisse, ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
+import { saveTableTicket } from "./salle-actions";
+import { useRouter } from "next/navigation";
+import { FicheWindow } from "@/components/FicheWindow";
+import { ArticleSearch } from "@/components/ArticleSearch";
+import type { ArticleRow, SearchConf } from "@/lib/recherche";
+import { euros, parseEuros } from "@/lib/money";
+import { TicketPreview } from "@/components/TicketPreview";
+import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impression";
+import { ouvertureTiroir } from "../ticket/actions";
+import { touchesDe } from "@/lib/touches";
+import { libellePaiement, operationsCaisse } from "@/lib/modes-paiement";
+import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
+import { PAYMENT_LABELS, type CaisseOptions, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
+import {
+  Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
+  Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
+  ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
+  UserPlus, Layers,
+} from "lucide-react";
+import { FUNC_ICONS } from "./func-icons";
+import { usePaveReplie } from "@/components/usePaveReplie";
+import { MENTION_VERSION } from "@/lib/version";
+import { CommandesFenetre } from "@/components/CommandesFenetre";
+type Product = {
+  id: string;
+  name: string;
+  type: string;
+  priceCents: number;
+  categoryId: string | null;
+  stock: number | null;
+  sku: string | null;
+  keywords?: string;
+  barcode: string | null;
+  codes?: string[];
+  parentId?: string | null;
+  values?: string[];
+  hasVariants?: boolean;
+  serie?: boolean;
+  /** Promotions : rayon, famille… et remises acceptées (ligne, total). */
+  attrs?: AttrsP;
+  rl?: boolean;
+  rp?: boolean;
+};
+type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; fidele?: boolean };
+type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string };
+type Payment = { method: string; amountCents: number };
+type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
+
+
+const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
+  reglements: "/app/encaissements", cloture: "/app/journee/fermeture", journal: "/app/ventes", tableau: "/app/tableau-de-bord",
+  annuler: "/app/ventes/modifier?action=annulation",
+};
+
+export default function Pos(props: {
+  shopName: string;
+  metier: string;
+  caisses: { code: string; label: string; sale: CaisseSale; prefs: CaissePrefs; layout: PosLayout; per: Peripheriques; opt: CaisseOptions; etablissement?: string; depot?: string }[];
+  /** Administrateur : peut ouvrir la fiche de la caisse depuis l'écran de vente. */
+  canSetup?: boolean;
+  /** Promotions actives et leur paramétrage (le serveur refait le calcul à l'enregistrement). */
+  promos?: PromoDef[];
+  reglagesPromo?: ReglagesPromo;
+  /** Droit d'ouvrir le tiroir sans vente. */
+  canDrawer?: boolean;
+  message: string;
+  poste: { name: string; caisseCode: string | null } | null;
+  /** Codes des caisses dont la journée est ouverte (pas de vente sinon). */
+  openCaisses: string[];
+  logo?: Logo | null;
+  canChooseCaisse: boolean;
+  /** Remise maximale autorisée (%), 0 = aucune remise (droits du vendeur). */
+  maxDiscountPct?: number;
+  cashier: string;
+  settings: TenantSettings;
+  categories: { id: string; name: string; color: string }[];
+  products: Product[];
+  customers: Cust[];
+  searchRows: ArticleRow[];
+  searchConf: SearchConf;
+  staff: string[];
+  /** Ticket en cours d'une table ouverte depuis le plan de salle. */
+  tableInit?: { code: string; covers: number | null; lines: { productId: string; quantity: number; discountCents: number; note?: string }[]; discountCents: number; customerId: string | null; extra: Record<string, string> } | null;
+  /** Rendez-vous du planning à encaisser. */
+  rdvInit?: { id: string; productId: string | null; customerId: string | null; prestataire: string; label: string } | null;
+  /** Aperçu en taille réelle depuis le paramétrage (GYL 11 déc.) : code de la caisse, réglages non enregistrés lus dans sessionStorage, rien n'est enregistré. */
+  apercu?: string;
+  /** Commandes de fenêtre (installation locale, GYL 11 déc.). */
+  fenetre?: { arret: boolean } | null;
+}) {
+  const { settings } = props;
+  const isResto = !!settings.modules.tables;
+  const [register, setRegister] = useState(props.apercu ?? props.poste?.caisseCode ?? props.caisses[0]?.code ?? "");
+  const [apercuLayout, setApercuLayout] = useState<Partial<PosLayout> | null>(null);
+  useEffect(() => {
+    if (!props.apercu) return;
+    try { setApercuLayout(JSON.parse(window.sessionStorage.getItem(`apercu-ecran:${props.apercu}`) ?? "null")); } catch { /* réglages enregistrés */ }
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".modal-bg, .pos-closed")) window.parent.postMessage({ type: "fermer-apercu-caisse" }, window.location.origin); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [props.apercu]);
+  const caisse = props.caisses.find((c) => c.code === register) ?? props.caisses[0];
+  const layout: PosLayout = apercuLayout ? { ...caisse.layout, ...apercuLayout, blocks: { ...caisse.layout.blocks, ...apercuLayout.blocks } } : caisse.layout;
+  const OPT = caisse.opt;
+  // Remise maxi : la plus petite entre le profil du vendeur et la fiche caisse (onglet Remise).
+  const maxPct = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ligneMaxPct);
+  const maxPctT = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct);
+  const B = { ...layout.blocks, discounts: layout.blocks.discounts && (maxPct > 0 || maxPctT > 0) };
+  const tooMuch = (d: number, base: number, m = maxPct) => m < 100 && d * 100 > base * m + 1;
+  const MODES = OPT.complements.paiements.length ? settings.paymentMethods.filter((m) => OPT.complements.paiements.includes(m)) : settings.paymentMethods;
+  const SALE = caisse.sale;
+  const PREFS = caisse.prefs;
+  const IMP = { prefs: caisse.prefs, per: caisse.per };
+  const [apercu, setApercu] = useState<{ id: string; number?: number } | null>(null);
+  const [flash, setFlash] = useState("");
+  const [cat, setCat] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [picker, setPicker] = useState<Product | null>(null);
+  const [searchWin, setSearchWin] = useState<"article" | "client" | null>(null);
+  const [cq, setCq] = useState<Record<string, string>>({});
+  const T = props.tableInit;
+  const R = props.rdvInit;
+  const initLines = (): Line[] => {
+    const src = T ? T.lines : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
+    return src.flatMap((l, i) => { const product = props.products.find((p) => p.id === l.productId); return product ? [{ key: Date.now() + i, product, quantity: l.quantity, discountCents: l.discountCents, ...(l.note ? { note: l.note } : {}) }] : []; });
+  };
+  const [lines, setLines] = useState<Line[]>(initLines);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [buffer, setBuffer] = useState("");
+  const [globalDiscount, setGlobalDiscount] = useState(T?.discountCents ?? 0);
+  const [customerId, setCustomerId] = useState(T?.customerId ?? R?.customerId ?? SALE.defaultCustomerId);
+  const [rdvId, setRdvId] = useState(R?.id ?? "");
+  // Fiche client ouverte en fenêtre au-dessus de la vente (création ou consultation).
+  const router = useRouter();
+  const [clientWin, setClientWin] = useState<{ href: string; title: string } | null>(null);
+  const [extra, setExtra] = useState<Record<string, string>>(
+    T ? { service: "Sur place", ...T.extra, table: T.code } : R ? { ...(R.prestataire ? { prestataire: R.prestataire } : {}) } : isResto ? { service: PREFS.defaultService } : {},
+  );
+  const tableMode = !!settings.modules.salle && !!extra.table;
+  const [tableBusy, setTableBusy] = useState(false);
+  /** Range le ticket sur sa table (le serveur garde la commande) puis revient au plan de salle ou ouvre l'addition. */
+  async function envoyerTable(then: "plan" | "addition") {
+    setTableBusy(true);
+    const r = await saveTableTicket({ table: extra.table, covers: T?.covers ?? null, lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note })), discountCents: globalDiscount, customerId: customerId || null, extra });
+    setTableBusy(false);
+    if (!r.ok) { setError(r.error); return; }
+    if (then === "addition") { window.open(`/app/caisse/salle/addition?table=${encodeURIComponent(extra.table)}`, "_blank"); return; }
+    router.push("/app/caisse/salle");
+  }
+  const [paying, setPaying] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [padOpen, setPadOpen] = useState(false); // pavé numérique sur téléphone
+  const [showNote, setShowNote] = useState(false);
+  const [showParked, setShowParked] = useState(false);
+  const [parked, setParked] = useState<Parked[]>([]);
+  const [lastTicket, setLastTicket] = useState<string | null>(null);
+  /** Montant saisi par mode de paiement (fenêtre Paiement : plusieurs modes sur un ticket, GYL 11 déc.). */
+  const [montants, setMontants] = useState<Record<string, string>>({});
+  const [modeActif, setModeActif] = useState<string>("");
+  /** Montant mis automatiquement (reste à payer) : la première touche du pavé le remplace. */
+  const [remplace, setRemplace] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState<{ id: string; number: number; change: number } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [now, setNow] = useState("");
+  const catsRef = useRef<HTMLDivElement>(null);
+  const { ref: asideRef, replie: paveReplie } = usePaveReplie<HTMLElement>(layout.lignesTicket ?? 0);
+
+  useEffect(() => {
+    // Caisse fixée par le poste de travail ; sinon, seul un gérant peut en choisir une autre sur cet appareil.
+    const saved = props.poste?.caisseCode ?? (props.canChooseCaisse ? window.localStorage.getItem("caisse_poste") : null);
+    const found = props.caisses.find((c) => c.code === saved || c.label === saved);
+    if (found) {
+      setRegister(found.code);
+      if (!T && !R) {
+        setCustomerId(found.sale.defaultCustomerId);
+        if (isResto) setExtra({ service: found.prefs.defaultService });
+      }
+    }
+    if (T || R) window.history.replaceState(null, "", "/app/caisse");
+    // Tickets en attente : en base, communs à tous les postes (repris depuis n'importe quelle caisse).
+    lirePreference("caisse_attente").then((v) => {
+      if (Array.isArray(v)) setParked(v as Parked[]);
+      else {
+        // Reprise des anciens tickets gardés dans ce navigateur.
+        try { const old = JSON.parse(window.localStorage.getItem("caisse_attente") ?? "[]"); if (Array.isArray(old) && old.length) { setParked(old); ecrirePreference("caisse_attente", old); } } catch { /* ignore */ }
+      }
+      window.localStorage.removeItem("caisse_attente");
+    }).catch(() => {});
+    setLastTicket(window.localStorage.getItem("caisse_dernier"));
+    const tick = () => setNow(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+    tick();
+    const t = window.setInterval(tick, 30000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const saveParked = (list: Parked[]) => { setParked(list); ecrirePreference("caisse_attente", list).catch(() => {}); };
+  const catColor = (id: string | null) => props.categories.find((c) => c.id === id)?.color ?? "#64748b";
+
+  // Un code-barres scanné (principal ou autre code) désigne directement la bonne déclinaison.
+  const scanned = search ? props.products.find((p) => p.barcode === search.trim() || p.codes?.includes(search.trim())) : undefined;
+  const visible = scanned ? [scanned] : props.products.filter((p) => {
+    if (search) {
+      const q = search.toLowerCase();
+      if (p.parentId) return false;
+      return p.name.toLowerCase().includes(q) || p.sku?.toLowerCase() === q || !!p.keywords?.toLowerCase().includes(q);
+    }
+    return !p.parentId && (!cat || p.categoryId === cat);
+  });
+  // Touches d'articles paramétrées pour la caisse (ordre, touches vides) ; la recherche garde l'affichage habituel.
+  const tuiles = search || scanned ? visible : touchesDe(layout, cat, visible, props.products);
+  const variantsOf = (id: string) => props.products.filter((p) => p.parentId === id);
+  const choose = (p: Product) => (p.hasVariants ? setPicker(p) : add(p));
+
+  const lineGross = (l: Line) => Math.round(l.product.priceCents * l.quantity);
+  // Promotions en vigueur (heure, établissement de la caisse, client du ticket), recalculées à chaque changement.
+  const RP = props.reglagesPromo ?? REGLAGES_PROMO_DEFAUT;
+  const promoRes = useMemo(() => {
+    const cu = props.customers.find((c) => c.id === customerId);
+    return appliquerPromos(
+      props.promos ?? [],
+      lines.map((l) => ({
+        key: String(l.key), productId: l.product.id, parentId: l.product.parentId ?? null, qty: l.quantity, prixCents: l.product.priceCents,
+        poids: l.product.type === "poids", remisableLigne: l.product.rl !== false, remisablePied: l.product.rp !== false, manuelCents: l.discountCents,
+        attrs: l.product.attrs ?? { categoryId: l.product.categoryId, famille: "", rayon: "", marque: "", fournisseur: "", collection: "" },
+      })),
+      { instant: instantParis(), etablissement: caisse?.etablissement ?? "", depot: caisse?.depot ?? "", client: cu ? { id: cu.id, fidele: !!cu.fidele } : null },
+      RP,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, customerId, caisse?.etablissement, caisse?.depot, now, props.promos]);
+  const promoLigne = (l: Line) => promoRes.lignes[String(l.key)];
+  const promoDe = (l: Line) => promoLigne(l)?.cents ?? 0;
+  const manuelDe = (l: Line) => promoLigne(l)?.manuelCents ?? Math.min(l.discountCents, lineGross(l));
+  const lineNet = (l: Line) => lineGross(l) - promoDe(l) - manuelDe(l);
+  const subtotal = lines.reduce((s, l) => s + lineNet(l), 0);
+  // La remise sur le total ne porte que sur les articles qui l'acceptent (comme au serveur).
+  const eligibleSub = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length)).reduce((s, l) => s + lineNet(l), 0);
+  const total = Math.max(0, subtotal - Math.min(globalDiscount, eligibleSub));
+  const payments: Payment[] = MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]) }));
+  const paid = payments.reduce((s, p) => s + p.amountCents, 0);
+  const due = Math.max(0, total - paid);
+  const change = Math.max(0, paid - total);
+  const itemCount = lines.reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
+  const qtyInCart = (id: string) => lines.filter((l) => l.product.id === id || l.product.parentId === id).reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
+  const sel = lines.find((l) => l.key === selected) ?? null;
+
+  /** Le pavé sert de quantité (avant de toucher un article) ou de montant (avant un moyen de paiement). */
+  const takeBuffer = () => {
+    const v = Number(buffer.replace(",", "."));
+    setBuffer("");
+    return v > 0 ? v : null;
+  };
+
+  function add(p: Product) {
+    if (p.priceCents === 0 && SALE.zeroPriceControl !== "aucun") {
+      if (SALE.zeroPriceControl === "bloquer") { setFlash(`« ${p.name} » a un prix à zéro : vente bloquée sur cette caisse.`); return; }
+      if (!window.confirm(`« ${p.name} » a un prix à zéro. L'ajouter quand même ?`)) return;
+    }
+    setFlash("");
+    const n = takeBuffer();
+    if (p.type === "poids") {
+      let kg = n;
+      if (!kg) {
+        const w = window.prompt(`Poids de « ${p.name} » en kg (ex. 0,350)`, "1");
+        kg = Number(String(w ?? "").replace(",", "."));
+      }
+      if (!kg || kg <= 0) return;
+      const key = Date.now();
+      setLines((ls) => [...ls, { key, product: p, quantity: kg!, discountCents: 0 }]);
+      setSelected(key);
+      return;
+    }
+    if (p.serie) {
+      // Article suivi par numéro de série : une ligne par numéro, saisi ou scanné.
+      const v = window.prompt(`Numéro de série de « ${p.name} » (saisis ou scanne)`, "");
+      const num = String(v ?? "").trim().toUpperCase();
+      if (!num) { setFlash(`Numéro de série obligatoire pour « ${p.name} ».`); return; }
+      if (lines.some((l) => l.product.id === p.id && l.serie === num)) { setFlash(`Le numéro ${num} est déjà sur le ticket.`); return; }
+      const key = Date.now();
+      setLines((ls) => [...ls, { key, product: p, quantity: 1, discountCents: 0, serie: num }]);
+      setSelected(key);
+      return;
+    }
+    const q = n ? Math.max(1, Math.round(n)) : 1;
+    // Vente sans stock (fiche caisse › Gestion).
+    if (settings.modules.stock && p.stock !== null && OPT.gestion.stockNegatif !== "autoriser" && p.stock - qtyInCart(p.id) - q < 0) {
+      if (OPT.gestion.stockNegatif === "bloquer") { setFlash(`« ${p.name} » : stock insuffisant (${p.stock}), vente bloquée sur cette caisse.`); return; }
+      if (!window.confirm(`« ${p.name} » : stock insuffisant (${p.stock}). L'ajouter quand même ?`)) return;
+    }
+    setLines((ls) => {
+      const i = SALE.autoNewLine ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
+      if (i >= 0) { setSelected(ls[i].key); return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + q } : l)); }
+      const key = Date.now();
+      setSelected(key);
+      return [...ls, { key, product: p, quantity: q, discountCents: 0 }];
+    });
+  }
+
+  function changeQty(key: number, delta: number) {
+    setLines((ls) =>
+      ls.flatMap((l) => {
+        if (l.key !== key) return [l];
+        if (l.serie && delta > 0) return [l];
+        const q = l.quantity + delta;
+        return q <= 0 ? [] : [{ ...l, quantity: q }];
+      }),
+    );
+  }
+  const removeLine = (key: number | null) => { if (key === null) return; setLines((ls) => ls.filter((l) => l.key !== key)); setSelected(null); };
+
+  function setQtyFromBuffer() {
+    const n = takeBuffer();
+    if (!sel || !n) return;
+    if (sel.serie) { setFlash("Article suivi par numéro de série : une ligne par numéro."); return; }
+    setLines((ls) => ls.map((l) => (l.key === sel.key ? { ...l, quantity: l.product.type === "poids" ? n : Math.max(1, Math.round(n)) } : l)));
+  }
+
+  const promoBloque = (key: number) => {
+    const l = lines.find((x) => x.key === key);
+    if (RP.remiseManuelle || !l || !(promoLigne(l)?.ligneCents ?? 0)) return false;
+    setFlash(`« ${l.product.name} » est en promotion : pas de remise en plus.`);
+    return true;
+  };
+  function lineDiscount(key: number | null) {
+    if (key === null || promoBloque(key)) return;
+    const v = window.prompt("Remise sur la ligne (en € ou en %, ex. 2 ou 10%)", "");
+    if (v === null) return;
+    setLines((ls) =>
+      ls.map((l) => {
+        if (l.key !== key) return l;
+        const gross = lineGross(l);
+        const d = v.trim().endsWith("%")
+          ? Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100)
+          : parseEuros(v);
+        if (tooMuch(d, gross)) { setFlash(`Remise limitée à ${maxPct} %.`); return l; }
+        return { ...l, discountCents: Math.max(0, Math.min(d, gross)) };
+      }),
+    );
+  }
+  const offer = (key: number | null) => { if (key === null || promoBloque(key)) return; if (maxPct < 100 || !OPT.remise.offrir) { setFlash("Offrir un article n'est pas autorisé ici."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
+
+  function lineNote(key: number) {
+    const current = lines.find((l) => l.key === key)?.note ?? "";
+    const v = window.prompt("Instructions spéciales (ex. sans oignons, bien cuit…)", current);
+    if (v === null) return;
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, note: v.trim() || undefined } : l)));
+  }
+
+  function askGlobalDiscount() {
+    const v = window.prompt("Remise sur le ticket (en € ou en %, ex. 5 ou 10%)", "");
+    if (v === null) return;
+    if (eligibleSub <= 0) { setFlash("Aucun article de ce ticket n'accepte de remise sur le total."); return; }
+    const d = v.trim().endsWith("%")
+      ? Math.round((eligibleSub * Number(v.replace("%", "").replace(",", "."))) / 100)
+      : parseEuros(v);
+    if (tooMuch(d, eligibleSub, maxPctT)) { setFlash(`Remise sur le ticket limitée à ${maxPctT} %.`); return; }
+    setGlobalDiscount(Math.max(0, Math.min(d, eligibleSub)));
+  }
+
+  const enEuros = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+  /** Ouvre la fenêtre Paiement (plusieurs modes possibles). */
+  function ouvrirPaiement(depart?: Record<string, string>, actif?: string) {
+    if (!lines.length) return;
+    setMontants(depart ?? {});
+    setModeActif(actif ?? MODES[0] ?? "");
+    setPaying(true);
+  }
+  /** Met le reste à payer sur un mode (en plus de ce qui y est déjà). */
+  function resteSur(m: string) {
+    const deja = parseEuros(montants[m]);
+    const autres = paid - deja;
+    const r = Math.max(0, total - autres);
+    setMontants({ ...montants, [m]: r ? enEuros(r) : "" });
+    setModeActif(m);
+    setRemplace(m);
+  }
+  function touche(k: string) {
+    if (!modeActif) return;
+    const v = remplace === modeActif && k !== "⌫" ? "" : montants[modeActif] ?? "";
+    setRemplace("");
+    const n = k === "⌫" ? v.slice(0, -1) : k === "C" ? "" : k === "," && v.includes(",") ? v : (v + k).slice(0, 9);
+    setMontants({ ...montants, [modeActif]: n });
+  }
+
+  /** Bouton de paiement direct (GYL 11 déc.) : un clic règle tout le reste à payer avec ce mode (ou le montant du pavé), sans fenêtre.
+   *  Seul « Paiement » ouvre la fenêtre multi-modes. Un montant saisi inférieur au total ne peut pas solder : la fenêtre s'ouvre alors. */
+  function quickPay(method: string) {
+    if (!lines.length) return;
+    const n = takeBuffer();
+    const amount = n ? Math.round(n * 100) : total;
+    if (amount < total) {
+      const reste = MODES.find((m) => m !== method && m === "especes") ?? MODES.find((m) => m !== method);
+      ouvrirPaiement({ [method]: enEuros(amount) }, reste ?? method);
+      return;
+    }
+    if (amount > total && method !== "especes") { setError("Seules les espèces peuvent dépasser le total."); return; }
+    validate([{ method, amountCents: amount }]);
+  }
+
+  function reset() {
+    setLines([]);
+    setSelected(null);
+    setBuffer("");
+    setGlobalDiscount(0);
+    setCustomerId(SALE.defaultCustomerId);
+    if (SALE.gridPreposition) { setCat(null); setSearch(""); }
+    setFlash("");
+    setMontants({});
+    setPaying(false);
+    setCartOpen(false);
+    setError("");
+    setExtra(isResto ? { service: PREFS.defaultService } : {});
+    setRdvId("");
+  }
+  const askReset = () => { if (!PREFS.confirmEmpty || window.confirm("Vider le ticket en cours ?")) reset(); };
+
+  function park() {
+    if (!lines.length) return;
+    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+    saveParked([...parked, { at, lines, globalDiscount, customerId, extra }]);
+    reset();
+  }
+  function resume(i: number) {
+    const t = parked[i];
+    if (lines.length) park();
+    setLines(t.lines); setGlobalDiscount(t.globalDiscount); setCustomerId(t.customerId); setExtra(t.extra);
+    saveParked(parked.filter((_, j) => j !== i).concat(lines.length ? [] : []));
+    setShowParked(false);
+  }
+
+  function validate(direct?: Payment[]) {
+    setError("");
+    const pays = direct ?? payments;
+    if (SALE.customerThresholdCents > 0 && total >= SALE.customerThresholdCents && !customerId) {
+      setError(`Au-delà de ${euros(SALE.customerThresholdCents)}, il faut choisir un client sur cette caisse.`);
+      return;
+    }
+    startTransition(async () => {
+      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined };
+      const r = await createSale({
+        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}) })),
+        discountCents: globalDiscount,
+        payments: pays,
+        customerId: customerId || null,
+        caisseCode: caisse.code,
+        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+      }, links);
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      reset();
+      window.localStorage.setItem("caisse_dernier", r.id);
+      setLastTicket(r.id);
+      setDone({ id: r.id, number: r.number, change: r.change });
+      const tiroir = tiroirAOuvrir(PREFS, caisse.per, pays.map((p) => p.method));
+      const auto = PREFS.printEnabled && PREFS.autoPrint;
+      if (auto && PREFS.apercu === "auto") {
+        setApercu({ id: r.id, number: r.number });
+        if (tiroir) ouvrirTiroir(IMP, true).then((m) => m && setFlash(m));
+      } else if (auto) {
+        imprimerTicket(r.id, IMP, { tiroir }).then((m) => m && setFlash(m));
+      } else if (tiroir) {
+        ouvrirTiroir(IMP, true).then((m) => m && setFlash(m));
+      }
+      if (!SALE.pauseBeforeNext && !r.change) window.setTimeout(() => setDone(null), 1800);
+    });
+  }
+
+  const boutons = (layout.boutons ?? []).filter((b) => b.actif && (b.type !== "fonction" || b.key !== "attente" || B.park) && (b.type !== "article" || props.products.some((p) => p.id === b.productId)));
+  const keypad = useMemo(() => ["7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", ","], []);
+  // Présence du poste (Administration › Caisses connectées) et prise en compte des réglages changés ailleurs.
+  const versionRef = useRef("");
+  const [majReglages, setMajReglages] = useState(false);
+  useEffect(() => {
+    let posteId = "";
+    try { posteId = window.localStorage.getItem("poste_id") ?? ""; if (!posteId) { posteId = crypto.randomUUID(); window.localStorage.setItem("poste_id", posteId); } } catch { posteId = `${Date.now()}`; }
+    const appareil = `${navigator.platform || ""} · ${window.screen.width}×${window.screen.height} · ${navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/)?.[0] ?? ""}`;
+    if (props.apercu) return;
+    let fini = false;
+    const signal = () => signalerPoste({ poste: posteId, caisse: caisse.code, type: "caisse", appareil }).then((r) => {
+      if (fini || !r.version) return;
+      if (!versionRef.current) versionRef.current = r.version;
+      else if (r.version !== versionRef.current) { versionRef.current = r.version; setMajReglages(true); }
+    }).catch(() => {});
+    signal();
+    const t = window.setInterval(signal, 20000);
+    const bye = () => { quitterPoste(posteId).catch(() => {}); };
+    window.addEventListener("pagehide", bye);
+    return () => { fini = true; window.clearInterval(t); window.removeEventListener("pagehide", bye); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caisse.code]);
+  // Réglages modifiés (back office ou autre poste) : appliqués tout de suite si aucun ticket n'est en cours.
+  useEffect(() => {
+    if (majReglages && !lines.length && !done && !paying) { setMajReglages(false); router.refresh(); }
+  }, [majReglages, lines.length, done, paying, router]);
+  // Ouverture automatique de la journée (fiche caisse › Journées).
+  const autoTente = useRef<string>("");
+  const journeeOuverte = !!props.apercu || props.openCaisses.includes(caisse.code);
+  const auto = OPT.journees.ouverture === "automatique";
+  useEffect(() => {
+    if (journeeOuverte || !auto || autoTente.current === caisse.code) return;
+    autoTente.current = caisse.code;
+    ouvrirJourneeAuto(caisse.code).then((r) => { if (r.ok) router.refresh(); }).catch(() => {});
+  }, [journeeOuverte, auto, caisse.code, router]);
+  // Verrouillage après inactivité (fiche caisse › Gestion).
+  const [verrou, setVerrou] = useState(false);
+  const derniereAction = useRef(Date.now());
+  useEffect(() => {
+    const min = OPT.gestion.verrouillageMin;
+    if (!min) return;
+    const bouge = () => { derniereAction.current = Date.now(); };
+    window.addEventListener("pointerdown", bouge);
+    window.addEventListener("keydown", bouge);
+    const t = window.setInterval(() => { if (Date.now() - derniereAction.current > min * 60000) setVerrou(true); }, 15000);
+    return () => { window.removeEventListener("pointerdown", bouge); window.removeEventListener("keydown", bouge); window.clearInterval(t); };
+  }, [OPT.gestion.verrouillageMin]);
+  // Rappel de fermeture de la journée à l'heure prévue.
+  const hhmm = now ? new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }) : "";
+  const aFermer = !!OPT.journees.heureFermeture && journeeOuverte && hhmm >= OPT.journees.heureFermeture;
+  const [reglagesWin, setReglagesWin] = useState<{ href: string; title: string } | null>(null);
+  // Opérations de caisse (Paramètres › Opérations de caisse), liées à un mode de paiement.
+  const OPS = operationsCaisse(settings).filter((o) => o.actif);
+  const [opWin, setOpWin] = useState(false);
+  const [opForm, setOpForm] = useState({ code: "", montant: "", reglement: "", commentaire: "", err: "" });
+  const opChoisie = OPS.find((o) => o.code === opForm.code);
+  async function validerOperation() {
+    const m = parseEuros(opForm.montant);
+    if (!opChoisie) return setOpForm({ ...opForm, err: "Choisis une opération." });
+    const r = await enregistrerOperationCaisse({ caisse: caisse.code, operation: opChoisie.code, montantCents: m, reglement: opForm.reglement || opChoisie.mode, commentaire: opForm.commentaire });
+    if (!r.ok) return setOpForm({ ...opForm, err: r.error ?? "Erreur" });
+    setOpWin(false);
+    setFlash(`Opération « ${opChoisie.label} » enregistrée (${opChoisie.sens === "sortie" ? "-" : "+"}${euros(m)}).`);
+    if ((opForm.reglement || opChoisie.mode) === "especes") ouvrirTiroir(IMP).catch(() => {});
+  }
+  const ouvrirOps = () => { setOpForm({ code: OPS[0]?.code ?? "", montant: "", reglement: OPS[0]?.mode ?? "", commentaire: "", err: "" }); setOpWin(true); };
+
+  const payIcon = (m: string, size = 20) => (m === "especes" ? <Banknote size={size} /> : m === "cb" ? <CreditCard size={size} /> : <Wallet size={size} />);
+  const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
+
+  return (
+    <div className={`pos${props.apercu ? " pos-apercu" : ""}`} style={layout.largeurTicket ? ({ "--tk-w": `${layout.largeurTicket}px` } as React.CSSProperties) : undefined}>
+      {props.apercu && (
+        <div className="pos-apercu-bandeau" role="status">
+          <b>Aperçu en taille réelle</b><span>réglages en cours, rien n&apos;est enregistré ni encaissé</span>
+          <button type="button" onClick={() => window.parent.postMessage({ type: "fermer-apercu-caisse" }, window.location.origin)}><X size={16} /> Fermer (Échap)</button>
+        </div>
+      )}
+      {verrou && (
+        <div className="pos-closed pos-verrou" role="dialog" aria-label="Caisse verrouillée">
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Caisse verrouillée</h2>
+            <button className="btn btn-primary btn-lg" onClick={() => { derniereAction.current = Date.now(); setVerrou(false); }}>Reprendre</button>
+          </div>
+        </div>
+      )}
+      {opWin && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setOpWin(false)}>
+          <div className="modal op-caisse" role="dialog" aria-modal="true" aria-label="Opération de caisse">
+            <h2 style={{ marginTop: 0 }}>Opération de caisse</h2>
+            <div className="field"><label htmlFor="op_code">Opération</label>
+              <select id="op_code" value={opForm.code} onChange={(e) => { const o = OPS.find((x) => x.code === e.target.value); setOpForm({ ...opForm, code: e.target.value, reglement: o?.mode ?? "" }); }}>
+                {OPS.map((o) => <option key={o.code} value={o.code}>{o.label} ({o.sens === "sortie" ? "sortie" : "entrée"}, {libellePaiement(settings, o.mode)})</option>)}
+              </select>
+            </div>
+            <div className="field"><label htmlFor="op_montant">Montant (€)</label><input id="op_montant" inputMode="decimal" autoFocus value={opForm.montant} onChange={(e) => setOpForm({ ...opForm, montant: e.target.value })} /></div>
+            {opChoisie?.reglementLibre && (
+              <div className="field"><label htmlFor="op_reglement">Règlement</label>
+                <select id="op_reglement" value={opForm.reglement} onChange={(e) => setOpForm({ ...opForm, reglement: e.target.value })}>
+                  {[...new Set([opChoisie.mode, ...MODES])].map((m) => <option key={m} value={m}>{libellePaiement(settings, m)}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="field"><label htmlFor="op_comm">Commentaire{opChoisie?.commentaire ? "" : " (facultatif)"}</label><input id="op_comm" maxLength={200} value={opForm.commentaire} onChange={(e) => setOpForm({ ...opForm, commentaire: e.target.value })} /></div>
+            {opForm.err && <p className="error">{opForm.err}</p>}
+            <div className="row"><button className="btn btn-primary" onClick={validerOperation}>Valider</button><button className="btn" onClick={() => setOpWin(false)}>Annuler</button></div>
+          </div>
+        </div>
+      )}
+      {reglagesWin && <FicheWindow win={reglagesWin} onClose={(changed) => { setReglagesWin(null); if (changed) router.refresh(); }} />}
+      {!journeeOuverte && auto && (
+        <div className="pos-closed" role="dialog" aria-label="Ouverture de la journée"><div className="card"><h2 style={{ marginTop: 0 }}>Ouverture de la journée…</h2></div></div>
+      )}
+      {!journeeOuverte && !auto && (
+        <div className="pos-closed" role="dialog" aria-label="Journée non ouverte">
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Journée non ouverte</h2>
+            <p className="muted">Avant de vendre sur « {caisse.label} », il faut ouvrir la journée (date, vendeur, fonds de caisse).</p>
+            <Link className="btn btn-primary btn-lg" href={`/app/journee/ouverture?caisse=${caisse.code}`}>Ouvrir la journée</Link>
+          </div>
+        </div>
+      )}
+      <header className="pos-bar">
+        <Link href="/app/module/encaissement" className="pos-bar-btn" title="Menu Encaissement (rubriques)"><LayoutGrid size={20} /><span>Menu</span></Link>
+        <div className="pos-bar-shop"><b>{props.shopName} <span className="badge-beta">{MENTION_VERSION}</span></b><small>{now}</small></div>
+        <span className="spacer" />
+        {isResto && (
+          <div className="pos-bar-service">
+            {["Sur place", "À emporter", "Livraison"].map((sv) => (
+              <button key={sv} className={extra.service === sv ? "on" : ""} onClick={() => setExtra({ ...extra, service: sv })}>{sv}</button>
+            ))}
+            {settings.modules.salle ? (
+              extra.table ? <span className="pos-bar-table">Table {extra.table}</span> : null
+            ) : (
+              <input placeholder="N° table" value={extra.table ?? ""} onChange={(e) => setExtra({ ...extra, table: e.target.value })} inputMode="numeric" />
+            )}
+          </div>
+        )}
+        {aFermer && <Link href="/app/journee/fermeture" className="pos-bar-btn pos-bar-alerte" title={`Fermeture prévue à ${OPT.journees.heureFermeture}`}><Clock size={20} /><span>Fermer la journée</span></Link>}
+        {majReglages && lines.length > 0 && <span className="pos-bar-maj" title="Réglages de la caisse modifiés : appliqués après ce ticket">Réglages à jour après ce ticket</span>}
+        {OPS.length > 0 && !boutons.some((b) => b.type === "fonction" && b.key === "operations") && <button type="button" className="pos-bar-btn" title="Opérations de caisse" onClick={ouvrirOps}><Banknote size={20} /><span>Opérations</span></button>}
+        {props.canSetup && OPT.gestion.parametrageCaisse && <button type="button" className="pos-bar-btn" title="Paramétrage de cette caisse" onClick={() => setReglagesWin({ href: `/app/parametres/caisses/fiche?code=${caisse.code}`, title: `Caisse ${caisse.label}` })}><Settings size={20} /><span>Réglages</span></button>}
+        {settings.modules.salle && <Link href="/app/caisse/salle" className="pos-bar-btn pos-bar-mod" title="Plan de salle : tables libres et occupées"><Armchair size={20} /><span>Tables</span></Link>}
+        {settings.modules.planning && <Link href="/app/caisse/planning" className="pos-bar-btn pos-bar-mod" title="Planning des rendez-vous"><CalendarClock size={20} /><span>Planning</span></Link>}
+        {props.caisses.length > 1 && props.canChooseCaisse ? (
+          <select
+            className="pos-bar-select"
+            value={register}
+            onChange={(e) => {
+              const c = props.caisses.find((x) => x.code === e.target.value)!;
+              setRegister(c.code);
+              window.localStorage.setItem("caisse_poste", c.code);
+              setCustomerId(c.sale.defaultCustomerId);
+              if (isResto) setExtra({ ...extra, service: c.prefs.defaultService });
+            }}
+            title="Caisse de cet appareil"
+          >
+            {props.caisses.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+          </select>
+        ) : (
+          <span className="pos-bar-caisse" title={props.poste ? `Poste « ${props.poste.name} » : caisse fixée par le gérant` : "Caisse fixée par le gérant"}>
+            {caisse.label}{props.poste ? ` · ${props.poste.name}` : ""}
+          </span>
+        )}
+        <div className="pos-bar-user"><small>Vendeur</small><b>{props.cashier}</b></div>
+        <Link href="/app" className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>
+        {props.fenetre && !props.apercu && <CommandesFenetre arret={props.fenetre.arret} />}
+      </header>
+      {props.message && <div className="pos-message">📣 {props.message}</div>}
+
+      <section className="pos-left">
+        {props.logo && props.logo.where !== "ticket" && <Watermark logo={props.logo} />}
+        <div className="pos-search-ligne">
+        <div className="pos-search">
+          <Search size={19} />
+          <input
+            placeholder="Rechercher ou scanner un code-barres…"
+            value={search}
+            onChange={(e) => setSearch(SALE.forceUppercase ? e.target.value.toUpperCase() : e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && visible.length === 1) {
+                choose(visible[0]);
+                setSearch("");
+              }
+            }}
+          />
+        </div>
+        <div className="pos-search-btns">
+          <button type="button" className="btn btn-sm" onClick={() => setSearchWin("article")}><Search size={16} /> Recherche article</button>
+          {settings.modules.clients && (
+            <>
+              <button type="button" className="btn btn-sm" onClick={() => setSearchWin("client")}><UserRound size={16} /> Sélectionner un client</button>
+              <button type="button" className="btn btn-sm" disabled={!customerId} title={customerId ? "Ouvrir la fiche du client" : "Choisis d'abord un client"} onClick={() => setClientWin({ href: `/app/clients/fiche?id=${customerId}`, title: "Fiche client" })}>Client</button>
+              <button type="button" className="btn btn-sm" onClick={() => setClientWin({ href: "/app/clients/fiche", title: "Nouveau client" })}>+ Nouveau client</button>
+              {customerId && (
+                <span className="pos-client-chip">
+                  <UserRound size={15} /><b>{props.customers.find((c) => c.id === customerId)?.name ?? "Client"}</b>
+                  <button type="button" className="icon-btn" aria-label="Retirer le client" onClick={() => setCustomerId("")}><X size={15} /></button>
+                </span>
+              )}
+            </>
+          )}
+        </div>
+        </div>
+        <div
+          className={`pos-grid size-${layout.tileSize}${layout.lignesTouches ? " lignes-fixes" : ""}`}
+          style={{ ...(layout.columns ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` } : {}), ...(layout.lignesTouches ? { "--lignes": layout.lignesTouches } : {}) } as React.CSSProperties}
+        >
+          {tuiles.map((p, i) => {
+            if (!p) return <span key={`vide-${i}`} className="pos-product-vide" aria-hidden />;
+            const n = qtyInCart(p.id);
+            return (
+              <button key={p.id} className="pos-product" style={{ "--cat": catColor(p.categoryId) } as React.CSSProperties} onClick={() => choose(p)}>
+                {n > 0 && <span className="qty-badge">{n}</span>}
+                {layout.showThumb && <span className="thumb">{p.name.charAt(0).toUpperCase()}</span>}
+                <span className="name">{p.name}</span>
+                <span className="foot">
+                  <span>
+                    <span className="price">{euros(p.priceCents)}</span>
+                    {p.type === "poids" && <small> /kg</small>}
+                  </span>
+                  {p.stock !== null && settings.modules.stock && OPT.complements.afficherStock && (
+                    <small className={p.stock <= 0 ? "out" : ""}>Stock {p.stock}</small>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+          {!visible.length && <p className="muted">Aucun article. Ajoute-en dans « Articles ».</p>}
+        </div>
+
+        <div className="pos-catbar">
+          <button className="arrow" onClick={() => scrollCats(-1)} aria-label="Catégories précédentes"><ChevronLeft size={22} /></button>
+          <div className="pos-cats" ref={catsRef}>
+            <button className={!cat ? "active" : ""} style={!cat ? { background: "#0c3558" } : {}} onClick={() => setCat(null)}>
+              Tout
+            </button>
+            {props.categories.map((c) => (
+              <button
+                key={c.id}
+                className={cat === c.id ? "active" : ""}
+                style={cat === c.id ? { background: c.color } : {}}
+                onClick={() => setCat(c.id)}
+              >
+                <span className="dot" style={{ background: c.color }} />
+                {c.name}
+              </button>
+            ))}
+          </div>
+          <button className="arrow" onClick={() => scrollCats(1)} aria-label="Catégories suivantes"><ChevronRight size={22} /></button>
+        </div>
+
+        {boutons.length > 0 && (
+          <div className="pos-funcs" style={{ gridTemplateColumns: `repeat(${layout.colonnesBoutons ?? 3}, minmax(0, 1fr))` }}>
+            {boutons.map((f, i) => {
+              const style = { "--fc": f.color, ...(f.largeur && f.largeur > 1 ? { gridColumn: `span ${Math.min(f.largeur, layout.colonnesBoutons ?? 3)}` } : {}) } as React.CSSProperties;
+              if (f.type === "vide") return <span key={i} className="pos-func-vide" style={style} aria-hidden />;
+              if (f.type === "article") {
+                const p = props.products.find((x) => x.id === f.productId)!;
+                return <button key={i} style={style} className="pos-func-art" onClick={() => choose(p)}><ShoppingCart size={18} />{f.label || p.name}</button>;
+              }
+              const key = f.key!;
+              const icon = FUNC_ICONS[key];
+              const href = FUNC_LINKS[key];
+              if (href) return <Link key={i} href={href} style={style}>{icon}{f.label}</Link>;
+              if (key === "dernier")
+                return <button key={i} style={style} onClick={() => lastTicket && setApercu({ id: lastTicket })} disabled={!lastTicket}>{icon}{f.label}</button>;
+              if (key === "tiroir")
+                return (
+                  <button key={i} style={style} disabled={!props.canDrawer} title={props.canDrawer ? undefined : "Droit « ouvrir le tiroir » non accordé"}
+                    onClick={async () => {
+                      const r = await ouvertureTiroir(caisse.code);
+                      if (!r.ok) return setFlash(r.error ?? "");
+                      const m = await ouvrirTiroir(IMP);
+                      setFlash(m || "Tiroir ouvert (noté dans le journal des évènements).");
+                    }}>{icon}{f.label}</button>
+                );
+              if (key === "operations") return <button key={i} style={style} onClick={ouvrirOps} disabled={!OPS.length}>{icon}{f.label}</button>;
+              if (key === "offrir") return <button key={i} style={style} onClick={() => offer(selected)} disabled={!sel}>{icon}{f.label}</button>;
+              return <button key={i} style={style} onClick={() => setShowParked(true)} disabled={!parked.length}>{icon}{f.label}{parked.length ? ` (${parked.length})` : ""}</button>;
+            })}
+          </div>
+        )}
+      </section>
+
+      <button className="pos-cartbar" onClick={() => setCartOpen(true)} aria-label="Voir le ticket">
+        <ShoppingCart size={22} />
+        <span className="count">{itemCount}</span>
+        <span>Ticket</span>
+        <span className="spacer" />
+        <span className="total">{euros(total)}</span>
+      </button>
+
+      <aside className={`pos-right ${cartOpen ? "open" : ""}${layout.lignesTicket ? " lignes-ticket" : ""}${paveReplie ? " lignes-hautes" : ""}`} ref={asideRef} style={layout.lignesTicket ? ({ "--ltk": layout.lignesTicket } as React.CSSProperties) : undefined}>
+        <div className="pos-sheet-head">
+          <button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Fermer le ticket"><ChevronDown size={24} /></button>
+          <b>Ticket en cours</b>
+        </div>
+
+        <div className="tk">
+          <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
+          <div className="pos-cart">
+            {flash && <p className={flash.startsWith("Tiroir ouvert") || flash.startsWith("Opération") ? "ok" : "error"} style={{ margin: ".6rem" }}>{flash}</p>}
+            {!lines.length && (
+              <div className="cart-empty">
+                {props.logo && props.logo.where !== "articles" ? <img src={props.logo.url} alt="" className={`tk-logo size-${props.logo.size}`} style={{ opacity: Math.min(1, props.logo.opacity / 100 + 0.25) }} /> : <ShoppingCart size={40} />}
+                <div>Le ticket est vide.</div>
+                <small>Touchez un article pour l&apos;ajouter.</small>
+              </div>
+            )}
+            {lines.map((l) => {
+              const gross = lineGross(l);
+              const manuel = manuelDe(l);
+              return (
+                <div key={l.key} className={`cart-line ${selected === l.key ? "sel" : ""}`} onClick={() => setSelected(l.key)}>
+                  <span className="q">{l.product.type === "poids" ? `${l.quantity.toLocaleString("fr-FR")} kg` : l.quantity}</span>
+                  <span className="a">
+                    <b>{l.product.name}</b>
+                    <small>
+                      {SALE.showBasePrice && <>{euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}</>}
+                      {(promoLigne(l)?.promos ?? []).map((p) => <span key={p.id} className="disc promo"> · {p.nom} −{euros(p.cents)}</span>)}
+                      {manuel > 0 && <span className="disc"> · {manuel >= gross - promoDe(l) ? "offert" : `remise ${euros(manuel)}`}</span>}
+                    </small>
+                    {l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
+                  </span>
+                  <b className="r">{euros(lineNet(l))}</b>
+                  {selected === l.key && (
+                    <span className="line-tools" onClick={(e) => e.stopPropagation()}>
+                      {l.product.type !== "poids" && (
+                        <span className="stepper">
+                          <button onClick={() => changeQty(l.key, -1)} aria-label="Diminuer"><Minus size={16} /></button>
+                          <span>{l.quantity}</span>
+                          <button onClick={() => changeQty(l.key, 1)} aria-label="Augmenter"><Plus size={16} /></button>
+                        </span>
+                      )}
+                      <span className="spacer" />
+                      {isResto && (
+                        <button className={`line-btn ${l.note ? "on" : ""}`} onClick={() => lineNote(l.key)} title="Instructions spéciales"><NotebookPen size={16} /></button>
+                      )}
+                      {B.discounts && <button className="line-btn" onClick={() => lineDiscount(l.key)} title="Remise sur la ligne"><Percent size={16} /></button>}
+                      <button className="line-btn" onClick={() => offer(l.key)} title="Offrir"><Gift size={16} /></button>
+                      <button className="line-btn danger" onClick={() => removeLine(l.key)} title="Supprimer"><Trash2 size={16} /></button>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="tk-totals">
+          <div className="box"><small>Total{promoRes.totalCents > 0 ? ` (promos −${euros(promoRes.totalCents)})` : ""}{globalDiscount > 0 ? ` (remise −${euros(Math.min(globalDiscount, eligibleSub))})` : ""}</small><b>{euros(total)}</b></div>
+          <div className="box due"><small>À payer · {itemCount} art.</small><b>{euros(total)}</b></div>
+          {B.note && <button className="note-btn" onClick={() => setShowNote(true)} disabled={!lines.length}><Printer size={20} />{isResto ? "Note" : "Devis / note"}</button>}
+        </div>
+
+        <div className={`tk-pad${padOpen ? " pad-open" : ""}`}>
+          <div className="tk-actions">
+            {B.keypad && <button type="button" className="tk-padbtn" onClick={() => setPadOpen(!padOpen)} aria-pressed={padOpen}><Hash size={17} />Pavé</button>}
+            {B.park && <button onClick={park} disabled={!lines.length}><Pause size={17} />Attente</button>}
+            {B.park && <button className="tk-reprise" onClick={() => setShowParked(true)} title="Reprise de tickets en attente"><Play size={17} />Reprise{parked.length ? ` (${parked.length})` : ""}</button>}
+            <button onClick={() => removeLine(selected)} disabled={!sel}><Ban size={17} />Annuler ligne</button>
+            {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}><X size={17} />Quantité</button>}
+            {B.discounts && <button onClick={() => lineDiscount(selected)} disabled={!sel}><Percent size={17} />Remise ligne</button>}
+            {B.discounts && <button onClick={askGlobalDiscount} disabled={!lines.length}><Percent size={17} />Remise ticket</button>}
+            <button className="danger" onClick={askReset} disabled={!lines.length}><Trash2 size={17} />Vider</button>
+          </div>
+          {B.keypad && <div className="tk-keys">
+            <div className="buffer">{buffer || <span className="muted">Quantité ou montant</span>}</div>
+            {keypad.map((k) => (
+              <button key={k} className={k === "C" ? "clear" : ""} onClick={() => setBuffer(k === "C" ? "" : buffer + k)}>{k === "C" ? <Delete size={20} /> : k}</button>
+            ))}
+          </div>}
+          <div className="tk-side">
+            {B.client && SALE.customerEntry && settings.modules.clients && (
+              <div className={`tk-client ${customerId ? "on" : ""}`}>
+                <UserRound size={17} />
+                {(() => {
+                  const cu = props.customers.find((c) => c.id === customerId);
+                  return cu ? (
+                    <>
+                      <span className="tk-client-name">{cu.name}{cu.phone ? <small> {cu.phone}</small> : null}</span>
+                      <button type="button" className="icon-btn" aria-label="Retirer le client du ticket" title="Retirer le client du ticket" onClick={() => setCustomerId("")}><X size={16} /></button>
+                    </>
+                  ) : <button type="button" className="tk-client-name tk-client-choix muted" title="Sélectionner un client" onClick={() => setSearchWin("client")}>Client de passage</button>;
+                })()}
+                <button type="button" className="icon-btn tk-client-plus" aria-label="Nouveau client" title="Créer un nouveau client" onClick={() => setClientWin({ href: "/app/clients/fiche", title: "Nouveau client" })}><UserPlus size={16} /></button>
+              </div>
+            )}
+            {clientWin && (
+              <FicheWindow
+                win={clientWin}
+                onClose={(changed, lastHref) => {
+                  setClientWin(null);
+                  if (!changed) return;
+                  const id = new URLSearchParams(lastHref.split("?")[1] ?? "").get("id");
+                  if (id) setCustomerId(id);
+                  router.refresh();
+                }}
+              />
+            )}
+            {B.client && settings.modules.prestataire && (
+              <select value={extra.prestataire ?? ""} onChange={(e) => setExtra({ ...extra, prestataire: e.target.value })}>
+                <option value="">— Prestataire —</option>
+                {props.staff.map((n) => <option key={n}>{n}</option>)}
+              </select>
+            )}
+            {B.quickPay && <div className="tk-pay">
+              {(layout.paiementsRapides?.length ? layout.paiementsRapides.filter((m) => MODES.includes(m)) : MODES.slice(0, 3)).map((m) => (
+                <button key={m} onClick={() => quickPay(m)} disabled={!lines.length}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
+              ))}
+              {MODES.length > 1 && <button type="button" className="tk-paymulti" onClick={() => ouvrirPaiement()} disabled={!lines.length} title="Régler avec plusieurs modes de paiement"><Layers size={18} />Paiement</button>}
+            </div>}
+            {rdvId && R && <p className="tk-rdv">Rendez-vous : {R.label}</p>}
+            {tableMode && (
+              <div className="tk-table">
+                <button type="button" className="btn" disabled={tableBusy} onClick={() => envoyerTable("plan")}><Armchair size={17} /> Garder sur la table {extra.table}</button>
+                <button type="button" className="btn" disabled={tableBusy || !lines.length} onClick={() => envoyerTable("addition")}><Printer size={17} /> Addition</button>
+              </div>
+            )}
+            <button className="btn btn-primary btn-lg tk-go" disabled={!lines.length} onClick={() => ouvrirPaiement()}>
+              Encaisser
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {searchWin === "article" && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setSearchWin(null)}>
+          <div className="modal pos-search-win" role="dialog" aria-modal="true" aria-label="Recherche article">
+            <div className="modal-head"><h2>Recherche article</h2><button className="icon-btn" onClick={() => setSearchWin(null)} aria-label="Fermer"><X size={22} /></button></div>
+            <ArticleSearch rows={props.searchRows} conf={props.searchConf} mode="caisse" showStock={settings.modules.stock} autoFocus
+              onPick={(r) => {
+                const p = props.products.find((x) => x.id === r.id);
+                if (!p) return;
+                setSearchWin(null);
+                choose(p);
+              }} />
+          </div>
+        </div>
+      )}
+      {searchWin === "client" && (() => {
+        const q = (k: string) => (cq[k] ?? "").trim().toLowerCase();
+        const res = props.customers.filter((c) =>
+          (!q("code") || (c.code ?? "").toLowerCase().includes(q("code"))) &&
+          (!q("nom") || (c.last ?? c.name).toLowerCase().includes(q("nom"))) &&
+          (!q("prenom") || (c.first ?? "").toLowerCase().includes(q("prenom"))) &&
+          (!q("tel") || `${c.phone ?? ""} ${c.mobile ?? ""}`.replace(/\s/g, "").includes(q("tel").replace(/\s/g, ""))) &&
+          (!q("email") || (c.email ?? "").toLowerCase().includes(q("email"))) &&
+          (!q("carte") || (c.card ?? "").toLowerCase().includes(q("carte"))) &&
+          (!q("ville") || (c.city ?? "").toLowerCase().includes(q("ville"))),
+        );
+        const f = (k: string, l: string, type = "text") => (
+          <div className="field"><label htmlFor={`cq-${k}`}>{l}</label><input id={`cq-${k}`} type={type} value={cq[k] ?? ""} onChange={(e) => setCq({ ...cq, [k]: e.target.value })} autoFocus={k === "nom"} /></div>
+        );
+        return (
+          <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setSearchWin(null)}>
+            <div className="modal pos-search-win" role="dialog" aria-modal="true" aria-label="Sélectionner un client">
+              <div className="modal-head"><h2>Sélectionner un client</h2><button className="icon-btn" onClick={() => setSearchWin(null)} aria-label="Fermer"><X size={22} /></button></div>
+              <div className="rs-grid">
+                {f("code", "Code client")}{f("nom", "Nom")}{f("prenom", "Prénom")}{f("tel", "Téléphone", "tel")}{f("email", "E-mail")}{f("carte", "Carte de fidélité")}{f("ville", "Ville")}
+              </div>
+              <div className="rs-count">{res.length} client{res.length > 1 ? "s" : ""}{Object.values(cq).some(Boolean) && <button type="button" className="btn btn-sm" style={{ marginLeft: ".6rem" }} onClick={() => setCq({})}>Effacer</button>}</div>
+              <div className="rs-table">
+                <table className="list">
+                  <thead><tr><th>Code</th><th>Client</th><th>Téléphone</th><th>Ville</th><th>Carte</th><th /></tr></thead>
+                  <tbody>
+                    {res.slice(0, 200).map((c) => (
+                      <tr key={c.id} className="rs-pick" onClick={() => { setCustomerId(c.id); setSearchWin(null); setFlash(`Client : ${c.name}`); }}>
+                        <td className="muted">{c.code ?? "—"}</td><td><b>{c.name}</b>{c.email ? <small className="muted"> · {c.email}</small> : null}</td>
+                        <td>{c.phone ?? c.mobile ?? ""}</td><td>{c.city ?? ""}</td><td>{c.card ?? ""}</td>
+                        <td className="num"><button type="button" className="btn btn-sm btn-primary">Choisir</button></td>
+                      </tr>
+                    ))}
+                    {!res.length && <tr><td colSpan={6} className="muted">Aucun client ne correspond.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+      {picker && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setPicker(null)}>
+          <div className="modal pos-picker" role="dialog" aria-modal="true" aria-label={`Choisir : ${picker.name}`}>
+            <div className="modal-head">
+              <h2>{picker.name}</h2>
+              <button className="icon-btn" onClick={() => setPicker(null)} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            <div className="pos-variants">
+              {variantsOf(picker.id).map((v) => (
+                <button key={v.id} className={`pos-variant ${v.stock !== null && v.stock <= 0 ? "out" : ""}`} onClick={() => { add(v); setPicker(null); }}>
+                  <b>{(v.values ?? []).join(" · ")}</b>
+                  <span>{euros(v.priceCents)}</span>
+                  {v.stock !== null && settings.modules.stock && <small>Stock {v.stock}</small>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {paying && (
+        <div className="modal-bg">
+          <div className="modal pay-multi" role="dialog" aria-modal="true" aria-label="Paiement">
+            <div className="modal-head">
+              <h2>Paiement</h2>
+              <button className="icon-btn" onClick={() => { setPaying(false); setMontants({}); }} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            <div className="pm-tot">
+              <div><small>Total</small><b>{euros(total)}</b></div>
+              <div><small>Réglé</small><b>{euros(paid)}</b></div>
+              <div className={`rest ${due ? "" : "zero"}`}><small>Reste à payer</small><b>{euros(due)}</b></div>
+              <div className={change ? "rendu" : ""}><small>Rendu</small><b>{euros(change)}</b></div>
+            </div>
+            <div className="pm-corps">
+              <div className="pm-modes">
+                {MODES.map((m) => (
+                  <div key={m} className={`pm-mode${modeActif === m ? " actif" : ""}${parseEuros(montants[m]) > 0 ? " rempli" : ""}`} data-mode={m}>
+                    <button type="button" className="pm-lib" onClick={() => (due > 0 ? resteSur(m) : setModeActif(m))}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
+                    <input inputMode="decimal" aria-label={`Montant ${libellePaiement(settings, m)}`} value={montants[m] ?? ""} placeholder="0,00"
+                      onFocus={(e) => { if (due > 0 && !parseEuros(montants[m])) { resteSur(m); const el = e.currentTarget; window.setTimeout(() => el.select(), 0); } else setModeActif(m); }} onChange={(e) => { setRemplace(""); setMontants({ ...montants, [m]: e.target.value.replace(/[^0-9,.]/g, "") }); }} />
+                    <button type="button" className="pm-reste" onClick={() => resteSur(m)} disabled={!due && !parseEuros(montants[m])}>Reste</button>
+                    {parseEuros(montants[m]) > 0 && <button type="button" className="icon-btn pm-x" onClick={() => setMontants({ ...montants, [m]: "" })} aria-label="Retirer"><X size={16} /></button>}
+                  </div>
+                ))}
+              </div>
+              <div className="pm-pave">
+                {["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"].map((k) => (
+                  <button key={k} type="button" className="btn" onClick={() => touche(k)} aria-label={k === "⌫" ? "Effacer" : k}>
+                    {k === "⌫" ? <Delete size={20} /> : k}
+                  </button>
+                ))}
+                <button type="button" className="btn pm-c" onClick={() => touche("C")}>C</button>
+              </div>
+            </div>
+            {change > 0 && !payments.some((p) => p.method === "especes") && <p className="error">Seules les espèces peuvent dépasser le total.</p>}
+            {error && <p className="error">{error}</p>}
+            <button className="btn btn-primary btn-lg pm-valider" disabled={due > 0 || pending || (change > 0 && (payments.find((p) => p.method === "especes")?.amountCents ?? 0) < change)} onClick={() => validate()}>
+              {pending ? "Enregistrement…" : "Valider la vente"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showNote && (
+        <div className="modal-bg">
+          <div className="modal">
+            <div className="modal-head no-print">
+              <h2>{isResto ? "Note" : "Devis / note"}</h2>
+              <button className="icon-btn" onClick={() => setShowNote(false)} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            <div className="ticket note-print">
+              <div className="c"><b>{props.shopName}</b><br />{now}{extra.table ? ` · Table ${extra.table}` : ""}</div>
+              <hr />
+              <table><tbody>
+                {lines.map((l) => (
+                  <tr key={l.key}><td>{l.product.type === "poids" ? `${l.quantity} kg` : `${l.quantity} ×`} {l.product.name}</td><td style={{ textAlign: "right" }}>{euros(lineNet(l))}</td></tr>
+                ))}
+              </tbody></table>
+              <hr />
+              <div style={{ display: "flex", justifyContent: "space-between" }}><b>TOTAL TTC</b><b>{euros(total)}</b></div>
+              <hr />
+              <div className="c">Note provisoire — ce document n&apos;est pas un ticket de caisse</div>
+            </div>
+            <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".8rem" }} onClick={() => window.print()}><Printer size={18} /> Imprimer</button>
+          </div>
+        </div>
+      )}
+
+      {showParked && (
+        <div className="modal-bg">
+          <div className="modal">
+            <div className="modal-head">
+              <h2>Tickets en attente</h2>
+              <button className="icon-btn" onClick={() => setShowParked(false)} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            {!parked.length && <p className="muted">Aucun ticket en attente.</p>}
+            <div className="pay-list">
+              {parked.map((t, i) => {
+                const tot = t.lines.reduce((s, l) => s + Math.round(l.product.priceCents * l.quantity) - l.discountCents, 0) - t.globalDiscount;
+                return (
+                  <div key={i} className="row">
+                    <span>{t.at}{t.extra.table ? ` · Table ${t.extra.table}` : ""} · {t.lines.length} ligne(s)</span>
+                    <span className="spacer" />
+                    <b>{euros(Math.max(0, tot))}</b>
+                    <button className="btn" onClick={() => resume(i)}><Play size={16} /> Reprendre</button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {done && (
+        <div className="modal-bg">
+          <div className="modal" style={{ textAlign: "center" }}>
+            <div className="done-ico"><CheckCircle2 size={40} /></div>
+            <h2 style={{ marginTop: 0 }}>Vente N° {done.number} enregistrée</h2>
+            {done.change > 0 && <p className="ok" style={{ fontSize: "1.3rem" }}>Rendu monnaie : <b>{euros(done.change)}</b></p>}
+            <div className="row" style={{ justifyContent: "center", marginTop: "1rem" }}>
+              <button className="btn" onClick={() => setApercu({ id: done.id, number: done.number })}><Eye size={18} /> Aperçu</button>
+              {PREFS.printEnabled && <button className="btn" onClick={() => (PREFS.apercu === "auto" ? setApercu({ id: done.id, number: done.number }) : imprimerTicket(done.id, IMP).then((m) => m && setFlash(m)))}><Printer size={18} /> Imprimer</button>}
+              <button className="btn btn-primary" onClick={() => setDone(null)}>Nouvelle vente</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {apercu && <TicketPreview id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
+    </div>
+  );
+}
+
+type Logo = { url: string; opacity: number; size: "s" | "m" | "l"; position: "center" | "top" | "bottom"; where: "ticket" | "articles" | "both" };
+/** Logo de l'entreprise en filigrane derrière la zone des articles (ne gêne pas les clics). */
+function Watermark({ logo }: { logo: Logo }) {
+  return (
+    <div className={`pos-watermark pos-${logo.position}`} aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logo.url} alt="" className={`size-${logo.size}`} style={{ opacity: logo.opacity / 100 }} />
+    </div>
+  );
+}

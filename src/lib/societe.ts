@@ -1,0 +1,524 @@
+// Paramètres société (Administration) : arbre des rubriques et leurs réglages.
+// Les rubriques « form » sont des formulaires génériques décrits ici ; « page » ont un écran dédié ;
+// « soon » sont affichées dans le menu avec la mention « à venir ».
+import { activeStrings, itemsFromStrings, joinValue, splitValue, type ValueItem } from "@/lib/valeurs";
+import type { TenantSettings } from "./metiers";
+
+export type SocField = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "select" | "bool" | "textarea" | "date" | "email";
+  options?: string[] | "vat" | "payment";
+  def?: string | number | boolean;
+  hint?: string;
+  /** true = le réglage agit déjà dans le logiciel ; sinon « Bientôt pris en compte ». */
+  applied?: boolean;
+  suffix?: string;
+};
+export type SocRubrique = { slug: string; label: string; icon: string; kind: "form" | "page" | "soon"; intro?: string; fields?: SocField[] };
+export type SocGroup = { key: string; label: string; icon: string; items: SocRubrique[] };
+
+const soon = (slug: string, label: string, icon = "general"): SocRubrique => ({ slug, label, icon, kind: "soon" });
+
+export const SOCIETE_TREE: SocGroup[] = [
+  {
+    key: "comptabilite",
+    label: "Comptabilité",
+    icon: "valorisation",
+    items: [
+      { slug: "coordonnees", label: "Coordonnées", icon: "etablissement", kind: "page" },
+      {
+        slug: "comptables",
+        label: "Comptables",
+        icon: "collaborateurs",
+        kind: "form",
+        intro: "Le cabinet ou la personne qui tient ta comptabilité. Sert pour la passation comptable.",
+        fields: [
+          { key: "cabinet", label: "Cabinet comptable", type: "text" },
+          { key: "contact", label: "Interlocuteur", type: "text" },
+          { key: "email", label: "E-mail", type: "email" },
+          { key: "phone", label: "Téléphone", type: "text" },
+          { key: "logiciel", label: "Logiciel de comptabilité", type: "select", options: ["EBP", "Sage", "Cegid", "Quadratus", "ACD", "Autre"], def: "EBP" },
+        ],
+      },
+      {
+        slug: "dates",
+        label: "Dates et exercice",
+        icon: "journee",
+        kind: "form",
+        intro: "Dates de l'exercice comptable en cours.",
+        fields: [
+          { key: "debutActivite", label: "Début d'activité", type: "date" },
+          { key: "exerciceDebut", label: "Début de l'exercice", type: "date" },
+          { key: "exerciceFin", label: "Fin de l'exercice", type: "date" },
+          { key: "verrouillage", label: "Date de verrouillage", type: "date", applied: true, hint: "Aucune correction de ticket (vendeur, client, règlement, annulation) n'est possible pour les ventes faites jusqu'à cette date incluse." },
+        ],
+      },
+      {
+        slug: "dossier",
+        label: "Paramétrage du dossier",
+        icon: "general",
+        kind: "form",
+        fields: [
+          { key: "devise", label: "Devise de tenue", type: "select", options: ["EUR"], def: "EUR" },
+          { key: "decimales", label: "Nombre de décimales", type: "number", def: 2 },
+          { key: "pays", label: "Pays", type: "text", def: "France" },
+          { key: "fuseau", label: "Fuseau horaire", type: "select", options: ["Europe/Paris", "America/Martinique", "America/Guadeloupe", "Indian/Reunion", "America/Cayenne", "Pacific/Noumea", "Pacific/Tahiti"], def: "Europe/Paris" },
+        ],
+      },
+      soon("divers", "Divers"),
+    ],
+  },
+  {
+    key: "gestion",
+    label: "Gestion commerciale",
+    icon: "gestion",
+    items: [
+      {
+        slug: "defaut",
+        label: "Paramètres par défaut",
+        icon: "general",
+        kind: "form",
+        intro: "Valeurs proposées automatiquement quand tu crées un élément.",
+        fields: [
+          { key: "tva", label: "TVA proposée pour un nouvel article", type: "select", options: "vat", applied: true },
+          { key: "reglement", label: "Mode de règlement par défaut", type: "select", options: "payment" },
+          { key: "unite", label: "Unité de vente par défaut", type: "select", options: ["Pièce", "Kg", "Litre", "Heure", "Mètre"], def: "Pièce" },
+        ],
+      },
+      {
+        slug: "preferences",
+        label: "Préférences",
+        icon: "general",
+        kind: "form",
+        fields: [
+          { key: "confirmerSuppression", label: "Demander confirmation avant une suppression", type: "bool", def: true },
+          { key: "lignesParPage", label: "Lignes par page dans les listes", type: "number", def: 50 },
+          { key: "triArticles", label: "Tri des articles", type: "select", options: ["Nom", "Référence", "Catégorie"], def: "Nom" },
+          { key: "afficherHT", label: "Afficher aussi les montants HT dans les listes", type: "bool", def: false },
+          { key: "fondFourmi", label: "Fourmi en fond de l'écran d'accueil", type: "bool", def: true },
+          { key: "aideFourmi", label: "Fourmi qui répond aux questions (aide à l'utilisation)", type: "bool", def: true },
+        ],
+      },
+      { slug: "etablissements", label: "Établissements et dépôts", icon: "etablissement", kind: "page" },
+      {
+        slug: "articles",
+        label: "Articles",
+        icon: "articles",
+        kind: "form",
+        fields: [
+          { key: "codeAuto", label: "Code article automatique (sinon saisi à la main, unique)", type: "bool", def: false, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
+          { key: "prefixe", label: "Préfixe du code article (mode automatique)", type: "text", def: "ART", applied: true },
+          { key: "longueur", label: "Nombre de chiffres du compteur", type: "number", def: 5, applied: true },
+          { key: "prochain", label: "Prochain numéro (0 = suite du plus grand code existant)", type: "number", def: 0, applied: true },
+          { key: "referenceObligatoire", label: "En mode manuel, code article obligatoire", type: "bool", def: true, applied: true },
+          { key: "prixAchatObligatoire", label: "Prix d'achat obligatoire", type: "bool", def: false, applied: true },
+        ],
+      },
+      { slug: "listes-articles", label: "Listes de choix (articles)", icon: "liste", kind: "page" },
+      { slug: "fournisseurs", label: "Fichier fournisseurs", icon: "clients", kind: "page" },
+      { slug: "dimensions", label: "Dimensions et grilles", icon: "liste", kind: "page" },
+      soon("prestation", "Prestations", "vendeur"),
+      {
+        slug: "stock",
+        label: "Stock",
+        icon: "stock",
+        kind: "form",
+        fields: [
+          { key: "seuilAlerte", label: "Seuil d'alerte de stock bas", type: "number", def: 5, applied: true, hint: "Utilisé par le tableau de bord du stock." },
+          { key: "stockNegatif", label: "Autoriser la vente d'un article sans stock", type: "bool", def: true },
+          { key: "valorisation", label: "Méthode de valorisation", type: "select", options: ["Prix d'achat de la fiche article", "Prix moyen pondéré (PMP)", "Dernier prix d'achat"], def: "Prix d'achat de la fiche article" },
+        ],
+      },
+      {
+        slug: "clients",
+        label: "Clients et fournisseurs",
+        icon: "clients",
+        kind: "form",
+        fields: [
+          { key: "numerotation", label: "Code client automatique (sinon saisi à la main, unique)", type: "bool", def: true, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
+          { key: "prefixe", label: "Préfixe du code client (mode automatique)", type: "text", def: "CLI", applied: true },
+          { key: "longueur", label: "Nombre de chiffres du code client", type: "number", def: 6, applied: true },
+          { key: "prochain", label: "Prochain numéro client (0 = suite du plus grand code existant)", type: "number", def: 0, applied: true },
+          { key: "rgpdMois", label: "Anonymiser un client inactif après", type: "number", def: 36, suffix: "mois", hint: "Durée de conservation conseillée par la CNIL : 3 ans après le dernier achat." },
+          { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours" },
+        ],
+      },
+      {
+        // GYL 11 déc. : gestion des doublons (clients, prospects, fournisseurs, établissements, commerciaux).
+        slug: "doublons",
+        label: "Gestion des doublons",
+        icon: "clients",
+        kind: "form",
+        fields: [
+          { key: "actif", label: "Activer la gestion des doublons", type: "bool", def: false, applied: true },
+          { key: "nom", label: "Même nom (sans tenir compte des accents, majuscules ni de l'ordre nom / prénom)", type: "bool", def: true, applied: true },
+          { key: "email", label: "Même e-mail", type: "bool", def: true, applied: true },
+          { key: "telephone", label: "Même téléphone", type: "bool", def: true, applied: true },
+          { key: "siret", label: "Même SIRET", type: "bool", def: true, applied: true },
+        ],
+      },
+      { slug: "listes-clients", label: "Listes de choix (clients)", icon: "liste", kind: "page" },
+      {
+        slug: "formatage",
+        label: "Formatage des zones clients",
+        icon: "editer",
+        kind: "form",
+        fields: [
+          { key: "nomMajuscules", label: "Nom des clients en majuscules", type: "bool", def: false, applied: true },
+          { key: "telephone", label: "Format du téléphone", type: "select", options: ["06 12 34 56 78", "+33 6 12 34 56 78", "Libre"], def: "Libre", applied: true },
+          { key: "emailMinuscules", label: "E-mail en minuscules", type: "bool", def: true, applied: true },
+        ],
+      },
+      {
+        slug: "documents-saisie",
+        label: "Documents : saisie",
+        icon: "document",
+        kind: "form",
+        fields: [
+          { key: "prefixeDevis", label: "Préfixe des devis", type: "text", def: "DE" },
+          { key: "prefixeFacture", label: "Préfixe des factures", type: "text", def: "FA" },
+          { key: "prefixeAvoir", label: "Préfixe des avoirs", type: "text", def: "AV" },
+          { key: "validiteDevis", label: "Validité d'un devis", type: "number", def: 30, suffix: "jours" },
+        ],
+      },
+      {
+        slug: "documents-traitement",
+        label: "Documents : traitement",
+        icon: "document",
+        kind: "form",
+        intro: "Mentions imprimées en bas des factures.",
+        fields: [
+          { key: "conditions", label: "Conditions de paiement", type: "textarea", def: "Paiement à réception de facture." },
+          { key: "penalites", label: "Pénalités de retard", type: "textarea", def: "En cas de retard de paiement : pénalités au taux de 3 fois le taux d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement." },
+          { key: "escompte", label: "Escompte", type: "text", def: "Pas d'escompte pour paiement anticipé." },
+        ],
+      },
+      { slug: "comptes", label: "Comptes comptables", icon: "liste", kind: "page" },
+      { slug: "passation", label: "Passation comptable", icon: "export", kind: "page" },
+      soon("cloture-stock", "Clôture comptable de stock", "cloture"),
+      soon("front-office", "Front office", "caisse"),
+      soon("hors-ligne", "Caisse hors connexion", "caisse"),
+      soon("connexions", "Connexions externes", "modifier"),
+      soon("echanges", "Échanges de données", "modifier"),
+      soon("liaisons", "Liaisons avec d'autres logiciels", "modifier"),
+      {
+        slug: "mail",
+        label: "Envoi de mail",
+        icon: "document",
+        kind: "form",
+        intro: "Textes utilisés pour envoyer un ticket ou une facture par e-mail.",
+        fields: [
+          { key: "expediteur", label: "Nom de l'expéditeur", type: "text" },
+          { key: "reponse", label: "Adresse de réponse", type: "email" },
+          { key: "objet", label: "Objet du mail", type: "text", def: "Votre ticket de caisse" },
+          { key: "message", label: "Message", type: "textarea", def: "Bonjour,\nVeuillez trouver ci-joint votre ticket.\nMerci de votre visite !" },
+          { key: "copie", label: "Recevoir une copie cachée à", type: "email" },
+        ],
+      },
+      {
+        slug: "tarifs",
+        label: "Tarifs",
+        icon: "tarifs",
+        kind: "form",
+        fields: [
+          { key: "remiseMaxVendeur", label: "Remise maximale d'un vendeur", type: "number", def: 100, suffix: "%", applied: true, hint: "Au-delà, la caisse refuse la remise (le gérant n'est pas limité)." },
+          { key: "prixSaisis", label: "Prix saisis", type: "select", options: ["TTC", "HT"], def: "TTC" },
+          { key: "arrondi", label: "Arrondi des prix", type: "select", options: ["Au centime", "À 5 centimes", "À 10 centimes"], def: "Au centime" },
+          { key: "margeAlerte", label: "Alerter si la marge est inférieure à", type: "number", def: 0, suffix: "%" },
+        ],
+      },
+      soon("logistique", "Logistique", "stock"),
+      { slug: "import", label: "Import de données", icon: "nouveau", kind: "page" },
+      { slug: "export", label: "Export de données", icon: "export", kind: "page" },
+      soon("taches", "Tâches planifiées", "journee"),
+      soon("crm", "CRM", "prospects"),
+      soon("listes-cadeaux", "Listes cadeaux", "fidelite"),
+      soon("omnicanal", "Omnicanal", "modifier"),
+      soon("mobilite", "Solution de mobilité", "postes"),
+      soon("web-services", "Web services", "modifier"),
+      soon("complements-fo", "Compléments front office", "caisse"),
+    ],
+  },
+  { key: "liaison", label: "Liaison modules", icon: "modifier", items: [soon("planning", "Planning du personnel", "journee")] },
+  {
+    key: "production",
+    label: "Gestion de production",
+    icon: "stock",
+    items: [
+      soon("prod-general", "Paramètres généraux"),
+      soon("prod-documents", "Préférences documents", "document"),
+      soon("nomenclatures", "Nomenclatures", "liste"),
+      soon("besoins", "Calcul des besoins", "valorisation"),
+    ],
+  },
+  {
+    key: "administration",
+    label: "Administration système",
+    icon: "parametres",
+    items: [
+      { slug: "utilisateurs", label: "Utilisateurs", icon: "collaborateurs", kind: "page" },
+      { slug: "droits", label: "Droits et autorisations", icon: "collaborateurs", kind: "page" },
+      { slug: "langue", label: "Langue", icon: "document", kind: "page" },
+      soon("distribution", "Distribution des mises à jour", "export"),
+      { slug: "journal", label: "Journal des évènements", icon: "liste", kind: "page" },
+    ],
+  },
+];
+
+export const SOCIETE_BASE = "/app/parametres/societe";
+export function findRubrique(slug: string) {
+  for (const g of SOCIETE_TREE) {
+    const r = g.items.find((i) => i.slug === slug);
+    if (r) return { group: g, rub: r };
+  }
+  return null;
+}
+
+type Val = string | number | boolean;
+/** Valeur d'un réglage société, ou sa valeur par défaut. */
+export function soc(s: TenantSettings, slug: string, key: string): Val | undefined {
+  const v = s.company?.[slug]?.[key];
+  if (v !== undefined && v !== "") return v;
+  return findRubrique(slug)?.rub.fields?.find((f) => f.key === key)?.def;
+}
+export const socNum = (s: TenantSettings, slug: string, key: string) => Number(soc(s, slug, key) ?? 0) || 0;
+export const socBool = (s: TenantSettings, slug: string, key: string) => soc(s, slug, key) === true;
+export const socStr = (s: TenantSettings, slug: string, key: string) => String(soc(s, slug, key) ?? "");
+
+// ---- Droits des vendeurs ----
+export type DroitKey = "gestion" | "clients" | "remises" | "corrections" | "cloture" | "tiroir";
+export const DROITS: Record<DroitKey, string> = {
+  gestion: "Accès au module Gestion (chiffres, stock, articles)",
+  clients: "Accès au module Clients",
+  remises: "Faire des remises à la caisse",
+  corrections: "Corriger un ticket (client, informations du ticket ; l'annulation reste réservée au gérant)",
+  cloture: "Faire la clôture de caisse (Z)",
+  tiroir: "Ouvrir le tiroir-caisse sans vente (ouverture notée dans le journal des évènements)",
+};
+/** Droits refusés aux vendeurs tant que le gérant ne les a pas donnés. */
+const DROITS_FERMES: DroitKey[] = ["tiroir"];
+export function droitsVendeur(s: TenantSettings): Record<DroitKey, boolean> {
+  const d = s.company?.droits ?? {};
+  return Object.fromEntries((Object.keys(DROITS) as DroitKey[]).map((k) => [k, DROITS_FERMES.includes(k) ? d[k] === true : d[k] !== false])) as Record<DroitKey, boolean>;
+}
+export function aLeDroit(role: string, s: TenantSettings, k: DroitKey) {
+  return role === "gerant" || droitsVendeur(s)[k];
+}
+
+/** Remise maximale (en %) : 100 pour le gérant ; pour un vendeur, 0 sans le droit « remises ». */
+export function maxRemise(role: string, s: TenantSettings) {
+  if (role === "gerant") return 100;
+  if (!droitsVendeur(s).remises) return 0;
+  return Math.min(100, Math.max(0, socNum(s, "tarifs", "remiseMaxVendeur")));
+}
+
+// ---- Comptes comptables ----
+export type Comptes = { ventes: Record<string, string>; tva: Record<string, string>; reglements: Record<string, string>; clientDivers: string; journal: string; ecartPlus: string; ecartMoins: string };
+const RATE_SALES: Record<number, [string, string]> = { 2000: ["707100", "445711"], 1000: ["707200", "445712"], 550: ["707300", "445713"], 210: ["707400", "445714"], 0: ["707900", ""] };
+const PAY_ACCOUNTS: Record<string, string> = { especes: "530000", cb: "511200", cheque: "511100", ticket_resto: "511300", avoir: "419100" };
+export function comptesFor(s: TenantSettings): Comptes {
+  const c = (s.company?.comptes ?? {}) as Partial<Comptes>;
+  const ventes: Record<string, string> = {};
+  const tva: Record<string, string> = {};
+  for (const r of s.vatRates) {
+    ventes[r] = c.ventes?.[r] || RATE_SALES[r]?.[0] || "707000";
+    tva[r] = c.tva?.[r] ?? RATE_SALES[r]?.[1] ?? "445710";
+  }
+  const reglements: Record<string, string> = {};
+  for (const m of s.paymentMethods) reglements[m] = c.reglements?.[m] || PAY_ACCOUNTS[m] || "511000";
+  return {
+    ventes, tva, reglements,
+    clientDivers: c.clientDivers || "411000",
+    journal: c.journal || "VE",
+    ecartPlus: c.ecartPlus || "758000",
+    ecartMoins: c.ecartMoins || "658000",
+  };
+}
+
+// ---- Établissements et dépôts ----
+export type Etablissement = {
+  code: string; name: string; address?: string; zip?: string; city?: string; siret?: string;
+  /** Fiche complète (comme la fiche client) : communication, identifiants, responsable… */
+  profile?: Record<string, string>; closed?: boolean;
+  createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string;
+};
+/** Dépôt rattaché à un établissement (GYL 10 déc. : un établissement peut avoir plusieurs dépôts ; type Magasin créé d'office, Caisse = dépôt propre à une caisse). */
+export type Depot = { code: string; name: string; etablissement: string; type?: string; caisse?: string };
+export const TYPES_DEPOT = ["Magasin", "Réserve", "Caisse", "Entrepôt", "Autre"];
+/** Prochain code de dépôt libre (D01, D02…). */
+export const prochainCodeDepot = (depots: Depot[]) => "D" + String(Math.max(0, ...depots.map((d) => (/^D\d+$/.test(d.code) ? Number(d.code.slice(1)) : 0))) + 1).padStart(2, "0");
+export function etablissementsFor(s: TenantSettings): { etablissements: Etablissement[]; depots: Depot[] } {
+  const e = s.company?.etablissements as Etablissement[] | undefined;
+  const d = s.company?.depots as Depot[] | undefined;
+  return {
+    etablissements: e?.length ? e : [{ code: "E01", name: "Établissement principal", address: s.shop?.address, zip: s.shop?.zip, city: s.shop?.city, siret: s.shop?.siret }],
+    depots: d?.length ? d : [{ code: "D01", name: "Principal", etablissement: "E01" }],
+  };
+}
+
+/** Met en forme un nom / téléphone / e-mail client selon « Formatage des zones clients ». */
+export function formatClient(s: TenantSettings, v: { name: string; email?: string | null; phone?: string | null }) {
+  let { name, email, phone } = v;
+  if (socBool(s, "formatage", "nomMajuscules")) name = name.toUpperCase();
+  if (email && soc(s, "formatage", "emailMinuscules") !== false) email = email.toLowerCase();
+  const fmt = socStr(s, "formatage", "telephone");
+  if (phone && fmt !== "Libre") {
+    const digits = phone.replace(/\D/g, "").replace(/^33/, "0");
+    if (/^0\d{9}$/.test(digits)) {
+      const pairs = digits.match(/\d{2}/g)!.join(" ");
+      phone = fmt.startsWith("+33") ? `+33 ${digits.slice(1, 2)} ${digits.slice(2).match(/\d{2}/g)!.join(" ")}` : pairs;
+    }
+  }
+  return { name, email, phone };
+}
+
+// ---- Listes de choix de la fiche client (Paramètres société > Listes de choix) ----
+export type ListeKey = "civilites" | "formes" | "pays" | "regions" | "nationalites" | "langues" | "zones" | "origines" | "secteurs";
+export const LISTES: Record<ListeKey, { label: string; def: string[] }> = {
+  civilites: { label: "Civilités", def: ["M.", "Mme"] },
+  formes: { label: "Formes juridiques", def: ["EI", "Micro-entreprise", "EURL", "SARL", "SAS", "SASU", "SA", "SCI", "SNC", "Association"] },
+  pays: { label: "Pays", def: ["France", "Guadeloupe", "Martinique", "Guyane", "La Réunion", "Mayotte", "Belgique", "Suisse", "Luxembourg", "Allemagne", "Espagne", "Italie", "Royaume-Uni", "États-Unis", "Canada"] },
+  regions: { label: "Régions", def: [] },
+  nationalites: { label: "Nationalités", def: ["Française", "Belge", "Suisse", "Allemande", "Espagnole", "Italienne", "Britannique", "Américaine"] },
+  langues: { label: "Langues", def: ["Français", "Anglais", "Espagnol", "Allemand", "Italien", "Créole"] },
+  zones: { label: "Zones", def: ["Centre-ville", "Agglomération", "Département", "Hors département"] },
+  origines: { label: "Origines (comment le client nous a connus)", def: ["Passage", "Bouche-à-oreille", "Recommandation", "Internet", "Réseaux sociaux", "Publicité", "Salon / événement"] },
+  secteurs: { label: "Secteurs d'activité", def: ["Commerce", "Restauration", "Hôtellerie", "Services", "Artisanat", "Industrie", "Santé", "Administration", "Association"] },
+};
+export function listesFor(s: TenantSettings): Record<ListeKey, string[]> {
+  const items = listesItems(s);
+  return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, items[k].filter((x) => x.active).map((x) => x.label)])) as Record<ListeKey, string[]>;
+}
+export function listesItems(s: TenantSettings): Record<ListeKey, ValueItem[]> {
+  const items = (s.company?.listesItems ?? {}) as Record<string, ValueItem[]>;
+  const saved = (s.company?.listes ?? {}) as Partial<Record<ListeKey, string[]>>;
+  return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, items[`c_${k}`] ?? (saved[k] ?? LISTES[k].def).map((v) => ({ code: "", label: v, active: true }))])) as Record<ListeKey, ValueItem[]>;
+}
+
+// ---- Listes de choix de la fiche article (Paramètres société > Listes de choix (articles)) ----
+// Rayon, famille et marque : « code - libellé » (le code est facultatif).
+export type ListeArticleKey = "rayons" | "familles" | "saisons" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites";
+export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: string[]; hint?: string }> = {
+  rayons: { label: "Rayons", def: [], hint: "Ex. 001 - Femme" },
+  familles: { label: "Familles", def: [], hint: "Ex. 010 - Chaussures" },
+  saisons: { label: "Saisons", def: [], hint: "Ex. PE27 - Printemps-été 2027" },
+  marques: { label: "Marques", def: [], hint: "Ex. 100 - Marque maison" },
+  collections: { label: "Collections", def: [], hint: "Ex. Été 2027" },
+  divisions: { label: "Divisions commerciales", def: [] },
+  tailles: { label: "Tailles", def: ["XS", "S", "M", "L", "XL", "TU"] },
+  couleurs: { label: "Couleurs", def: ["Noir", "Blanc", "Gris", "Bleu", "Rouge", "Vert", "Beige"] },
+  etiquettes: { label: "Modèles d'étiquettes", def: ["Étiquette standard", "Étiquette rayon"] },
+  tarifs: { label: "Catégories de tarif", def: ["Tarif normal", "Promotion", "Déstockage"] },
+  unites: { label: "Unités de facturation", def: ["Pièce", "Kg", "Litre", "Mètre", "Heure", "Lot"] },
+};
+export function listesArticlesFor(s: TenantSettings): Record<ListeArticleKey, string[]> {
+  const items = listesArticlesItems(s);
+  return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, activeStrings(items[k])])) as Record<ListeArticleKey, string[]>;
+}
+/** Toutes les valeurs (actives ou non) avec code et libellé, dans l'ordre. */
+export function listesArticlesItems(s: TenantSettings): Record<ListeArticleKey, ValueItem[]> {
+  const items = (s.company?.listesItems ?? {}) as Record<string, ValueItem[]>;
+  const saved = (s.company?.listesArticles ?? {}) as Partial<Record<ListeArticleKey, string[]>>;
+  return Object.fromEntries((Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).map((k) => [k, items[`a_${k}`] ?? itemsFromStrings(saved[k] ?? LISTES_ARTICLES[k].def)])) as Record<ListeArticleKey, ValueItem[]>;
+}
+
+// ---- Sous-familles (GYL 10 déc., Paramètres › Articles) : chaque sous-famille appartient à une famille ----
+export type SousFamille = { famille: string; code: string; label: string; active: boolean };
+export function sousFamillesFor(s: TenantSettings): SousFamille[] {
+  return ((s.company?.sousFamilles ?? []) as SousFamille[]).filter((x) => x && x.label);
+}
+/** Listes gérées dans Paramètres › Articles (retirées de la page « Listes de choix (articles) » pour ne pas les avoir deux fois). */
+export const LISTES_PARAM_ARTICLES: ListeArticleKey[] = ["rayons", "familles", "saisons"];
+/** Famille de la liste qui correspond à la valeur enregistrée sur un article (« 010 - Chaussures » ou « Chaussures »). */
+export function familleDe(value: unknown, familles: ValueItem[]): ValueItem | undefined {
+  const v = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!v) return undefined;
+  const lib = splitValue(String(value)).label.toLowerCase();
+  return familles.find((f) => joinValue(f).toLowerCase() === v) ?? familles.find((f) => f.label.toLowerCase() === v) ?? familles.find((f) => f.label.toLowerCase() === lib);
+}
+/** Sous-familles proposées dans la fiche article et la recherche : famille telle qu'elle s'affiche, valeur de la sous-famille. */
+export type SousFamilleChoix = { famille: string; value: string; active: boolean };
+export function sousFamillesChoix(s: TenantSettings): SousFamilleChoix[] {
+  const fam = listesArticlesItems(s).familles;
+  return sousFamillesFor(s).flatMap((x) => {
+    const f = fam.find((y) => y.label === x.famille);
+    return f ? [{ famille: joinValue(f), value: joinValue(x), active: x.active }] : [];
+  });
+}
+/** La sous-famille enregistrée sur un article correspond-elle à cette sous-famille (de cette famille) ? */
+export function estSousFamille(p: Record<string, unknown>, sf: SousFamille, familles: ValueItem[]): boolean {
+  const v = typeof p.sousFamille === "string" ? p.sousFamille.trim().toLowerCase() : "";
+  if (!v || familleDe(p.famille, familles)?.label !== sf.famille) return false;
+  return v === joinValue(sf).toLowerCase() || v === sf.label.toLowerCase();
+}
+
+// ---- Fichier fournisseurs (Paramètres société > Fichier fournisseurs, ou création rapide depuis la fiche article) ----
+export type Fournisseur = {
+  code: string; name: string; contact: string; email: string; phone: string; delai: number | null;
+  /** Fiche complète (adresse, communication, conditions d'achat…), comme la fiche client. */
+  profile?: Record<string, string>;
+  closed?: boolean; marketing?: boolean;
+  createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string;
+};
+export function fournisseursFor(s: TenantSettings): Fournisseur[] {
+  return ((s.company?.fournisseurs ?? []) as Fournisseur[]).filter((f) => f && f.name);
+}
+/** Valeur d'une liste : « code - libellé », ou le libellé seul. */
+export const valeurListe = (code: string, libelle: string) => (code ? `${code} - ${libelle}` : libelle);
+
+// ---- Dimensions et grilles (tailles, couleurs… jusqu'à 6 dimensions par article) ----
+export const MAX_DIMENSIONS = 6;
+export const MAX_COMBINAISONS = 500;
+export type Grille = { code: string; label: string; dim: number; values: string[]; items?: ValueItem[] };
+const NOMS_DIM: Record<string, string[]> = {
+  detail: ["Taille", "Couleur", "Longueur", "Matière", "Pointure", "Finition"],
+  restauration: ["Option", "Cuisson", "Accompagnement", "Sauce", "Format", "Supplément"],
+  services: ["Durée", "Niveau", "Option", "Format", "Lieu", "Supplément"],
+};
+const GRILLES_DEFAUT: Record<string, Grille[]> = {
+  detail: [
+    { code: "TAILLES", label: "Tailles XS à XXL", dim: 1, values: ["XS", "S", "M", "L", "XL", "XXL"] },
+    { code: "POINTURES", label: "Pointures 36 à 46", dim: 5, values: ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"] },
+    { code: "COLORIS", label: "Coloris de base", dim: 2, values: ["Noir", "Blanc", "Gris", "Bleu", "Rouge", "Beige"] },
+  ],
+  restauration: [
+    { code: "CUISSON", label: "Cuissons", dim: 2, values: ["Bleu", "Saignant", "À point", "Bien cuit"] },
+    { code: "FORMAT", label: "Formats", dim: 5, values: ["Petit", "Moyen", "Grand"] },
+  ],
+  services: [{ code: "DUREES", label: "Durées", dim: 1, values: ["30 min", "45 min", "1 h", "1 h 30"] }],
+};
+export function dimensionsFor(s: TenantSettings, metier: string) {
+  const d = (s.company?.dimensions ?? {}) as { nb?: number; noms?: string[]; actif?: boolean };
+  const defNoms = NOMS_DIM[metier] ?? NOMS_DIM.detail;
+  // Activées d'office en commerce de détail ; au choix du gérant en restauration (options) et en services (durées).
+  const actif = d.actif ?? metier === "detail";
+  const nb = Math.min(MAX_DIMENSIONS, Math.max(1, d.nb ?? MAX_DIMENSIONS));
+  const noms = Array.from({ length: MAX_DIMENSIONS }, (_, i) => d.noms?.[i]?.trim() || defNoms[i]);
+  return { actif, nb, noms };
+}
+export function grillesFor(s: TenantSettings, metier: string): Grille[] {
+  const g = s.company?.grilles as Grille[] | undefined;
+  // values = valeurs actives (proposées) ; items = toutes les valeurs avec code et état.
+  return (g ?? GRILLES_DEFAUT[metier] ?? [])
+    .filter((x) => x && x.code)
+    .map((x) => {
+      const items = x.items ?? itemsFromStrings(x.values ?? []).map((i) => ({ ...i, code: "", label: joinValue(i) }));
+      return { ...x, items, values: items.filter((i) => i.active).map((i) => i.label) };
+    });
+}
+
+// ---- Masques de dimensions : croisement ordonné de grilles (ex. « Vêtement » = Tailles × Coloris) ----
+export type Masque = { code: string; label: string; grilles: string[] };
+const MASQUES_DEFAUT: Record<string, Masque[]> = {
+  detail: [
+    { code: "VETEMENT", label: "Vêtement", grilles: ["TAILLES", "COLORIS"] },
+    { code: "CHAUSSURE", label: "Chaussure", grilles: ["POINTURES", "COLORIS"] },
+  ],
+  restauration: [{ code: "VIANDE", label: "Plat avec cuisson", grilles: ["CUISSON", "FORMAT"] }],
+  services: [{ code: "PRESTATION", label: "Prestation selon durée", grilles: ["DUREES"] }],
+};
+export function masquesFor(s: TenantSettings, metier = "detail"): Masque[] {
+  const m = (s.company?.masques as Masque[] | undefined) ?? MASQUES_DEFAUT[metier] ?? [];
+  return m.filter((x) => x && x.code && x.grilles?.length);
+}

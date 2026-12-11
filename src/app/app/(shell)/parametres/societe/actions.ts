@@ -1,0 +1,339 @@
+"use server";
+
+import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
+
+import { enregistrerRapport, lienRapport } from "@/lib/rapports";
+
+import { etablissementsFor } from "@/lib/societe";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { db, schema } from "@/db";
+import { requireManager } from "@/lib/auth";
+import { logEvent } from "@/lib/events";
+import { parseEuros } from "@/lib/money";
+import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey, MAX_DIMENSIONS, grillesFor, masquesFor } from "@/lib/societe";
+import { exemplePretAPorter } from "@/lib/declinaisons";
+import { readValues, type ValueItem } from "@/lib/valeurs";
+import { confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
+import type { TenantSettings } from "@/lib/metiers";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+async function saveSettings(slug: string, label: string, mutate: (s: TenantSettings) => void, extra = "") {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  mutate(s);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Paramètres société modifiés : ${label}` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/${slug}?ok=1${extra}`);
+}
+
+/** Enregistre une rubrique décrite dans SOCIETE_TREE (formulaire générique). */
+export async function saveRubrique(f: FormData) {
+  const slug = str(f, "slug");
+  const found = findRubrique(slug);
+  if (!found || found.rub.kind !== "form") redirect(SOCIETE_BASE + "/coordonnees");
+  await saveSettings(slug, found.rub.label, (s) => {
+    const out: Record<string, string | number | boolean> = {};
+    for (const fl of found.rub.fields ?? []) {
+      if (fl.type === "bool") out[fl.key] = f.get(fl.key) === "on";
+      else if (fl.type === "number") out[fl.key] = Number(str(f, fl.key).replace(",", ".")) || 0;
+      else out[fl.key] = str(f, fl.key).slice(0, fl.type === "textarea" ? 2000 : 200);
+    }
+    s.company![slug] = out;
+  });
+}
+
+export async function saveCoordonnees(f: FormData) {
+  const { tenant } = await requireManager();
+  const name = str(f, "name") || tenant.name;
+  if (name !== tenant.name) await db.update(schema.tenants).set({ name }).where(eq(schema.tenants.id, tenant.id));
+  await saveSettings("coordonnees", "Coordonnées", (s) => {
+    s.shop = {
+      legalName: str(f, "legalName"), address: str(f, "address"), zip: str(f, "zip"), city: str(f, "city"),
+      phone: str(f, "phone"), siret: str(f, "siret"), vatNumber: str(f, "vatNumber"),
+    };
+    s.company!.coordonnees = {
+      forme: str(f, "forme"), capital: str(f, "capital"), rcs: str(f, "rcs"), naf: str(f, "naf"),
+      email: str(f, "email"), web: str(f, "web"), pays: str(f, "pays"),
+      code: str(f, "code"), address2: str(f, "address2"), address3: str(f, "address3"), division: str(f, "division"),
+      fax: str(f, "fax"), contact: str(f, "contact"), texteJuridique: str(f, "texteJuridique"),
+    };
+  });
+}
+
+export async function saveComptes(f: FormData) {
+  const { tenant } = await requireManager();
+  const s0 = tenant.settings;
+  await saveSettings("comptes", "Comptes comptables", (s) => {
+    const acc = (k: string) => str(f, k).replace(/\s/g, "").slice(0, 12);
+    s.company!.comptes = {
+      journal: acc("journal").toUpperCase() || "VE",
+      clientDivers: acc("clientDivers"),
+      ecartPlus: acc("ecartPlus"),
+      ecartMoins: acc("ecartMoins"),
+      ventes: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`v_${r}`)])),
+      tva: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`t_${r}`)])),
+      reglements: Object.fromEntries(s0.paymentMethods.map((m) => [m, acc(`r_${m}`)])),
+    };
+  });
+}
+
+export async function saveEtablissements(f: FormData) {
+  await saveSettings("etablissements", "Établissements et dépôts", (s) => {
+    const etabs = f.getAll("e_code").map((c, i) => ({
+      code: String(c).trim().toUpperCase().slice(0, 8),
+      name: String(f.getAll("e_name")[i] ?? "").trim().slice(0, 60),
+      address: String(f.getAll("e_address")[i] ?? "").trim().slice(0, 120),
+      zip: String(f.getAll("e_zip")[i] ?? "").trim().slice(0, 10),
+      city: String(f.getAll("e_city")[i] ?? "").trim().slice(0, 60),
+      siret: String(f.getAll("e_siret")[i] ?? "").trim().slice(0, 20),
+    })).filter((e) => e.code && e.name);
+    const codes = new Set(etabs.map((e) => e.code));
+    const depots = f.getAll("d_code").map((c, i) => ({
+      code: String(c).trim().toUpperCase().slice(0, 8),
+      name: String(f.getAll("d_name")[i] ?? "").trim().slice(0, 60),
+      etablissement: String(f.getAll("d_etab")[i] ?? ""),
+    })).filter((d) => d.code && d.name).map((d) => ({ ...d, etablissement: codes.has(d.etablissement) ? d.etablissement : etabs[0]?.code ?? "" }));
+    const avantE = new Map(etablissementsFor(s).etablissements.map((e) => [e.code, e]));
+    s.company!.etablissements = etabs.map((e) => ({ ...avantE.get(e.code), ...e })); // garde le reste de la fiche
+    s.company!.depots = depots;
+  });
+}
+
+export async function saveListes(f: FormData) {
+  await saveSettings("listes-clients", "Listes de choix (clients)", (s) => {
+    const items = { ...(s.company!.listesItems ?? {}) } as Record<string, ValueItem[]>;
+    for (const k of Object.keys(LISTES) as ListeKey[]) if (f.has(`${k}__label`) || f.get(`present_${k}`)) items[`c_${k}`] = readValues(f, k, 200);
+    s.company!.listesItems = items;
+  });
+}
+
+export async function saveListesArticles(f: FormData) {
+  await saveSettings("listes-articles", "Listes de choix (articles)", (s) => {
+    const items = { ...(s.company!.listesItems ?? {}) } as Record<string, ValueItem[]>;
+    for (const k of Object.keys(LISTES_ARTICLES) as ListeArticleKey[]) if (f.has(`${k}__label`) || f.get(`present_${k}`)) items[`a_${k}`] = readValues(f, k);
+    s.company!.listesItems = items;
+  });
+}
+
+
+export async function saveDimensions(f: FormData) {
+  await saveSettings("dimensions", "Dimensions et grilles", (s) => {
+    const nb = Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.get("nb")) || MAX_DIMENSIONS));
+    s.company!.dimensions = { actif: f.get("actif") === "on", nb, noms: Array.from({ length: MAX_DIMENSIONS }, (_, i) => str(f, `nom${i}`).slice(0, 30)) };
+    const codes = f.getAll("g_code").map(String);
+    const idx = f.getAll("g_idx").map(String);
+    const seen = new Set<string>();
+    s.company!.grilles = codes
+      .map((c, i) => {
+        const items = readValues(f, `gv${idx[i]}`, 100).map((x) => ({ ...x, label: x.label.slice(0, 30) }));
+        return {
+          code: c.trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16),
+          label: String(f.getAll("g_label")[i] ?? "").trim().slice(0, 60),
+          dim: Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.getAll("g_dim")[i]) || 1)),
+          items,
+          values: items.filter((x) => x.active).map((x) => x.label),
+        };
+      })
+      .filter((g) => g.code && g.items.length && !seen.has(g.code) && seen.add(g.code))
+      .map((g) => ({ ...g, label: g.label || g.code }));
+    if (f.get("present_masques")) {
+      const valid = new Map((s.company!.grilles as { code: string; dim: number }[]).map((g) => [g.code, g.dim]));
+      const idx = f.getAll("m_idx").map(String);
+      const mseen = new Set<string>();
+      s.company!.masques = f.getAll("m_code").map((c, i) => {
+        const dims = new Set<number>();
+        const grilles = f.getAll(`m${idx[i]}_g`).map(String).filter((g) => valid.has(g) && !dims.has(valid.get(g)!) && dims.add(valid.get(g)!)).slice(0, MAX_DIMENSIONS);
+        const code = String(c).trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16);
+        return { code, label: String(f.getAll("m_label")[i] ?? "").trim().slice(0, 60) || code, grilles };
+      }).filter((m) => m.code && m.grilles.length && !mseen.has(m.code) && mseen.add(m.code));
+    }
+  });
+}
+
+export async function creerExemplePAP() {
+  const { user, tenant } = await requireManager();
+  // Les grilles du jeu d'exemple doivent exister et les dimensions être actives.
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const grilles = grillesFor(s, "detail");
+  for (const g of grillesFor({ company: {} } as TenantSettings, "detail")) if (!grilles.some((x) => x.code === g.code)) grilles.push(g);
+  s.company.grilles = grilles;
+  const masques = masquesFor(s, "detail");
+  for (const m of masquesFor({ company: {} } as TenantSettings, "detail")) if (!masques.some((x) => x.code === m.code)) masques.push(m);
+  s.company.masques = masques;
+  s.company.dimensions = { ...(s.company.dimensions ?? {}), actif: true };
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  const n = await exemplePretAPorter(tenant.id, user.id, user.name);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Jeu d'exemple prêt-à-porter : ${n} articles dimensionnés créés` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/dimensions?ok=1&exemple=${n}`);
+}
+
+export async function saveDroits(f: FormData) {
+  await saveSettings("utilisateurs", "Droits des vendeurs", (s) => {
+    s.company!.droits = Object.fromEntries((Object.keys(DROITS) as DroitKey[]).map((k) => [k, f.get(k) === "on"]));
+  });
+}
+
+// ---- Utilisateurs ----
+/** Gestion des doublons (GYL 11 déc.) : commercial ou utilisateur portant le même nom qu'un autre, signalé après l'enregistrement. */
+async function doublonUtilisateur(tenant: { id: string; settings: TenantSettings }, id: string, name: string) {
+  const regles = reglesDoublons(tenant.settings);
+  if (!regles.actif) return "";
+  const us = await db.query.users.findMany({ where: eq(schema.users.tenantId, tenant.id), columns: { id: true, name: true, email: true } });
+  const d = trouverDoublons({ id, nom: name }, us.map((u) => ({ id: u.id, libelle: u.name, nom: u.name, email: u.email })), { ...regles, email: false });
+  return d.length ? `&doublon=${encodeURIComponent(d.map((x) => `« ${x.libelle} »`).join(", "))}` : "";
+}
+
+export async function addUser(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const email = str(f, "email").toLowerCase();
+  const name = str(f, "name");
+  const password = String(f.get("password") ?? "");
+  if (!email || !name || password.length < 8) redirect(`${SOCIETE_BASE}/utilisateurs?err=champs`);
+  const exists = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
+  if (exists) redirect(`${SOCIETE_BASE}/utilisateurs?err=email`);
+  const role = f.get("role") === "gerant" ? "gerant" : "vendeur";
+  const [nu] = await db.insert(schema.users).values({ tenantId: tenant.id, email, name, passwordHash: await bcrypt.hash(password, 10), role }).returning({ id: schema.users.id });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur créé : ${name} (${role === "gerant" ? "gérant" : "vendeur"})` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1${await doublonUtilisateur(tenant, nu.id, name)}`);
+}
+
+export async function updateUser(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const id = str(f, "id");
+  const target = await db.query.users.findFirst({ where: and(eq(schema.users.id, id), eq(schema.users.tenantId, tenant.id)) });
+  if (!target) redirect(`${SOCIETE_BASE}/utilisateurs`);
+  const self = id === user.id;
+  const role = self ? target.role : f.get("role") === "gerant" ? "gerant" : "vendeur";
+  const active = self ? true : f.get("active") === "on";
+  const password = String(f.get("password") ?? "");
+  if (password && password.length < 8) redirect(`${SOCIETE_BASE}/utilisateurs?err=mdp`);
+  await db
+    .update(schema.users)
+    .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) })
+    .where(eq(schema.users.id, id));
+  const changes = [
+    role !== target.role && `rôle ${role === "gerant" ? "gérant" : "vendeur"}`,
+    active !== target.active && (active ? "réactivé" : "désactivé"),
+    password && "mot de passe changé",
+  ].filter(Boolean);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur modifié : ${target.name}${changes.length ? ` (${changes.join(", ")})` : ""}` });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/utilisateurs?ok=1${await doublonUtilisateur(tenant, id, str(f, "name") || target.name)}`);
+}
+
+// ---- Import CSV ----
+function parseCsv(text: string): Record<string, string>[] {
+  const rows = text.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+  if (rows.length < 2) return [];
+  const sep = (rows[0].match(/;/g)?.length ?? 0) >= (rows[0].match(/,/g)?.length ?? 0) ? ";" : ",";
+  const split = (line: string) => {
+    const out: string[] = [];
+    let cur = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (q) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === sep) { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map((x) => x.trim());
+  };
+  const norm = (h: string) => h.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const head = split(rows[0]).map(norm);
+  return rows.slice(1).map((r) => {
+    const cells = split(r);
+    return Object.fromEntries(head.map((h, i) => [h, cells[i] ?? ""]));
+  });
+}
+
+export async function importData(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const kind = str(f, "kind");
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) redirect(`${SOCIETE_BASE}/import?err=fichier`);
+  if (file.size > 2_000_000) redirect(`${SOCIETE_BASE}/import?err=taille`);
+  const rows = parseCsv(await file.text()).slice(0, 5000);
+  let created = 0, skipped = 0;
+  // Rapport d'import (GYL 10 déc.) : lignes rejetées avec leur numéro dans le fichier et le motif.
+  const rejets: [number, string, string][] = [];
+  const crees: [number, string, string][] = [];
+  const rejet = (i: number, nom: string, motif: string) => { skipped++; rejets.push([i + 2, nom, motif]); };
+  if (kind === "articles") {
+    const cats = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id) });
+    const byName = new Map(cats.map((c) => [c.name.toLowerCase(), c.id]));
+    const existing = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { sku: true } });
+    const skus = new Set(existing.map((p) => p.sku).filter(Boolean));
+    // Code article : en mode automatique, les lignes sans référence reçoivent le code suivant.
+    const autoArt = confArticle(tenant.settings).auto;
+    const codesAuto = autoArt ? await prochainsCodesArticles(tenant.id, tenant.settings, rows.length) : [];
+    for (const [i, r] of rows.entries()) {
+      const name = (r.nom || r.libelle || r.designation || "").slice(0, 120);
+      const price = parseEuros(r.prix_ttc || r.prix || "");
+      const sku = (r.reference || r.code || "").slice(0, 40) || (autoArt ? codesAuto.shift() ?? null : null);
+      if (!name) { rejet(i, sku ?? "", "Libellé manquant"); continue; }
+      if (!price) { rejet(i, name, "Prix de vente manquant ou nul"); continue; }
+      if (sku && skus.has(sku)) { rejet(i, name, `Code ${sku} déjà utilisé`); continue; }
+      const vatRaw = Number((r.tva || "").replace("%", "").replace(",", "."));
+      const vat = Number.isFinite(vatRaw) && r.tva ? Math.round(vatRaw * 100) : tenant.settings.vatRates[0];
+      let categoryId: string | null = null;
+      const cat = (r.categorie || "").trim();
+      if (cat) {
+        categoryId = byName.get(cat.toLowerCase()) ?? null;
+        if (!categoryId) {
+          const [c] = await db.insert(schema.categories).values({ tenantId: tenant.id, name: cat.slice(0, 40), position: byName.size }).returning();
+          byName.set(cat.toLowerCase(), c.id);
+          categoryId = c.id;
+        }
+      }
+      const stockRaw = (r.stock || "").replace(",", ".");
+      await db.insert(schema.products).values({
+        tenantId: tenant.id, name, sku, categoryId, priceCents: price,
+        vatRate: tenant.settings.vatRates.includes(vat) ? vat : tenant.settings.vatRates[0],
+        costCents: r.prix_achat ? parseEuros(r.prix_achat) : null,
+        stock: tenant.settings.modules.stock && stockRaw !== "" && Number.isFinite(Number(stockRaw)) ? Number(stockRaw) : null,
+        type: tenant.settings.productTypes[0],
+      });
+      if (sku) skus.add(sku);
+      created++; crees.push([i + 2, sku ?? "", name]);
+    }
+  } else if (kind === "clients") {
+    const codesCli = confClient(tenant.settings).auto ? await prochainsCodesClients(tenant.id, tenant.settings, rows.length) : null;
+    const usedCli = new Set((await db.select({ c: schema.customers.code }).from(schema.customers).where(and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client")))).map((x) => x.c).filter(Boolean) as string[]);
+    for (const [i, r] of rows.entries()) {
+      const raw = { name: (r.nom || r.name || "").slice(0, 120), email: (r.email || r.e_mail || "").slice(0, 120) || null, phone: (r.telephone || r.tel || "").slice(0, 30) || null };
+      if (!raw.name) { rejet(i, "", "Nom manquant"); continue; }
+      const v = formatClient(tenant.settings, raw);
+      const code = (r.code || "").slice(0, 20) || (codesCli ? codesCli.shift() ?? null : null);
+      if (code && usedCli.has(code)) { rejet(i, v.name, `Code ${code} déjà utilisé`); continue; }
+      if (code) usedCli.add(code);
+      await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null });
+      created++; crees.push([i + 2, code ?? "", v.name]);
+    }
+  } else redirect(`${SOCIETE_BASE}/import`);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Import ${kind} : ${created} créé(s), ${skipped} ignoré(s) — fichier ${file.name}` });
+  revalidatePath("/app", "layout");
+  const rapport = await enregistrerRapport(tenant.id, {
+    titre: `Rapport d'import : ${kind === "articles" ? "articles" : "clients"}`, par: user.name,
+    infos: [["Fichier", file.name], ["Type d'import", kind === "articles" ? "Articles" : "Clients"]],
+    compteurs: [["Lignes lues", rows.length], ["Créées", created], ["Modifiées", 0], ["Ignorées", skipped]],
+    sections: [
+      { titre: "Lignes rejetées", colonnes: ["Ligne", kind === "articles" ? "Article" : "Client", "Motif"], num: [0], lignes: rejets },
+      { titre: "Lignes créées", colonnes: ["Ligne", "Code", kind === "articles" ? "Article" : "Client"], num: [0], lignes: crees },
+    ],
+  });
+  const retour = `${SOCIETE_BASE}/import?ok=1&crees=${created}&ignores=${skipped}&type=${kind}&rapport=${rapport}`;
+  redirect(lienRapport(rapport, retour));
+}

@@ -1,0 +1,5 @@
+# HTTPS automatique (certificat Let's Encrypt obtenu et renouvelé tout seul).
+{$DOMAINE} {
+	encode gzip
+	reverse_proxy app:3000
+}

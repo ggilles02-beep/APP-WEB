@@ -1,0 +1,406 @@
+"use server";
+
+import { apercuAchat } from "@/lib/apercu";
+import { lireInfos } from "@/lib/infos";
+
+import { lirePied } from "@/lib/pied";
+
+import { lireAffectation } from "@/lib/affectation";
+import { dimCritFrom, dimInfos, hasDimCrit, matchDims } from "@/lib/dimfiltre";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireManager } from "@/lib/auth";
+import { addMovement } from "@/lib/stock";
+import { articlesSuivis, seriesActives } from "@/lib/series";
+import { parseEuros } from "@/lib/money";
+import { logEvent } from "@/lib/events";
+import { enregistrerReception } from "@/lib/reception";
+import { etiquettesReceptionActives } from "@/lib/etiquettes-file";
+import type { OrderLine } from "@/db/schema";
+import { lireTableur } from "@/lib/tableur";
+import { enregistrerRapport, lienRapport } from "@/lib/rapports";
+import { codesArticle } from "@/lib/achats";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const num = (v: unknown) => {
+  const n = Number(String(v ?? "").replace(",", ".").replace(/\s/g, ""));
+  return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
+};
+const pad = (n: number) => String(n).padStart(5, "0");
+
+async function nextNumber(table: typeof schema.purchaseOrders | typeof schema.receptions | typeof schema.inventories, tenantId: string) {
+  const [r] = await db.select({ n: sql<number>`coalesce(max(${table.number}), 0)::int` }).from(table).where(eq(table.tenantId, tenantId));
+  return (r?.n ?? 0) + 1;
+}
+
+/** Lignes envoyées par l'éditeur de lignes (productId[], qty[], cost[]), relues en base. */
+async function readLines(f: FormData, tenantId: string) {
+  const ids = f.getAll("line_product").map(String);
+  const qtys = f.getAll("line_qty");
+  const costs = f.getAll("line_cost");
+  const ecos = f.getAll("line_eco");
+  const valid = ids.map((id, i) => ({ id, qty: num(qtys[i]), cost: String(costs[i] ?? "").trim(), eco: String(ecos[i] ?? "").trim() })).filter((l) => l.id && l.qty > 0);
+  if (!valid.length) return [];
+  const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, valid.map((l) => l.id))) });
+  const byId = new Map(prods.map((p) => [p.id, p]));
+  return valid
+    .filter((l) => byId.has(l.id))
+    .map((l) => {
+      const p = byId.get(l.id)!;
+      const eco = l.eco ? parseEuros(l.eco) : 0;
+      return { productId: p.id, name: p.name, qty: l.qty, unitCostCents: l.cost ? parseEuros(l.cost) : p.costCents, ...(eco > 0 ? { ecoCents: eco } : {}) };
+    });
+}
+
+/** Lignes de réception d'après l'affectation (clé = rang de la ligne de commande ou d'annonce). */
+function lignesAffectees(f: FormData, source: { productId: string; name: string; unitCostCents: number | null; ecoCents?: number }[]) {
+  const aff = lireAffectation(f, "aff", "prix");
+  return source.flatMap((l, i) => {
+    const a = aff.get(String(i));
+    return a ? [{ productId: l.productId, name: l.name, qty: a.qte, unitCostCents: a.prixCents ?? l.unitCostCents, ...(l.ecoCents ? { ecoCents: l.ecoCents } : {}) }] : [];
+  });
+}
+
+// ---------- Commandes fournisseurs ----------
+export async function saveCommande(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const id = str(f, "id");
+  const supplier = str(f, "supplier").slice(0, 80);
+  if (!supplier) redirect(`/app/stock/commandes/fiche?${id ? `id=${id}&` : ""}err=fournisseur`);
+  const lines = await readLines(f, tenant.id);
+  const values = { supplier, expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 500) || null, pied: lirePied(f), infos: lireInfos(f) };
+  let orderId = id;
+  if (id) {
+    const o = await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.tenantId, tenant.id)) });
+    if (!o) redirect("/app/stock/commandes");
+    if (o.status !== "brouillon" && o.status !== "envoyee") redirect(`/app/stock/commandes/fiche?id=${id}&err=statut`);
+    const received = new Map(o.lines.map((l) => [l.productId, l.received]));
+    const merged: OrderLine[] = lines.map((l) => ({ ...l, received: received.get(l.productId) ?? 0 }));
+    await db.update(schema.purchaseOrders).set({ ...values, lines: merged, updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, id));
+  } else {
+    const number = await nextNumber(schema.purchaseOrders, tenant.id);
+    const [o] = await db
+      .insert(schema.purchaseOrders)
+      .values({ ...values, tenantId: tenant.id, number, lines: lines.map((l) => ({ ...l, received: 0 })), createdBy: user.name })
+      .returning();
+    orderId = o.id;
+    // Commande faite depuis une annonce de livraison : l'annonce y est rattachée et n'est plus proposée (GYL 11 déc.).
+    const annonceId = str(f, "annonceId");
+    if (annonceId) await db.update(schema.annonces).set({ orderId: o.id }).where(and(eq(schema.annonces.id, annonceId), eq(schema.annonces.tenantId, tenant.id), isNull(schema.annonces.orderId)));
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Commande fournisseur C${pad(number)} créée (${supplier})` });
+  }
+  revalidatePath("/app/stock", "layout");
+  const suite = str(f, "apres") === "fermer" ? "/app/stock/commandes" : `/app/stock/commandes/fiche?id=${orderId}&ok=1`;
+  // Nouvelle pièce : aperçu PDF tout de suite (GYL 11 déc.).
+  redirect(id ? suite : apercuAchat("commande", orderId, suite));
+}
+
+export async function statutCommande(f: FormData) {
+  const { tenant } = await requireManager();
+  const id = str(f, "id");
+  const statut = str(f, "statut");
+  if (!["envoyee", "annulee", "brouillon"].includes(statut)) redirect("/app/stock/commandes");
+  await db
+    .update(schema.purchaseOrders)
+    .set({ status: statut, updatedAt: new Date() })
+    .where(and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.tenantId, tenant.id)));
+  revalidatePath("/app/stock", "layout");
+  redirect(`/app/stock/commandes/fiche?id=${id}&ok=1`);
+}
+
+/** Crée une commande brouillon à partir des propositions de réassort cochées. */
+export async function commandeDepuisReassort(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const lines = await readLines(f, tenant.id);
+  if (!lines.length) redirect("/app/stock/reassort?err=vide");
+  const number = await nextNumber(schema.purchaseOrders, tenant.id);
+  const [o] = await db
+    .insert(schema.purchaseOrders)
+    .values({ tenantId: tenant.id, number, supplier: str(f, "supplier").slice(0, 80) || "À préciser", lines: lines.map((l) => ({ ...l, received: 0 })), createdBy: user.name, note: "Créée depuis les propositions de réassort" })
+    .returning();
+  revalidatePath("/app/stock", "layout");
+  redirect(apercuAchat("commande", o.id, `/app/stock/commandes/fiche?id=${o.id}&ok=1`));
+}
+
+// ---------- Réceptions ----------
+export async function receptionner(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const annonceId = str(f, "annonceId");
+  const annonce = annonceId ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, annonceId), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
+  const orderId = annonce ? annonce.orderId ?? "" : str(f, "orderId");
+  const order = orderId ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, orderId), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
+  const supplier = (annonce?.supplier ?? order?.supplier ?? str(f, "supplier")).slice(0, 80);
+  const back = `/app/stock/receptions/fiche${annonce ? `?annonce=${annonce.id}&` : orderId ? `?commande=${orderId}&` : "?"}`;
+  if (!supplier) redirect(`${back}err=fournisseur`);
+  const lines = str(f, "mode") === "affectation" ? lignesAffectees(f, annonce?.lines ?? order?.lines ?? []) : await readLines(f, tenant.id);
+  if (!lines.length) redirect(`${back}err=vide`);
+  const deliveryNote = str(f, "deliveryNote").slice(0, 60) || null;
+  const number = await enregistrerReception({ tenantId: tenant.id, user, order, supplier, deliveryNote: deliveryNote ?? annonce?.reference ?? null, lines, majPrixAchat: f.get("majPrixAchat") === "on", annonce, infos: lireInfos(f), pied: lirePied(f) });
+  revalidatePath("/app/stock", "layout");
+  // Articles suivis par numéro de série : on enchaîne sur la saisie des numéros.
+  if (seriesActives(tenant.settings) && (await articlesSuivis(db, tenant.id, lines.map((l) => l.productId))).size) {
+    const rec = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, number)), columns: { id: true } });
+    if (rec) redirect(`/app/stock/series/saisie?reception=${rec.id}&ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : saisis maintenant les numéros de série.`)}`);
+  }
+  const suite = str(f, "apres") === "fermer" ? "/app/stock/receptions" : `/app/stock/receptions?ok=${encodeURIComponent(`Réception R${pad(number)} enregistrée : stock mis à jour`)}${etiquettesReceptionActives(tenant.settings.company as Record<string, unknown> | undefined) ? `&etq=${number}` : ""}`;
+  const recCree = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.tenantId, tenant.id), eq(schema.receptions.number, number)), columns: { id: true } });
+  redirect(recCree ? apercuAchat("reception", recCree.id, suite) : suite);
+}
+
+// ---------- Inventaires ----------
+export async function creerInventaire(f: FormData) {
+  const { user, tenant } = await requireManager();
+  // Inventaire total : tous les articles suivis en stock ; tournant : une partie (catégorie, fournisseur, famille, dimensions).
+  const total = str(f, "type") === "total";
+  const cat = total ? "" : str(f, "categoryId");
+  let rows = await db
+    .select({ p: schema.products, category: schema.categories.name })
+    .from(schema.products)
+    .leftJoin(schema.categories, eq(schema.categories.id, schema.products.categoryId))
+    .where(and(eq(schema.products.tenantId, tenant.id), isNotNull(schema.products.stock), ...(cat ? [eq(schema.products.categoryId, cat)] : [])))
+    .orderBy(schema.categories.name, schema.products.name);
+  // Périmètre par fournisseur ou par famille : un article dimensionné suit son générique quand sa fiche n'a pas la valeur.
+  const fournisseur = total ? "" : str(f, "fournisseur");
+  const famille = total ? "" : str(f, "famille");
+  if (fournisseur || famille) {
+    const parentIds = [...new Set(rows.map(({ p }) => p.parentId).filter((x): x is string => !!x))];
+    const parents = parentIds.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, parentIds)), columns: { id: true, profile: true } }) : [];
+    const pp = new Map(parents.map((x) => [x.id, x.profile as Record<string, unknown>]));
+    const val = (p: typeof rows[number]["p"], k: string) => {
+      const v = (p.profile as Record<string, unknown>)[k];
+      const w = typeof v === "string" && v.trim() ? v : p.parentId ? pp.get(p.parentId)?.[k] : "";
+      return typeof w === "string" ? w.trim() : "";
+    };
+    rows = rows.filter(({ p }) => (!fournisseur || val(p, "fournisseur") === fournisseur) && (!famille || val(p, "famille") === famille));
+  }
+  // Critère de dimension (ex. toutes les tailles M en noir) : n'inventorier que les articles dimensionnés qui répondent.
+  const dc = dimCritFrom(Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])));
+  if (!total && hasDimCrit(dc)) {
+    const di = await dimInfos(tenant.id);
+    rows = rows.filter(({ p }) => matchDims(di.get(p.id), dc));
+  }
+  if (!rows.length) redirect("/app/stock/inventaires?err=vide");
+  const number = await nextNumber(schema.inventories, tenant.id);
+  const [inv] = await db
+    .insert(schema.inventories)
+    .values({
+      tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant",
+      label: str(f, "label").slice(0, 80) || [
+        `Inventaire du ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`,
+        cat && rows[0].category ? `catégorie ${rows[0].category}` : "",
+        fournisseur ? `fournisseur ${fournisseur}` : "",
+        famille ? `famille ${famille}` : "",
+        total ? "total" : !cat && !fournisseur && !famille ? "tournant" : "",
+      ].filter(Boolean).join(" — ").slice(0, 80),
+      lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: p.stock ?? 0, counted: null })),
+    })
+    .returning();
+  revalidatePath("/app/stock", "layout");
+  redirect(`/app/stock/inventaires/fiche?id=${inv.id}`);
+}
+
+/**
+ * Création depuis la fenêtre « Nouvel inventaire » (GYL 11 déc.) : date choisie, tournant ou total, articles cochés
+ * après sélection multicritère. Total : tous les articles suivis en stock (non dimensionnés génériques).
+ */
+export async function creerInventaireSelection(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const total = str(f, "type") === "total";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const ids = [...new Set(f.getAll("ids").map(String).filter(Boolean))];
+  if (!total && !ids.length) redirect("/app/stock/inventaires/nouveau?err=vide");
+  const P = schema.products;
+  let rows = await db
+    .select({ p: P, category: schema.categories.name })
+    .from(P)
+    .leftJoin(schema.categories, eq(schema.categories.id, P.categoryId))
+    .where(and(eq(P.tenantId, tenant.id), isNotNull(P.stock), ...(total ? [] : [inArray(P.id, ids)])))
+    .orderBy(schema.categories.name, P.name);
+  if (total) {
+    const parents = new Set(rows.map(({ p }) => p.parentId).filter(Boolean));
+    rows = rows.filter(({ p }) => !parents.has(p.id) && (p.active || (p.stock ?? 0) !== 0));
+  }
+  if (!rows.length) redirect("/app/stock/inventaires/nouveau?err=vide");
+  const number = await nextNumber(schema.inventories, tenant.id);
+  const jour = date.split("-").reverse().join("/");
+  const [inv] = await db
+    .insert(schema.inventories)
+    .values({
+      tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant", dateInventaire: date,
+      label: str(f, "label").slice(0, 80) || [`Inventaire du ${jour}`, total ? "total" : str(f, "criteres") || "tournant"].filter(Boolean).join(" — ").slice(0, 80),
+      lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: p.stock ?? 0, counted: null })),
+    })
+    .returning();
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Inventaire I${String(number).padStart(5, "0")} créé (${total ? "total" : "tournant"}, ${rows.length} article(s), date ${jour})` });
+  revalidatePath("/app/stock", "layout");
+  redirect(`/app/stock/inventaires/fiche?id=${inv.id}`);
+}
+
+export async function saisirInventaire(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const id = str(f, "id");
+  const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, id), eq(schema.inventories.tenantId, tenant.id)) });
+  if (!inv || inv.status !== "en_cours") redirect("/app/stock/inventaires");
+  const lines = inv.lines.map((l) => {
+    const raw = String(f.get(`c_${l.productId}`) ?? "").trim();
+    return { ...l, counted: raw === "" ? null : Math.max(0, num(raw)) };
+  });
+  const action = str(f, "action");
+  // Stock bloqué à la création (expected) : les mouvements faits depuis (ventes, réceptions…) réajustent le compté.
+  const actuels = await stocksActuels(tenant.id, lines.map((l) => l.productId));
+  for (const l of lines) l.mvt = Math.round(((actuels.get(l.productId) ?? l.expected) - l.expected) * 1000) / 1000;
+  if (action === "abandonner") {
+    await db.update(schema.inventories).set({ status: "abandonne", lines }).where(eq(schema.inventories.id, id));
+    revalidatePath("/app/stock", "layout");
+    redirect("/app/stock/inventaires?ok=abandon");
+  }
+  if (action === "valider") {
+    // Les articles comptés prennent la quantité comptée (mouvement « inventaire ») ;
+    // les non comptés restent inchangés, ou passent à zéro si on l'a choisi.
+    const aZero = str(f, "nonComptes") === "zero";
+    if (aZero) for (const l of lines) if (l.counted === null) l.counted = 0;
+    let n = 0;
+    for (const l of lines) {
+      if (l.counted === null) continue;
+      const retenu = Math.max(0, Math.round((l.counted + (l.mvt ?? 0)) * 1000) / 1000);
+      await addMovement({ tenantId: tenant.id, userId: user.id, productId: l.productId, type: "inventaire", quantity: retenu, note: `Inventaire I${pad(inv.number)}${l.mvt ? ` (compté ${l.counted}, mouvements pendant le comptage ${l.mvt > 0 ? "+" : ""}${l.mvt})` : ""}` });
+      n++;
+    }
+    await db.update(schema.inventories).set({ status: "valide", lines, validatedAt: new Date(), validatedBy: user.name }).where(eq(schema.inventories.id, id));
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Inventaire I${pad(inv.number)} validé : ${n} article(s) mis à jour${aZero ? " (non comptés mis à zéro)" : ""}` });
+    revalidatePath("/app/stock", "layout");
+    redirect(`/app/stock/inventaires/fiche?id=${id}&ok=valide`);
+  }
+  await db.update(schema.inventories).set({ lines }).where(eq(schema.inventories.id, id));
+  redirect(`/app/stock/inventaires/fiche?id=${id}&ok=1`);
+}
+
+async function stocksActuels(tenantId: string, ids: string[]) {
+  if (!ids.length) return new Map<string, number>();
+  const rows = await db.select({ id: schema.products.id, stock: schema.products.stock }).from(schema.products).where(and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)));
+  return new Map(rows.map((r) => [r.id, r.stock ?? 0]));
+}
+
+/**
+ * Import d'un comptage fait avec un outil externe (GYL 10 déc.) : fichier CSV ou Excel, code (code-barres, référence ou autre code)
+ * et quantité. « Remplacer » écrase le compté, « Ajouter » cumule ; un article hors liste y est ajouté. Rapport des lignes non reconnues.
+ */
+export async function importerInventaire(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const id = str(f, "id");
+  const back = `/app/stock/inventaires/fiche?id=${id}`;
+  const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, id), eq(schema.inventories.tenantId, tenant.id)) });
+  if (!inv || inv.status !== "en_cours") redirect("/app/stock/inventaires");
+  const file = f.get("fichier");
+  if (!(file instanceof File) || !file.size) redirect(`${back}&err=fichier`);
+  let t: string[][] = [];
+  try { t = await lireTableur(file); } catch { redirect(`${back}&err=format`); }
+  t = t.filter((r) => r.some((c) => String(c ?? "").trim()));
+  if (!t.length) redirect(`${back}&err=vide`);
+  // Colonnes : en-tête reconnu (code / ean / réf…, qté / quantité…) sinon 1re colonne = code, 2e = quantité.
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const h = t[0].map((c) => norm(String(c ?? "")));
+  let ic = h.findIndex((c) => /^(code|ean|gencod|code.?barre|ref|reference|sku|article)/.test(c));
+  let iq = h.findIndex((c) => /^(qte|qty|quantite|compte|stock)/.test(c));
+  const entete = ic >= 0 || iq >= 0;
+  if (ic < 0) ic = 0;
+  if (iq < 0) iq = ic === 0 ? 1 : 0;
+  const donnees = entete ? t.slice(1) : t;
+  const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { id: true, name: true, sku: true, stock: true, profile: true, attributes: true, categoryId: true } });
+  const parCode = new Map<string, (typeof prods)[number]>();
+  for (const p of prods) {
+    const { ean, codes } = codesArticle(p.profile as Record<string, unknown>, p.attributes as Record<string, unknown>);
+    for (const c of [p.sku, ean, ...codes]) if (c && String(c).trim()) parCode.set(String(c).trim().toLowerCase(), p);
+  }
+  const cats = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), columns: { id: true, name: true } });
+  const catNom = new Map(cats.map((c) => [c.id, c.name]));
+  const ajouter = str(f, "mode") === "ajouter";
+  const lines = inv.lines.map((l) => ({ ...l }));
+  const deja = new Set<string>();
+  const rejets: (string | number)[][] = [], lus: (string | number)[][] = [];
+  let ajoutes = 0;
+  donnees.forEach((r, i) => {
+    const ligne = i + 1 + (entete ? 1 : 0);
+    const code = String(r[ic] ?? "").trim();
+    const brut = String(r[iq] ?? "").replace(/\s/g, "");
+    const q = num(brut);
+    if (!code) return void rejets.push([ligne, "", "Code vide"]);
+    if (!/^\d+([.,]\d+)?$/.test(brut)) return void rejets.push([ligne, code, "Quantité invalide"]);
+    const p = parCode.get(code.toLowerCase());
+    if (!p) return void rejets.push([ligne, code, "Article inconnu"]);
+    if (p.stock === null) return void rejets.push([ligne, code, "Article non suivi en stock"]);
+    let l = lines.find((x) => x.productId === p.id);
+    if (!l) {
+      l = { productId: p.id, name: p.name, sku: p.sku, category: p.categoryId ? catNom.get(p.categoryId) ?? null : null, expected: p.stock ?? 0, counted: null };
+      lines.push(l); ajoutes++;
+    }
+    // « Ajouter » cumule (plusieurs zones comptées) ; « Remplacer » : la 1re occurrence du fichier remplace, les suivantes cumulent.
+    l.counted = ajouter || deja.has(p.id) ? Math.round(((l.counted ?? 0) + q) * 1000) / 1000 : q;
+    l.importe = true;
+    deja.add(p.id);
+    lus.push([ligne, code, p.name, q]);
+  });
+  await db.update(schema.inventories).set({ lines }).where(eq(schema.inventories.id, id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "import", message: `Inventaire I${pad(inv.number)} : comptage importé (${lus.length} ligne(s), ${rejets.length} rejetée(s)) — fichier ${file.name}` });
+  const rapport = await enregistrerRapport(tenant.id, {
+    titre: `Import de comptage : inventaire I${pad(inv.number)}`, par: user.name,
+    infos: [["Fichier", file.name], ["Inventaire", `I${pad(inv.number)} · ${inv.label}`], ["Mode", ajouter ? "Ajouter aux quantités comptées" : "Remplacer les quantités comptées"]],
+    compteurs: [["Lignes lues", donnees.length], ["Reconnues", lus.length], ["Rejetées", rejets.length], ["Articles ajoutés à la liste", ajoutes]],
+    sections: [
+      { titre: "Lignes rejetées", colonnes: ["Ligne", "Code", "Motif"], num: [0], lignes: rejets },
+      { titre: "Lignes reconnues", colonnes: ["Ligne", "Code", "Article", "Quantité"], num: [0, 3], lignes: lus },
+    ],
+  });
+  revalidatePath("/app/stock", "layout");
+  redirect(lienRapport(rapport, `${back}&ok=import`));
+}
+
+// ---------- Annonces de livraison ----------
+/** Enregistre une annonce de livraison (avis d'expédition) : aucun mouvement de stock avant la réception. */
+export async function creerAnnonce(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const orderId = str(f, "orderId");
+  const order = orderId ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, orderId), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
+  const supplier = (order?.supplier ?? str(f, "supplier")).slice(0, 80);
+  const back = `/app/achats/annonces/fiche?${orderId ? `commande=${orderId}&` : ""}`;
+  if (!supplier) redirect(`${back}err=fournisseur`);
+  const lines = await readLines(f, tenant.id);
+  const id = str(f, "id");
+  if (id && !lines.length) redirect(`/app/achats/annonces/fiche?id=${id}&modifier=1&err=vide`);
+  if (!lines.length) redirect(`${back}err=vide`);
+  // Modification d'une annonce rien encore reçu (GYL 11 déc.).
+  if (id) {
+    const a0 = await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, id), eq(schema.annonces.tenantId, tenant.id)) });
+    if (!a0 || a0.status !== "annoncee" || a0.lines.some((l) => l.recu)) redirect("/app/achats/modification");
+    await db.update(schema.annonces).set({
+      supplier: a0.orderId ? a0.supplier : supplier, reference: str(f, "reference").slice(0, 60) || null, expectedDate: str(f, "expectedDate") || null,
+      note: str(f, "note").slice(0, 300) || null, infos: lireInfos(f), pied: lirePied(f), lines: lines.map((l) => ({ ...l, recu: 0 })),
+    }).where(eq(schema.annonces.id, id));
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(a0.number)} modifiée (${lines.length} article(s))` });
+    revalidatePath("/app/achats", "layout");
+    redirect(str(f, "apres") === "fermer" ? `/app/achats/modification?ok=${encodeURIComponent(`Annonce AL${pad(a0.number)} modifiée.`)}` : `/app/achats/annonces/fiche?id=${id}&ok=${encodeURIComponent(`Annonce AL${pad(a0.number)} modifiée.`)}`);
+  }
+  const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.annonces.number}), 0)::int` }).from(schema.annonces).where(eq(schema.annonces.tenantId, tenant.id));
+  const number = (r?.n ?? 0) + 1;
+  const [a] = await db.insert(schema.annonces).values({
+    tenantId: tenant.id, number, orderId: order?.id ?? null, supplier, reference: str(f, "reference").slice(0, 60) || null,
+    expectedDate: str(f, "expectedDate") || null, note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f), pied: lirePied(f),
+    lines: lines.map((l) => ({ ...l, recu: 0 })),
+  }).returning();
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(number)} : ${supplier}, ${lines.length} article(s)` });
+  revalidatePath("/app/achats", "layout");
+  redirect(apercuAchat("annonce", a.id, str(f, "apres") === "fermer" ? "/app/achats/annonces" : `/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent(`Annonce AL${pad(number)} enregistrée : le stock bougera à la réception.`)}`));
+}
+
+export async function annulerAnnonce(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const a = await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, str(f, "id")), eq(schema.annonces.tenantId, tenant.id)) });
+  if (!a || a.status !== "annoncee") redirect("/app/achats/annonces");
+  await db.update(schema.annonces).set({ status: "annulee" }).where(eq(schema.annonces.id, a.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(a.number)} annulée` });
+  revalidatePath("/app/achats", "layout");
+  redirect(`/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent("Annonce annulée.")}`);
+}

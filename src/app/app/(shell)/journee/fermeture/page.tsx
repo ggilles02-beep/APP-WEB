@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { libellesPaiement } from "@/lib/modes-paiement";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { DEFAULT_DENOMINATIONS, caissesFor, optionsCaisse } from "@/lib/metiers";
+import { euros } from "@/lib/money";
+import { openTotals } from "@/lib/sales";
+import { openDays, operationsDuJour } from "@/lib/journees";
+import { libellePaiement } from "@/lib/modes-paiement";
+import CashCount from "@/components/CashCount";
+import { Totals } from "@/components/Totals";
+import { fermerJournee } from "../actions";
+
+const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export default async function Fermeture({ searchParams }: { searchParams: Promise<{ id?: string; err?: string }> }) {
+  const { user, tenant, d } = await requireUser();
+  if (!d.action("cloture")) redirect("/app");
+  const { id, err } = await searchParams;
+  const open = await openDays(tenant.id);
+  if (!open.length)
+    return (
+      <>
+        <h1>Fermeture de journée</h1>
+        <p className="muted">Aucune journée ouverte. <Link href="/app/journee/ouverture">Ouvrir une journée</Link> · <Link href="/app/journee/historique">Historique</Link></p>
+      </>
+    );
+  const day = open.find((d) => d.id === id) ?? open[0];
+  const t = await openTotals(tenant.id, day.id);
+  const cash = t.byPayment.especes ?? 0;
+  const ops = await operationsDuJour(tenant.id, day.id);
+  const expected = day.openingFundCents + cash + ops.especes;
+  const last = open.length === 1;
+  const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;
+
+  return (
+    <>
+      <h1>Fermeture de journée</h1>
+      {open.length > 1 && (
+        <div className="tabs">
+          {open.map((d) => (
+            <Link key={d.id} href={`/app/journee/fermeture?id=${d.id}`} className={`tab ${d.id === day.id ? "on" : ""}`}>{d.caisseLabel}</Link>
+          ))}
+        </div>
+      )}
+      <div className="card soc-card">
+        <div className="day-head">
+          <div><small className="muted">Caisse</small><b>{day.caisseLabel}</b></div>
+          <div><small className="muted">Journée du</small><b>{day.workDate.split("-").reverse().join("/")}</b></div>
+          <div><small className="muted">Ouverte</small><b>{fmt(day.openedAt)}</b><small className="muted">par {day.openedBy} · vendeur {day.sellerName}</small></div>
+          <div><small className="muted">Ventes</small><b>{euros(t.totalCents)}</b><small className="muted">{t.salesCount} ticket(s)</small></div>
+        </div>
+        <table className="list" style={{ marginTop: "1rem" }}>
+          <tbody>
+            <tr><td>Fonds de caisse de départ</td><td className="num">{euros(day.openingFundCents)}</td></tr>
+            <tr><td>Encaissements en espèces</td><td className="num">{euros(cash)}</td></tr>
+            {ops.rows.length > 0 && <tr><td>Opérations de caisse en espèces</td><td className="num">{euros(ops.especes)}</td></tr>}
+            <tr><td><b>Espèces attendues dans le tiroir</b></td><td className="num"><b>{euros(expected)}</b></td></tr>
+          </tbody>
+        </table>
+        {ops.rows.length > 0 && (
+          <table className="list ops-jour" style={{ marginTop: "1rem" }}>
+            <thead><tr><th>Opération de caisse</th><th>Heure</th><th>Règlement</th><th>Commentaire</th><th>Par</th><th className="num">Montant</th></tr></thead>
+            <tbody>{ops.rows.map((o) => (
+              <tr key={o.id}><td>{o.label}</td><td>{o.createdAt.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })}</td><td>{libellePaiement(tenant.settings, o.reglement)}</td><td>{o.commentaire ?? ""}</td><td>{o.userName ?? ""}</td><td className="num">{euros(ops.signe(o))}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+        {t.salesCount > 0 && <div style={{ marginTop: "1rem" }}><Totals byPayment={t.byPayment} byVat={t.byVat} labels={libellesPaiement(tenant.settings)} /></div>}
+
+        {err === "comptage" && <p className="error">Comptage du tiroir obligatoire sur cette caisse.</p>}
+        {err === "ecart" && <p className="error">Écart supérieur à {euros(OF.ecartTolereCents)} : remarque obligatoire.</p>}
+        <form action={fermerJournee}>
+          <input type="hidden" name="id" value={day.id} />
+          <CashCount
+            denominations={tenant.settings.cashDenominations ?? DEFAULT_DENOMINATIONS}
+            expected={expected}
+            title="Comptage du tiroir"
+            hint="Compte tout le tiroir, fonds de caisse compris. L'écart est calculé avec les espèces attendues."
+          />
+          <div className="field" style={{ marginTop: "1rem" }}><label>Remarque{OF.ecartTolereCents > 0 ? "" : " (facultatif)"}</label><input name="note" maxLength={500} placeholder="Ex. billet abîmé, erreur de rendu…" /></div>
+          <label className="chk">
+            <input type="checkbox" name="z" defaultChecked={last && OF.zAuto} disabled={!last} />
+            <span>
+              Faire aussi la clôture Z
+              <small>{last ? "C'est la dernière journée ouverte : le Z regroupe toutes les ventes non clôturées." : `Possible quand toutes les journées sont fermées (encore ouvertes : ${open.filter((d) => d.id !== day.id).map((d) => d.caisseLabel).join(", ")}).`}</small>
+            </span>
+          </label>
+          <button className="btn btn-primary btn-lg" style={{ marginTop: ".6rem" }}>🔒 Fermer la journée</button>
+        </form>
+      </div>
+    </>
+  );
+}

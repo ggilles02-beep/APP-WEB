@@ -1,0 +1,74 @@
+import "server-only";
+import { codesArticle } from "./achats";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import type { InfosPiece, NegoceLine, Pied } from "@/db/schema";
+import { addMovement } from "@/lib/stock";
+import { STOCK, TYPES, refDoc, statutInitial, totaux, type TypeDoc } from "@/lib/negoce";
+
+export type Doc = typeof schema.salesDocs.$inferSelect;
+
+/** Articles vendables en négoce (les génériques se vendent par article dimensionné). */
+export async function produitsNegoce(tenantId: string) {
+  const rows = await db.query.products.findMany({
+    where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
+    columns: { id: true, name: true, sku: true, priceCents: true, vatRate: true, stock: true, parentId: true, categoryId: true, profile: true, attributes: true },
+    orderBy: asc(schema.products.name),
+  });
+  const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
+  return rows.filter((r) => !parents.has(r.id)).map((r) => ({ id: r.id, name: r.name, sku: r.sku, ...codesArticle(r.profile, r.attributes), vatRate: r.vatRate, stock: r.stock, prixHtCents: Math.round(r.priceCents / (1 + r.vatRate / 10000)), cl: { p: r.parentId, c: r.categoryId, f: typeof r.profile.famille === "string" ? r.profile.famille : null } }));
+}
+
+export async function clientsNegoce(tenantId: string) {
+  const rows = await db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")), columns: { id: true, name: true, code: true, closed: true, anonymizedAt: true }, orderBy: asc(schema.customers.name) });
+  return rows.filter((c) => !c.closed && !c.anonymizedAt);
+}
+
+async function prochainNumero(tenantId: string, type: TypeDoc) {
+  const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.salesDocs.number}), 0)::int` }).from(schema.salesDocs).where(and(eq(schema.salesDocs.tenantId, tenantId), eq(schema.salesDocs.type, type)));
+  return (r?.n ?? 0) + 1;
+}
+
+export const aujourdhui = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+export const plusJours = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+/** Crée une pièce. Avec stock = true, une livraison ou une facture fait sortir le stock, un retour le fait entrer. */
+export async function creerDoc(p: {
+  tenantId: string; user: { id: string; name: string }; type: TypeDoc; customerId: string | null; customerName: string; customerRef?: string | null;
+  date?: string; dueDate?: string | null; lines: NegoceLine[]; sourceIds?: string[]; note?: string | null; stock: boolean; pied?: Pied; infos?: InfosPiece;
+}) {
+  const number = await prochainNumero(p.tenantId, p.type);
+  const t = totaux(p.lines, p.pied);
+  const date = p.date || aujourdhui();
+  const [d] = await db.insert(schema.salesDocs).values({
+    tenantId: p.tenantId, type: p.type, number, status: statutInitial[p.type], customerId: p.customerId, customerName: p.customerName, customerRef: p.customerRef ?? null,
+    date, dueDate: p.type === "facture" || p.type === "acompte" ? p.dueDate || plusJours(date, 30) : p.dueDate ?? null, lines: p.lines.map((l) => ({ ...l, done: 0 })),
+    totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: p.sourceIds ?? [], note: p.note ?? null, createdBy: p.user.name, pied: p.pied ?? {}, infos: p.infos ?? {},
+  }).returning();
+  const sens = STOCK[p.type];
+  if (p.stock && sens) await mouvementStock(p.tenantId, p.user.id, p.lines, sens, `${TYPES[p.type].court} ${refDoc(p.type, number)} — ${p.customerName}`);
+  return d;
+}
+
+export async function mouvementStock(tenantId: string, userId: string, lines: NegoceLine[], sens: "sortie" | "entree", note: string) {
+  const ids = [...new Set(lines.map((l) => l.productId).filter(Boolean))];
+  if (!ids.length) return;
+  const suivis = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)), columns: { id: true, stock: true } });
+  const ok = new Set(suivis.filter((x) => x.stock !== null).map((x) => x.id));
+  for (const l of lines) if (ok.has(l.productId) && l.qty > 0) await addMovement({ tenantId, userId, productId: l.productId, type: sens, quantity: l.qty, note });
+}
+
+/** Lignes envoyées par le formulaire, relues en base (nom, code, TVA de l'article). */
+export async function lireLignes(f: FormData, tenantId: string): Promise<NegoceLine[]> {
+  const num = (v: unknown) => { const x = Number(String(v ?? "").replace(",", ".").replace(/\s/g, "")); return Number.isFinite(x) ? x : 0; };
+  const ids = f.getAll("line_product").map(String);
+  const qtys = f.getAll("line_qty"), prix = f.getAll("line_price"), rem = f.getAll("line_remise");
+  const valid = ids.map((id, i) => ({ id, qty: Math.round(num(qtys[i]) * 1000) / 1000, price: Math.round(num(prix[i]) * 100), remise: Math.min(100, Math.max(0, num(rem[i]))) })).filter((l) => l.id && l.qty > 0);
+  if (!valid.length) return [];
+  const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, valid.map((l) => l.id))) });
+  const by = new Map(prods.map((p) => [p.id, p]));
+  return valid.filter((l) => by.has(l.id)).map((l) => {
+    const p = by.get(l.id)!;
+    return { productId: p.id, name: p.name, sku: p.sku, qty: l.qty, priceCents: l.price, vatRate: p.vatRate, remisePct: l.remise };
+  });
+}

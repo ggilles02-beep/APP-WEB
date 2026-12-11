@@ -1,0 +1,706 @@
+import {
+  type AnyPgColumn,
+  customType,
+  pgTable,
+  uuid,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  doublePrecision,
+  uniqueIndex,
+  index,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import type { TenantSettings } from "@/lib/metiers";
+
+// Un "tenant" = un commerçant client du logiciel. Toutes les données lui sont rattachées.
+export const tenants = pgTable("tenants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  metier: text("metier").notNull(), // detail | restauration | services
+  settings: jsonb("settings").$type<TenantSettings>().notNull(),
+  // Compteurs de numérotation (tickets, clôtures)
+  lastSaleNumber: integer("last_sale_number").notNull().default(0),
+  lastClosureNumber: integer("last_closure_number").notNull().default(0),
+  lastSaleHash: text("last_sale_hash").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    role: text("role").notNull().default("vendeur"), // gerant | vendeur
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("users_email_idx").on(t.email)],
+);
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    color: text("color").notNull().default("#64748b"),
+    position: integer("position").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [index("categories_tenant_idx").on(t.tenantId)],
+);
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
+    // Déclinaison (taille, couleur…) : renvoie à l'article « référence ». values = une valeur par dimension utilisée.
+    parentId: uuid("parent_id").references((): AnyPgColumn => products.id, { onDelete: "cascade" }),
+    variant: jsonb("variant").$type<{ key: string; values: string[] }>(),
+    name: text("name").notNull(),
+    sku: text("sku"),
+    type: text("type").notNull().default("produit"), // produit | poids | formule | prestation
+    priceCents: integer("price_cents").notNull(), // prix TTC en centimes (au kg pour "poids")
+    vatRate: integer("vat_rate").notNull(), // en centièmes de % : 2000 = 20 %
+    stock: doublePrecision("stock"), // null = pas de suivi de stock
+    costCents: integer("cost_cents"), // prix d'achat HT, pour la valorisation du stock
+    attributes: jsonb("attributes").$type<Record<string, unknown>>().notNull().default({}),
+    // Fiche article détaillée (nature, classement, cases, tarification…) : voir lib/articles.ts
+    profile: jsonb("profile").$type<Record<string, string | boolean | number | null>>().notNull().default({}),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    updatedBy: text("updated_by"),
+  },
+  (t) => [index("products_tenant_idx").on(t.tenantId), index("products_parent_idx").on(t.parentId)],
+);
+
+// Tiers (GYL 10 déc.) : une seule table pour les clients (et prospects) et les fournisseurs, distingués par « type ».
+export const customers = pgTable(
+  "tiers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    notes: text("notes"),
+    attributes: jsonb("attributes").$type<Record<string, unknown>>().notNull().default({}),
+    type: text("type").notNull().default("client"), // client | fournisseur
+    status: text("status").notNull().default("client"), // client | prospect (clients)
+    loyaltyCard: text("loyalty_card"),
+    loyaltyPoints: integer("loyalty_points").notNull().default(0),
+    // RGPD : consentement explicite aux communications commerciales
+    marketingConsent: boolean("marketing_consent").notNull().default(false),
+    marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
+    anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
+    // Fiche complète (Général / Informations)
+    code: text("code"), // code client automatique (préfixe + compteur)
+    kind: text("kind").notNull().default("particulier"), // particulier | entreprise
+    closed: boolean("closed").notNull().default(false), // client fermé (plus proposé en caisse)
+    profile: jsonb("profile").$type<Record<string, string>>().notNull().default({}),
+    createdBy: text("created_by"),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("tiers_tenant_idx").on(t.tenantId, t.type)],
+);
+
+export const closures = pgTable(
+  "closures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    userId: uuid("user_id").references(() => users.id),
+    salesCount: integer("sales_count").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    totals: jsonb("totals")
+      .$type<{ byPayment: Record<string, number>; byVat: Record<string, { ht: number; tva: number; ttc: number }>; counted?: number | null }>()
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("closures_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// Une vente validée n'est jamais modifiée ni supprimée (exigence anti-fraude).
+export const sales = pgTable(
+  "sales",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    userId: uuid("user_id").references(() => users.id),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    closureId: uuid("closure_id").references(() => closures.id),
+    // Ticket d'annulation : référence le ticket annulé (l'original n'est jamais modifié)
+    cancelsSaleId: uuid("cancels_sale_id"),
+    totalCents: integer("total_cents").notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    vatCents: integer("vat_cents").notNull(),
+    extra: jsonb("extra").$type<Record<string, string>>().notNull().default({}),
+    hash: text("hash").notNull(),
+    // Journée de caisse pendant laquelle la vente a été faite
+    dayId: uuid("day_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("sales_tenant_number_idx").on(t.tenantId, t.number),
+    index("sales_tenant_closure_idx").on(t.tenantId, t.closureId),
+  ],
+);
+
+export const saleLines = pgTable("sale_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  saleId: uuid("sale_id")
+    .notNull()
+    .references(() => sales.id, { onDelete: "cascade" }),
+  productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+  label: text("label").notNull(),
+  quantity: doublePrecision("quantity").notNull(),
+  unitPriceCents: integer("unit_price_cents").notNull(),
+  vatRate: integer("vat_rate").notNull(),
+  discountCents: integer("discount_cents").notNull().default(0),
+  totalCents: integer("total_cents").notNull(),
+  note: text("note"), // ex. « sans oignons »
+  /** Promotions appliquées (comprises dans discountCents) : [{id, n, nom, cents}]. */
+  promos: jsonb("promos").$type<{ id: string; n: number; nom: string; cents: number }[]>(),
+});
+
+export const payments = pgTable("payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  saleId: uuid("sale_id")
+    .notNull()
+    .references(() => sales.id, { onDelete: "cascade" }),
+  method: text("method").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+});
+
+// Historique de tous les mouvements de stock (ventes, annulations, entrées, sorties, inventaires).
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // vente | annulation | entree | sortie | inventaire | ajustement
+    quantity: doublePrecision("quantity").notNull(), // positif = entrée, négatif = sortie
+    stockAfter: doublePrecision("stock_after"),
+    saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id),
+    note: text("note"),
+    piece: text("piece"), // n° de pièce d'un mouvement exceptionnel (plusieurs lignes)
+    motif: text("motif"),
+    etablissement: text("etablissement"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("stock_mov_tenant_idx").on(t.tenantId, t.createdAt), index("stock_mov_product_idx").on(t.productId)],
+);
+
+// Journal des évènements : qui a fait quoi et quand (connexions, paramètres, imports, exports…).
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    userName: text("user_name").notNull().default(""),
+    type: text("type").notNull(), // connexion | parametres | equipe | import | export | cloture | annulation
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("events_tenant_idx").on(t.tenantId, t.createdAt)],
+);
+
+// Journées de caisse : ouverture (fonds de départ) puis fermeture (comptage, écart, Z).
+/** Postes connectés (caisses et bornes de prix) : dernier signal reçu (Administration › Caisses connectées). */
+export const caissesConnexions = pgTable(
+  "caisses_connexions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    poste: text("poste").notNull(),
+    type: text("type").notNull().default("caisse"), // caisse | borne
+    caisseCode: text("caisse_code").notNull(),
+    userName: text("user_name"),
+    appareil: text("appareil"),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("caisses_connexions_poste_idx").on(t.tenantId, t.poste)],
+);
+
+/** Opérations de caisse enregistrées (fiche Paramètres › Opérations de caisse) ; comptent dans la journée par mode de règlement. */
+export const operationsCaisse = pgTable(
+  "operations_caisse",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    dayId: uuid("day_id"),
+    caisseCode: text("caisse_code").notNull(),
+    operation: text("operation").notNull(),
+    label: text("label").notNull(),
+    sens: text("sens").notNull(), // entree | sortie
+    mode: text("mode").notNull(), // mode de paiement lié
+    reglement: text("reglement").notNull(), // mode réellement encaissé ou décaissé
+    amountCents: integer("amount_cents").notNull(),
+    commentaire: text("commentaire"),
+    userName: text("user_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("operations_caisse_day_idx").on(t.tenantId, t.dayId)],
+);
+
+export const days = pgTable(
+  "days",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    caisseCode: text("caisse_code").notNull(),
+    caisseLabel: text("caisse_label").notNull(),
+    workDate: text("work_date").notNull(), // AAAA-MM-JJ
+    status: text("status").notNull().default("open"), // open | closed
+    openingFundCents: integer("opening_fund_cents").notNull().default(0),
+    sellerName: text("seller_name").notNull().default(""),
+    openedBy: text("opened_by").notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    closedBy: text("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    salesCount: integer("sales_count"),
+    totalCents: integer("total_cents"),
+    expectedCashCents: integer("expected_cash_cents"),
+    countedCashCents: integer("counted_cash_cents"),
+    note: text("note"),
+    closureId: uuid("closure_id").references(() => closures.id),
+  },
+  (t) => [
+    index("days_tenant_idx").on(t.tenantId, t.openedAt),
+    uniqueIndex("days_one_open_idx").on(t.tenantId, t.caisseCode).where(sql`status = 'open'`),
+  ],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+// Fichiers du commerce (logo…), servis par /app/fichier/[kind].
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // logo
+    mime: text("mime").notNull(),
+    data: bytea("data").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("assets_tenant_kind_idx").on(t.tenantId, t.kind)],
+);
+
+// ---- Achats et inventaires (module Gestion) ----
+/** Pied de pièce (GYL, 9 déc.) : remise globale %, port HT et son taux de TVA, acompte versé (centimes). */
+/** En-tête de pièce (GYL, 9 déc.) : commercial, référence interne, devise. */
+export type InfosPiece = { etablissement?: string; commercial?: string; refInterne?: string; devise?: string };
+/** Frais du pied (GYL 9 déc. : « port et frais autres taxe et éco-participation ») : montant ou % du HT après remise ; tva < 0 = non soumis à TVA. */
+export type PiedFrais = { montantCents?: number; pct?: number; tva: number };
+export type Pied = { remisePct?: number; portCents?: number; portTva?: number; portPct?: number; acompteCents?: number; frais?: Partial<Record<"frais" | "taxes" | "eco", PiedFrais>> };
+export type OrderLine = { productId: string; name: string; qty: number; received: number; unitCostCents: number | null; ecoCents?: number };
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    supplier: text("supplier").notNull(),
+    status: text("status").notNull().default("brouillon"), // brouillon | envoyee | partielle | recue | annulee
+    expectedDate: text("expected_date"),
+    note: text("note"),
+    lines: jsonb("lines").$type<OrderLine[]>().notNull().default([]),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
+    createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("po_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+export type RevientReception = { date: string; par: string; frais: { label: string; cents: number; methode: string }[]; lignes: { productId: string; qty: number; paNetCents: number; fraisCents: number; ecoCents: number; revientUnitCents: number }[]; remisePct?: number };
+export type ReceptionLine = { productId: string; name: string; qty: number; unitCostCents: number | null; facture?: number; ecoCents?: number; /** Date de péremption du lot (AAAA-MM-JJ), GYL 10 déc. */ dlc?: string };
+export const receptions = pgTable(
+  "receptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    orderId: uuid("order_id").references(() => purchaseOrders.id, { onDelete: "set null" }),
+    annonceId: uuid("annonce_id"),
+    supplier: text("supplier").notNull(),
+    deliveryNote: text("delivery_note"),
+    lines: jsonb("lines").$type<ReceptionLine[]>().notNull().default([]),
+    createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
+    // Dernier calcul du prix de revient (Achat › Traitements) : frais répartis et revient par ligne.
+    revient: jsonb("revient").$type<RevientReception | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("rec_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// ---- Préférences enregistrées en base (tickets en attente, recherches enregistrées, modèles…) ----
+export const preferences = pgTable(
+  "preferences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().default(""), // "" = commune à l'entreprise
+    cle: text("cle").notNull(),
+    valeur: jsonb("valeur").$type<unknown>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("preferences_tenant_user_cle_idx").on(t.tenantId, t.userId, t.cle)],
+);
+
+// ---- Vente négoce (devis, commandes clients, livraisons, factures) ----
+export type NegoceLine = { productId: string; name: string; sku: string | null; qty: number; priceCents: number; vatRate: number; remisePct: number; done?: number };
+// GYL 10 déc. : table mère des pièces de vente, renommée « pieces_vente » (colonne nature).
+export const salesDocs = pgTable(
+  "pieces_vente",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    type: text("nature").notNull(), // devis | proforma | commande | preparation | livraison | facture | acompte | retour | avoir_stock | avoir
+    number: integer("number").notNull(),
+    status: text("status").notNull(),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    customerRef: text("customer_ref"),
+    date: text("date").notNull(), // AAAA-MM-JJ
+    dueDate: text("due_date"),
+    lines: jsonb("lines").$type<NegoceLine[]>().notNull().default([]),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    totalTvaCents: integer("total_tva_cents").notNull().default(0),
+    totalTtcCents: integer("total_ttc_cents").notNull().default(0),
+    sourceIds: jsonb("source_ids").$type<string[]>().notNull().default([]),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
+    note: text("note"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    paymentMethod: text("payment_method"),
+    createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("pieces_vente_tenant_nature_number_idx").on(t.tenantId, t.type, t.number)],
+);
+
+/** expected = stock bloqué à la création de la liste ; mvt = mouvements depuis (ventes…), figés à la validation ; importe = quantité venue d'un fichier. */
+export type InventoryLine = { productId: string; name: string; sku: string | null; category: string | null; expected: number; counted: number | null; mvt?: number; importe?: boolean };
+export const inventories = pgTable(
+  "inventories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    label: text("label").notNull(),
+    status: text("status").notNull().default("en_cours"), // en_cours | valide | abandonne
+    type: text("type").notNull().default("tournant"), // total | tournant (GYL 10 déc.)
+    dateInventaire: text("date_inventaire"), // AAAA-MM-JJ, choisie à la création (GYL 11 déc.)
+    lines: jsonb("lines").$type<InventoryLine[]>().notNull().default([]),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    validatedBy: text("validated_by"),
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("inv_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// ---- Gestion des tables (restauration) : ticket en cours d'une table, partagé entre les caisses ----
+export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string };
+export const tableTickets = pgTable(
+  "table_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    tableCode: text("table_code").notNull(),
+    covers: integer("covers"),
+    lines: jsonb("lines").$type<TableLine[]>().notNull().default([]),
+    discountCents: integer("discount_cents").notNull().default(0),
+    customerId: uuid("customer_id"),
+    extra: jsonb("extra").$type<Record<string, string>>().notNull().default({}),
+    totalCents: integer("total_cents").notNull().default(0),
+    openedBy: text("opened_by").notNull().default(""),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("table_tickets_tenant_table_idx").on(t.tenantId, t.tableCode)],
+);
+
+// ---- Planning (services) : rendez-vous par prestataire ----
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    day: text("day").notNull(), // AAAA-MM-JJ
+    start: text("start").notNull(), // HH:MM
+    durationMin: integer("duration_min").notNull().default(30),
+    prestataire: text("prestataire").notNull().default(""),
+    customerId: uuid("customer_id"),
+    customerName: text("customer_name").notNull().default(""),
+    productId: uuid("product_id"),
+    prestation: text("prestation").notNull().default(""),
+    status: text("status").notNull().default("prevu"), // prevu | arrive | termine | absent | annule
+    note: text("note").notNull().default(""),
+    saleId: uuid("sale_id"),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appointments_tenant_day_idx").on(t.tenantId, t.day)],
+);
+
+// ---- Stock par dépôt et transferts entre dépôts ----
+/** Quantité d'un article dans un dépôt autre que le dépôt principal (le principal = stock total − autres dépôts − en transit). */
+export const stockDepots = pgTable(
+  "stock_depots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    depot: text("depot").notNull(),
+    qty: doublePrecision("qty").notNull().default(0),
+  },
+  (t) => [uniqueIndex("stock_depots_unq").on(t.tenantId, t.productId, t.depot)],
+);
+
+export type TransfertLine = { productId: string; name: string; sku: string | null; dimension: string; qty: number; recu?: number; prixCents?: number; vatRate?: number; series?: string[] };
+export const transferts = pgTable(
+  "transferts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    depotFrom: text("depot_from").notNull(),
+    depotTo: text("depot_to").notNull(),
+    status: text("status").notNull(), // demande | emis (en transit) | recu | ecart | annule
+    lines: jsonb("lines").$type<TransfertLine[]>().notNull(),
+    note: text("note"),
+    createdBy: text("created_by"),
+    emisLe: timestamp("emis_le", { withTimezone: true }),
+    emisPar: text("emis_par"),
+    recuLe: timestamp("recu_le", { withTimezone: true }),
+    recuPar: text("recu_par"),
+    factureNumber: integer("facture_number"),
+    factureLe: timestamp("facture_le", { withTimezone: true }),
+    facturePar: text("facture_par"),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("transferts_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// ---- Annonces de livraison (avis d'expédition fournisseur) : aucun effet sur le stock avant la réception ----
+export type AnnonceLine = { productId: string; name: string; qty: number; unitCostCents: number | null; recu: number; ecoCents?: number };
+export const annonces = pgTable(
+  "annonces",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    orderId: uuid("order_id").references(() => purchaseOrders.id, { onDelete: "set null" }),
+    supplier: text("supplier").notNull(),
+    reference: text("reference"), // n° d'expédition ou de bon du fournisseur
+    expectedDate: text("expected_date"),
+    status: text("status").notNull().default("annoncee"), // annoncee | partielle | recue | annulee
+    lines: jsonb("lines").$type<AnnonceLine[]>().notNull().default([]),
+    note: text("note"),
+    createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("annonces_tenant_number_idx").on(t.tenantId, t.number)],
+);
+
+// ---- Numéros de série (articles « suivis par numéro de série ») ----
+export type SerieEvenement = { date: string; type: "reception" | "import" | "transfert" | "reception_transfert" | "vente" | "annulation" | "sortie" | "correction"; ref: string; detail?: string; par?: string };
+export const numerosSerie = pgTable(
+  "numeros_serie",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    numero: text("numero").notNull(),
+    statut: text("statut").notNull().default("stock"), // stock | transit | vendu | sorti
+    depot: text("depot"),
+    saleId: uuid("sale_id"),
+    customerId: uuid("customer_id"),
+    historique: jsonb("historique").$type<SerieEvenement[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("numeros_serie_unq").on(t.tenantId, t.productId, t.numero), index("numeros_serie_num_idx").on(t.tenantId, t.numero)],
+);
+
+// ---- Factures fournisseurs (générées depuis les réceptions) ----
+export type FactureFournLine = { productId: string; name: string; qty: number; unitCostCents: number; vatRate: number; receptionId: string; ecoCents?: number };
+export const facturesFournisseurs = pgTable(
+  "factures_fournisseurs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    type: text("type").notNull().default("facture"), // facture | avoir_stock (retour au fournisseur, sortie de stock) | avoir (financier)
+    supplier: text("supplier").notNull(),
+    supplierRef: text("supplier_ref"), // n° de la facture chez le fournisseur
+    date: text("date").notNull(),
+    dueDate: text("due_date"),
+    status: text("status").notNull().default("a_payer"), // a_payer | payee | annulee
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    lines: jsonb("lines").$type<FactureFournLine[]>().notNull().default([]),
+    totalHtCents: integer("total_ht_cents").notNull().default(0),
+    totalTvaCents: integer("total_tva_cents").notNull().default(0),
+    totalTtcCents: integer("total_ttc_cents").notNull().default(0),
+    sourceIds: jsonb("source_ids").$type<string[]>().notNull().default([]),
+    note: text("note"),
+    createdBy: text("created_by").notNull().default(""),
+    infos: jsonb("infos").$type<InfosPiece>().notNull().default({}),
+    pied: jsonb("pied").$type<Pied>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("factfourn_tenant_type_number_idx").on(t.tenantId, t.type, t.number)],
+);
+
+// ---------- Prévisionnel (objectifs, charges, suivi du réel) ----------
+// Objectifs : une ligne par année, scénario, établissement, axe (global, famille, vendeur), clé et indicateur ; 12 valeurs mensuelles.
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    annee: integer("annee").notNull(),
+    scenario: text("scenario").notNull().default("realiste"), // prudent | realiste | optimiste
+    etablissement: text("etablissement").notNull().default(""),
+    axe: text("axe").notNull().default("global"), // global | famille | vendeur
+    cle: text("cle").notNull().default(""),
+    indicateur: text("indicateur").notNull(),
+    mois: jsonb("mois").$type<number[]>().notNull().default([]),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("budgets_unq").on(t.tenantId, t.annee, t.scenario, t.etablissement, t.axe, t.cle, t.indicateur)],
+);
+
+// Charges prévues : fixes (montant par période) ou variables (% du CA).
+export const charges = pgTable("charges", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  libelle: text("libelle").notNull(),
+  categorie: text("categorie").notNull(),
+  nature: text("nature").notNull().default("fixe"), // fixe | variable
+  montantCents: integer("montant_cents").notNull().default(0), // montant HT par échéance (fixe)
+  pct: doublePrecision("pct").notNull().default(0), // % du CA HT (variable)
+  periodicite: text("periodicite").notNull().default("mensuel"), // mensuel | trimestriel | semestriel | annuel | ponctuel
+  moisDebut: text("mois_debut"), // AAAA-MM
+  moisFin: text("mois_fin"),
+  tvaRate: integer("tva_rate").notNull().default(0),
+  etablissement: text("etablissement").notNull().default(""),
+  actif: boolean("actif").notNull().default(true),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Suivi du réel : montant HT constaté par charge et par mois.
+export const chargesReelles = pgTable(
+  "charges_reelles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    chargeId: uuid("charge_id").notNull().references(() => charges.id, { onDelete: "cascade" }),
+    mois: text("mois").notNull(), // AAAA-MM
+    montantCents: integer("montant_cents").notNull(),
+    note: text("note"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("charges_reelles_unq").on(t.tenantId, t.chargeId, t.mois)],
+);
+
+
+// ---- Promotions de la vente détail (GYL 10 déc., niveau C) : règle détaillée dans lib/promotions.ts (RegleP) ----
+export const promotions = pgTable(
+  "promotions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    nom: text("nom").notNull(),
+    actif: boolean("actif").notNull().default(true),
+    debut: text("debut"),
+    fin: text("fin"),
+    regle: jsonb("regle").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: text("created_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    updatedBy: text("updated_by"),
+    historique: jsonb("historique").$type<{ date: string; par: string; changes: string[]; ajoutes?: string[]; retires?: string[] }[]>().notNull().default([]),
+  },
+  (t) => [uniqueIndex("promotions_tenant_number_idx").on(t.tenantId, t.number)],
+);
