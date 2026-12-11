@@ -2090,3 +2090,10 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .cg-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .1rem 1rem; margin-top: .5rem; }
 .cg-cases .chk { margin: 0; padding: .2rem 0; }
 @media (max-width: 760px) { .cg .cg-tete, .cg .cg-vente, .cg-cases { grid-template-columns: 1fr; } }
+/* Client du ticket : sélection au clic + bouton nouveau client (GYL 11 déc.) */
+.tk-client .tk-client-name { flex: 1; min-width: 0; }
+.tk-client-choix { border: none; background: none; text-align: left; font: inherit; padding: 0; cursor: pointer; }
+.tk-client-choix:hover { color: #0c3558; text-decoration: underline; }
+.tk-client .tk-client-plus { flex: none; color: #0c3558; border: 1px solid var(--border); border-radius: 8px; width: 30px; height: 30px; display: grid; place-items: center; }
+.tk-client .tk-client-plus:hover { background: #d3eaf8; }
+.tk-client .tk-client-plus svg { color: #0c3558; }

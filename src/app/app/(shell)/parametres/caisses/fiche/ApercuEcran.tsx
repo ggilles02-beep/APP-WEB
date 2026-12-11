@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Pause, Percent, Printer, Trash2, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
@@ -217,7 +217,7 @@ export function ApercuEcran(props: {
               <button type="button" className="danger" disabled><Trash2 size={16} />Vider</button>
             </div>
             <div className="tk-side">
-              {B.client && <div className="tk-client"><UserRound size={16} /><span className="tk-client-name muted">Client de passage</span></div>}
+              {B.client && <div className="tk-client"><UserRound size={16} /><span className="tk-client-name muted">Client de passage</span><span className="icon-btn tk-client-plus"><UserPlus size={16} /></span></div>}
               <div className={`tk-pay ec-pos-pay ${B.quickPay ? "" : "ec-pos-off"}`} title={B.quickPay ? undefined : "Bloc « Boutons de paiement rapide » non affiché"}>
                 {props.rapides.map((m, i) => (
                   <button type="button" key={`${m}-${i}`} data-paiement={i} className={choix?.quoi === "paiement" && choix.i === i ? "sel" : ""} onClick={() => setChoix({ quoi: "paiement", i })}>{iconePaiement(m)}{nomMode(m)}</button>

@@ -22,6 +22,7 @@ import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
   ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
+  UserPlus,
 } from "lucide-react";
 import { FUNC_ICONS } from "./func-icons";
 type Product = {
@@ -804,8 +805,9 @@ export default function Pos(props: {
                       <span className="tk-client-name">{cu.name}{cu.phone ? <small> {cu.phone}</small> : null}</span>
                       <button type="button" className="icon-btn" aria-label="Retirer le client du ticket" title="Retirer le client du ticket" onClick={() => setCustomerId("")}><X size={16} /></button>
                     </>
-                  ) : <span className="tk-client-name muted">Client de passage</span>;
+                  ) : <button type="button" className="tk-client-name tk-client-choix muted" title="Sélectionner un client" onClick={() => setSearchWin("client")}>Client de passage</button>;
                 })()}
+                <button type="button" className="icon-btn tk-client-plus" aria-label="Nouveau client" title="Créer un nouveau client" onClick={() => setClientWin({ href: "/app/clients/fiche", title: "Nouveau client" })}><UserPlus size={16} /></button>
               </div>
             )}
             {clientWin && (
