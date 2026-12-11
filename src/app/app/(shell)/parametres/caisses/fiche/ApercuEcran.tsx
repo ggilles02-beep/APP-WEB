@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Monitor, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
@@ -45,6 +45,8 @@ export function ApercuEcran(props: {
   /** Plein écran (sinon affiché dans l'onglet de la fiche caisse). */
   plein: boolean;
   setPlein: (v: boolean) => void;
+  /** Aperçu en taille réelle : l'écran de vente avec les réglages en cours (GYL 11 déc.). */
+  tailleReelle?: () => void;
 }) {
   const { touches, setTouches, boutons, setBoutons, produits } = props;
   const [cat, setCat] = useState<string | null>(null);
@@ -132,6 +134,7 @@ export function ApercuEcran(props: {
           </span>
           <button type="button" className="pos-bar-btn" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); }}><span>Ordre automatique</span></button>
           <button className="pos-bar-btn ec-pos-save"><Save size={18} /><span>Enregistrer</span></button>
+          {props.tailleReelle && <button type="button" className="pos-bar-btn ec-taille-reelle" onClick={props.tailleReelle}><Monitor size={18} /><span>Taille réelle</span></button>}
           <button type="button" className="pos-bar-btn" onClick={() => props.setPlein(!props.plein)}>{props.plein ? <Minimize2 size={18} /> : <Maximize2 size={18} />}<span>{props.plein ? "Réduire" : "Plein écran"}</span></button>
         </header>
 
