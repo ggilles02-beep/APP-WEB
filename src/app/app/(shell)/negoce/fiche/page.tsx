@@ -1,6 +1,7 @@
 import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
+import { conditionsSaisie } from "@/lib/conditions";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
@@ -99,7 +100,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
           <EnteteInfos tenant={tenant} numero={d ? refDoc(type, d.number) : null} infos={d?.infos ?? depuis?.infos} utilisateur={user.name} disabled={!edit} />
           <div className="field large"><label htmlFor="n-note">Remarque</label><input id="n-note" name="note" defaultValue={d?.note ?? (depuis && (type === "avoir" || type === "avoir_stock" || type === "retour") ? `Sur ${TYPES[depuis.type as TypeDoc]?.court.toLowerCase()} ${refDoc(depuis.type, depuis.number)}` : "")} disabled={!edit} /></div>
         </div>
-        <NegoceLines products={products} initial={initial} readOnly={!edit} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined}
+        <NegoceLines products={products} initial={initial} readOnly={!edit} conditions={edit ? conditionsSaisie(tenant.settings, "vente") : undefined} infoLabel={d?.type === "commande" ? "Livré" : reste ? "Commandé" : depuis ? "Sur la pièce" : undefined}
           pied={{ zones: taxesNature(tenant.settings.company, type), remise: true, port: true, acompte: true, tva: true, valider: true, initial: d?.pied, tauxTva: tenant.settings.vatRates, enregistrer: d ? "Enregistrer" : BOUTON[type] ?? "Enregistrer", imprimer: d ? `/app/negoce/imprimer?id=${d.id}` : undefined, fermer: "/app/negoce/consultation" }} />
         {!d && (type === "facture" || type === "avoir" || type === "avoir_stock") && <p className="muted">Une fois validée, la pièce ne se modifie plus : on la corrige par un avoir.</p>}
       </form>

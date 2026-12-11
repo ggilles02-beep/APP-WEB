@@ -1,3 +1,4 @@
+import { conditionsAchat } from "@/lib/conditions-serveur";
 import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import { and, eq } from "drizzle-orm";
@@ -49,7 +50,7 @@ export default async function FicheReception({ searchParams }: { searchParams: P
         ) : (
           <>
             <h3 className="titre-lignes">Articles reçus</h3>
-            <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" pied={{ zones: taxesNature(tenant.settings.company, "reception"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/stock/receptions" }} />
+            <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" pied={{ zones: taxesNature(tenant.settings.company, "reception"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/stock/receptions" }} />
           </>
         )}
       </form>

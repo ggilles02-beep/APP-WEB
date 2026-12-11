@@ -1,6 +1,7 @@
 import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
+import { conditionsAchat } from "@/lib/conditions-serveur";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq } from "drizzle-orm";
@@ -43,7 +44,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
           <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={o?.note ?? ""} disabled={!editable} /></div>
         </div>
         <h3 className="titre-lignes">Articles commandés</h3>
-        <LinesEditor
+        <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)}
           dimOpts={dimOptions(tenant.settings, tenant.metier)}
           products={products}
           initial={(o?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, info: l.received ? `${l.received}` : "", ecoCents: l.ecoCents }))}

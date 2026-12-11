@@ -1956,3 +1956,9 @@ th.col-cible { box-shadow: inset 3px 0 0 #4f46e5; }
 .ok-badge{background:#dcfce7!important;color:#166534!important}.caisses-connectees td{white-space:nowrap}
 .modes-paiement,.operations-caisse{width:auto}.modes-paiement input[type=text],.modes-paiement td>input:not([type]),.operations-caisse td>input:not([type]){height:26px;width:14rem}
 .op-caisse{max-width:420px}
+.cond-info{margin:.1rem 0 .2rem;font-size:.78rem;color:#4338ca}.cond-auto input{color:#4338ca;font-weight:600}
+.cond-form{display:flex;flex-wrap:wrap;gap:.3rem .4rem;align-items:center;padding:.4rem .5rem}
+.cond-form input,.cond-form select{height:26px;max-width:13rem}
+.cond-form select[multiple]{height:auto}
+.cond-form .court{width:6.5rem}
+.conds{width:auto}.conds td{white-space:nowrap}

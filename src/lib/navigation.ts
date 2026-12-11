@@ -444,7 +444,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           icon: "tarifs",
           items: [
             { label: "Promotions", href: "/app/parametres/promotions", icon: "tarifs" },
-            soon("Conditions commerciales", "tarifs"),
+            { label: "Conditions commerciales", href: "/app/parametres/conditions", icon: "tarifs" },
           ],
         },
         {

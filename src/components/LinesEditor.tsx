@@ -9,19 +9,22 @@ import { useOrdreColonnes } from "@/components/useOrdreColonnes";
 import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 
 import { DimSelects } from "@/components/DimSelects";
+import { conditionLigne, conditionsDuTiers, resumeGenerales, type ConditionsSaisie } from "@/lib/conditions";
 import { hasDimCrit, matchDims, type DimCrit, type DimInfo, type DimOpts } from "@/lib/dimcrit";
 
-type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo; ecoCents?: number | null; four?: Record<string, { pa: number | null; ref: string }> };
-type L = { key: number; productId: string; qty: string; cost: string; info?: string; eco?: string };
+type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo; ecoCents?: number | null; four?: Record<string, { pa: number | null; ref: string }>; cl?: { p?: string | null; c?: string | null; f?: string | null } };
+type L = { key: number; productId: string; qty: string; cost: string; info?: string; eco?: string; auto?: boolean; cond?: string };
 /** Lignes vides de la grille de saisie : on en propose beaucoup d'emblée, et on en rajoute quand la dernière est remplie. */
 const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", cost: "" }));
 const money = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
 
 /** Lignes d'articles d'une commande ou d'une réception : article, quantité, prix d'achat HT. */
 export function LinesEditor({
-  products, initial, readOnly = false, qtyLabel = "Quantité", infoLabel, dimOpts, pied,
+  products, initial, readOnly = false, qtyLabel = "Quantité", infoLabel, dimOpts, pied, conditions,
 }: {
   pied?: PiedOptions;
+  /** Conditions d'achat du fournisseur de la pièce (champ « supplier », par nom) : PA net proposé, modifiable à la ligne. */
+  conditions?: ConditionsSaisie;
   dimOpts?: DimOpts;
   products: P[];
   initial: { productId: string; qty: number; costCents: number | null; info?: string; ecoCents?: number | null }[];
@@ -49,6 +52,22 @@ export function LinesEditor({
     return () => { document.removeEventListener("input", ev); document.removeEventListener("change", ev); };
   }, []);
   const fournPiece = () => fp;
+  const fournId = conditions?.noms?.[fp.toLowerCase()] ?? "";
+  const applicables = conditions && fournId ? conditionsDuTiers(conditions, fournId, new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })) : [];
+  const avecCondition = (l: L): L => {
+    const p = byId.get(l.productId);
+    if (!p || !conditions) return l;
+    const base = paFourn(p);
+    if (base == null) return l;
+    const r = conditionLigne(applicables, { id: p.id, parentId: p.cl?.p, categoryId: p.cl?.c, famille: p.cl?.f }, Number(l.qty.replace(",", ".")) || 1, base);
+    if (!r) return { ...l, cost: money(base), auto: true, cond: undefined };
+    return { ...l, cost: money(Math.round(r.prixCents * (1 - r.remisePct / 100))), auto: true, cond: r.libelles.join(" + ") };
+  };
+  useEffect(() => {
+    if (!conditions || readOnly) return;
+    setLines((ls) => ls.map((l) => (l.auto ? avecCondition(l) : l)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fournId]);
   const paFourn = (p?: P) => { if (!p) return null; const t = p.four?.[fournPiece()]; return t?.pa ?? p.costCents; };
   // Critère de dimension : restreint la liste des articles et permet d'ajouter d'un coup tous ceux qui répondent.
   const [dc, setDc] = useState<DimCrit>({});
@@ -71,8 +90,10 @@ export function LinesEditor({
   const ecoTotal = ecoCol ? lines.reduce((s, l) => s + (l.productId ? ecoLigne(l) : 0), 0) : 0;
   const total = lines.reduce((s, l) => s + (Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0), 0);
 
+  const generales = conditions && fournId ? resumeGenerales(conditions.generales[fournId]) : "";
   return (
     <div className="lines-ed">
+      {generales && <p className="cond-info">Conditions : {generales}</p>}
       {!readOnly && dimOpts?.actif && (
         <details className="lines-dim-pli" open={dimOn || undefined}>
           <summary>Ajouter par dimension</summary>
@@ -100,13 +121,13 @@ export function LinesEditor({
                   ) : (
                     <><input type="hidden" name="line_product" value={l.productId} />
                     <ArticleCell code autoFocus={idx === 0 && !initial.length} products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
-                      onChange={(id) => set(l.key, { productId: id, cost: id ? l.cost || money(paFourn(byId.get(id))) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" })} /></>
+                      onChange={(id) => { const base = { ...l, productId: id, cost: id ? l.cost || money(paFourn(byId.get(id))) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" }; set(l.key, id && conditions && (!l.productId || l.auto || !l.cost) ? avecCondition(base) : base); }} /></>
                   )}
                 </td>
                 <td className="tb-desc">{l.productId ? p?.name ?? "Article supprimé" : ""}{p?.four?.[fournPiece()]?.ref ? <small className="muted"> · Réf. {p.four[fournPiece()].ref}</small> : null}</td>
                 {infoLabel && <td className="num muted">{l.info}</td>}
-                <td className="num"><input name="line_qty" inputMode="decimal" value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} className="qty-in" /></td>
-                <td className="num"><input name="line_cost" inputMode="decimal" value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value })} className="qty-in" /></td>
+                <td className="num"><input name="line_qty" inputMode="decimal" value={l.qty} onChange={(e) => set(l.key, l.auto ? avecCondition({ ...l, qty: e.target.value }) : { qty: e.target.value })} className="qty-in" /></td>
+                <td className={`num${l.cond ? " cond-auto" : ""}`} title={l.cond ? `Condition : ${l.cond}` : undefined}><input name="line_cost" inputMode="decimal" value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value, auto: false, cond: undefined })} className="qty-in" /></td>
                 {ecoCol && (
                   <>
                     <td className="num"><input name="line_eco" inputMode="decimal" value={l.eco ?? ""} onChange={(e) => set(l.key, { eco: e.target.value })} className="qty-in" aria-label="Éco-participation unitaire" /></td>
