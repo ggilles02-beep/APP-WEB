@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { ref } from "@/lib/achats";
 import { refPieceFf, resteAFacturer } from "@/lib/factures-fournisseurs";
 import { LigneClic } from "@/components/LigneClic";
+import { avoirsDeja, restesApres } from "@/lib/avoirs-reste";
 import { genererCommandes } from "../actions";
 
 const dateFr = (d: Date | string | null | undefined) => (d ? (typeof d === "string" ? d.split("-").reverse().join("/") : d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })) : "—");
@@ -25,6 +26,9 @@ export default async function Generation({ searchParams }: { searchParams: Promi
   ]);
   // GYL 11 déc. : facture → avoirs dans la Génération ; commande → annonce retirée (GYL, soir).
   const ffs = voir("factures") ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "facture"), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
+  // Une facture entièrement reprise dans un avoir d'une nature ne propose plus ce bouton (GYL 11 déc.).
+  const [dejaStock, dejaFin] = voir("factures") ? await Promise.all([avoirsDeja(tenant.id, "avoir_stock"), avoirsDeja(tenant.id, "avoir")]) : [new Map(), new Map()];
+  const ffsRestes = ffs.map((x) => ({ x, stock: restesApres(dejaStock, x.id, x.lines).length > 0, fin: restesApres(dejaFin, x.id, x.lines).length > 0 })).filter((r) => r.stock || r.fin);
   const aFacturer = recs.map((r) => ({ r, reste: r.lines.reduce((s, l) => s + resteAFacturer(l), 0), montant: r.lines.reduce((s, l) => s + Math.round(resteAFacturer(l) * (l.unitCostCents ?? 0)), 0) })).filter((x) => x.reste > 0);
   const resteCde = (l: { qty: number; received: number }) => Math.max(0, l.qty - (l.received ?? 0));
   const resteAn = (l: { qty: number; recu: number }) => Math.max(0, l.qty - (l.recu ?? 0));
@@ -72,13 +76,13 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       </>}
       {voir("factures") && <>
       <h2 id="factures">Factures fournisseurs → avoirs</h2>
-      {ffs.length ? (
+      {ffsRestes.length ? (
         <table className="list">
           <thead><tr><th>Facture</th><th>Date</th><th>Fournisseur</th><th>N° fournisseur</th><th className="num">Lignes</th><th className="num">Montant TTC</th><th /></tr></thead>
-          <tbody>{ffs.map((x) => (
+          <tbody>{ffsRestes.map(({ x, stock, fin }) => (
             <tr key={x.id}>
               <td><b>{refPieceFf(x.type, x.number)}</b></td><td>{dateFr(x.date)}</td><td>{x.supplier}</td><td>{x.supplierRef ?? "—"}</td><td className="num">{x.lines.length}</td><td className="num">{euros(x.totalTtcCents)}</td>
-              <td className="num">{ecrire && <><Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir_stock&depuis=${x.id}`}>Avoir sur stock</Link> <Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir&depuis=${x.id}`}>Avoir financier</Link></>}</td>
+              <td className="num">{ecrire && <>{stock && <Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir_stock&depuis=${x.id}`}>Avoir sur stock</Link>} {fin && <Link className="btn btn-sm" href={`/app/achats/saisie?type=avoir&depuis=${x.id}`}>Avoir financier</Link>}</>}</td>
             </tr>
           ))}</tbody>
         </table>

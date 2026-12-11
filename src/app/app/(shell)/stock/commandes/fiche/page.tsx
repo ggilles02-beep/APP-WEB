@@ -24,8 +24,9 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
   const st = o ? ORDER_STATUS[o.status] : null;
   // GYL 11 déc. : l'annonce vient en premier ; la commande peut reprendre les lignes d'une annonce.
   const avecAnnonces = !o && annoncesActives(tenant.settings.company);
-  const depuis = avecAnnonces && sp.annonce ? await sourceAchat(tenant.id, "annonce", sp.annonce) : null;
-  const listeAnnonces = avecAnnonces ? await db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 }) : [];
+  // GYL 11 déc. 21 h 53 : une annonce reprise dans une commande (orderId renseigné) n'est plus proposée.
+  const listeAnnonces = avecAnnonces ? (await db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 })).filter((a) => !a.orderId) : [];
+  const depuis = sp.annonce && listeAnnonces.some((a) => a.id === sp.annonce) ? await sourceAchat(tenant.id, "annonce", sp.annonce) : null;
   const canReceive = o && (o.status === "envoyee" || o.status === "partielle" || o.status === "brouillon") && o.lines.length > 0;
   return (
     <>
@@ -43,6 +44,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
       )}
       <form action={saveCommande} className="card" key={depuis ? sp.annonce : "vide"}>
         <input type="hidden" name="id" value={o?.id ?? ""} />
+        {depuis && <input type="hidden" name="annonceId" value={sp.annonce} />}
         <div className="entete">
           <div className="field">
             <label htmlFor="supplier">Fournisseur</label>

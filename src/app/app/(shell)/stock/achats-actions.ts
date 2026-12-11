@@ -10,7 +10,7 @@ import { dimCritFrom, dimInfos, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
@@ -87,6 +87,9 @@ export async function saveCommande(f: FormData) {
       .values({ ...values, tenantId: tenant.id, number, lines: lines.map((l) => ({ ...l, received: 0 })), createdBy: user.name })
       .returning();
     orderId = o.id;
+    // Commande faite depuis une annonce de livraison : l'annonce y est rattachée et n'est plus proposée (GYL 11 déc.).
+    const annonceId = str(f, "annonceId");
+    if (annonceId) await db.update(schema.annonces).set({ orderId: o.id }).where(and(eq(schema.annonces.id, annonceId), eq(schema.annonces.tenantId, tenant.id), isNull(schema.annonces.orderId)));
     await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Commande fournisseur C${pad(number)} créée (${supplier})` });
   }
   revalidatePath("/app/stock", "layout");

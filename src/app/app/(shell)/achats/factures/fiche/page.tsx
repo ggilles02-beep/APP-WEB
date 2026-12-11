@@ -17,6 +17,7 @@ import { productsForLines, knownSuppliers } from "@/lib/achats";
 import { dimOptions } from "@/lib/dimfiltre";
 import { RepriseSource } from "@/components/RepriseSource";
 import { sourceAchat } from "@/lib/achats-copie";
+import { avoirsDeja, restesApres } from "@/lib/avoirs-reste";
 
 const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 
@@ -116,8 +117,13 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
     const copie = !sp.depuis && ct && ci ? await sourceAchat(tenant.id, ct, ci) : null;
     const srcRec = nature === "avoir_stock" && sp.depuis && !src ? await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, sp.depuis), eq(schema.receptions.tenantId, tenant.id)) }) : undefined;
     // « Reprendre les lignes » : factures (avoirs), réceptions (facture, avoir sur stock).
-    const facturesSrc = nature !== "facture" ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "facture"), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
-    const recsSrc = nature !== "avoir" ? (await db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 200 })).filter((r) => nature !== "facture" || r.lines.some((l) => resteAFacturer(l) > 0)) : [];
+    // GYL 11 déc. 21 h 53 : quantités déjà reprises par les avoirs de même nature (par pièce d'origine et article).
+    // Une pièce entièrement reprise n'est plus proposée ; une reprise partielle ne propose que le reste.
+    const deja = nature !== "facture" ? await avoirsDeja(tenant.id, nature) : new Map();
+    const restes = <L extends { productId: string; qty: number }>(sid: string, lines: L[]) => restesApres(deja, sid, lines);
+    const facturesSrc0 = nature !== "facture" ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "facture"), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
+    const facturesSrc = facturesSrc0.filter((x) => x.id === src?.id || restes(x.id, x.lines).length);
+    const recsSrc = nature !== "avoir" ? (await db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 200 })).filter((r) => nature === "facture" ? r.lines.some((l) => resteAFacturer(l) > 0) : r.id === srcRec?.id || restes(r.id, r.lines).length > 0) : [];
     const reprise = (
       <RepriseSource
         label={nature === "facture" ? "Depuis une réception" : nature === "avoir" ? "Depuis une facture" : "Depuis une facture ou une réception"}
@@ -149,7 +155,7 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
           {nature === "avoir_stock" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir sur stock : la marchandise rendue au fournisseur sort du stock à la validation.</p>}
           {nature === "avoir" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir financier : remise ou correction de prix, sans mouvement de stock.</p>}
           <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} qtyLabel={nature === "avoir_stock" ? "Rendu" : "Quantité"}
-            initial={copie ? copie.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents })) : src ? src.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents })) : (srcRec?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents ?? null, ecoCents: l.ecoCents }))}
+            initial={copie ? copie.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents })) : src ? restes(src.id, src.lines).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents })) : (srcRec ? restes(srcRec.id, srcRec.lines) : []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents ?? null, ecoCents: l.ecoCents }))}
             pied={{ zones: taxesNature(tenant.settings.company, nature === "facture" ? "achat_facture" : "achat_avoir"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, fermer: "/app/achats/factures" }} />
         </form>
       </>
