@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -92,7 +93,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
               <div className="form-grid">
                 {(m.source === "ventes" || m.source === "reglements") && sel("caisse", f.caisse, caissesFor(s).map((c) => [c.label, c.label]), "Caisse")}
                 {(m.source === "ventes" || m.source === "reglements") && sel("vendeur", f.vendeur, users.map((u) => [u.name, u.name]), "Vendeur")}
-                {m.source === "reglements" && sel("mode", f.mode, s.paymentMethods.map((k) => [k, PAYMENT_LABELS[k] ?? k]), "Mode de règlement")}
+                {m.source === "reglements" && sel("mode", f.mode, s.paymentMethods.map((k) => [k, libellePaiement(s, k)]), "Mode de règlement")}
                 {m.source !== "reglements" && sel("categorie", f.categorie, cats.map((c) => [c.id, c.name]), "Catégorie")}
                 {m.source !== "reglements" && valeurs("rayon").length > 0 && sel("rayon", f.rayon, valeurs("rayon").map((v) => [v, v]), "Rayon")}
                 {m.source !== "reglements" && valeurs("famille").length > 0 && sel("famille", f.famille, valeurs("famille").map((v) => [v, v]), "Famille")}

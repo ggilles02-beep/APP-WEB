@@ -65,3 +65,26 @@ export async function ouvrirJourneeAuto(code: string) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Ouverture automatique de journée : ${c.label}` });
   return { ok: true };
 }
+
+/** Opération de caisse saisie sur l'écran de vente (journée ouverte de la caisse obligatoire). */
+export async function enregistrerOperationCaisse(p: { caisse: string; operation: string; montantCents: number; reglement?: string; commentaire?: string }) {
+  const { user, tenant } = await requireUser();
+  const { operationsCaisse } = await import("@/lib/modes-paiement");
+  const op = operationsCaisse(tenant.settings).find((o) => o.code === p.operation && o.actif);
+  if (!op) return { ok: false, error: "Opération inconnue" };
+  const montant = Math.round(Number(p.montantCents));
+  if (!(montant > 0) || montant > 10_000_000) return { ok: false, error: "Montant invalide" };
+  const commentaire = String(p.commentaire ?? "").trim().slice(0, 200);
+  if (op.commentaire && !commentaire) return { ok: false, error: "Commentaire obligatoire pour cette opération" };
+  const reglement = op.reglementLibre && p.reglement && tenant.settings.paymentMethods.includes(p.reglement) ? p.reglement : op.mode;
+  const c = caissesFor(tenant.settings).find((x) => x.code === p.caisse);
+  if (!c) return { ok: false, error: "Caisse inconnue" };
+  const day = await db.query.days.findFirst({ where: and(eq(schema.days.tenantId, tenant.id), eq(schema.days.caisseCode, c.code), eq(schema.days.status, "open")) });
+  if (!day) return { ok: false, error: "La journée n'est pas ouverte sur cette caisse" };
+  await db.insert(schema.operationsCaisse).values({
+    tenantId: tenant.id, dayId: day.id, caisseCode: c.code, operation: op.code, label: op.label, sens: op.sens, mode: op.mode, reglement,
+    amountCents: montant, commentaire: commentaire || null, userName: user.name,
+  });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Opération de caisse : ${op.label} ${op.sens === "sortie" ? "-" : "+"}${(montant / 100).toFixed(2).replace(".", ",")} € (${c.label})` });
+  return { ok: true };
+}

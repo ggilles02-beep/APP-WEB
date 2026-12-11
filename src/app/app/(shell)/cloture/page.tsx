@@ -9,6 +9,7 @@ import { Totals } from "@/components/Totals";
 import CashCount from "@/components/CashCount";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { libellesPaiement } from "@/lib/modes-paiement";
 import { countedSinceLastZ, makeZ, openDays } from "@/lib/journees";
 
 async function closeRegister(form: FormData) {
@@ -57,7 +58,7 @@ export default async function CloturePage() {
         </form>
         {current.salesCount > 0 && (
           <div style={{ marginTop: "1rem" }}>
-            <Totals byPayment={current.byPayment} byVat={current.byVat} />
+            <Totals byPayment={current.byPayment} byVat={current.byVat} labels={libellesPaiement(tenant.settings)} />
           </div>
         )}
       </div>
@@ -78,7 +79,7 @@ export default async function CloturePage() {
                 <b style={{ color: c.totals.counted === (c.totals.byPayment.especes ?? 0) ? "#059669" : "#dc2626" }}>{euros(c.totals.counted - (c.totals.byPayment.especes ?? 0))}</b>
               </p>
             )}
-            <Totals byPayment={c.totals.byPayment} byVat={c.totals.byVat} />
+            <Totals byPayment={c.totals.byPayment} byVat={c.totals.byVat} labels={libellesPaiement(tenant.settings)} />
           </div>
         </details>
       ))}

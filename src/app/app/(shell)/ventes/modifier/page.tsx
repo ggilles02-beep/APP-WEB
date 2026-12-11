@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -127,7 +128,7 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
                       <input type="hidden" name="paymentId" value={p.id} />
                       <b style={{ minWidth: 90 }}>{euros(p.amountCents)}</b>
                       <select name="method" defaultValue={p.method} style={{ flex: 1 }}>
-                        {tenant.settings.paymentMethods.map((m) => <option key={m} value={m}>{PAYMENT_LABELS[m] ?? m}</option>)}
+                        {tenant.settings.paymentMethods.map((m) => <option key={m} value={m}>{libellePaiement(tenant.settings, m)}</option>)}
                       </select>
                       <button className="btn btn-primary" disabled={!isManager}>Modifier</button>
                     </form>

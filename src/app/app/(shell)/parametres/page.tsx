@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -33,8 +34,6 @@ async function saveGeneral(form: FormData) {
     s.company = { ...(s.company ?? {}), affichageCompact: f.get("compactDefaut") === "on", encaissementBackOffice: f.get("encaissementBO") === "on", etiquettesReception: f.get("etqReception") === "on" };
     const types = (Object.keys(PRODUCT_TYPES) as ProductType[]).filter((t) => f.get(`type_${t}`) === "on");
     s.productTypes = types.length ? types : ["produit"];
-    const pays = Object.keys(PAYMENT_LABELS).filter((m) => f.get(`pay_${m}`) === "on");
-    s.paymentMethods = pays.length ? pays : ["especes"];
     const rates = String(f.get("vatRates") ?? "")
       .split(/[;\s]+/)
       .map((r) => Math.round(Number(r.replace(",", ".").replace("%", "")) * 100))
@@ -168,13 +167,7 @@ export default async function ParametresPage() {
         </div>
 
         <h2>Moyens de paiement</h2>
-        <div className="row">
-          {Object.entries(PAYMENT_LABELS).map(([k, v]) => (
-            <label key={k} className="row" style={{ fontWeight: 400 }}>
-              <input type="checkbox" name={`pay_${k}`} defaultChecked={s.paymentMethods.includes(k)} /> {v}
-            </label>
-          ))}
-        </div>
+        <p className="row"><Link href="/app/parametres/modes-paiement">Modes de paiement</Link><Link href="/app/parametres/operations-caisse">Opérations de caisse</Link></p>
 
         <h2>TVA et ticket</h2>
         <div className="grid2">

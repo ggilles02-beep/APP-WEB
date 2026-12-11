@@ -1,0 +1,116 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireManager } from "@/lib/auth";
+import { logEvent } from "@/lib/events";
+import { codeDe, modesPaiement, operationsCaisse, TYPES_MODE, type ModePaiement, type OperationCaisse, type TypeMode } from "@/lib/modes-paiement";
+import type { TenantSettings } from "@/lib/metiers";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const typeDe = (v: string): TypeMode => (v in TYPES_MODE ? (v as TypeMode) : "autre");
+
+async function enregistrer(maj: (s: TenantSettings) => string | void, retour: string, message: string) {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  s.company ??= {};
+  const err = maj(s);
+  if (err) redirect(`${retour}?err=${encodeURIComponent(err)}`);
+  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message });
+  revalidatePath("/app", "layout");
+  redirect(`${retour}?ok=1`);
+}
+
+/** Libellés, types et modes actifs (les actifs sont proposés en caisse). */
+export async function enregistrerModes(f: FormData) {
+  await enregistrer((s) => {
+    const tous = modesPaiement(s);
+    const libelles: Record<string, string> = {};
+    const crees: ModePaiement[] = [];
+    for (const m of tous) {
+      const label = str(f, `l_${m.code}`).slice(0, 40) || m.label;
+      if (m.fourni) { if (label !== m.label || s.company!.libellesPaiement?.[m.code]) libelles[m.code] = label; }
+      else crees.push({ code: m.code, label, type: typeDe(str(f, `t_${m.code}`)) });
+    }
+    const actifs = tous.map((m) => m.code).filter((c) => f.get(`a_${c}`) === "on");
+    if (!actifs.length) return "Au moins un mode de paiement doit rester actif.";
+    s.company!.libellesPaiement = libelles;
+    s.company!.modesPaiement = crees;
+    s.paymentMethods = actifs;
+  }, "/app/parametres/modes-paiement", "Modes de paiement modifiés");
+}
+
+export async function ajouterMode(f: FormData) {
+  const label = str(f, "label").slice(0, 40);
+  await enregistrer((s) => {
+    if (!label) return "Libellé obligatoire.";
+    const tous = modesPaiement(s);
+    if (tous.some((m) => m.label.toLowerCase() === label.toLowerCase())) return "Ce mode de paiement existe déjà.";
+    const m: ModePaiement = { code: codeDe(label, tous.map((x) => x.code)), label, type: typeDe(str(f, "type")) };
+    s.company!.modesPaiement = [...(s.company!.modesPaiement ?? []), m];
+    s.paymentMethods = [...s.paymentMethods, m.code];
+  }, "/app/parametres/modes-paiement", `Mode de paiement créé : ${label}`);
+}
+
+/** Un mode déjà utilisé (ticket ou opération) ne se supprime pas : il se désactive. */
+export async function supprimerMode(f: FormData) {
+  const { tenant } = await requireManager();
+  const code = str(f, "code");
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(schema.payments)
+    .innerJoin(schema.sales, eq(schema.sales.id, schema.payments.saleId))
+    .where(and(eq(schema.sales.tenantId, tenant.id), eq(schema.payments.method, code)));
+  const [{ o }] = await db.select({ o: sql<number>`count(*)::int` }).from(schema.operationsCaisse).where(and(eq(schema.operationsCaisse.tenantId, tenant.id), sql`(${schema.operationsCaisse.mode} = ${code} or ${schema.operationsCaisse.reglement} = ${code})`));
+  await enregistrer((s) => {
+    const m = modesPaiement(s).find((x) => x.code === code);
+    if (!m || m.fourni) return "Ce mode ne peut pas être supprimé.";
+    if (n || o) return "Mode déjà utilisé : décoche « Actif » pour ne plus le proposer.";
+    if (operationsCaisse(s).some((x) => x.mode === code)) return "Mode lié à une opération de caisse.";
+    s.company!.modesPaiement = (s.company!.modesPaiement ?? []).filter((x: ModePaiement) => x.code !== code);
+    s.paymentMethods = s.paymentMethods.filter((x) => x !== code);
+    if (!s.paymentMethods.length) s.paymentMethods = ["especes"];
+  }, "/app/parametres/modes-paiement", `Mode de paiement supprimé : ${code}`);
+}
+
+const lireOp = (f: FormData, p: string, s: TenantSettings, code: string): OperationCaisse | string => {
+  const label = str(f, `${p}label`).slice(0, 40);
+  const mode = str(f, `${p}mode`);
+  if (!label) return "Libellé obligatoire.";
+  if (!modesPaiement(s).some((m) => m.code === mode)) return "Mode de paiement inconnu.";
+  return { code, label, sens: str(f, `${p}sens`) === "sortie" ? "sortie" : "entree", mode, reglementLibre: f.get(`${p}libre`) === "on", commentaire: f.get(`${p}comm`) === "on", actif: f.get(`${p}actif`) === "on" };
+};
+
+export async function enregistrerOperations(f: FormData) {
+  await enregistrer((s) => {
+    const ops: OperationCaisse[] = [];
+    for (const o of operationsCaisse(s)) {
+      const r = lireOp(f, `${o.code}_`, s, o.code);
+      if (typeof r === "string") return r;
+      ops.push(r);
+    }
+    s.company!.operationsCaisse = ops;
+  }, "/app/parametres/operations-caisse", "Opérations de caisse modifiées");
+}
+
+export async function ajouterOperation(f: FormData) {
+  await enregistrer((s) => {
+    const ops = operationsCaisse(s);
+    const r = lireOp(f, "n_", s, codeDe(str(f, "n_label"), ops.map((o) => o.code)));
+    if (typeof r === "string") return r;
+    s.company!.operationsCaisse = [...ops, { ...r, actif: true }];
+  }, "/app/parametres/operations-caisse", `Opération de caisse créée : ${str(f, "n_label")}`);
+}
+
+export async function supprimerOperation(f: FormData) {
+  const { tenant } = await requireManager();
+  const code = str(f, "code");
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.operationsCaisse).where(and(eq(schema.operationsCaisse.tenantId, tenant.id), eq(schema.operationsCaisse.operation, code)));
+  await enregistrer((s) => {
+    if (n) return "Opération déjà utilisée : décoche « Active » pour ne plus la proposer.";
+    s.company!.operationsCaisse = operationsCaisse(s).filter((o) => o.code !== code);
+  }, "/app/parametres/operations-caisse", `Opération de caisse supprimée : ${code}`);
+}

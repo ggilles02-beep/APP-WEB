@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, desc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
@@ -16,7 +17,6 @@ import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExem
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
-const pay = (m: string) => PAYMENT_LABELS[m] ?? m;
 
 export default async function SocietePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<SP> }) {
   const { slug } = await params;
@@ -95,7 +95,7 @@ function GenericForm({ rub, s }: { rub: SocRubrique; s: TenantSettings }) {
                 <span>{f.label}<Applied f={f} /></span>
               </label>
             );
-          const opts = f.options === "vat" ? s.vatRates.map((r) => [String(r), rate(r)]) : f.options === "payment" ? s.paymentMethods.map((m) => [m, pay(m)]) : (f.options ?? []).map((o) => [o, o]);
+          const opts = f.options === "vat" ? s.vatRates.map((r) => [String(r), rate(r)]) : f.options === "payment" ? s.paymentMethods.map((m) => [m, libellePaiement(s, m)]) : (f.options ?? []).map((o) => [o, o]);
           return (
             <div key={f.key} className="field" style={f.type === "textarea" ? { gridColumn: "1 / -1" } : undefined}>
               <label>{f.label}{f.suffix && <span className="muted"> ({f.suffix})</span>}</label>
@@ -193,7 +193,7 @@ function ComptesForm({ s }: { s: TenantSettings }) {
       <table className="list soc-table">
         <thead><tr><th>Mode de paiement</th><th>Compte de trésorerie</th></tr></thead>
         <tbody>
-          {s.paymentMethods.map((m) => <tr key={m}><td>{pay(m)}</td><td><Acc n={`r_${m}`} v={c.reglements[m]} /></td></tr>)}
+          {s.paymentMethods.map((m) => <tr key={m}><td>{libellePaiement(s, m)}</td><td><Acc n={`r_${m}`} v={c.reglements[m]} /></td></tr>)}
         </tbody>
       </table>
       <h3>Écarts de caisse</h3>

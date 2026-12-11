@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { loadTicket, shopLines, extraLines } from "@/lib/ticket";
@@ -32,7 +33,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
       return { label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents - promo, totalCents: l.totalCents, note: l.note, ...(promos.length ? { promos } : {}) };
     }),
     promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
-    totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: PAYMENT_LABELS[p.method] ?? p.method, montantCents: p.amountCents })),
+    totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),
     points: sale.extra.points, tva: Object.entries(t.vat).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
     pied: model.footer, empreinte: sale.hash.slice(0, 16),
     options: { showVatDetail: model.showVatDetail, showSeller: model.showSeller, showHash: model.showHash, showCustomer: model.showCustomer, showLogo: !!t.logoUrl },

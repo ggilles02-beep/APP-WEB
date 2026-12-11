@@ -4,7 +4,7 @@ import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions"
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
-import { ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
+import { enregistrerOperationCaisse, ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
 import { saveTableTicket } from "./salle-actions";
 import { useRouter } from "next/navigation";
 import { FicheWindow } from "@/components/FicheWindow";
@@ -15,6 +15,7 @@ import { TicketPreview } from "@/components/TicketPreview";
 import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impression";
 import { ouvertureTiroir } from "../ticket/actions";
 import { touchesDe } from "@/lib/touches";
+import { libellePaiement, operationsCaisse } from "@/lib/modes-paiement";
 import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
 import { PAYMENT_LABELS, type CaisseOptions, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
@@ -49,7 +50,7 @@ type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: s
 
 const FUNC_ICONS: Record<PosFunctionKey, React.ReactNode> = {
   reglements: <Wallet size={18} />, cloture: <Lock size={18} />, dernier: <Receipt size={18} />, offrir: <Gift size={18} />,
-  journal: <ClipboardList size={18} />, tableau: <BarChart3 size={18} />, annuler: <RotateCcw size={18} />, attente: <Play size={18} />, tiroir: <Inbox size={18} />,
+  journal: <ClipboardList size={18} />, tableau: <BarChart3 size={18} />, annuler: <RotateCcw size={18} />, attente: <Play size={18} />, tiroir: <Inbox size={18} />, operations: <Banknote size={18} />,
 };
 const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
   reglements: "/app/encaissements", cloture: "/app/journee/fermeture", journal: "/app/ventes", tableau: "/app/tableau-de-bord",
@@ -482,6 +483,21 @@ export default function Pos(props: {
   const hhmm = now ? new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }) : "";
   const aFermer = !!OPT.journees.heureFermeture && journeeOuverte && hhmm >= OPT.journees.heureFermeture;
   const [reglagesWin, setReglagesWin] = useState<{ href: string; title: string } | null>(null);
+  // Opérations de caisse (Paramètres › Opérations de caisse), liées à un mode de paiement.
+  const OPS = operationsCaisse(settings).filter((o) => o.actif);
+  const [opWin, setOpWin] = useState(false);
+  const [opForm, setOpForm] = useState({ code: "", montant: "", reglement: "", commentaire: "", err: "" });
+  const opChoisie = OPS.find((o) => o.code === opForm.code);
+  async function validerOperation() {
+    const m = parseEuros(opForm.montant);
+    if (!opChoisie) return setOpForm({ ...opForm, err: "Choisis une opération." });
+    const r = await enregistrerOperationCaisse({ caisse: caisse.code, operation: opChoisie.code, montantCents: m, reglement: opForm.reglement || opChoisie.mode, commentaire: opForm.commentaire });
+    if (!r.ok) return setOpForm({ ...opForm, err: r.error ?? "Erreur" });
+    setOpWin(false);
+    setFlash(`Opération « ${opChoisie.label} » enregistrée (${opChoisie.sens === "sortie" ? "-" : "+"}${euros(m)}).`);
+    if ((opForm.reglement || opChoisie.mode) === "especes") ouvrirTiroir(IMP).catch(() => {});
+  }
+  const ouvrirOps = () => { setOpForm({ code: OPS[0]?.code ?? "", montant: "", reglement: OPS[0]?.mode ?? "", commentaire: "", err: "" }); setOpWin(true); };
 
   const payIcon = (m: string, size = 20) => (m === "especes" ? <Banknote size={size} /> : m === "cb" ? <CreditCard size={size} /> : <Wallet size={size} />);
   const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
@@ -493,6 +509,29 @@ export default function Pos(props: {
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Caisse verrouillée</h2>
             <button className="btn btn-primary btn-lg" onClick={() => { derniereAction.current = Date.now(); setVerrou(false); }}>Reprendre</button>
+          </div>
+        </div>
+      )}
+      {opWin && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setOpWin(false)}>
+          <div className="modal op-caisse" role="dialog" aria-modal="true" aria-label="Opération de caisse">
+            <h2 style={{ marginTop: 0 }}>Opération de caisse</h2>
+            <div className="field"><label htmlFor="op_code">Opération</label>
+              <select id="op_code" value={opForm.code} onChange={(e) => { const o = OPS.find((x) => x.code === e.target.value); setOpForm({ ...opForm, code: e.target.value, reglement: o?.mode ?? "" }); }}>
+                {OPS.map((o) => <option key={o.code} value={o.code}>{o.label} ({o.sens === "sortie" ? "sortie" : "entrée"}, {libellePaiement(settings, o.mode)})</option>)}
+              </select>
+            </div>
+            <div className="field"><label htmlFor="op_montant">Montant (€)</label><input id="op_montant" inputMode="decimal" autoFocus value={opForm.montant} onChange={(e) => setOpForm({ ...opForm, montant: e.target.value })} /></div>
+            {opChoisie?.reglementLibre && (
+              <div className="field"><label htmlFor="op_reglement">Règlement</label>
+                <select id="op_reglement" value={opForm.reglement} onChange={(e) => setOpForm({ ...opForm, reglement: e.target.value })}>
+                  {[...new Set([opChoisie.mode, ...MODES])].map((m) => <option key={m} value={m}>{libellePaiement(settings, m)}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="field"><label htmlFor="op_comm">Commentaire{opChoisie?.commentaire ? "" : " (facultatif)"}</label><input id="op_comm" maxLength={200} value={opForm.commentaire} onChange={(e) => setOpForm({ ...opForm, commentaire: e.target.value })} /></div>
+            {opForm.err && <p className="error">{opForm.err}</p>}
+            <div className="row"><button className="btn btn-primary" onClick={validerOperation}>Valider</button><button className="btn" onClick={() => setOpWin(false)}>Annuler</button></div>
           </div>
         </div>
       )}
@@ -527,6 +566,7 @@ export default function Pos(props: {
         )}
         {aFermer && <Link href="/app/journee/fermeture" className="pos-bar-btn pos-bar-alerte" title={`Fermeture prévue à ${OPT.journees.heureFermeture}`}><Clock size={20} /><span>Fermer la journée</span></Link>}
         {majReglages && lines.length > 0 && <span className="pos-bar-maj" title="Réglages de la caisse modifiés : appliqués après ce ticket">Réglages à jour après ce ticket</span>}
+        {OPS.length > 0 && !boutons.some((b) => b.type === "fonction" && b.key === "operations") && <button type="button" className="pos-bar-btn" title="Opérations de caisse" onClick={ouvrirOps}><Banknote size={20} /><span>Opérations</span></button>}
         {props.canSetup && OPT.gestion.parametrageCaisse && <button type="button" className="pos-bar-btn" title="Paramétrage de cette caisse" onClick={() => setReglagesWin({ href: `/app/parametres/caisses/fiche?code=${caisse.code}`, title: `Caisse ${caisse.label}` })}><Settings size={20} /><span>Réglages</span></button>}
         {settings.modules.salle && <Link href="/app/caisse/salle" className="pos-bar-btn pos-bar-mod" title="Plan de salle : tables libres et occupées"><Armchair size={20} /><span>Tables</span></Link>}
         {settings.modules.planning && <Link href="/app/caisse/planning" className="pos-bar-btn pos-bar-mod" title="Planning des rendez-vous"><CalendarClock size={20} /><span>Planning</span></Link>}
@@ -660,6 +700,7 @@ export default function Pos(props: {
                       setFlash(m || "Tiroir ouvert (noté dans le journal des évènements).");
                     }}>{icon}{f.label}</button>
                 );
+              if (key === "operations") return <button key={i} style={style} onClick={ouvrirOps} disabled={!OPS.length}>{icon}{f.label}</button>;
               if (key === "offrir") return <button key={i} style={style} onClick={() => offer(selected)} disabled={!sel}>{icon}{f.label}</button>;
               return <button key={i} style={style} onClick={() => setShowParked(true)} disabled={!parked.length}>{icon}{f.label}{parked.length ? ` (${parked.length})` : ""}</button>;
             })}
@@ -684,7 +725,7 @@ export default function Pos(props: {
         <div className="tk">
           <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
           <div className="pos-cart">
-            {flash && <p className={flash.startsWith("Tiroir ouvert") ? "ok" : "error"} style={{ margin: ".6rem" }}>{flash}</p>}
+            {flash && <p className={flash.startsWith("Tiroir ouvert") || flash.startsWith("Opération") ? "ok" : "error"} style={{ margin: ".6rem" }}>{flash}</p>}
             {!lines.length && (
               <div className="cart-empty">
                 {props.logo && props.logo.where !== "articles" ? <img src={props.logo.url} alt="" className={`tk-logo size-${props.logo.size}`} style={{ opacity: Math.min(1, props.logo.opacity / 100 + 0.25) }} /> : <ShoppingCart size={40} />}
@@ -789,7 +830,7 @@ export default function Pos(props: {
             )}
             {B.quickPay && <div className="tk-pay">
               {MODES.slice(0, 3).map((m) => (
-                <button key={m} onClick={() => quickPay(m)} disabled={!lines.length}>{payIcon(m, 18)}{PAYMENT_LABELS[m] ?? m}</button>
+                <button key={m} onClick={() => quickPay(m)} disabled={!lines.length}>{payIcon(m, 18)}{libellePaiement(settings, m)}</button>
               ))}
             </div>}
             {rdvId && R && <p className="tk-rdv">Rendez-vous : {R.label}</p>}
@@ -896,7 +937,7 @@ export default function Pos(props: {
               <div className="pay-list">
                 {payments.map((p, i) => (
                   <div key={i} className="row">
-                    {PAYMENT_LABELS[p.method] ?? p.method}
+                    {libellePaiement(settings, p.method)}
                     <span className="spacer" />
                     <b>{euros(p.amountCents)}</b>
                     <button className="icon-btn" onClick={() => setPayments(payments.filter((_, j) => j !== i))} aria-label="Retirer"><X size={18} /></button>
@@ -923,7 +964,7 @@ export default function Pos(props: {
                 </div>
                 <div className="pay-methods">
                   {MODES.map((m) => (
-                    <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{payIcon(m, 22)}{PAYMENT_LABELS[m] ?? m}</button>
+                    <button key={m} className="btn btn-lg" onClick={() => addPayment(m)}>{payIcon(m, 22)}{libellePaiement(settings, m)}</button>
                   ))}
                 </div>
               </>

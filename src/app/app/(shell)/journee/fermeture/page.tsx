@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { libellesPaiement } from "@/lib/modes-paiement";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { DEFAULT_DENOMINATIONS, caissesFor, optionsCaisse } from "@/lib/metiers";
 import { euros } from "@/lib/money";
 import { openTotals } from "@/lib/sales";
-import { openDays } from "@/lib/journees";
+import { openDays, operationsDuJour } from "@/lib/journees";
+import { libellePaiement } from "@/lib/modes-paiement";
 import CashCount from "@/components/CashCount";
 import { Totals } from "@/components/Totals";
 import { fermerJournee } from "../actions";
@@ -26,7 +28,8 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
   const day = open.find((d) => d.id === id) ?? open[0];
   const t = await openTotals(tenant.id, day.id);
   const cash = t.byPayment.especes ?? 0;
-  const expected = day.openingFundCents + cash;
+  const ops = await operationsDuJour(tenant.id, day.id);
+  const expected = day.openingFundCents + cash + ops.especes;
   const last = open.length === 1;
   const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;
 
@@ -51,10 +54,19 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
           <tbody>
             <tr><td>Fonds de caisse de départ</td><td className="num">{euros(day.openingFundCents)}</td></tr>
             <tr><td>Encaissements en espèces</td><td className="num">{euros(cash)}</td></tr>
+            {ops.rows.length > 0 && <tr><td>Opérations de caisse en espèces</td><td className="num">{euros(ops.especes)}</td></tr>}
             <tr><td><b>Espèces attendues dans le tiroir</b></td><td className="num"><b>{euros(expected)}</b></td></tr>
           </tbody>
         </table>
-        {t.salesCount > 0 && <div style={{ marginTop: "1rem" }}><Totals byPayment={t.byPayment} byVat={t.byVat} /></div>}
+        {ops.rows.length > 0 && (
+          <table className="list ops-jour" style={{ marginTop: "1rem" }}>
+            <thead><tr><th>Opération de caisse</th><th>Heure</th><th>Règlement</th><th>Commentaire</th><th>Par</th><th className="num">Montant</th></tr></thead>
+            <tbody>{ops.rows.map((o) => (
+              <tr key={o.id}><td>{o.label}</td><td>{o.createdAt.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })}</td><td>{libellePaiement(tenant.settings, o.reglement)}</td><td>{o.commentaire ?? ""}</td><td>{o.userName ?? ""}</td><td className="num">{euros(ops.signe(o))}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+        {t.salesCount > 0 && <div style={{ marginTop: "1rem" }}><Totals byPayment={t.byPayment} byVat={t.byVat} labels={libellesPaiement(tenant.settings)} /></div>}
 
         {err === "comptage" && <p className="error">Comptage du tiroir obligatoire sur cette caisse.</p>}
         {err === "ecart" && <p className="error">Écart supérieur à {euros(OF.ecartTolereCents)} : remarque obligatoire.</p>}

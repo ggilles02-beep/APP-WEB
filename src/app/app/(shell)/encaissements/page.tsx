@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
@@ -57,7 +58,7 @@ export default async function EncaissementsPage({
           <select name="moyen" defaultValue={f.method}>
             <option value="">Tous</option>
             {Object.keys(byMethod).map((m) => (
-              <option key={m} value={m}>{PAYMENT_LABELS[m] ?? m}</option>
+              <option key={m} value={m}>{libellePaiement(tenant.settings, m)}</option>
             ))}
           </select>
         </div>
@@ -84,7 +85,7 @@ export default async function EncaissementsPage({
           .filter(([m]) => !f.method || m === f.method)
           .map(([m, v]) => (
             <div key={m} className="card stat">
-              <div className="muted">{ICONS[m] ?? "•"} {PAYMENT_LABELS[m] ?? m}</div>
+              <div className="muted">{ICONS[m] ?? "•"} {libellePaiement(tenant.settings, m)}</div>
               <div className="value">{euros(v.total)}</div>
               <div className="muted">{v.count} paiement(s)</div>
             </div>
@@ -116,7 +117,7 @@ export default async function EncaissementsPage({
                   })}
                 </td>
                 <td><Link href={`/app/ventes/${r.saleId}`}>N° {r.number}</Link></td>
-                <td>{ICONS[r.method] ?? ""} {PAYMENT_LABELS[r.method] ?? r.method}</td>
+                <td>{ICONS[r.method] ?? ""} {libellePaiement(tenant.settings, r.method)}</td>
                 <td>{r.seller}</td>
                 {tenant.settings.modules.clients && <td>{r.customer ?? "—"}</td>}
                 {tenant.settings.modules.tables && <td>{r.extra.table ?? "—"}</td>}

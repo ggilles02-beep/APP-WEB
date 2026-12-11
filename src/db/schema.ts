@@ -258,6 +258,27 @@ export const caissesConnexions = pgTable(
   (t) => [uniqueIndex("caisses_connexions_poste_idx").on(t.tenantId, t.poste)],
 );
 
+/** Opérations de caisse enregistrées (fiche Paramètres › Opérations de caisse) ; comptent dans la journée par mode de règlement. */
+export const operationsCaisse = pgTable(
+  "operations_caisse",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    dayId: uuid("day_id"),
+    caisseCode: text("caisse_code").notNull(),
+    operation: text("operation").notNull(),
+    label: text("label").notNull(),
+    sens: text("sens").notNull(), // entree | sortie
+    mode: text("mode").notNull(), // mode de paiement lié
+    reglement: text("reglement").notNull(), // mode réellement encaissé ou décaissé
+    amountCents: integer("amount_cents").notNull(),
+    commentaire: text("commentaire"),
+    userName: text("user_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("operations_caisse_day_idx").on(t.tenantId, t.dayId)],
+);
+
 export const days = pgTable(
   "days",
   {

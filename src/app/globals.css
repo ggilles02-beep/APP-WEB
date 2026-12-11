@@ -1954,3 +1954,5 @@ th.col-cible { box-shadow: inset 3px 0 0 #4f46e5; }
 .borne-prix s{opacity:.6;font-size:2.6rem;margin-right:1rem}
 .borne-champ{position:absolute;left:0;bottom:0;width:100%;height:28px;opacity:.02;border:0}
 .ok-badge{background:#dcfce7!important;color:#166534!important}.caisses-connectees td{white-space:nowrap}
+.modes-paiement,.operations-caisse{width:auto}.modes-paiement input[type=text],.modes-paiement td>input:not([type]),.operations-caisse td>input:not([type]){height:26px;width:14rem}
+.op-caisse{max-width:420px}

@@ -46,3 +46,13 @@ export async function countedSinceLastZ(tenantId: string) {
   if (!counted.length) return null;
   return counted.reduce((s, d) => s + d.countedCashCents! - d.openingFundCents, 0);
 }
+
+/** Opérations de caisse d'une journée et leur effet sur les espèces du tiroir (entrées − sorties réglées en espèces). */
+export async function operationsDuJour(tenantId: string, dayId: string) {
+  const rows = await db.query.operationsCaisse.findMany({ where: and(eq(schema.operationsCaisse.tenantId, tenantId), eq(schema.operationsCaisse.dayId, dayId)), orderBy: schema.operationsCaisse.createdAt });
+  const signe = (r: { sens: string; amountCents: number }) => (r.sens === "sortie" ? -r.amountCents : r.amountCents);
+  const especes = rows.filter((r) => r.reglement === "especes").reduce((s, r) => s + signe(r), 0);
+  const parReglement: Record<string, number> = {};
+  for (const r of rows) parReglement[r.reglement] = (parReglement[r.reglement] ?? 0) + signe(r);
+  return { rows, especes, parReglement, signe };
+}

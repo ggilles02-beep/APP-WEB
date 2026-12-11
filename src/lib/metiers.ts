@@ -55,7 +55,7 @@ export type PosLogo = {
 };
 
 // ---- Écran de vente paramétrable (réservé au gérant) ----
-export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "journal" | "tableau" | "annuler" | "attente" | "tiroir";
+export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "journal" | "tableau" | "annuler" | "attente" | "tiroir" | "operations";
 export type PosFunction = { key: PosFunctionKey; label: string; color: string; visible: boolean };
 export type PosBlockKey = "keypad" | "client" | "quickPay" | "note" | "park" | "discounts";
 /** Bouton du bas de l'écran de caisse (GYL 10 déc.) : une fonction, un article ou un emplacement vide ; désactivé = masqué. */
@@ -84,6 +84,7 @@ export const POS_FUNCTIONS: Record<PosFunctionKey, string> = {
   annuler: "Annuler un ticket",
   attente: "Tickets en attente",
   tiroir: "Ouvrir le tiroir",
+  operations: "Opérations de caisse",
 };
 export const POS_BLOCKS: Record<PosBlockKey, string> = {
   keypad: "Pavé numérique",
@@ -100,11 +101,11 @@ export const ORDRE_BOUTONS: PosFunctionKey[] = ["reglements", "cloture", "dernie
 export const COLONNES_BOUTONS = 3;
 const boutonDe = (f: PosFunction): PosBouton => ({ type: "fonction", key: f.key, label: f.label, color: f.color, actif: f.visible });
 export function defaultPosLayout(metier: string): PosLayout {
-  const functions = ORDRE_BOUTONS.map((key) => ({
+  const functions = [...ORDRE_BOUTONS, "operations" as const].map((key) => ({
     key,
     label: POS_FUNCTIONS[key],
     color: DEFAULT_FUNC_COLOR,
-    visible: metier === "restauration" ? true : key !== "offrir" || metier === "detail",
+    visible: key === "operations" ? false : metier === "restauration" ? true : key !== "offrir" || metier === "detail",
   }));
   return {
     functions,
@@ -124,7 +125,7 @@ export function posLayoutFor(metier: string, settings: TenantSettings, caisse?: 
   const known = new Set(saved.functions.map((f) => f.key));
   const functions = [...saved.functions.filter((f) => f.key in POS_FUNCTIONS), ...d.functions.filter((f) => !known.has(f.key)).map((f) => ({ ...f, visible: f.key === "tiroir" }))];
   // Disposition enregistrée avant les boutons paramétrables : ancien ordre par défaut → nouvel ordre sur 3 colonnes.
-  const ancien = functions.map((f) => f.key).join() === ANCIEN_ORDRE.join();
+  const ancien = functions.filter((f) => ANCIEN_ORDRE.includes(f.key)).map((f) => f.key).join() === ANCIEN_ORDRE.join();
   const boutons = saved.boutons?.length
     ? saved.boutons.filter((b) => b.type !== "fonction" || (b.key && b.key in POS_FUNCTIONS))
     : (ancien ? ORDRE_BOUTONS.map((k) => functions.find((f) => f.key === k)!) : functions).map(boutonDe);

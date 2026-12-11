@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -28,7 +29,7 @@ export default async function VenteDetail({ params }: { params: Promise<{ id: st
           <div><span className="muted">Vendeur :</span> {d.user?.name}</div>
           {d.customer && <div><span className="muted">Client :</span> {d.customer.name}</div>}
           {Object.entries(sale.extra).map(([k, v]) => <div key={k}><span className="muted">{k} :</span> {v}</div>)}
-          <div><span className="muted">Paiement :</span> {d.payments.map((p) => `${PAYMENT_LABELS[p.method] ?? p.method} ${euros(p.amountCents)}`).join(" + ")}</div>
+          <div><span className="muted">Paiement :</span> {d.payments.map((p) => `${libellePaiement(tenant.settings, p.method)} ${euros(p.amountCents)}`).join(" + ")}</div>
         </div>
       </div>
       <table className="list">

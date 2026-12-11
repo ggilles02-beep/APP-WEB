@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
@@ -141,7 +142,7 @@ export async function GET(req: Request) {
     for (const d of Object.keys(days).sort()) {
       const piece = `${c.journal}${d.replace(/-/g, "")}`;
       const lib = `Ventes du ${frDate(d)}`;
-      for (const [m, a] of Object.entries(days[d].pay)) push(d, c.reglements[m] || "511000", piece, `${lib} - ${PAYMENT_LABELS[m] ?? m}`, a, true);
+      for (const [m, a] of Object.entries(days[d].pay)) push(d, c.reglements[m] || "511000", piece, `${lib} - ${libellePaiement(tenant.settings, m)}`, a, true);
       for (const [r, v] of Object.entries(days[d].vat)) {
         push(d, c.ventes[r] || "707000", piece, `${lib} - HT ${(Number(r) / 100).toLocaleString("fr-FR")} %`, v.ht, false);
         push(d, c.tva[r] || "445710", piece, `${lib} - TVA ${(Number(r) / 100).toLocaleString("fr-FR")} %`, v.tva, false);

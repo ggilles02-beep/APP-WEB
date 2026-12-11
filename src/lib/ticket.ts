@@ -1,3 +1,4 @@
+import { libellePaiement } from "./modes-paiement";
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -58,7 +59,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
     if (l.note) out.push(`  * ${l.note}`);
   }
   out.push(sep, "**" + sp("TOTAL TTC", e(sale.totalCents)));
-  for (const p of t.payments) out.push(sp(PAYMENT_LABELS[p.method] ?? p.method, e(p.amountCents)));
+  for (const p of t.payments) out.push(sp(libellePaiement(tenant.settings, p.method), e(p.amountCents)));
   if (sale.extra.points) out.push(`Points fidélité gagnés : ${sale.extra.points}`);
   if (model.showVatDetail) {
     out.push(sep, sp("TVA          HT", "TVA"));

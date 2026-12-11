@@ -1,3 +1,4 @@
+import { libellePaiement } from "@/lib/modes-paiement";
 import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { requireUser } from "@/lib/auth";
 import { listEncaissements, readFilters } from "@/lib/encaissements";
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
         r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }),
         r.createdAt.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }),
         String(r.number),
-        PAYMENT_LABELS[r.method] ?? r.method,
+        libellePaiement(tenant.settings, r.method),
         (r.amount / 100).toFixed(2).replace(".", ","),
         r.seller ?? "",
         r.customer ?? "",

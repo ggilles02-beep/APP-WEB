@@ -10,7 +10,7 @@ import { parseEuros } from "@/lib/money";
 import { currentPoste } from "@/lib/poste";
 import { logEvent } from "@/lib/events";
 import { openTotals } from "@/lib/sales";
-import { countedSinceLastZ, makeZ, openDays } from "@/lib/journees";
+import { countedSinceLastZ, makeZ, openDays, operationsDuJour } from "@/lib/journees";
 import { todayParis } from "@/lib/encaissements";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -48,7 +48,8 @@ export async function fermerJournee(f: FormData) {
   const day = await db.query.days.findFirst({ where: and(eq(schema.days.id, id), eq(schema.days.tenantId, tenant.id), eq(schema.days.status, "open")) });
   if (!day) redirect("/app/journee/fermeture");
   const t = await openTotals(tenant.id, day.id);
-  const expected = day.openingFundCents + (t.byPayment.especes ?? 0);
+  const ops = await operationsDuJour(tenant.id, day.id);
+  const expected = day.openingFundCents + (t.byPayment.especes ?? 0) + ops.especes;
   const counted = str(f, "counted") ? Number(str(f, "counted")) : null;
   // Fiche caisse › Fin de journée : comptage obligatoire, écart toléré sans remarque.
   const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;

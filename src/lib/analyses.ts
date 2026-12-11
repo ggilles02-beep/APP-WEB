@@ -1,3 +1,4 @@
+import { libellePaiement } from "./modes-paiement";
 import "server-only";
 // Moteur d'analyse du module STATISTICS : lit les ventes, règlements ou le stock, regroupe et calcule les mesures.
 import { and, eq, inArray } from "drizzle-orm";
@@ -199,7 +200,7 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
       for (const p of pays) {
         if (f.mode && p.method !== f.mode) continue;
         const s = byId.get(p.saleId)!;
-        const cles = m.axes.map((a): [string, string] => (a === "mode" ? [PAYMENT_LABELS[p.method] ?? p.method, p.method] : saleAxe(a, s) ?? ["", ""]));
+        const cles = m.axes.map((a): [string, string] => (a === "mode" ? [libellePaiement(t.settings, p.method), p.method] : saleAxe(a, s) ?? ["", ""]));
         add(cles, { montant: p.amountCents, nb_reglements: 1 }, s.id);
       }
     } else {
