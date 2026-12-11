@@ -11,6 +11,7 @@ import { parseEuros } from "@/lib/money";
 import { propositionsParFournisseur, ref, tarifsDe } from "@/lib/achats";
 import { enregistrerReception } from "@/lib/reception";
 import type { OrderLine } from "@/db/schema";
+import { TYPES_FF, refPieceFf } from "@/lib/factures-fournisseurs";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -32,25 +33,66 @@ export async function dupliquerPiece(f: FormData) {
   const { user, tenant } = await ecriture("/app/achats/duplication");
   const id = str(f, "id");
   const type = str(f, "type");
+  const T = tenant.id;
+  const retour = (msg: string) => `/app/achats/duplication?ok=${encodeURIComponent(msg)}`;
+  const garder = async <L extends { productId: string }>(lines: L[]) => {
+    const ids = [...new Set(lines.map((l) => l.productId).filter(Boolean))];
+    const exist = ids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, T), inArray(schema.products.id, ids)), columns: { id: true } }) : [];
+    const ok = new Set(exist.map((p) => p.id));
+    return lines.filter((l) => ok.has(l.productId));
+  };
+  // Toutes les pièces d'achat se dupliquent (GYL 11 déc.) ; la copie est enregistrée tout de suite puis son aperçu s'ouvre.
+  if (type === "annonce") {
+    const a = await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, id), eq(schema.annonces.tenantId, T)) });
+    if (!a) redirect("/app/achats/duplication");
+    const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.annonces.number}), 0)::int` }).from(schema.annonces).where(eq(schema.annonces.tenantId, T));
+    const number = (r?.n ?? 0) + 1;
+    const src = `AL${String(a.number).padStart(5, "0")}`;
+    const [n] = await db.insert(schema.annonces).values({
+      tenantId: T, number, orderId: null, supplier: a.supplier, reference: null, expectedDate: null, note: `Copie de ${src}`, createdBy: user.name, infos: a.infos, pied: a.pied,
+      lines: (await garder(a.lines)).map((l) => ({ ...l, recu: 0 })),
+    }).returning();
+    const nv = `AL${String(number).padStart(5, "0")}`;
+    await logEvent({ tenantId: T, userId: user.id, userName: user.name, type: "parametres", message: `Annonce de livraison ${nv} créée par duplication de ${src}` });
+    revalidatePath("/app/achats", "layout");
+    redirect(apercuAchat("annonce", n.id, retour(`Copie enregistrée : annonce ${nv} (${src}).`)));
+  }
+  if (type === "facture" || type === "avoir" || type === "avoir_stock") {
+    const x = await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, id), eq(schema.facturesFournisseurs.tenantId, T)) });
+    if (!x) redirect("/app/achats/duplication");
+    const src = refPieceFf(x.type, x.number);
+    // Un avoir sur stock sort la marchandise du stock à l'enregistrement : la copie s'ouvre en saisie, enregistrée à la validation.
+    if (x.type === "avoir_stock") redirect(`/app/achats/saisie?type=avoir_stock&depuis=${x.id}`);
+    const [c] = await db.select({ n: sql<number>`coalesce(max(${schema.facturesFournisseurs.number}), 0)::int` }).from(schema.facturesFournisseurs)
+      .where(and(eq(schema.facturesFournisseurs.tenantId, T), eq(schema.facturesFournisseurs.type, x.type)));
+    const number = (c?.n ?? 0) + 1;
+    const lines = (await garder(x.lines)).map((l) => ({ ...l, receptionId: "" }));
+    const auj = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+    const ech = new Date(Date.now() + 30 * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+    const [n] = await db.insert(schema.facturesFournisseurs).values({
+      tenantId: T, type: x.type, number, supplier: x.supplier, supplierRef: null, date: auj, dueDate: ech, lines,
+      totalHtCents: x.totalHtCents, totalTvaCents: x.totalTvaCents, totalTtcCents: x.totalTtcCents, sourceIds: [], note: `Copie de ${src}`, createdBy: user.name, infos: x.infos, pied: x.pied,
+    }).returning();
+    const nv = refPieceFf(x.type, number);
+    await logEvent({ tenantId: T, userId: user.id, userName: user.name, type: "parametres", message: `${TYPES_FF[x.type as "facture"]?.label ?? "Pièce"} ${nv} créé(e) par duplication de ${src}` });
+    revalidatePath("/app/achats", "layout");
+    redirect(apercuAchat("facture", n.id, retour(`Copie enregistrée : ${nv} (${src}).`)));
+  }
+  // Commande, ou réception copiée en commande (une réception enregistrée entrerait la marchandise en stock).
   let src: { supplier: string; lines: { productId: string; name: string; qty: number; unitCostCents: number | null }[]; label: string } | undefined;
   if (type === "reception") {
-    const r = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, id), eq(schema.receptions.tenantId, tenant.id)) });
+    const r = await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, id), eq(schema.receptions.tenantId, T)) });
     if (r) src = { supplier: r.supplier, lines: r.lines, label: ref("R", r.number) };
   } else {
-    const o = await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.tenantId, tenant.id)) });
+    const o = await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.tenantId, T)) });
     if (o) src = { supplier: o.supplier, lines: o.lines, label: ref("C", o.number) };
   }
   if (!src) redirect("/app/achats/duplication");
-  // Les articles supprimés depuis sont écartés.
-  const ids = src.lines.map((l) => l.productId);
-  const exist = ids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true } }) : [];
-  const ok = new Set(exist.map((p) => p.id));
-  const lines = src.lines.filter((l) => ok.has(l.productId)).map((l) => ({ productId: l.productId, name: l.name, qty: l.qty, received: 0, unitCostCents: l.unitCostCents }));
-  const o = await nouvelleCommande(tenant.id, user.name, src.supplier, lines, `Copie de ${src.label}`);
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Commande fournisseur ${ref("C", o.number)} créée par duplication de ${src.label}` });
+  const lines = (await garder(src.lines)).map((l) => ({ productId: l.productId, name: l.name, qty: l.qty, received: 0, unitCostCents: l.unitCostCents }));
+  const o = await nouvelleCommande(T, user.name, src.supplier, lines, `Copie de ${src.label}`);
+  await logEvent({ tenantId: T, userId: user.id, userName: user.name, type: "parametres", message: `Commande fournisseur ${ref("C", o.number)} créée par duplication de ${src.label}` });
   revalidatePath("/app/achats", "layout");
-  // Copie enregistrée tout de suite (GYL 11 déc.) : son aperçu PDF s'ouvre, puis retour à la liste des duplications.
-  redirect(apercuAchat("commande", o.id, `/app/achats/duplication?ok=${encodeURIComponent(`Copie enregistrée : commande ${ref("C", o.number)} (${src.label}).`)}`));
+  redirect(apercuAchat("commande", o.id, retour(`Copie enregistrée : commande ${ref("C", o.number)} (${src.label}).`)));
 }
 
 /** Génération : une commande brouillon par fournisseur coché, à partir des propositions de réassort. */

@@ -11,7 +11,7 @@ const MODES = {
   consultation: { titre: "Consultation des achats", base: "/app/achats/consultation", aide: "Commandes, annonces et réceptions fournisseurs, toutes ensemble. Clique sur une pièce pour l'ouvrir." },
   modification: { titre: "Modification des achats", base: "/app/achats/modification", aide: "" },
   editions: { titre: "Éditions des pièces d'achat", base: "/app/achats/editions", aide: "" },
-  duplication: { titre: "Duplication d'un achat", base: "/app/achats/duplication", aide: "Copie une commande ou une réception en nouvelle commande brouillon (mêmes articles, quantités et prix), pour renouveler un achat." },
+  duplication: { titre: "Duplication d'un achat", base: "/app/achats/duplication", aide: "" },
 };
 
 const NATURES: Record<string, string> = { commande: "Commande", annonce: "Annonce", reception: "Réception", facture: "Facture", avoir_stock: "Avoir sur stock", avoir: "Avoir financier" };
@@ -30,7 +30,6 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
   const auj = jour(new Date());
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((p) =>
-    (mode !== "duplication" || p.type === "commande" || p.type === "reception") &&
     (!sp.type || p.type === sp.type) && (!sp.fournisseur || p.supplier === sp.fournisseur) && (!sp.statut || p.status === sp.statut) &&
     (!du || jour(p.date) >= du) && (!au || jour(p.date) <= au));
   // Consultation (GYL 11 déc.) : toutes les pièces s'ouvrent de la même façon, en aperçu, et « Fermer » revient à cette liste.
@@ -53,7 +52,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <form className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         <div className="field"><label htmlFor="f-type">Pièce</label>
-          <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).filter(([k]) => mode !== "duplication" || k === "commande" || k === "reception").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="field"><label htmlFor="f-four">Fournisseur</label>
           <select id="f-four" name="fournisseur" defaultValue={sp.fournisseur ?? ""}><option value="">Tous</option>{suppliers.map((s) => <option key={s}>{s}</option>)}</select></div>
         {mode === "consultation" && (
