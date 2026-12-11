@@ -9,8 +9,8 @@ import Generation from "../generation/page";
 
 const TYPES = [
   { cle: "commande", label: "Commande fournisseur" },
-  { cle: "reception", label: "Réception" },
   { cle: "annonce", label: "Annonce de livraison" },
+  { cle: "reception", label: "Réception" },
   { cle: "facture", label: "Facture fournisseur" },
   { cle: "avoir_stock", label: "Avoir fournisseur sur stock" },
   { cle: "avoir", label: "Avoir fournisseur financier" },

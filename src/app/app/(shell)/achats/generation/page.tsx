@@ -33,19 +33,6 @@ export default async function Generation({ searchParams }: { searchParams: Promi
   return (
     <>
       {!bloc && <h1>Génération de pièces d&apos;achat</h1>}
-      {voir("commandes") && <>
-      <h2 id="commandes">Commandes → réceptions</h2>
-      {cdes.length ? (
-        <table className="list">
-          <thead><tr><th>Commande</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
-          <tbody>{cdes.map((c) => (
-            <LigneClic key={c.id} href={`/app/stock/receptions/fiche?commande=${c.id}`}>
-              <td><b>{ref("C", c.number)}</b></td><td>{dateFr(c.createdAt)}</td><td>{c.supplier}</td><td>{dateFr(c.expectedDate)}</td><td className="num">{c.lines.length}</td><td className="num">{c.lines.reduce((s, l) => s + resteCde(l), 0).toLocaleString("fr-FR")}</td>
-            </LigneClic>
-          ))}</tbody>
-        </table>
-      ) : <p className="card muted">Aucune commande envoyée en attente de réception.</p>}
-      </>}
       {annonces && voir("commandes-annonces") && <>
       <h2 id="commandes-annonces">Commandes → annonces de livraison</h2>
       {cdes.length ? (
@@ -71,6 +58,19 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           ))}</tbody>
         </table>
       ) : <p className="card muted">Aucune annonce de livraison en attente.</p>}
+      </>}
+      {voir("commandes") && <>
+      <h2 id="commandes">Commandes → réceptions</h2>
+      {cdes.length ? (
+        <table className="list">
+          <thead><tr><th>Commande</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
+          <tbody>{cdes.map((c) => (
+            <LigneClic key={c.id} href={`/app/stock/receptions/fiche?commande=${c.id}`}>
+              <td><b>{ref("C", c.number)}</b></td><td>{dateFr(c.createdAt)}</td><td>{c.supplier}</td><td>{dateFr(c.expectedDate)}</td><td className="num">{c.lines.length}</td><td className="num">{c.lines.reduce((s, l) => s + resteCde(l), 0).toLocaleString("fr-FR")}</td>
+            </LigneClic>
+          ))}</tbody>
+        </table>
+      ) : <p className="card muted">Aucune commande envoyée en attente de réception.</p>}
       </>}
       {voir("receptions") && <>
       <h2 id="receptions">{bloc === "receptions" ? "Ou générer la facture depuis des réceptions" : "Réceptions → factures fournisseurs"}</h2>

@@ -16,6 +16,7 @@ import { LinesEditor } from "@/components/LinesEditor";
 import { productsForLines, knownSuppliers } from "@/lib/achats";
 import { dimOptions } from "@/lib/dimfiltre";
 import { RepriseSource } from "@/components/RepriseSource";
+import { sourceAchat } from "@/lib/achats-copie";
 
 const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 
@@ -111,6 +112,8 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
     // Avoir fait depuis une facture : fournisseur et lignes repris, à corriger (quantités rendues ou montant à créditer).
     const src = nature !== "facture" && sp.depuis ? await db.query.facturesFournisseurs.findFirst({ where: and(eq(schema.facturesFournisseurs.id, sp.depuis), eq(schema.facturesFournisseurs.tenantId, tenant.id)) }) : undefined;
     // Avoir sur stock depuis une réception (marchandise rendue) : lignes reçues reprises (GYL 11 déc.).
+    const [ct, ci] = (sp.copie ?? "").split(":");
+    const copie = !sp.depuis && ct && ci ? await sourceAchat(tenant.id, ct, ci) : null;
     const srcRec = nature === "avoir_stock" && sp.depuis && !src ? await db.query.receptions.findFirst({ where: and(eq(schema.receptions.id, sp.depuis), eq(schema.receptions.tenantId, tenant.id)) }) : undefined;
     // « Reprendre les lignes » : factures (avoirs), réceptions (facture, avoir sur stock).
     const facturesSrc = nature !== "facture" ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "facture"), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
@@ -136,17 +139,17 @@ export default async function FicheFactureFournisseur({ searchParams }: { search
           <input type="hidden" name="type" value={nature} />
           <input type="hidden" name="depuis" value={src?.id ?? srcRec?.id ?? ""} />
           <div className="entete">
-            <div className="field"><label htmlFor="supplier">Fournisseur</label><input id="supplier" name="supplier" list="suppliers" required defaultValue={src?.supplier ?? srcRec?.supplier} /><datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></div>
+            <div className="field"><label htmlFor="supplier">Fournisseur</label><input id="supplier" name="supplier" list="suppliers" required defaultValue={src?.supplier ?? srcRec?.supplier ?? copie?.supplier} /><datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></div>
             <div className="field"><label htmlFor="supplierRef">{nature === "facture" ? "N° facture fournisseur" : "N° avoir fournisseur"}</label><input id="supplierRef" name="supplierRef" /></div>
             <div className="field"><label htmlFor="date">Date</label><input id="date" name="date" type="date" defaultValue={auj()} /></div>
             <div className="field"><label htmlFor="dueDate">Échéance</label><input id="dueDate" name="dueDate" type="date" /></div>
             <EnteteInfos tenant={tenant} infos={src?.infos ?? srcRec?.infos} utilisateur={user.name} />
-            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={src ? `Sur facture ${refPieceFf(src.type, src.number)}${src.supplierRef ? ` (${src.supplierRef})` : ""}` : srcRec ? `Sur réception ${ref("R", srcRec.number)}${srcRec.deliveryNote ? ` (BL ${srcRec.deliveryNote})` : ""}` : ""} /></div>
+            <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" defaultValue={src ? `Sur facture ${refPieceFf(src.type, src.number)}${src.supplierRef ? ` (${src.supplierRef})` : ""}` : srcRec ? `Sur réception ${ref("R", srcRec.number)}${srcRec.deliveryNote ? ` (BL ${srcRec.deliveryNote})` : ""}` : copie ? `Copie de ${copie.label}` : ""} /></div>
           </div>
           {nature === "avoir_stock" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir sur stock : la marchandise rendue au fournisseur sort du stock à la validation.</p>}
           {nature === "avoir" && <p className="muted" style={{ margin: "0 0 .3rem", fontSize: ".82rem" }}>Avoir financier : remise ou correction de prix, sans mouvement de stock.</p>}
           <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} qtyLabel={nature === "avoir_stock" ? "Rendu" : "Quantité"}
-            initial={src ? src.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents })) : (srcRec?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents ?? null, ecoCents: l.ecoCents }))}
+            initial={copie ? copie.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents })) : src ? src.lines.map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents })) : (srcRec?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents ?? null, ecoCents: l.ecoCents }))}
             pied={{ zones: taxesNature(tenant.settings.company, nature === "facture" ? "achat_facture" : "achat_avoir"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, fermer: "/app/achats/factures" }} />
         </form>
       </>

@@ -85,7 +85,9 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
                 {mode === "duplication" && (
                   <td className="num">
                     {ecrire && (
-                      <form action={dupliquerPiece}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="type" value={p.type} /><button className="btn btn-sm">Dupliquer</button></form>
+                      <form action={dupliquerPiece} className="dup-ligne"><input type="hidden" name="id" value={p.id} /><input type="hidden" name="type" value={p.type} />
+                        <select name="cible" defaultValue={p.type === "reception" ? "commande" : p.type} aria-label="Dupliquer en">{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>en {v.toLowerCase()}</option>)}</select>
+                        <button className="btn btn-sm">Dupliquer</button></form>
                     )}
                   </td>
                 )}

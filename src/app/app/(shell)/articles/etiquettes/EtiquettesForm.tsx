@@ -24,7 +24,7 @@ const ANCIENS: Record<string, string> = { "a4-3x8": "std-codebarre", "a4-4x10": 
 export type LotRow = { reception: number; date: string; fournisseur: string; lignes: { id: string; qte: number }[] };
 /** Pièce dont on peut éditer les étiquettes (GYL 10 déc. : « éditer les étiquettes par document, à savoir une réception »). */
 export type PieceEtq = { type: TypePieceEtq; id: string; ref: string; num: number; date: string; tiers: string; nb: number; qte: number; sous?: string };
-const TYPES_PIECE: [TypePieceEtq, string][] = [["reception", "Réceptions"], ["commande", "Commandes fournisseurs"], ["annonce", "Annonces de livraison"], ["facture", "Factures et avoirs fournisseurs"], ["transfert", "Transferts"]];
+const TYPES_PIECE: [TypePieceEtq, string][] = [["commande", "Commandes fournisseurs"], ["annonce", "Annonces de livraison"], ["reception", "Réceptions"], ["facture", "Factures et avoirs fournisseurs"], ["transfert", "Transferts"]];
 type Mode = "piece" | "demande" | "famille" | "fournisseur";
 const MODES: [Mode, string][] = [["piece", "Par pièce"], ["demande", "À la demande"], ["famille", "Par famille"], ["fournisseur", "Par fournisseur"]];
 

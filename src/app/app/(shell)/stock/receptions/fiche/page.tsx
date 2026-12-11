@@ -3,6 +3,7 @@ import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { RepriseSource } from "@/components/RepriseSource";
+import { sourceAchat } from "@/lib/achats-copie";
 import { annoncesActives, refAl } from "@/lib/annonces";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
@@ -14,7 +15,7 @@ import { LinesEditor } from "@/components/LinesEditor";
 import { AffectationLignes } from "@/components/AffectationLignes";
 import { receptionner } from "../../achats-actions";
 
-export default async function FicheReception({ searchParams }: { searchParams: Promise<{ commande?: string; annonce?: string; source?: string; err?: string }> }) {
+export default async function FicheReception({ searchParams }: { searchParams: Promise<{ commande?: string; annonce?: string; source?: string; copie?: string; err?: string }> }) {
   const { tenant, user } = await requireManager();
   const sp0 = await searchParams;
   // « Reprendre les lignes » (GYL 11 déc.) : source = C:<commande> ou A:<annonce>.
@@ -23,22 +24,25 @@ export default async function FicheReception({ searchParams }: { searchParams: P
   const an = sp.annonce ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, sp.annonce), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
   const o = !an && sp.commande ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.commande), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
   const [products, suppliers] = await Promise.all([productsForLines(tenant.id), knownSuppliers(tenant.id)]);
+  // Copie d'une autre pièce (Achat › Duplication « en réception ») : lignes reprises, réception libre enregistrée à la validation.
+  const [ct, ci] = (sp.copie ?? "").split(":");
+  const copie = !an && !o && ct && ci ? await sourceAchat(tenant.id, ct, ci) : null;
   // Génération depuis une commande ou une annonce : rien n'est affecté d'office, l'utilisateur affecte tout ou ligne par ligne.
   const sku = new Map(products.map((p) => [p.id, p.sku ?? null]));
   const source = an ? an.lines.map((l) => ({ ...l, deja: l.recu })) : o ? o.lines.map((l) => ({ ...l, deja: l.received })) : [];
   const lignesAff = source.map((l, i) => ({ cle: String(i), code: sku.get(l.productId) ?? null, designation: l.name, source: l.qty, deja: l.deja ?? 0, prixCents: l.unitCostCents }));
   return (
     <>
-      <h1>{an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : o ? `Réception de la commande ${ref("C", o.number)}` : "Réception sans commande"}</h1>
+      <h1>{an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : o ? `Réception de la commande ${ref("C", o.number)}` : copie ? `Réception (copie de ${copie.label})` : "Réception sans commande"}</h1>
       {(an || o) && <CrumbExtra texte={an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : `Réception de la commande ${ref("C", o!.number)}`} />}
       {sp.err === "fournisseur" && <p className="error">Indique le fournisseur.</p>}
       {sp.err === "vide" && <p className="error">Aucune quantité reçue : indique au moins une ligne.</p>}
       {(
         <RepriseSource
-          label="Depuis une commande ou une annonce" nom="source" caches={{ type: "reception" }} valeur={an ? `A:${an.id}` : o ? `C:${o.id}` : ""}
+          label="Depuis une annonce ou une commande" nom="source" caches={{ type: "reception" }} valeur={an ? `A:${an.id}` : o ? `C:${o.id}` : ""}
           groupes={[
-            { titre: "Commandes", options: (await db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, tenant.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle", "brouillon"])), orderBy: desc(schema.purchaseOrders.number), limit: 200 })).map((c) => ({ value: `C:${c.id}`, label: `${ref("C", c.number)} · ${c.supplier}` })) },
             { titre: "Annonces de livraison", options: annoncesActives(tenant.settings.company) ? (await db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 })).map((a) => ({ value: `A:${a.id}`, label: `${refAl(a.number)} · ${a.supplier}` })) : [] },
+            { titre: "Commandes", options: (await db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, tenant.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle", "brouillon"])), orderBy: desc(schema.purchaseOrders.number), limit: 200 })).map((c) => ({ value: `C:${c.id}`, label: `${ref("C", c.number)} · ${c.supplier}` })) },
           ]}
         />
       )}
@@ -48,7 +52,7 @@ export default async function FicheReception({ searchParams }: { searchParams: P
         <div className="entete">
           <div className="field">
             <label htmlFor="supplier">Fournisseur</label>
-            {an ? <input id="supplier" value={an.supplier} disabled /> : o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></>}
+            {an ? <input id="supplier" value={an.supplier} disabled /> : o ? <input id="supplier" value={o.supplier} disabled /> : <><input id="supplier" name="supplier" list="suppliers" required defaultValue={copie?.supplier} /><datalist id="suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist><TiersPlus kind="fournisseur" cible="supplier" /></>}
           </div>
           <div className="field"><label htmlFor="deliveryNote">N° du bon de livraison</label><input id="deliveryNote" name="deliveryNote" defaultValue={an?.reference ?? ""} /></div>
           <EnteteInfos tenant={tenant} infos={o?.infos ?? an?.infos} utilisateur={user.name} />
@@ -63,7 +67,7 @@ export default async function FicheReception({ searchParams }: { searchParams: P
         ) : (
           <>
             <h3 className="titre-lignes">Articles reçus</h3>
-            <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={[]} qtyLabel="Reçu" pied={{ zones: taxesNature(tenant.settings.company, "reception"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/stock/receptions" }} />
+            <LinesEditor conditions={await conditionsAchat(tenant.id, tenant.settings)} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={(copie?.lines ?? []).map((l) => ({ productId: l.productId, qty: l.qty, costCents: l.unitCostCents, ecoCents: l.ecoCents }))} qtyLabel="Reçu" pied={{ zones: taxesNature(tenant.settings.company, "reception"), remise: true, port: true, acompte: true, tva: true, valider: true, tauxTva: tenant.settings.vatRates, enregistrer: "Enregistrer", fermer: "/app/stock/receptions" }} />
           </>
         )}
       </form>
