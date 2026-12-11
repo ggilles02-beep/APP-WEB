@@ -2082,3 +2082,11 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .ec-bt-poignee { position: absolute; right: -4px; top: 15%; bottom: 15%; width: 9px; cursor: col-resize; touch-action: none; }
 .ec-bt-poignee::after { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: #93c5fd; opacity: 0; }
 .ec-pos-funcs button:hover .ec-bt-poignee::after { opacity: 1; }
+/* Fiche caisse › Généralités serrée (GYL 11 déc.) */
+.cg .cg-tete { grid-template-columns: 90px 80px minmax(0, 1fr) auto; }
+.cg .cg-vente { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cg h2 { margin: .6rem 0 .3rem; font-size: 1rem; }
+.cg .form-grid + .form-grid { margin-top: .3rem; }
+.cg-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .1rem 1rem; margin-top: .5rem; }
+.cg-cases .chk { margin: 0; padding: .2rem 0; }
+@media (max-width: 760px) { .cg .cg-tete, .cg .cg-vente, .cg-cases { grid-template-columns: 1fr; } }

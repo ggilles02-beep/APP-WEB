@@ -100,66 +100,63 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         <input type="hidden" name="onglet" value={tab.key} />
 
         {tab.key === "generalites" && (
-          <>
-            <div className="form-grid">
-              <div className="field"><label>Code</label><input value={c.code} disabled /></div>
+          <div className="cg">
+            <div className="form-grid cg-tete">
+              <div className="field"><label>Code</label><input value={c.code} disabled size={5} /></div>
               <div className="field"><label htmlFor="rank">Rang</label><input id="rank" name="rank" type="number" min={1} defaultValue={c.rank} /></div>
+              <div className="field"><label htmlFor="label">Intitulé</label><input id="label" name="label" defaultValue={c.label} maxLength={40} required /></div>
               <div className="field" style={{ alignSelf: "end" }}><Check name="unavailable" label="Caisse indisponible" checked={c.unavailable} /></div>
-              <div className="field span2"><label htmlFor="label">Intitulé</label><input id="label" name="label" defaultValue={c.label} maxLength={40} required /></div>
+            </div>
+            <div className="form-grid">
               <DepotsCaisse {...etablissementsFor(tenant.settings)} caisse={c.code} etab0={etablissementDeCaisse(tenant.settings, c)} defaut0={depotCaisse(tenant.settings, c)} utilisables0={depotsDeCaisse(tenant.settings, c)} />
             </div>
 
             <h2>Ticket de vente</h2>
-            <div className="form-cols">
-              <div>
-                {tenant.settings.modules.clients && (
-                  <div className="field">
-                    <label htmlFor="defaultCustomerId">Client par défaut</label>
-                    <select id="defaultCustomerId" name="defaultCustomerId" defaultValue={S.defaultCustomerId}>
-                      <option value="">Client de passage</option>
-                      {clients.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                    </select>
-                  </div>
-                )}
-                <Check name="customerEntry" label="Saisie du client" checked={S.customerEntry} hint="Choix du client sur l'écran de vente" />
-                <Check name="customerByName" label="Saisie du client par son nom" checked={S.customerByName} />
-                <Check name="attachLastTicket" label="Rattachement du dernier ticket à un client" checked={S.attachLastTicket} hint="Bientôt pris en compte (déjà possible dans Encaissement > Corrections)" />
-                <div className="field" style={{ marginTop: ".8rem" }}>
-                  <label htmlFor="customerThreshold">Seuil client obligatoire (€)</label>
-                  <input id="customerThreshold" name="customerThreshold" inputMode="decimal" defaultValue={money(S.customerThresholdCents)} />
-                  <small className="muted">Au-delà de ce montant, un client doit être choisi. 0 = jamais.</small>
+            <div className="form-grid cg-vente">
+              {tenant.settings.modules.clients && (
+                <div className="field">
+                  <label htmlFor="defaultCustomerId">Client par défaut</label>
+                  <select id="defaultCustomerId" name="defaultCustomerId" defaultValue={S.defaultCustomerId}>
+                    <option value="">Client de passage</option>
+                    {clients.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
                 </div>
-                <Check name="gridPreposition" label="Pré-positionnement sur la grille" checked={S.gridPreposition} hint="Revenir sur « Tout » après chaque vente" />
-                <Check name="autoNewLine" label="Passage automatique à la ligne" checked={S.autoNewLine} hint="Chaque article ajouté crée une nouvelle ligne" />
-                <Check name="showBasePrice" label="Afficher le prix de base" checked={S.showBasePrice} />
-                <div className="form-grid" style={{ marginTop: ".8rem" }}>
-                  <div className="field">
-                    <label htmlFor="priceMode">Prix de vente</label>
-                    <select id="priceMode" name="priceMode" defaultValue={S.priceMode}>
-                      <option value="ttc">Facturé TTC</option>
-                      <option value="ht">Facturé HT (bientôt)</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="zeroPriceControl">Contrôle prix à zéro</label>
-                    <select id="zeroPriceControl" name="zeroPriceControl" defaultValue={S.zeroPriceControl}>
-                      <option value="aucun">Pas de contrôle</option>
-                      <option value="avertir">Avertir</option>
-                      <option value="bloquer">Bloquer</option>
-                    </select>
-                  </div>
-                </div>
+              )}
+              <div className="field">
+                <label htmlFor="customerThreshold">Seuil client obligatoire (€)</label>
+                <input id="customerThreshold" name="customerThreshold" inputMode="decimal" defaultValue={money(S.customerThresholdCents)} title="Au-delà de ce montant, un client doit être choisi. 0 = jamais." />
               </div>
-              <div>
-                <Check name="pauseBeforeNext" label="Pause avant ticket suivant" checked={S.pauseBeforeNext} hint="Garder l'écran « vente enregistrée » jusqu'à un appui" />
-                <Check name="forceUppercase" label="Forcer le clavier en majuscules" checked={S.forceUppercase} hint="Pour la recherche d'article" />
-                <Check name="emptyLinesAllowed" label="Lignes vides autorisées" checked={S.emptyLinesAllowed} hint="Bientôt pris en compte" />
-                <Check name="invoiceOverThreshold" label="Facture si dépassement du seuil" checked={S.invoiceOverThreshold} hint="Bientôt pris en compte (module facture)" />
-                <Check name="invoiceIfCompany" label="Facture si client entreprise" checked={S.invoiceIfCompany} hint="Bientôt pris en compte (module facture)" />
-                <Check name="validateChequePrint" label="Valider l'impression des chèques" checked={S.validateChequePrint} hint="Bientôt pris en compte" />
+              <div className="field">
+                <label htmlFor="priceMode">Prix de vente</label>
+                <select id="priceMode" name="priceMode" defaultValue={S.priceMode}>
+                  <option value="ttc">Facturé TTC</option>
+                  <option value="ht">Facturé HT (bientôt)</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="zeroPriceControl">Contrôle prix à zéro</label>
+                <select id="zeroPriceControl" name="zeroPriceControl" defaultValue={S.zeroPriceControl}>
+                  <option value="aucun">Pas de contrôle</option>
+                  <option value="avertir">Avertir</option>
+                  <option value="bloquer">Bloquer</option>
+                </select>
               </div>
             </div>
-          </>
+            <div className="cg-cases">
+              <Check name="customerEntry" label="Saisie du client" checked={S.customerEntry} />
+              <Check name="customerByName" label="Saisie du client par son nom" checked={S.customerByName} />
+              <Check name="attachLastTicket" label="Rattachement du dernier ticket à un client" checked={S.attachLastTicket} />
+              <Check name="gridPreposition" label="Pré-positionnement sur la grille" checked={S.gridPreposition} />
+              <Check name="autoNewLine" label="Passage automatique à la ligne" checked={S.autoNewLine} />
+              <Check name="showBasePrice" label="Afficher le prix de base" checked={S.showBasePrice} />
+              <Check name="pauseBeforeNext" label="Pause avant ticket suivant" checked={S.pauseBeforeNext} />
+              <Check name="forceUppercase" label="Forcer le clavier en majuscules" checked={S.forceUppercase} />
+              <Check name="emptyLinesAllowed" label="Lignes vides autorisées" checked={S.emptyLinesAllowed} />
+              <Check name="invoiceOverThreshold" label="Facture si dépassement du seuil" checked={S.invoiceOverThreshold} />
+              <Check name="invoiceIfCompany" label="Facture si client entreprise" checked={S.invoiceIfCompany} />
+              <Check name="validateChequePrint" label="Valider l'impression des chèques" checked={S.validateChequePrint} />
+            </div>
+          </div>
         )}
 
         {tab.key === "preferences" && (
