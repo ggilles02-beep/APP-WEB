@@ -462,6 +462,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
           })),
             { label: "Caisses connectées", href: "/app/parametres/caisses-connectees", icon: "caisse" },
             { label: "Sauvegardes", href: "/app/parametres/sauvegardes", icon: "export" },
+            { label: "Restauration", href: "/app/parametres/restauration", icon: "nouveau" },
           ],
         },
         {

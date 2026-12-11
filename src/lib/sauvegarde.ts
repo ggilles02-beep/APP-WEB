@@ -1,7 +1,7 @@
 // Sauvegarde et restauration d'un espace (GYL 11 déc. : Paramètres › Administration › Sauvegardes).
 // Une sauvegarde = toutes les lignes de l'espace (tables avec tenant_id + lignes de tickets et paiements),
 // en JSON compressé (.json.gz), envoyée vers les destinations choisies : dossier du serveur, cloud S3 compatible, WebDAV.
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -24,6 +24,8 @@ export type ConfSauvegarde = {
   s3: ConfS3;
   webdav: ConfWebdav;
   poste: { actif: boolean };
+  /** Chiffrement des fichiers : phrase secrète gardée chiffrée (clé du serveur) pour les sauvegardes automatiques ; verif = sel:empreinte scrypt. */
+  chiffrement: { actif: boolean; phrase: string; verif: string; depuis?: string };
   derniere?: string; // ISO de la dernière sauvegarde automatique lancée
 };
 export const CONF_DEFAUT: ConfSauvegarde = {
@@ -32,10 +34,11 @@ export const CONF_DEFAUT: ConfSauvegarde = {
   s3: { actif: false, endpoint: "", region: "", bucket: "", dossier: "", cle: "", secret: "" },
   webdav: { actif: false, url: "", utilisateur: "", motDePasse: "" },
   poste: { actif: false },
+  chiffrement: { actif: false, phrase: "", verif: "" },
 };
 export function confSauvegarde(company: Record<string, unknown> | undefined): ConfSauvegarde {
   const c = (company?.sauvegarde ?? {}) as Partial<ConfSauvegarde>;
-  return { ...CONF_DEFAUT, ...c, serveur: { ...CONF_DEFAUT.serveur, ...c.serveur }, s3: { ...CONF_DEFAUT.s3, ...c.s3 }, webdav: { ...CONF_DEFAUT.webdav, ...c.webdav }, poste: { ...CONF_DEFAUT.poste, ...c.poste } };
+  return { ...CONF_DEFAUT, ...c, serveur: { ...CONF_DEFAUT.serveur, ...c.serveur }, s3: { ...CONF_DEFAUT.s3, ...c.s3 }, webdav: { ...CONF_DEFAUT.webdav, ...c.webdav }, poste: { ...CONF_DEFAUT.poste, ...c.poste }, chiffrement: { ...CONF_DEFAUT.chiffrement, ...c.chiffrement } };
 }
 
 // ——— Secrets (clé S3, mot de passe WebDAV) chiffrés dans les réglages ———
@@ -55,6 +58,44 @@ export function dechiffrer(v: string) {
     d.setAuthTag(b.subarray(12, 28));
     return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8");
   } catch { return ""; }
+}
+
+// ——— Chiffrement des fichiers de sauvegarde ———
+// Format : « CWSAVE1\n » + sel (16) + IV (12) + étiquette GCM (16) + données gzip chiffrées (AES-256-GCM).
+// Clé = scrypt(phrase secrète, sel, N = 2^15, r = 8, p = 1) : sel et IV neufs à chaque fichier.
+const MAGIC = Buffer.from("CWSAVE1\n");
+const derive = (phrase: string, sel: Buffer) => scryptSync(phrase.normalize("NFC"), sel, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+export const estChiffre = (buf: Buffer) => buf.subarray(0, MAGIC.length).equals(MAGIC);
+export function chiffrerFichier(buf: Buffer, phrase: string) {
+  const sel = randomBytes(16), iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", derive(phrase, sel), iv);
+  c.setAAD(MAGIC);
+  const e = Buffer.concat([c.update(buf), c.final()]);
+  return Buffer.concat([MAGIC, sel, iv, c.getAuthTag(), e]);
+}
+export class PhraseRequise extends Error { constructor(m = "Cette sauvegarde est chiffrée : saisis la phrase secrète.") { super(m); } }
+export function dechiffrerFichier(buf: Buffer, phrase: string) {
+  if (!phrase) throw new PhraseRequise();
+  const o = MAGIC.length;
+  const d = createDecipheriv("aes-256-gcm", derive(phrase, buf.subarray(o, o + 16)), buf.subarray(o + 16, o + 28));
+  d.setAAD(MAGIC);
+  d.setAuthTag(buf.subarray(o + 28, o + 44));
+  try { return Buffer.concat([d.update(buf.subarray(o + 44)), d.final()]); }
+  catch { throw new PhraseRequise("Phrase secrète incorrecte, ou fichier modifié ou abîmé : restauration impossible."); }
+}
+/** Empreinte de vérification d'une phrase secrète (jamais la phrase elle-même). */
+export function verifPhrase(phrase: string) { const sel = randomBytes(16); return `${sel.toString("hex")}:${derive(phrase, sel).toString("hex")}`; }
+export function phraseCorrecte(phrase: string, verif: string) {
+  const [sel, h] = verif.split(":");
+  if (!sel || !h || !phrase) return false;
+  return timingSafeEqual(derive(phrase, Buffer.from(sel, "hex")), Buffer.from(h, "hex"));
+}
+/** Fichier final : gzip, chiffré si le chiffrement est actif. */
+export function emballer(gz: Buffer, conf: ConfSauvegarde) {
+  if (!conf.chiffrement.actif) return { buf: gz, chiffree: false };
+  const phrase = dechiffrer(conf.chiffrement.phrase);
+  if (!phrase) throw new Error("Chiffrement actif mais phrase secrète illisible (clé du serveur changée) : redéfinis-la.");
+  return { buf: chiffrerFichier(gz, phrase), chiffree: true };
 }
 
 // ——— Dossier du serveur ———
@@ -106,7 +147,8 @@ async function structure(): Promise<Table[]> {
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
 const filtre = (t: Table) => (t.tenant ? `tenant_id = $1` : `${q(t.parent!.col)} in (select id from ${q(t.parent!.table)} where tenant_id = $1)`);
 
-export type Contenu = { format: string; version: number; tenantId: string; nom: string; date: string; migration: string; tenant: Record<string, unknown>; tables: Record<string, Record<string, unknown>[]> };
+export type Contenu = { format: string; version: number; tenantId: string; nom: string; date: string; migration: string; tenant: Record<string, unknown>; tables: Record<string, Record<string, unknown>[]>; controle?: string };
+const controleDe = (c: Pick<Contenu, "tenantId" | "date" | "tenant" | "tables">) => createHash("sha256").update(JSON.stringify([c.tenantId, c.date, c.tenant, c.tables])).digest("hex");
 
 /** Toutes les données de l'espace, compressées. */
 export async function exporterEspace(tenantId: string): Promise<{ buf: Buffer; contenu: Contenu }> {
@@ -118,16 +160,30 @@ export async function exporterEspace(tenantId: string): Promise<{ buf: Buffer; c
   const tn = (await pool.query(`select row_to_json(t) j from tenants t where id = $1`, [tenantId])).rows[0]?.j ?? {};
   const mig = await pool.query(`select hash from drizzle.__drizzle_migrations order by created_at desc limit 1`).catch(() => ({ rows: [] as { hash: string }[] }));
   const contenu: Contenu = { format: FORMAT, version: 1, tenantId, nom: String(tn.name ?? ""), date: new Date().toISOString(), migration: mig.rows[0]?.hash ?? "", tenant: tn, tables };
+  contenu.controle = controleDe(contenu);
   return { buf: gzipSync(Buffer.from(JSON.stringify(contenu))), contenu };
 }
 
-export function lireFichier(buf: Buffer): Contenu {
+/** Lit une sauvegarde (déchiffrée avec la phrase si besoin) et vérifie son intégrité. */
+export function lireFichier(brut: Buffer, phrase = ""): Contenu {
+  const buf = estChiffre(brut) ? dechiffrerFichier(brut, phrase) : brut;
   let txt: string;
   try { txt = (buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf).toString("utf8"); } catch { throw new Error("Fichier illisible : ce n'est pas une sauvegarde."); }
   let c: Contenu;
   try { c = JSON.parse(txt); } catch { throw new Error("Fichier illisible : ce n'est pas une sauvegarde."); }
   if (c?.format !== FORMAT || !c.tables || !c.tenantId) throw new Error("Ce fichier n'est pas une sauvegarde de cette application.");
+  if (c.controle && c.controle !== controleDe(c)) throw new Error("Contrôle d'intégrité en échec : le contenu de la sauvegarde a été modifié.");
   return c;
+}
+
+/** Résumé affiché avant restauration. */
+export function resume(c: Contenu) {
+  const n = (t: string) => c.tables[t]?.length ?? 0;
+  return {
+    date: c.date, nom: c.nom, version: c.version, controle: !!c.controle,
+    lignes: Object.values(c.tables).reduce((t, r) => t + r.length, 0),
+    articles: n("products"), tickets: n("sales"), clients: n("tiers"), utilisateurs: n("users"), mouvements: n("stock_movements"),
+  };
 }
 
 /** Remplace toutes les données de l'espace par celles de la sauvegarde (une seule transaction : tout ou rien). */
@@ -248,27 +304,28 @@ export async function tester(dest: Dest, tenantId: string, conf: ConfSauvegarde)
   if (!r.equals(b)) throw new Error("Le fichier relu ne correspond pas.");
 }
 
-export const nomFichier = (nom: string, d = new Date()) => {
+export const nomFichier = (nom: string, d = new Date(), chiffree = false) => {
   const p = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d);
   const v = (t: string) => p.find((x) => x.type === t)?.value ?? "";
   const slug = nom.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 30) || "espace";
-  return `sauvegarde-${slug}-${v("year")}${v("month")}${v("day")}-${v("hour")}${v("minute")}${v("second")}-${randomBytes(2).toString("hex")}.json.gz`;
+  return `sauvegarde-${slug}-${v("year")}${v("month")}${v("day")}-${v("hour")}${v("minute")}${v("second")}-${randomBytes(2).toString("hex")}${chiffree ? ".cwsave" : ".json.gz"}`;
 };
 
 export type ResultatDest = { dest: Dest; ok: boolean; message?: string; supprimee?: boolean };
 
 /** Fait une sauvegarde, l'envoie aux destinations actives, l'inscrit à l'historique et ne garde que les N dernières. */
 export async function lancerSauvegarde(tenantId: string, conf: ConfSauvegarde, origine: "manuelle" | "auto" | "avant-restauration", userName: string | null) {
-  const { buf, contenu } = await exporterEspace(tenantId);
-  const fichier = nomFichier(contenu.nom);
+  const ex = await exporterEspace(tenantId);
+  const { buf, chiffree } = emballer(ex.buf, conf);
+  const fichier = nomFichier(ex.contenu.nom, new Date(), chiffree);
   const empreinte = createHash("sha256").update(buf).digest("hex");
   const resultats: ResultatDest[] = [];
   for (const d of destinationsActives(conf)) {
     try { await envoyer(d, tenantId, conf, fichier, buf); resultats.push({ dest: d, ok: true }); }
     catch (e) { resultats.push({ dest: d, ok: false, message: (e as Error).message.slice(0, 200) }); }
   }
-  const r = await pool.query<{ id: string }>(`insert into sauvegardes (tenant_id, origine, fichier, taille, empreinte, destinations, user_name) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-    [tenantId, origine, fichier, buf.length, empreinte, JSON.stringify(resultats), userName]);
+  const r = await pool.query<{ id: string }>(`insert into sauvegardes (tenant_id, origine, fichier, taille, empreinte, destinations, user_name, chiffree) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+    [tenantId, origine, fichier, buf.length, empreinte, JSON.stringify(resultats), userName, chiffree]);
   await nettoyer(tenantId, conf);
   return { id: r.rows[0].id, fichier, taille: buf.length, resultats, buf };
 }

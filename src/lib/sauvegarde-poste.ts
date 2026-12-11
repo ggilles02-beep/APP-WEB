@@ -41,11 +41,14 @@ export async function autorise(d: Dossier, demander: boolean) {
 }
 
 /** Télécharge une sauvegarde neuve, l'écrit dans le dossier, garde les `conserver` dernières. Renvoie le nom du fichier. */
-export async function ecrireSurPoste(conserver: number, auto = false) {
+export async function ecrireSurPoste(conserver: number, auto = false, motDePasse = "") {
   const d = await dossierPoste();
   if (!d) throw new Error("Aucun dossier choisi sur ce poste.");
   if (!(await autorise(d, !auto))) throw new Error("Le navigateur n'a pas l'autorisation d'écrire dans ce dossier.");
-  const r = await fetch(`/app/sauvegardes/export?poste=1${auto ? "&auto=1" : ""}`);
+  let r: Response;
+  if (motDePasse) { const f = new FormData(); f.set("poste", "1"); f.set("motDePasse", motDePasse); r = await fetch("/app/sauvegardes/export", { method: "POST", body: f }); }
+  else r = await fetch(`/app/sauvegardes/export?poste=1${auto ? "&auto=1" : ""}`);
+  if (r.status === 401) throw new Error(motDePasse ? "Mot de passe incorrect." : "Sauvegarde non chiffrée : saisis ton mot de passe.");
   if (!r.ok) throw new Error(`Sauvegarde refusée (${r.status}).`);
   const nom = r.headers.get("X-Fichier") ?? `sauvegarde-${Date.now()}.json.gz`;
   const f = await d.getFileHandle(nom, { create: true });
@@ -55,7 +58,7 @@ export async function ecrireSurPoste(conserver: number, auto = false) {
   // Copies conservées : les plus anciennes sont effacées.
   if (d.values) {
     const noms: string[] = [];
-    for await (const h of d.values()) if (h.kind === "file" && /^sauvegarde-.*\.json\.gz$/.test(h.name)) noms.push(h.name);
+    for await (const h of d.values()) if (h.kind === "file" && /^sauvegarde-.*\.(json\.gz|cwsave)$/.test(h.name)) noms.push(h.name);
     noms.sort((a, b) => a.replace(/^.*-(\d{8}-\d{6})-.*$/, "$1").localeCompare(b.replace(/^.*-(\d{8}-\d{6})-.*$/, "$1")));
     for (const n of noms.slice(0, Math.max(0, noms.length - Math.max(1, conserver)))) await d.removeEntry(n).catch(() => {});
   }

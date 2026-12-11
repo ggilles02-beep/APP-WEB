@@ -2,12 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { db, pool, schema } from "@/db";
+import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
+import { motDePasseOk } from "@/lib/reauth";
 import {
-  CONF_DEFAUT, NOMS_DEST, chiffrer, confSauvegarde, lancerSauvegarde, lire, lireFichier, restaurerEspace, tester,
-  type ConfSauvegarde, type Dest, type Frequence, type ResultatDest,
+  CONF_DEFAUT, NOMS_DEST, chiffrer, confSauvegarde, lancerSauvegarde, phraseCorrecte, tester, verifPhrase,
+  type ConfSauvegarde, type Dest, type Frequence,
 } from "@/lib/sauvegarde";
 
 const PAGE = "/app/parametres/sauvegardes";
@@ -73,29 +74,28 @@ export async function testerDestination(dest: Dest) {
   }
 }
 
-/** Restauration d'une sauvegarde de l'historique (sauvegarde de l'état actuel faite avant). */
-export async function restaurerHistorique(f: FormData) {
+/** Chiffrement des sauvegardes : activer, changer la phrase secrète, désactiver (mot de passe du gérant à chaque fois). */
+export async function reglerChiffrement(f: FormData) {
   const { tenant, user } = await gerant();
-  if (s(f, "confirmation").toUpperCase() !== "RESTAURER") redirect(`${PAGE}?err=${encodeURIComponent("Tape RESTAURER pour confirmer.")}`);
-  const id = s(f, "id", 40);
-  const row = (await pool.query<{ fichier: string; destinations: ResultatDest[]; created_at: Date }>(`select fichier, destinations, created_at from sauvegardes where id = $1 and tenant_id = $2`, [id, tenant.id])).rows[0];
-  if (!row) redirect(`${PAGE}?err=${encodeURIComponent("Sauvegarde introuvable.")}`);
+  const quoi = s(f, "quoi", 20);
+  const err = (m: string) => redirect(`${PAGE}?err=${encodeURIComponent(m)}#chiffrement`);
+  if (!(await motDePasseOk({ id: user.id, name: user.name, tenantId: tenant.id }, String(f.get("motDePasse") ?? ""), "réglage du chiffrement des sauvegardes"))) err("Mot de passe incorrect.");
   const conf = confSauvegarde(tenant.settings.company);
-  let message = "";
-  try {
-    let buf: Buffer | null = null;
-    for (const d of row.destinations.filter((x) => x.ok && !x.supprimee)) {
-      try { buf = await lire(d.dest, tenant.id, conf, row.fichier); break; } catch { /* destination suivante */ }
-    }
-    if (!buf) throw new Error("Fichier introuvable sur les destinations (supprimé ou inaccessible).");
-    const contenu = lireFichier(buf);
-    await lancerSauvegarde(tenant.id, conf, "avant-restauration", user.name);
-    const n = await restaurerEspace(tenant.id, contenu);
-    await pool.query(`update sauvegardes set restauree_le = now() where id = $1`, [id]);
-    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "restauration", message: `Restauration de la sauvegarde ${row.fichier} (${n} lignes) ; état précédent sauvegardé` });
-  } catch (e) {
-    message = (e as Error).message;
+  if (quoi === "desactiver") {
+    conf.chiffrement = { actif: false, phrase: "", verif: "" };
+  } else {
+    const p1 = String(f.get("phrase1") ?? ""), p2 = String(f.get("phrase2") ?? "");
+    if (p1.length < 12) err("La phrase secrète doit faire au moins 12 caractères.");
+    if (p1 !== p2) err("Les deux phrases secrètes ne sont pas identiques.");
+    if (f.get("note") !== "on") err("Coche la case : sans la phrase secrète, les sauvegardes chiffrées sont irrécupérables.");
+    if (quoi === "changer" && !phraseCorrecte(String(f.get("ancienne") ?? ""), conf.chiffrement.verif)) err("Ancienne phrase secrète incorrecte.");
+    conf.chiffrement = { actif: true, phrase: chiffrer(p1), verif: verifPhrase(p1), depuis: new Date().toISOString() };
   }
-  revalidatePath("/app", "layout");
-  redirect(`${PAGE}?${message ? `err=${encodeURIComponent(message)}` : "ok=restauree"}`);
+  const st = structuredClone(tenant.settings);
+  st.company ??= {};
+  st.company.sauvegarde = conf;
+  await db.update(schema.tenants).set({ settings: st }).where(eq(schema.tenants.id, tenant.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "securite", message: quoi === "desactiver" ? "Chiffrement des sauvegardes désactivé" : quoi === "changer" ? "Phrase secrète des sauvegardes changée" : "Chiffrement des sauvegardes activé" });
+  revalidatePath(PAGE);
+  redirect(`${PAGE}?ok=${quoi === "desactiver" ? "dechiffre" : "chiffre"}#chiffrement`);
 }

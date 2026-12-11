@@ -4,11 +4,12 @@ import type { ConfSauvegarde, Dest } from "@/lib/sauvegarde";
 import { testerDestination } from "./actions";
 import { dossierPoste, ecrireSurPoste, posteCompatible, choisirDossierPoste } from "@/lib/sauvegarde-poste";
 
-export function SauvegardesForm({ action, conf, serveur }: { action: (f: FormData) => Promise<void>; conf: ConfSauvegarde; serveur: { disponible: boolean; libre: boolean; chemin: string } }) {
+export function SauvegardesForm({ action, conf, serveur, chiffre }: { action: (f: FormData) => Promise<void>; conf: ConfSauvegarde; chiffre: boolean; serveur: { disponible: boolean; libre: boolean; chemin: string } }) {
   const [freq, setFreq] = useState(conf.frequence);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [dossier, setDossier] = useState<string | null>(null);
   const [compat, setCompat] = useState(true);
+  const [mdp, setMdp] = useState("");
   useEffect(() => { setCompat(posteCompatible()); dossierPoste().then((d) => setDossier(d?.name ?? null)); }, []);
   const test = async (d: Dest) => { setMsg({ ok: true, text: "Test en cours…" }); const r = await testerDestination(d); setMsg({ ok: r.ok, text: r.message }); };
   const btnTest = (d: Dest) => <button type="button" className="btn btn-sm" onClick={() => test(d)}>Tester</button>;
@@ -40,9 +41,11 @@ export function SauvegardesForm({ action, conf, serveur }: { action: (f: FormDat
 
         <div className="sv-dest-ligne">
           <label className="chk"><input type="checkbox" name="poste_actif" defaultChecked={conf.poste.actif} /><span>Ce poste / disque externe</span></label>
+          {!chiffre && <span className="muted" title="La sauvegarde automatique sur le poste n'écrit que des fichiers chiffrés">auto : chiffrement requis</span>}
           <button type="button" className="btn btn-sm" disabled={!compat} onClick={async () => { try { const d = await choisirDossierPoste(); setDossier(d.name); setMsg({ ok: true, text: `Dossier choisi : ${d.name}` }); } catch (e) { if ((e as Error).name !== "AbortError") setMsg({ ok: false, text: (e as Error).message }); } }}>Choisir le dossier</button>
           <span className="muted">{!compat ? "Navigateur non compatible : Chrome ou Edge sur ordinateur." : dossier ? `Dossier : ${dossier}` : "Aucun dossier choisi sur ce poste"}</span>
-          {dossier && <button type="button" className="btn btn-sm" onClick={async () => { setMsg({ ok: true, text: "Sauvegarde en cours…" }); try { const n = await ecrireSurPoste(conf.conserver); setMsg({ ok: true, text: `Sauvegarde écrite dans ${dossier} : ${n}` }); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } }}>Sauvegarder sur ce dossier</button>}
+          {dossier && !chiffre && <input type="password" value={mdp} onChange={(e) => setMdp(e.target.value)} placeholder="Ton mot de passe" aria-label="Ton mot de passe pour écrire sur ce poste" autoComplete="current-password" />}
+          {dossier && <button type="button" className="btn btn-sm" onClick={async () => { setMsg({ ok: true, text: "Sauvegarde en cours…" }); try { const n = await ecrireSurPoste(conf.conserver, false, chiffre ? "" : mdp); setMsg({ ok: true, text: `Sauvegarde écrite dans ${dossier} : ${n}` }); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } }}>Sauvegarder sur ce dossier</button>}
         </div>
 
         <div className="sv-dest-ligne sv-cloud">

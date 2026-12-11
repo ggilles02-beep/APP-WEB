@@ -2238,3 +2238,25 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .pos-apercu-bandeau { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 50; display: flex; gap: .5rem; align-items: center; background: #f59e0b; color: #111827; border-radius: 8px; padding: .2rem .3rem .2rem .7rem; font-size: .8rem; box-shadow: 0 4px 14px rgba(0,0,0,.25); pointer-events: auto; }
 .pos-apercu-bandeau button { display: inline-flex; gap: .2rem; align-items: center; border: 0; background: #111827; color: #fff; border-radius: 6px; padding: .2rem .5rem; cursor: pointer; font: inherit; }
 .pos-apercu .pos-funcs, .pos-apercu .tk-go, .pos-apercu .tk-actions button:not(.tk-padbtn), .pos-apercu .tk-pay button, .pos-apercu .pos-bar a, .pos-apercu .pos-bar .pos-bar-btn, .pos-apercu .pos-bar select, .pos-apercu .note-btn { pointer-events: none; }
+.sv-dl { display: flex; gap: .25rem; align-items: center; margin: 0; }
+.sv-mdp { height: 28px; width: 9.5rem; font-size: .8rem; padding: 0 .4rem; }
+.sv-ligne { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .25rem; font-size: .8rem; }
+.sv-ligne input:not([type=checkbox]) { height: 26px; width: 12rem; font-size: .8rem; padding: 0 .4rem; }
+.sv-chiffrement { flex-direction: column; align-items: stretch; }
+.sv-chiffrement details summary { list-style: none; display: inline-flex; }
+.sv-info { font-size: .74rem; }
+/* Restauration (GYL 11 déc.) */
+.rt { display: grid; gap: .35rem; }
+.rt-source, .rt-confirme { flex-wrap: wrap; align-items: center; }
+.rt-liste { width: 100%; max-height: 30dvh; overflow: auto; }
+.rt-liste td, .rt-liste th { padding: .15rem .4rem; font-size: .8rem; }
+.rt-liste tr { cursor: pointer; }
+.rt-liste tr.sel td { background: #eef6fc; }
+.rt-fic { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
+.rt-phrase { width: 14rem; }
+.rt-apercu .rt-grille { display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .82rem; }
+.rt-apercu.ko { border-color: #fecaca; }
+.rt-emp { font-family: ui-monospace, monospace; font-size: .72rem; }
+.rt-alerte { font-size: .78rem; color: #b45309; width: 100%; }
+.rt-confirme input { width: 11rem; }
+.rt-confirme:disabled { opacity: .5; }
