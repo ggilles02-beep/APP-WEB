@@ -100,7 +100,8 @@ export default async function FicheAnnonce({ searchParams }: { searchParams: Pro
       {sp.err === "vide" && <p className="error">Indique au moins un article et une quantité.</p>}
       {ecrire ? (
         <>
-          <form className="row" style={{ gap: ".5rem", marginBottom: ".8rem" }}>
+          <form className="row reprise-source" style={{ gap: ".5rem", marginBottom: ".8rem" }}>
+            <input type="hidden" name="type" value="annonce" />
             <label htmlFor="commande">Depuis une commande</label>
             <select id="commande" name="commande" defaultValue={o?.id ?? ""}><option value="">— Aucune —</option>{cmds.map((c) => <option key={c.id} value={c.id}>{ref("C", c.number)} · {c.supplier}</option>)}</select>
             <button className="btn">Reprendre les lignes</button>

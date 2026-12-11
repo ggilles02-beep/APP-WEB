@@ -1,7 +1,9 @@
 import { conditionsAchat } from "@/lib/conditions-serveur";
 import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { RepriseSource } from "@/components/RepriseSource";
+import { annoncesActives, refAl } from "@/lib/annonces";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { db, schema } from "@/db";
@@ -12,9 +14,11 @@ import { LinesEditor } from "@/components/LinesEditor";
 import { AffectationLignes } from "@/components/AffectationLignes";
 import { receptionner } from "../../achats-actions";
 
-export default async function FicheReception({ searchParams }: { searchParams: Promise<{ commande?: string; annonce?: string; err?: string }> }) {
+export default async function FicheReception({ searchParams }: { searchParams: Promise<{ commande?: string; annonce?: string; source?: string; err?: string }> }) {
   const { tenant, user } = await requireManager();
-  const sp = await searchParams;
+  const sp0 = await searchParams;
+  // « Reprendre les lignes » (GYL 11 déc.) : source = C:<commande> ou A:<annonce>.
+  const sp = { ...sp0, ...(sp0.source?.startsWith("C:") ? { commande: sp0.source.slice(2) } : sp0.source?.startsWith("A:") ? { annonce: sp0.source.slice(2) } : {}) };
   // Génération depuis une annonce de livraison : quantités annoncées restant à recevoir, modifiables (contrôle des écarts).
   const an = sp.annonce ? await db.query.annonces.findFirst({ where: and(eq(schema.annonces.id, sp.annonce), eq(schema.annonces.tenantId, tenant.id)) }) : undefined;
   const o = !an && sp.commande ? await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, sp.commande), eq(schema.purchaseOrders.tenantId, tenant.id)) }) : undefined;
@@ -29,6 +33,15 @@ export default async function FicheReception({ searchParams }: { searchParams: P
       {(an || o) && <CrumbExtra texte={an ? `Réception de l'annonce AL${String(an.number).padStart(5, "0")}` : `Réception de la commande ${ref("C", o!.number)}`} />}
       {sp.err === "fournisseur" && <p className="error">Indique le fournisseur.</p>}
       {sp.err === "vide" && <p className="error">Aucune quantité reçue : indique au moins une ligne.</p>}
+      {(
+        <RepriseSource
+          label="Depuis une commande ou une annonce" nom="source" caches={{ type: "reception" }} valeur={an ? `A:${an.id}` : o ? `C:${o.id}` : ""}
+          groupes={[
+            { titre: "Commandes", options: (await db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, tenant.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle", "brouillon"])), orderBy: desc(schema.purchaseOrders.number), limit: 200 })).map((c) => ({ value: `C:${c.id}`, label: `${ref("C", c.number)} · ${c.supplier}` })) },
+            { titre: "Annonces de livraison", options: annoncesActives(tenant.settings.company) ? (await db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 })).map((a) => ({ value: `A:${a.id}`, label: `${refAl(a.number)} · ${a.supplier}` })) : [] },
+          ]}
+        />
+      )}
       <form action={receptionner} className="card" title="La validation entre les quantités en stock ; en cas d'erreur, fais un mouvement exceptionnel.">
         <input type="hidden" name="orderId" value={o?.id ?? ""} />
         <input type="hidden" name="annonceId" value={an?.id ?? ""} />
