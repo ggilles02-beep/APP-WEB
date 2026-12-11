@@ -6,7 +6,6 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ref } from "@/lib/achats";
 import { refPieceFf, resteAFacturer } from "@/lib/factures-fournisseurs";
-import { annoncesActives } from "@/lib/annonces";
 import { LigneClic } from "@/components/LigneClic";
 import { genererCommandes } from "../actions";
 
@@ -24,8 +23,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
     db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 }),
     db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenant.id), orderBy: desc(schema.receptions.number), limit: 300 }),
   ]);
-  // GYL 11 déc. : commande → annonce de livraison, et facture → avoirs, dans la Génération.
-  const annonces = annoncesActives(tenant.settings.company);
+  // GYL 11 déc. : facture → avoirs dans la Génération ; commande → annonce retirée (GYL, soir).
   const ffs = voir("factures") ? await db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, tenant.id), eq(schema.facturesFournisseurs.type, "facture"), inArray(schema.facturesFournisseurs.status, ["a_payer", "payee"])), orderBy: desc(schema.facturesFournisseurs.number), limit: 200 }) : [];
   const aFacturer = recs.map((r) => ({ r, reste: r.lines.reduce((s, l) => s + resteAFacturer(l), 0), montant: r.lines.reduce((s, l) => s + Math.round(resteAFacturer(l) * (l.unitCostCents ?? 0)), 0) })).filter((x) => x.reste > 0);
   const resteCde = (l: { qty: number; received: number }) => Math.max(0, l.qty - (l.received ?? 0));
@@ -33,19 +31,6 @@ export default async function Generation({ searchParams }: { searchParams: Promi
   return (
     <>
       {!bloc && <h1>Génération de pièces d&apos;achat</h1>}
-      {annonces && voir("commandes-annonces") && <>
-      <h2 id="commandes-annonces">Commandes → annonces de livraison</h2>
-      {cdes.length ? (
-        <table className="list">
-          <thead><tr><th>Commande</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
-          <tbody>{cdes.map((c) => (
-            <LigneClic key={c.id} href={`/app/achats/annonces/fiche?commande=${c.id}`}>
-              <td><b>{ref("C", c.number)}</b></td><td>{dateFr(c.createdAt)}</td><td>{c.supplier}</td><td>{dateFr(c.expectedDate)}</td><td className="num">{c.lines.length}</td><td className="num">{c.lines.reduce((s, l) => s + resteCde(l), 0).toLocaleString("fr-FR")}</td>
-            </LigneClic>
-          ))}</tbody>
-        </table>
-      ) : <p className="card muted">Aucune commande envoyée en attente de livraison.</p>}
-      </>}
       {voir("annonces") && <>
       <h2 id="annonces">Annonces de livraison → réceptions</h2>
       {ans.length ? (
