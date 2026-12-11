@@ -36,7 +36,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
         <Link className={`chip ${!sp.type ? "on" : ""}`} href={base}>Toutes</Link>
         {(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <Link key={t} className={`chip ${sp.type === t ? "on" : ""}`} href={`${base}?type=${t}`}>{TYPES[t].pluriel} ({all.filter((d) => d.type === t && (mode !== "modification" || modifiable(d))).length})</Link>)}
       </div>
-      <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         {sp.type && <input type="hidden" name="type" value={sp.type} />}
         <div className="field"><label htmlFor="n-q">N°, référence ou article</label><input id="n-q" name="q" defaultValue={sp.q ?? ""} /></div>
         <div className="field"><label htmlFor="n-cl">Client</label><select id="n-cl" name="client" defaultValue={sp.client ?? ""}><option value="">Tous</option>{clients.map((c) => <option key={c}>{c}</option>)}</select></div>

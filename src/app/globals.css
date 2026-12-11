@@ -2365,3 +2365,8 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
   .shell main form.filtres-1l > .field > input:not([type=date]) { width: 4.9rem !important; }
   .shell main form.filtres-1l { gap: .25rem .4rem !important; }
 }
+/* Barres de critères : boutons alignés sur les champs (GYL 11 déc. « Afficher plus bas que les autres »). */
+@media (min-width: 761px) {
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.btn, button, a.btn) { margin-top: 0 !important; margin-bottom: 0 !important; align-self: center; min-height: 28px; height: 28px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; }
+}
+.shell main form.filtres-1l .field { min-width: 0 !important; }

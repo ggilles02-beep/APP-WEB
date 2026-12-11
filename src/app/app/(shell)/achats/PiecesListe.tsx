@@ -51,7 +51,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
     <>
       <h1>{M.titre}</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
-      <form className="card row ach-filtres" style={{ alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         <div className="field"><label htmlFor="f-type">Pièce</label>
           <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).filter(([k]) => mode !== "duplication" || k === "commande" || k === "reception").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="field"><label htmlFor="f-four">Fournisseur</label>
