@@ -76,6 +76,8 @@ export type PosLayout = {
   largeurTicket?: number;
   /** Nombre de lignes de touches d'articles affichées (vide = automatique) ; les boutons du bas prennent la hauteur restante. */
   lignesTouches?: number;
+  /** Nombre de lignes visibles du ticket (vide = automatique) ; le pavé et les boutons dessous prennent la hauteur restante. */
+  lignesTicket?: number;
   tileSize: "xs" | "s" | "m" | "l";
   columns: number; // 0 = automatique
   showThumb: boolean;

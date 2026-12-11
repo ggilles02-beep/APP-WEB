@@ -38,6 +38,8 @@ export function ApercuEcran(props: {
   setRapides: (l: string[]) => void;
   largeur: number;
   lignes: number;
+  lignesTicket: number;
+  setLignesTicket: (n: number) => void;
   setLignes: (n: number) => void;
   setLargeur: (n: number) => void;
   /** Plein écran (sinon affiché dans l'onglet de la fiche caisse). */
@@ -118,6 +120,11 @@ export function ApercuEcran(props: {
           <span className="spacer" />
           {msg && <span className="ec-pos-msg">{msg}</span>}
           {cat && <button type="button" className="pos-bar-btn" onClick={() => { setMsg(""); setChoix({ quoi: "ranger" }); }}><Plus size={18} /><span>Articles dans la catégorie</span></button>}
+          <span className="ec-lignes" aria-label="Lignes du ticket">
+            <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de moins" disabled={props.lignesTicket === 0} onClick={() => props.setLignesTicket(props.lignesTicket <= 1 ? 0 : props.lignesTicket - 1)}>−</button>
+            <span>{props.lignesTicket ? `Ticket : ${props.lignesTicket} ligne${props.lignesTicket > 1 ? "s" : ""}` : "Ticket : lignes auto"}</span>
+            <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de plus" disabled={props.lignesTicket >= 30} onClick={() => props.setLignesTicket(Math.max(1, props.lignesTicket + 1))}>+</button>
+          </span>
           <span className="ec-lignes" aria-label="Lignes de touches">
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de moins" disabled={props.lignes === 0} onClick={() => props.setLignes(props.lignes <= 1 ? 0 : props.lignes - 1)}>−</button>
             <span>{props.lignes ? `${props.lignes} ligne${props.lignes > 1 ? "s" : ""}` : "Lignes auto"}</span>
@@ -191,7 +198,7 @@ export function ApercuEcran(props: {
           </div>
         </section>
 
-        <aside className="pos-right ec-pos-ticket">
+        <aside className={`pos-right ec-pos-ticket${props.lignesTicket ? " lignes-ticket" : ""}`} style={props.lignesTicket ? ({ "--ltk": props.lignesTicket } as React.CSSProperties) : undefined}>
           <div className="ec-tk-poignee" title="Tirer pour élargir ou réduire le ticket" aria-label="Largeur du ticket"
             onPointerDown={(e) => {
               const x0 = e.clientX, w0 = props.largeur;
@@ -223,6 +230,12 @@ export function ApercuEcran(props: {
               {B.discounts && <button type="button" disabled><Percent size={16} />Remise ticket</button>}
               <button type="button" className="danger" disabled><Trash2 size={16} />Vider</button>
             </div>
+            {B.keypad && (
+              <div className="tk-keys">
+                <div className="buffer"><span className="muted">Quantité ou montant</span></div>
+                {["7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", ","].map((t) => <button type="button" key={t} disabled>{t === "C" ? "⌫" : t}</button>)}
+              </div>
+            )}
             <div className="tk-side">
               {B.client && <div className="tk-client"><UserRound size={16} /><span className="tk-client-name muted">Client de passage</span><span className="icon-btn tk-client-plus"><UserPlus size={16} /></span></div>}
               <div className={`tk-pay ec-pos-pay ${B.quickPay ? "" : "ec-pos-off"}`} title={B.quickPay ? undefined : "Bloc « Boutons de paiement rapide » non affiché"}>

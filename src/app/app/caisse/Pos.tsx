@@ -715,7 +715,7 @@ export default function Pos(props: {
         <span className="total">{euros(total)}</span>
       </button>
 
-      <aside className={`pos-right ${cartOpen ? "open" : ""}`}>
+      <aside className={`pos-right ${cartOpen ? "open" : ""}${layout.lignesTicket ? " lignes-ticket" : ""}`} style={layout.lignesTicket ? ({ "--ltk": layout.lignesTicket } as React.CSSProperties) : undefined}>
         <div className="pos-sheet-head">
           <button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Fermer le ticket"><ChevronDown size={24} /></button>
           <b>Ticket en cours</b>

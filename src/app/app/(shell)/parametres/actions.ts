@@ -270,6 +270,7 @@ export async function saveEcranCaisse(f: FormData) {
       functions,
       boutons,
       ...(paiementsRapides.length ? { paiementsRapides } : {}),
+      ...(Number(str(f, "lignesTicket")) >= 1 && Number(str(f, "lignesTicket")) <= 30 ? { lignesTicket: Math.round(Number(str(f, "lignesTicket"))) } : {}),
       ...(Number(str(f, "lignesTouches")) >= 1 && Number(str(f, "lignesTouches")) <= 20 ? { lignesTouches: Math.round(Number(str(f, "lignesTouches"))) } : {}),
       ...(Number(str(f, "largeurTicket")) >= 300 && Number(str(f, "largeurTicket")) <= 900 ? { largeurTicket: Math.round(Number(str(f, "largeurTicket"))) } : {}),
       touches: lireTouches(touches),
