@@ -22,7 +22,6 @@ const PERIPHS: { k: Cle; titre: string; Icone: LucideIcon }[] = [
  * GYL 11 déc. : chaque périphérique est une tuile avec son icône ; un clic ouvre sa fenêtre de réglages.
  * Les champs restent dans le formulaire de la fiche caisse (fenêtres masquées) : « Enregistrer » de la fiche les garde.
  */
-const ICONES: Record<TypeAutre, LucideIcon> = { imprimante: Printer, a4: FileText, tiroir: Archive, lecteur: ScanBarcode, afficheur: Monitor, tpe: CreditCard, balance: Scale, borne: Tag };
 
 function Fenetre({ id, titre, Icone, open, setOpen, msg, outils, children }: { id: string; titre: string; Icone: LucideIcon; open: string | null; setOpen: (k: string | null) => void; msg: { ok: boolean; text: string } | null; outils?: ReactNode; children: ReactNode }) {
   return (
@@ -51,13 +50,36 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
   const T = (k: Cle) => PERIPHS.find((x) => x.k === k)!;
   // Périphériques supplémentaires (plusieurs imprimantes, bornes, imprimantes A4…).
   const [autres, setAutres] = useState<PeripheriqueAutre[]>(per.autres ?? []);
-  const [ajout, setAjout] = useState<TypeAutre>("imprimante");
-  function ajouter() {
+  const nb = (t: TypeAutre) => autres.filter((a) => a.type === t).length;
+  function ajouter(t: TypeAutre) {
     const id = `p${Date.now().toString(36)}`;
-    const n = autres.filter((a) => a.type === ajout).length + (["a4"].includes(ajout) ? 1 : 2);
-    setAutres((l) => [...l, { id, type: ajout, nom: `${TYPES_AUTRES[ajout].titre} ${n}`, r: {} }]);
-    setMsg(null); setOpen(id);
+    setAutres((l) => [...l, { id, type: t, nom: `${TYPES_AUTRES[t].titre} ${nb(t) + (t === "a4" ? 1 : 2)}`, r: {} }]);
   }
+  const ajoutBtn = (t: TypeAutre) => <button type="button" className="btn btn-sm" onClick={() => ajouter(t)}><Plus size={14} /> Ajouter {t === "a4" ? "une imprimante A4" : `un${["imprimante", "balance", "borne"].includes(t) ? "e" : ""} ${TYPES_AUTRES[t].titre.toLowerCase()}`}</button>;
+  const blocAutres = (t: TypeAutre) => autres.filter((a) => a.type === t).map((a) => (
+    <fieldset key={a.id} className="periph-autre">
+      <legend>{a.nom || TYPES_AUTRES[a.type].titre}</legend>
+      <input type="hidden" name="pa_id" value={a.id} />
+      <input type="hidden" name={`pa_type_${a.id}`} value={a.type} />
+      <div className="form-grid">
+        <div className="field"><label htmlFor={`pa_nom_${a.id}`}>Nom</label><input id={`pa_nom_${a.id}`} name={`pa_nom_${a.id}`} value={a.nom} maxLength={40} onChange={(e) => { const v = e.target.value; setAutres((l) => l.map((x) => (x.id === a.id ? { ...x, nom: v } : x))); }} /></div>
+        {TYPES_AUTRES[a.type].champs.map((c) => {
+          const id = `pa_${a.id}_${c.k}`;
+          const v = valeurAutre(a, c);
+          if (c.type === "bool") return <label key={c.k} className="chk" style={{ alignSelf: "end" }}><input type="checkbox" name={id} defaultChecked={v === true} /><span>{c.label}</span></label>;
+          return (
+            <div className="field" key={c.k}>
+              <label htmlFor={id}>{c.label}</label>
+              {c.type === "select"
+                ? <select id={id} name={id} defaultValue={String(v)}>{c.options!.map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select>
+                : <input id={id} name={id} type={c.type === "number" ? "number" : "text"} defaultValue={String(v)} maxLength={c.max} />}
+            </div>
+          );
+        })}
+        <button type="button" className="btn btn-sm btn-danger periph-suppr" onClick={() => setAutres((l) => l.filter((x) => x.id !== a.id))}><Trash2 size={14} /> Supprimer</button>
+      </div>
+    </fieldset>
+  ));
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
@@ -123,50 +145,18 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
       <div className="periph-tuiles">
         {PERIPHS.map(({ k, titre, Icone }) => (
           <button key={k} type="button" className="periph-tuile" onClick={() => { setMsg(null); setOpen(k); }}>
-            <Icone size={26} /><b>{titre}</b><small>{resume[k]}</small>
+            <Icone size={26} /><b>{titre}</b><small>{resume[k]}{nb(k) ? ` · +${nb(k)}` : ""}</small>
           </button>
         ))}
-        {autres.map((a) => {
-          const Icone = ICONES[a.type];
-          return (
-            <button key={a.id} type="button" className="periph-tuile" onClick={() => { setMsg(null); setOpen(a.id); }}>
-              <Icone size={26} /><b>{a.nom}</b><small>{TYPES_AUTRES[a.type].titre}</small>
-            </button>
-          );
-        })}
-        <div className="periph-tuile periph-ajout">
-          <Plus size={22} />
-          <select aria-label="Type de périphérique à ajouter" value={ajout} onChange={(e) => setAjout(e.target.value as TypeAutre)}>
-            {(Object.keys(TYPES_AUTRES) as TypeAutre[]).map((t) => <option key={t} value={t}>{TYPES_AUTRES[t].titre}</option>)}
-          </select>
-          <button type="button" className="btn btn-sm" onClick={ajouter}>Ajouter</button>
-        </div>
+        <button type="button" className="periph-tuile" onClick={() => { setMsg(null); setOpen("a4"); }}>
+          <FileText size={26} /><b>Imprimante A4</b><small>{nb("a4") ? `${nb("a4")} imprimante${nb("a4") > 1 ? "s" : ""}` : "Aucune"}</small>
+        </button>
       </div>
-      {autres.map((a) => (
-        <Fenetre key={a.id} id={a.id} titre={a.nom} Icone={ICONES[a.type]} open={open} setOpen={setOpen} msg={msg}
-          outils={<button type="button" className="btn btn-sm btn-danger" onClick={() => { setAutres((l) => l.filter((x) => x.id !== a.id)); setOpen(null); }}><Trash2 size={14} /> Supprimer</button>}>
-          <input type="hidden" name="pa_id" value={a.id} />
-          <input type="hidden" name={`pa_type_${a.id}`} value={a.type} />
-          <div className="form-grid">
-            <div className="field"><label htmlFor={`pa_nom_${a.id}`}>Nom</label><input id={`pa_nom_${a.id}`} name={`pa_nom_${a.id}`} value={a.nom} maxLength={40} onChange={(e) => { const v = e.target.value; setAutres((l) => l.map((x) => (x.id === a.id ? { ...x, nom: v } : x))); }} /></div>
-            {TYPES_AUTRES[a.type].champs.map((c) => {
-              const id = `pa_${a.id}_${c.k}`;
-              const v = valeurAutre(a, c);
-              if (c.type === "bool") return <label key={c.k} className="chk" style={{ alignSelf: "end" }}><input type="checkbox" name={id} defaultChecked={v === true} /><span>{c.label}</span></label>;
-              return (
-                <div className="field" key={c.k}>
-                  <label htmlFor={id}>{c.label}</label>
-                  {c.type === "select"
-                    ? <select id={id} name={id} defaultValue={String(v)}>{c.options!.map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select>
-                    : <input id={id} name={id} type={c.type === "number" ? "number" : "text"} defaultValue={String(v)} maxLength={c.max} />}
-                </div>
-              );
-            })}
-          </div>
-        </Fenetre>
-      ))}
+      <Fenetre id="a4" titre="Imprimante A4" Icone={FileText} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("a4")}>
+        {blocAutres("a4")}
+      </Fenetre>
 
-      <Fenetre id="imprimante" titre={T("imprimante").titre} Icone={T("imprimante").Icone} open={open} setOpen={setOpen} msg={msg}>
+      <Fenetre id="imprimante" titre={T("imprimante").titre} Icone={T("imprimante").Icone} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("imprimante")}>
       <fieldset>
         <div className="form-grid">
           <div className="field">
@@ -211,9 +201,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
           <button type="button" className="btn" onClick={testTicket} disabled={cx === "reseau" || cx === "service"}>Tester : ticket de test</button>
         </div>
       </fieldset>
+      {blocAutres("imprimante")}
       </Fenetre>
 
-      <Fenetre id="tiroir" titre={T("tiroir").titre} Icone={T("tiroir").Icone} open={open} setOpen={setOpen} msg={msg}>
+      <Fenetre id="tiroir" titre={T("tiroir").titre} Icone={T("tiroir").Icone} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("tiroir")}>
       <fieldset>
         <div className="form-grid">
           <div className="field">
@@ -230,9 +221,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         <p className="note">Quand l&apos;ouvrir : Préférences &gt; Tiroir-caisse (espèces, chaque encaissement ou jamais). L&apos;ouverture se fait même si l&apos;impression des tickets est désactivée, à condition d&apos;une liaison USB ou série.</p>
         <div className="row" style={{ marginTop: ".6rem" }}><button type="button" className="btn" onClick={testTiroir} disabled={tir === "aucun"}>Tester : ouvrir le tiroir</button></div>
       </fieldset>
+      {blocAutres("tiroir")}
       </Fenetre>
 
-      <Fenetre id="lecteur" titre={T("lecteur").titre} Icone={T("lecteur").Icone} open={open} setOpen={setOpen} msg={msg}>
+      <Fenetre id="lecteur" titre={T("lecteur").titre} Icone={T("lecteur").Icone} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("lecteur")}>
       <fieldset>
         <div className="form-grid">
           <div className="field">
@@ -247,9 +239,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         <p className="note good">En mode clavier, le lecteur marche déjà : le code lu arrive dans la recherche de l&apos;écran de vente.</p>
       </fieldset>
+      {blocAutres("lecteur")}
       </Fenetre>
 
-      <Fenetre id="afficheur" titre={T("afficheur").titre} Icone={T("afficheur").Icone} open={open} setOpen={setOpen} msg={msg}>
+      <Fenetre id="afficheur" titre={T("afficheur").titre} Icone={T("afficheur").Icone} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("afficheur")}>
       <fieldset>
         <div className="form-grid">
           <div className="field">
@@ -260,9 +253,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         {aff !== "aucun" && <p className="note warn">Réglage conservé ; l&apos;affichage client arrive dans une prochaine version. <Later /></p>}
       </fieldset>
+      {blocAutres("afficheur")}
       </Fenetre>
 
-      <Fenetre id="tpe" titre={T("tpe").titre} Icone={T("tpe").Icone} open={open} setOpen={setOpen} msg={msg}>
+      <Fenetre id="tpe" titre={T("tpe").titre} Icone={T("tpe").Icone} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("tpe")}>
       <fieldset>
         <div className="form-grid">
           <div className="field">
@@ -276,18 +270,20 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         {tpe === "connecte" && <p className="note warn">L&apos;envoi du montant au terminal dépend du fabricant et de la banque (protocole du terminal) : à venir. <Later /></p>}
       </fieldset>
+      {blocAutres("tpe")}
       </Fenetre>
 
-      <Fenetre id="balance" titre={T("balance").titre} Icone={T("balance").Icone} open={open} setOpen={setOpen} msg={msg}>
+      <Fenetre id="balance" titre={T("balance").titre} Icone={T("balance").Icone} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("balance")}>
       <fieldset>
         <div className="form-grid">
           <div className="field"><label htmlFor="bal_type">Type</label><select id="bal_type" name="bal_type" defaultValue={per.balance.type}><option value="aucun">Aucune</option><option value="serie">Série · à venir</option><option value="usb">USB · à venir</option></select></div>
           <div className="field"><label htmlFor="bal_protocole">Protocole ou modèle</label><input id="bal_protocole" name="bal_protocole" defaultValue={per.balance.protocole} maxLength={40} /></div>
         </div>
       </fieldset>
+      {blocAutres("balance")}
       </Fenetre>
 
-      <Fenetre id="borne" titre={T("borne").titre} Icone={T("borne").Icone} open={open} setOpen={setOpen} msg={msg}>
+      <Fenetre id="borne" titre={T("borne").titre} Icone={T("borne").Icone} open={open} setOpen={setOpen} msg={msg} outils={ajoutBtn("borne")}>
       <fieldset>
         <div className="form-grid">
           <div className="field">
@@ -301,6 +297,7 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         {borne === "ecran" && code && <p className="note good"><a href={`/app/borne?caisse=${code}`} target="_blank" rel="noreferrer">Ouvrir la borne de prix</a></p>}
       </fieldset>
+      {blocAutres("borne")}
       </Fenetre>
 
       {msg && !open && <p className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}

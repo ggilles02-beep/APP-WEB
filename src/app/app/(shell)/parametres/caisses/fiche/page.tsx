@@ -83,6 +83,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         <div className="card tab-body">
           <EcranCaisse
             caisse={c.code}
+            titre={`Caisse ${c.code} · ${c.label}`}
             propre={!!(P.ownLayout && c.layout)}
             layout={posLayoutFor(tenant.metier, tenant.settings, c)}
             {...await touchesData(tenant.id, tenant.settings, tenant.metier)}

@@ -38,3 +38,13 @@ export function lireTouches(v: unknown): Record<string, { ordre: (string | null)
   }
   return out;
 }
+
+/** Nouvelle configuration des touches d'une page : ordre donné (null = touche vide), articles à retirer ou à remettre. */
+export function ecrireTouches(
+  touches: Record<string, { ordre: (string | null)[]; masques?: string[] }>, k: string,
+  l: ({ id: string } | null)[], masquer: string[] = [], demasquer: string[] = [],
+) {
+  const m = new Set([...(touches[k]?.masques ?? []), ...masquer]);
+  for (const id of demasquer) m.delete(id);
+  return { ...touches, [k]: { ordre: l.map((p) => p?.id ?? null), masques: [...m] } };
+}

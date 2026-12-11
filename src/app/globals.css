@@ -1991,3 +1991,30 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .periph-ajout{border-style:dashed;cursor:default;gap:.3rem}
 .periph-ajout select{min-height:26px;height:26px;padding:0 .3rem;font-size:.8rem;width:100%}
 .periph-ajout .btn{min-height:26px;padding:.1rem .6rem}
+
+/* Aperçu modifiable de l'écran de caisse (fiche caisse, GYL 11 déc.) */
+.ec-plein { position: fixed; inset: 0; z-index: 60; background: var(--bg); }
+.ec-plein .ec-pos { height: 100%; }
+.ec-pos .pos-grid { overflow: auto; }
+.ec-pos-vide { min-height: 58px; border: 1.5px dashed var(--border); border-radius: 11px; background: transparent; cursor: pointer; color: var(--muted); }
+.ec-pos-vide:hover, .ec-pos .pos-product:hover { outline: 2px solid #2563eb; }
+.ec-pos-vide.fin { border-color: #94a3b8; }
+.ec-pos-funcs button.ec-pos-fvide { background: transparent; border: 1.5px dashed #94a3b8; color: var(--muted); }
+.ec-pos-funcs button.ec-pos-off { opacity: .35; }
+.ec-pos-funcs button.sel, .ec-pos-funcs button:hover { outline: 2px solid #2563eb; outline-offset: 1px; }
+.ec-pos-funcs button.ec-pos-fplus { background: transparent; border: 1.5px dashed #2563eb; color: #2563eb; }
+.ec-pos-ticket { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.ec-pos-save { background: #16a34a; border: none; cursor: pointer; font: inherit; }
+.ec-plein .modal-bg { z-index: 70; }
+.ec-choix-outils { margin: 0 0 .5rem; gap: .4rem; }
+.ec-choix-bouton { max-width: 620px; }
+.ec-choix-fonctions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.ec-choix-fonctions button { display: flex; align-items: center; gap: .4rem; min-height: 40px; padding: .3rem .6rem; border: 1px solid var(--border); border-radius: 9px; background: #fff; font: inherit; font-size: .88rem; cursor: pointer; text-align: left; }
+.ec-choix-fonctions button.on { background: #0c3558; color: #fff; border-color: #0c3558; }
+.ec-choix-fonctions button.vide { border-style: dashed; }
+.ec-choix-champs { margin-top: .7rem; gap: .4rem; align-items: center; }
+.ec-choix-champs .spacer { flex: 1; }
+.ec-choix-champs input:not([type]) { width: 12rem; }
+.periph-autre { border: none; border-top: 1px dashed var(--border); margin: .5rem 0 0; padding: .5rem 0 0; }
+.periph-autre .periph-suppr { align-self: end; justify-self: start; }
+.periph-autre legend { font-weight: 700; font-size: .85rem; padding: 0; }

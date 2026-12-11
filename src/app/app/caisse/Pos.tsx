@@ -23,6 +23,7 @@ import {
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
   ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
 } from "lucide-react";
+import { FUNC_ICONS } from "./func-icons";
 type Product = {
   id: string;
   name: string;
@@ -48,10 +49,7 @@ type Line = { key: number; product: Product; quantity: number; discountCents: nu
 type Payment = { method: string; amountCents: number };
 type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
 
-const FUNC_ICONS: Record<PosFunctionKey, React.ReactNode> = {
-  reglements: <Wallet size={18} />, cloture: <Lock size={18} />, dernier: <Receipt size={18} />, offrir: <Gift size={18} />,
-  journal: <ClipboardList size={18} />, tableau: <BarChart3 size={18} />, annuler: <RotateCcw size={18} />, attente: <Play size={18} />, tiroir: <Inbox size={18} />, operations: <Banknote size={18} />,
-};
+
 const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
   reglements: "/app/encaissements", cloture: "/app/journee/fermeture", journal: "/app/ventes", tableau: "/app/tableau-de-bord",
   annuler: "/app/ventes/modifier?action=annulation",

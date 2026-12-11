@@ -1,0 +1,188 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, Plus, Save, ShoppingCart, X } from "lucide-react";
+import { ArticleSearch } from "@/components/ArticleSearch";
+import type { ArticleRow, SearchConf } from "@/lib/recherche";
+import { POS_FUNCTIONS, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
+import { euros } from "@/lib/money";
+import { cleTouches, ecrireTouches, touchesDe } from "@/lib/touches";
+import { FUNC_ICONS } from "@/app/app/caisse/func-icons";
+import type { ProdTouche } from "./TouchesArticles";
+
+type Choix = { quoi: "touche"; i: number } | { quoi: "bouton"; i: number } | null;
+
+/**
+ * Aperçu modifiable de l'écran de caisse (GYL 11 déc.) : l'écran tel qu'il s'affiche en caisse ;
+ * un clic sur une touche article ou sur un bouton du bas ouvre le choix de ce qu'on y met.
+ */
+export function ApercuEcran(props: {
+  titre: string;
+  categories: { id: string; name: string; color: string }[];
+  produits: ProdTouche[];
+  rows: ArticleRow[];
+  conf: SearchConf;
+  touches: Record<string, PosTouches>;
+  setTouches: (t: Record<string, PosTouches>) => void;
+  boutons: PosBouton[];
+  setBoutons: (b: PosBouton[]) => void;
+  colonnesBoutons: number;
+  tileSize: string;
+  columns: number;
+  showThumb: boolean;
+  onClose: () => void;
+}) {
+  const { touches, setTouches, boutons, setBoutons, produits } = props;
+  const [cat, setCat] = useState<string | null>(null);
+  const [choix, setChoix] = useState<Choix>(null);
+  const k = cleTouches(cat);
+  const defauts = useMemo(() => produits.filter((p) => !p.parentId && (!cat || p.categoryId === cat)), [produits, cat]);
+  const liste = touchesDe({ touches }, cat, defauts, produits);
+  const couleur = (id: string | null) => props.categories.find((c) => c.id === id)?.color ?? "#64748b";
+
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === "Escape") (choix ? setChoix(null) : props.onClose()); };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  });
+
+  const ecrire = (l: (ProdTouche | null)[], masquer: string[] = [], demasquer: string[] = []) => setTouches(ecrireTouches(touches, k, l, masquer, demasquer));
+  const placer = (i: number, id: string) => {
+    const p = produits.find((x) => x.id === id);
+    if (!p) return;
+    const l = liste.map((x) => (x?.id === id ? null : x));
+    while (l.length <= i) l.push(null);
+    l[i] = p;
+    ecrire(l, [], [id]);
+  };
+  const majBouton = (i: number, p: Partial<PosBouton>) => setBoutons(boutons.map((b, j) => (j === i ? { ...b, ...p } : b)));
+  const bougerBouton = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= boutons.length) return;
+    const l = [...boutons];
+    [l[i], l[j]] = [l[j], l[i]];
+    setBoutons(l);
+    setChoix({ quoi: "bouton", i: j });
+  };
+
+  const touche = choix?.quoi === "touche" ? liste[choix.i] ?? null : null;
+  const bouton = choix?.quoi === "bouton" ? boutons[choix.i] : undefined;
+
+  return (
+    <div className="ec-plein" role="dialog" aria-modal="true" aria-label="Aperçu de l'écran de caisse">
+      <div className="pos ec-pos">
+        <header className="pos-bar">
+          <div className="pos-bar-shop"><b>Aperçu de l&apos;écran de caisse</b><small>{props.titre}</small></div>
+          <span className="spacer" />
+          <button className="pos-bar-btn ec-pos-save"><Save size={18} /><span>Enregistrer</span></button>
+          <button type="button" className="pos-bar-close" onClick={props.onClose}><X size={18} /><span>Fermer</span></button>
+        </header>
+
+        <section className="pos-left">
+          <div
+            className={`pos-grid size-${props.tileSize}`}
+            style={props.columns ? { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` } : undefined}
+          >
+            {[...liste, null].map((p, i) =>
+              p ? (
+                <button type="button" key={`${i}-${p.id}`} data-touche={i} className="pos-product" style={{ "--cat": couleur(p.categoryId) } as React.CSSProperties} onClick={() => setChoix({ quoi: "touche", i })}>
+                  {props.showThumb && <span className="thumb">{p.name.charAt(0).toUpperCase()}</span>}
+                  <span className="name">{p.name}</span>
+                  <span className="foot"><span className="price">{euros(p.priceCents)}</span></span>
+                </button>
+              ) : (
+                <button type="button" key={`${i}-v`} data-touche={i} className={`ec-pos-vide ${i === liste.length ? "fin" : ""}`} title={i === liste.length ? "Nouvelle touche" : "Touche vide"} onClick={() => setChoix({ quoi: "touche", i })}>
+                  {i === liste.length ? <Plus size={18} /> : null}
+                </button>
+              ),
+            )}
+          </div>
+
+          <div className="pos-catbar">
+            <div className="pos-cats">
+              <button type="button" className={!cat ? "active" : ""} style={!cat ? { background: "#0c3558" } : {}} onClick={() => setCat(null)}>Tout</button>
+              {props.categories.map((c) => (
+                <button type="button" key={c.id} className={cat === c.id ? "active" : ""} style={cat === c.id ? { background: c.color } : {}} onClick={() => setCat(c.id)}>
+                  <span className="dot" style={{ background: c.color }} />{c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pos-funcs ec-pos-funcs" style={{ gridTemplateColumns: `repeat(${props.colonnesBoutons}, minmax(0, 1fr))` }}>
+            {boutons.map((b, i) => {
+              if (b.type === "article") return null;
+              const cl = `${b.type === "vide" ? "ec-pos-fvide" : ""} ${b.actif ? "" : "ec-pos-off"} ${choix?.quoi === "bouton" && choix.i === i ? "sel" : ""}`;
+              return (
+                <button type="button" key={i} data-bouton={i} className={cl} style={{ "--fc": b.color } as React.CSSProperties} onClick={() => setChoix({ quoi: "bouton", i })}>
+                  {b.type === "fonction" && b.key ? <>{FUNC_ICONS[b.key]}{b.label}</> : null}
+                </button>
+              );
+            })}
+            {boutons.length < 40 && (
+              <button type="button" className="ec-pos-fplus" title="Nouveau bouton"
+                onClick={() => { setBoutons([...boutons, { type: "vide", label: "", color: "#0c3558", actif: true }]); setChoix({ quoi: "bouton", i: boutons.length }); }}>
+                <Plus size={18} />
+              </button>
+            )}
+          </div>
+        </section>
+
+        <aside className="pos-right ec-pos-ticket">
+          <div className="cart-empty"><ShoppingCart size={40} /><div>Ticket</div></div>
+        </aside>
+      </div>
+
+      {choix?.quoi === "touche" && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setChoix(null)}>
+          <div className="modal pos-search-win" role="dialog" aria-modal="true" aria-label="Choisir un article">
+            <div className="modal-head">
+              <h2>Touche {choix.i + 1}{touche ? ` : ${touche.name}` : ""}</h2>
+              <button type="button" className="icon-btn" onClick={() => setChoix(null)} aria-label="Fermer"><X size={20} /></button>
+            </div>
+            <div className="row ec-choix-outils">
+              <button type="button" className="btn btn-sm" disabled={!touche} onClick={() => { const l = [...liste]; l[choix.i] = null; ecrire(l, touche ? [touche.id] : []); setChoix(null); }}>Vider la touche</button>
+              <button type="button" className="btn btn-sm" disabled={choix.i >= liste.length} onClick={() => { const l = liste.filter((_, j) => j !== choix.i); ecrire(l, touche ? [touche.id] : []); setChoix(null); }}>Supprimer la touche</button>
+              <button type="button" className="btn btn-sm" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); setChoix(null); }}>Ordre automatique</button>
+            </div>
+            <ArticleSearch rows={props.rows} conf={props.conf} mode="caisse" autoFocus onPick={(r) => { placer(choix.i, r.id); setChoix(null); }} />
+          </div>
+        </div>
+      )}
+
+      {choix?.quoi === "bouton" && bouton && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setChoix(null)}>
+          <div className="modal ec-choix-bouton" role="dialog" aria-modal="true" aria-label="Choisir la fonction du bouton">
+            <div className="modal-head">
+              <h2>Bouton {choix.i + 1}</h2>
+              <button type="button" className="icon-btn" onClick={() => setChoix(null)} aria-label="Fermer"><X size={20} /></button>
+            </div>
+            <div className="ec-choix-fonctions">
+              {(Object.keys(POS_FUNCTIONS) as PosFunctionKey[]).map((f) => (
+                <button type="button" key={f} className={bouton.type === "fonction" && bouton.key === f ? "on" : ""}
+                  onClick={() => majBouton(choix.i, { type: "fonction", key: f, productId: undefined, label: POS_FUNCTIONS[f], actif: true })}>
+                  {FUNC_ICONS[f]}{POS_FUNCTIONS[f]}
+                </button>
+              ))}
+              <button type="button" className={`vide ${bouton.type === "vide" ? "on" : ""}`} onClick={() => majBouton(choix.i, { type: "vide", key: undefined, productId: undefined, label: "" })}>Emplacement vide</button>
+            </div>
+            <div className="row ec-choix-champs">
+              <label className="chk-inline"><input type="checkbox" checked={bouton.actif} onChange={(e) => majBouton(choix.i, { actif: e.target.checked })} /> Actif</label>
+              {bouton.type === "fonction" && (
+                <>
+                  <input value={bouton.label} maxLength={30} onChange={(e) => majBouton(choix.i, { label: e.target.value })} aria-label="Libellé" placeholder="Libellé" />
+                  <input type="color" value={bouton.color} onChange={(e) => majBouton(choix.i, { color: e.target.value })} aria-label="Couleur" />
+                </>
+              )}
+              <span className="spacer" />
+              <button type="button" className="icon-btn" disabled={!choix.i} onClick={() => bougerBouton(choix.i, -1)} aria-label="Avancer"><ArrowLeft size={16} /></button>
+              <button type="button" className="icon-btn" disabled={choix.i >= boutons.length - 1} onClick={() => bougerBouton(choix.i, 1)} aria-label="Reculer"><ArrowRight size={16} /></button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => { setBoutons(boutons.filter((_, j) => j !== choix.i)); setChoix(null); }}>Retirer</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => setChoix(null)}>OK</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

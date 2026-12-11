@@ -6,7 +6,7 @@ import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import type { PosTouches } from "@/lib/metiers";
 import { euros } from "@/lib/money";
-import { cleTouches, touchesDe } from "@/lib/touches";
+import { cleTouches, ecrireTouches, touchesDe } from "@/lib/touches";
 import { affecterCategorie } from "../../actions";
 
 export type ProdTouche = { id: string; name: string; priceCents: number; categoryId: string | null; parentId: string | null };
@@ -20,11 +20,12 @@ export function TouchesArticles(props: {
   produits: ProdTouche[];
   rows: ArticleRow[];
   conf: SearchConf;
-  initial: Record<string, PosTouches>;
+  touches: Record<string, PosTouches>;
+  setTouches: (t: Record<string, PosTouches>) => void;
+  setProduits: (p: ProdTouche[]) => void;
   colonnes: number;
 }) {
-  const [touches, setTouches] = useState<Record<string, PosTouches>>(props.initial);
-  const [produits, setProduits] = useState(props.produits);
+  const { touches, setTouches, produits, setProduits } = props;
   const [cat, setCat] = useState<string>("tout");
   const [sel, setSel] = useState<number | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
@@ -35,11 +36,7 @@ export function TouchesArticles(props: {
   const liste = touchesDe({ touches }, cat === "tout" ? null : cat, defauts, produits);
   const couleur = (p: ProdTouche) => props.categories.find((c) => c.id === p.categoryId)?.color ?? "#64748b";
 
-  const ecrire = (l: (ProdTouche | null)[], masquer: string[] = [], demasquer: string[] = []) => {
-    const m = new Set([...(touches[k]?.masques ?? []), ...masquer]);
-    for (const id of demasquer) m.delete(id);
-    setTouches({ ...touches, [k]: { ordre: l.map((p) => p?.id ?? null), masques: [...m] } });
-  };
+  const ecrire = (l: (ProdTouche | null)[], masquer: string[] = [], demasquer: string[] = []) => setTouches(ecrireTouches(touches, k, l, masquer, demasquer));
   const deplacer = (a: number, b: number) => {
     if (a === b) return;
     const l = [...liste];
@@ -61,7 +58,6 @@ export function TouchesArticles(props: {
   return (
     <fieldset className="ec-touches">
       <legend>Touches articles</legend>
-      <input type="hidden" name="touches" value={JSON.stringify(touches)} />
       <div className="ec-cats">
         {[{ id: "tout", name: "Tout", color: "#0c3558" }, ...props.categories].map((c) => (
           <button key={c.id} type="button" className={`ec-cat ${cat === c.id ? "on" : ""}`} style={{ "--cc": c.color } as React.CSSProperties} onClick={() => { setCat(c.id); setSel(null); }}>

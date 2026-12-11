@@ -2,19 +2,26 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout } from "@/lib/metiers";
+import { POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout, type PosTouches } from "@/lib/metiers";
+import { ApercuEcran } from "./ApercuEcran";
 import { resetEcranCaisse, saveEcranCaisse } from "../../actions";
 import { TouchesArticles, type ProdTouche } from "./TouchesArticles";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 
 
 /** Onglet « Écran de caisse » de la fiche caisse (GYL 10 déc.) : touches d'articles, boutons de fonction du bas (fonction ou vide), blocs. */
-export function EcranCaisse({ caisse, propre, layout, categories, produits, rows, conf }: {
-  caisse: string; propre: boolean; layout: PosLayout;
+export function EcranCaisse({ caisse, titre, propre, layout, categories, produits: produits0, rows, conf }: {
+  caisse: string; titre: string; propre: boolean; layout: PosLayout;
   categories: { id: string; name: string; color: string }[]; produits: ProdTouche[]; rows: ArticleRow[]; conf: SearchConf;
 }) {
   const [boutons, setBoutons] = useState<PosBouton[]>(layout.boutons ?? []);
   const [cols, setCols] = useState(layout.colonnesBoutons ?? 3);
+  const [touches, setTouches] = useState<Record<string, PosTouches>>(layout.touches ?? {});
+  const [produits, setProduits] = useState(produits0);
+  const [tileSize, setTileSize] = useState<string>(layout.tileSize);
+  const [columns, setColumns] = useState(layout.columns);
+  const [thumb, setThumb] = useState(layout.showThumb);
+  const [apercu, setApercu] = useState(false);
   const maj = (i: number, p: Partial<PosBouton>) => setBoutons(boutons.map((b, j) => (j === i ? { ...b, ...p } : b)));
   const bouger = (i: number, d: number) => {
     const j = i + d;
@@ -33,6 +40,7 @@ export function EcranCaisse({ caisse, propre, layout, categories, produits, rows
       <form action={saveEcranCaisse} className="ec-form">
         <input type="hidden" name="caisse" value={caisse} />
         <input type="hidden" name="boutons" value={JSON.stringify(boutons)} />
+        <input type="hidden" name="touches" value={JSON.stringify(touches)} />
         <div className="ec-reglages">
           <div className="field">
             <label htmlFor="portee">Disposition</label>
@@ -49,7 +57,7 @@ export function EcranCaisse({ caisse, propre, layout, categories, produits, rows
           </div>
           <div className="field">
             <label htmlFor="tileSize">Tuiles articles</label>
-            <select id="tileSize" name="tileSize" defaultValue={layout.tileSize}>
+            <select id="tileSize" name="tileSize" value={tileSize} onChange={(e) => setTileSize(e.target.value)}>
               <option value="xs">Très petites</option>
               <option value="s">Petites</option>
               <option value="m">Moyennes</option>
@@ -58,12 +66,12 @@ export function EcranCaisse({ caisse, propre, layout, categories, produits, rows
           </div>
           <div className="field">
             <label htmlFor="columns">Colonnes d&apos;articles</label>
-            <select id="columns" name="columns" defaultValue={String(layout.columns)}>
+            <select id="columns" name="columns" value={String(columns)} onChange={(e) => setColumns(Number(e.target.value))}>
               <option value="0">Automatique</option>
               {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </div>
-          <label className="chk-inline"><input type="checkbox" name="showThumb" defaultChecked={layout.showThumb} /> Pastille avec l&apos;initiale</label>
+          <label className="chk-inline"><input type="checkbox" name="showThumb" checked={thumb} onChange={(e) => setThumb(e.target.checked)} /> Pastille avec l&apos;initiale</label>
         </div>
         <fieldset className="ec-blocs">
           <legend>Blocs affichés</legend>
@@ -72,7 +80,7 @@ export function EcranCaisse({ caisse, propre, layout, categories, produits, rows
           ))}
         </fieldset>
 
-        <TouchesArticles categories={categories} produits={produits} rows={rows} conf={conf} initial={layout.touches ?? {}} colonnes={layout.columns || 7} />
+        <TouchesArticles categories={categories} produits={produits} setProduits={setProduits} rows={rows} conf={conf} touches={touches} setTouches={setTouches} colonnes={columns || 7} />
 
         <fieldset className="ec-touches">
         <legend>Boutons de fonction (bas de l&apos;écran)</legend>
@@ -124,9 +132,13 @@ export function EcranCaisse({ caisse, propre, layout, categories, produits, rows
 
         <div className="row" style={{ marginTop: ".6rem" }}>
           <button className="btn btn-primary">Enregistrer</button>
-          <a className="btn" href="/app/caisse" target="_blank" rel="noreferrer">Voir l&apos;écran de caisse</a>
+          <button type="button" className="btn" onClick={() => setApercu(true)}>Voir l&apos;écran de caisse</button>
           <button className="btn btn-danger" formAction={resetEcranCaisse} formNoValidate>{propre ? "Revenir à la disposition commune" : "Revenir à la disposition par défaut"}</button>
         </div>
+        {apercu && (
+          <ApercuEcran titre={titre} categories={categories} produits={produits} rows={rows} conf={conf} touches={touches} setTouches={setTouches}
+            boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} onClose={() => setApercu(false)} />
+        )}
       </form>
     </>
   );
