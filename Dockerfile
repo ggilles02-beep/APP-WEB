@@ -17,6 +17,8 @@ COPY --from=build /app/.next ./.next
 COPY --from=build /app/next.config.ts ./next.config.ts
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/scripts/migrate.mjs ./scripts/migrate.mjs
+# Sauvegardes des espaces (Paramètres › Administration › Sauvegardes), volume « sauvegardes-espaces ».
+RUN mkdir -p /app/sauvegardes && chown node:node /app/sauvegardes
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s CMD wget -qO- http://127.0.0.1:3000/connexion >/dev/null || exit 1

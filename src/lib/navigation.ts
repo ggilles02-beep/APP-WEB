@@ -461,6 +461,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             children: g.items.filter((r) => !DANS_DATA.has(r.slug) && !DANS_ARTICLES.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
           })),
             { label: "Caisses connectées", href: "/app/parametres/caisses-connectees", icon: "caisse" },
+            { label: "Sauvegardes", href: "/app/parametres/sauvegardes", icon: "export" },
           ],
         },
         {

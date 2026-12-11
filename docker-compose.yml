@@ -25,6 +25,9 @@ services:
     environment:
       DATABASE_URL: postgres://caisse:${POSTGRES_PASSWORD}@base:5432/caisse
       SESSION_SECRET: ${SESSION_SECRET:?à définir dans .env (32 caractères minimum)}
+      SAUVEGARDE_DIR: /app/sauvegardes
+    volumes:
+      - sauvegardes-espaces:/app/sauvegardes
 
   https:
     image: caddy:2-alpine
@@ -57,4 +60,5 @@ services:
 
 volumes:
   donnees:
+  sauvegardes-espaces:
   certificats:

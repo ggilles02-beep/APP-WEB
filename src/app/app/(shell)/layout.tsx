@@ -7,6 +7,8 @@ import { buildModules } from "@/lib/navigation";
 import { LANGUES, LOCALE, dirDe, table, tr, traduireModules } from "@/lib/i18n";
 import { langueRequete } from "@/lib/langue-serveur";
 import { setLangue } from "./langue-actions";
+import { SauvegardePosteAuto } from "@/components/SauvegardePosteAuto";
+import { confSauvegarde } from "@/lib/sauvegarde";
 import AppChrome from "@/components/Sidebar";
 import { logout } from "@/app/(auth)/actions";
 
@@ -20,6 +22,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const pref = (await cookies()).get("affichage")?.value;
   const compact = pref ? pref === "compact" : tenant.settings.company?.affichageCompact !== false;
   const today = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
+  const sv = user.role === "gerant" ? confSauvegarde(tenant.settings.company) : null;
   return (
     <Suspense>
       <AppChrome
@@ -40,6 +43,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         compact={compact}
         setAffichage={setAffichage}
       >
+        {sv?.auto && sv.poste.actif && <SauvegardePosteAuto heures={{ "6h": 6, "12h": 12, jour: 24, semaine: 168 }[sv.frequence]} conserver={sv.conserver} />}
         {children}
       </AppChrome>
     </Suspense>
