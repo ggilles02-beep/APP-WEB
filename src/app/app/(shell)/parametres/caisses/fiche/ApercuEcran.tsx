@@ -37,6 +37,8 @@ export function ApercuEcran(props: {
   rapides: string[];
   setRapides: (l: string[]) => void;
   largeur: number;
+  lignes: number;
+  setLignes: (n: number) => void;
   setLargeur: (n: number) => void;
   /** Plein écran (sinon affiché dans l'onglet de la fiche caisse). */
   plein: boolean;
@@ -116,6 +118,11 @@ export function ApercuEcran(props: {
           <span className="spacer" />
           {msg && <span className="ec-pos-msg">{msg}</span>}
           {cat && <button type="button" className="pos-bar-btn" onClick={() => { setMsg(""); setChoix({ quoi: "ranger" }); }}><Plus size={18} /><span>Articles dans la catégorie</span></button>}
+          <span className="ec-lignes" aria-label="Lignes de touches">
+            <button type="button" className="pos-bar-btn" aria-label="Une ligne de moins" disabled={props.lignes === 0} onClick={() => props.setLignes(props.lignes <= 1 ? 0 : props.lignes - 1)}>−</button>
+            <span>{props.lignes ? `${props.lignes} ligne${props.lignes > 1 ? "s" : ""}` : "Lignes auto"}</span>
+            <button type="button" className="pos-bar-btn" aria-label="Une ligne de plus" disabled={props.lignes >= 20} onClick={() => props.setLignes(Math.max(1, props.lignes + 1))}>+</button>
+          </span>
           <button type="button" className="pos-bar-btn" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); }}><span>Ordre automatique</span></button>
           <button className="pos-bar-btn ec-pos-save"><Save size={18} /><span>Enregistrer</span></button>
           <button type="button" className="pos-bar-btn" onClick={() => props.setPlein(!props.plein)}>{props.plein ? <Minimize2 size={18} /> : <Maximize2 size={18} />}<span>{props.plein ? "Réduire" : "Plein écran"}</span></button>
@@ -123,8 +130,8 @@ export function ApercuEcran(props: {
 
         <section className="pos-left">
           <div
-            className={`pos-grid size-${props.tileSize}`}
-            style={props.columns ? { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` } : undefined}
+            className={`pos-grid size-${props.tileSize}${props.lignes ? " lignes-fixes" : ""}`}
+            style={{ ...(props.columns ? { gridTemplateColumns: `repeat(${props.columns}, minmax(0, 1fr))` } : {}), ...(props.lignes ? { "--lignes": props.lignes } : {}) } as React.CSSProperties}
           >
             {[...liste, null].map((p, i) =>
               p ? (

@@ -74,6 +74,8 @@ export type PosLayout = {
   paiementsRapides?: string[];
   /** Largeur de la partie ticket en pixels (vide = largeur par défaut). */
   largeurTicket?: number;
+  /** Nombre de lignes de touches d'articles affichées (vide = automatique) ; les boutons du bas prennent la hauteur restante. */
+  lignesTouches?: number;
   tileSize: "xs" | "s" | "m" | "l";
   columns: number; // 0 = automatique
   showThumb: boolean;

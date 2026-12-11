@@ -2097,3 +2097,20 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .tk-client .tk-client-plus { flex: none; color: #0c3558; border: 1px solid var(--border); border-radius: 8px; width: 30px; height: 30px; display: grid; place-items: center; }
 .tk-client .tk-client-plus:hover { background: #d3eaf8; }
 .tk-client .tk-client-plus svg { color: #0c3558; }
+/* Touches d'articles plus fines + nombre de lignes choisi ; les boutons du bas prennent la hauteur restante (GYL 11 déc.) */
+.pos-grid.size-xs { --rowh: 44px; }
+.pos-grid.size-s { --rowh: 52px; }
+.pos-grid.size-m { --rowh: 68px; }
+.pos-grid.size-l { --rowh: 96px; }
+.pos-grid.size-xs .pos-product { min-height: 44px; padding: .3rem .4rem .25rem; gap: .1rem; }
+.pos-grid.size-s .pos-product { min-height: 52px; padding: .35rem .45rem .3rem; gap: .15rem; }
+.pos-grid.size-s .pos-product .name, .pos-grid.size-xs .pos-product .name { -webkit-line-clamp: 1; line-height: 1.15; }
+.pos-grid.size-s .pos-product .price { font-size: .88rem; }
+.pos-grid.lignes-fixes { flex: none; grid-auto-rows: var(--rowh); padding-bottom: 0; height: calc(var(--lignes) * var(--rowh) + (var(--lignes) - 1) * .35rem); row-gap: .35rem; }
+.pos-grid.lignes-fixes .pos-product, .pos-grid.lignes-fixes > * { min-height: 0; height: var(--rowh); overflow: hidden; }
+.pos-left:has(> .pos-grid.lignes-fixes) .pos-funcs { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+.pos-left:has(> .pos-grid.lignes-fixes) .pos-funcs a, .pos-left:has(> .pos-grid.lignes-fixes) .pos-funcs button, .pos-left:has(> .pos-grid.lignes-fixes) .pos-funcs > span { min-height: 0; height: auto; overflow: hidden; }
+.pos-left:has(> .pos-grid.lignes-fixes) .pos-catbar { flex: none; }
+.ec-lignes { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; color: #fff; }
+.ec-lignes .pos-bar-btn { min-width: 30px; justify-content: center; font-size: 1rem; font-weight: 700; }
+.ec-pos-vide { min-height: var(--rowh, 52px); }

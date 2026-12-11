@@ -627,8 +627,8 @@ export default function Pos(props: {
           )}
         </div>
         <div
-          className={`pos-grid size-${layout.tileSize}`}
-          style={layout.columns ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` } : undefined}
+          className={`pos-grid size-${layout.tileSize}${layout.lignesTouches ? " lignes-fixes" : ""}`}
+          style={{ ...(layout.columns ? { gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` } : {}), ...(layout.lignesTouches ? { "--lignes": layout.lignesTouches } : {}) } as React.CSSProperties}
         >
           {tuiles.map((p, i) => {
             if (!p) return <span key={`vide-${i}`} className="pos-product-vide" aria-hidden />;
