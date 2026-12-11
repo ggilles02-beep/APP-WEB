@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { POS_BLOCKS, type PosBlockKey, type PosBouton, type PosLayout, type PosTouches } from "@/lib/metiers";
 import { ApercuEcran } from "./ApercuEcran";
 import { resetEcranCaisse, saveEcranCaisse } from "../../actions";
@@ -26,6 +26,24 @@ export function EcranCaisse({ caisse, titre, modes, propre, layout, categories, 
   const [lignes, setLignes] = useState<number>(layout.lignesTouches ?? 0);
   const [largeur, setLargeur] = useState<number>(layout.largeurTicket ?? 450);
   const [rapides, setRapides] = useState<string[]>(layout.paiementsRapides?.length ? layout.paiementsRapides.filter((m) => modes.some((x) => x.code === m)) : modes.slice(0, 3).map((m) => m.code));
+  // Aperçu en taille réelle (GYL 11 déc.) : l'écran de vente réel, avec les réglages en cours même non enregistrés.
+  const [reel, setReel] = useState(false);
+  const ouvrirReel = () => {
+    const l: Partial<PosLayout> = {
+      boutons, colonnesBoutons: cols, touches, tileSize: tileSize as PosLayout["tileSize"], columns, showThumb: thumb, blocks: blocs, paiementsRapides: rapides,
+      lignesTicket: lignesTicket || undefined, lignesTouches: lignes || undefined, largeurTicket: largeur,
+    };
+    window.sessionStorage.setItem(`apercu-ecran:${caisse}`, JSON.stringify(l));
+    setReel(true);
+  };
+  useEffect(() => {
+    if (!reel) return;
+    const m = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === "fermer-apercu-caisse") setReel(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setReel(false); };
+    window.addEventListener("message", m); window.addEventListener("keydown", k);
+    document.documentElement.style.overflow = "hidden";
+    return () => { window.removeEventListener("message", m); window.removeEventListener("keydown", k); document.documentElement.style.overflow = ""; };
+  }, [reel]);
 
   return (
     <>
@@ -92,7 +110,12 @@ export function EcranCaisse({ caisse, titre, modes, propre, layout, categories, 
         </fieldset>
 
         <ApercuEcran titre={titre} categories={categories} produits={produits} setProduits={setProduits} rows={rows} conf={conf} touches={touches} setTouches={setTouches}
-          boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} blocs={blocs} modes={modes} rapides={rapides} setRapides={setRapides} largeur={largeur} setLargeur={setLargeur} lignes={lignes} setLignes={setLignes} lignesTicket={lignesTicket} setLignesTicket={setLignesTicket} plein={apercu} setPlein={setApercu} />
+          boutons={boutons} setBoutons={setBoutons} colonnesBoutons={cols} tileSize={tileSize} columns={columns} showThumb={thumb} blocs={blocs} modes={modes} rapides={rapides} setRapides={setRapides} largeur={largeur} setLargeur={setLargeur} lignes={lignes} setLignes={setLignes} lignesTicket={lignesTicket} setLignesTicket={setLignesTicket} plein={apercu} setPlein={setApercu} tailleReelle={ouvrirReel} />
+        {reel && (
+          <div className="apercu-reel" role="dialog" aria-modal="true" aria-label="Aperçu en taille réelle de l'écran de caisse">
+            <iframe src={`/app/caisse?apercu=${encodeURIComponent(caisse)}`} title="Aperçu en taille réelle" />
+          </div>
+        )}
 
         <div className="row" style={{ marginTop: ".6rem" }}>
           <button className="btn btn-primary">Enregistrer</button>

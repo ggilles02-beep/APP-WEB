@@ -25,6 +25,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { FUNC_ICONS } from "./func-icons";
+import { usePaveReplie } from "@/components/usePaveReplie";
 type Product = {
   id: string;
   name: string;
@@ -87,12 +88,22 @@ export default function Pos(props: {
   tableInit?: { code: string; covers: number | null; lines: { productId: string; quantity: number; discountCents: number; note?: string }[]; discountCents: number; customerId: string | null; extra: Record<string, string> } | null;
   /** Rendez-vous du planning à encaisser. */
   rdvInit?: { id: string; productId: string | null; customerId: string | null; prestataire: string; label: string } | null;
+  /** Aperçu en taille réelle depuis le paramétrage (GYL 11 déc.) : code de la caisse, réglages non enregistrés lus dans sessionStorage, rien n'est enregistré. */
+  apercu?: string;
 }) {
   const { settings } = props;
   const isResto = !!settings.modules.tables;
-  const [register, setRegister] = useState(props.poste?.caisseCode ?? props.caisses[0]?.code ?? "");
+  const [register, setRegister] = useState(props.apercu ?? props.poste?.caisseCode ?? props.caisses[0]?.code ?? "");
+  const [apercuLayout, setApercuLayout] = useState<Partial<PosLayout> | null>(null);
+  useEffect(() => {
+    if (!props.apercu) return;
+    try { setApercuLayout(JSON.parse(window.sessionStorage.getItem(`apercu-ecran:${props.apercu}`) ?? "null")); } catch { /* réglages enregistrés */ }
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".modal-bg, .pos-closed")) window.parent.postMessage({ type: "fermer-apercu-caisse" }, window.location.origin); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [props.apercu]);
   const caisse = props.caisses.find((c) => c.code === register) ?? props.caisses[0];
-  const layout = caisse.layout;
+  const layout: PosLayout = apercuLayout ? { ...caisse.layout, ...apercuLayout, blocks: { ...caisse.layout.blocks, ...apercuLayout.blocks } } : caisse.layout;
   const OPT = caisse.opt;
   // Remise maxi : la plus petite entre le profil du vendeur et la fiche caisse (onglet Remise).
   const maxPct = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ligneMaxPct);
@@ -153,6 +164,7 @@ export default function Pos(props: {
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState("");
   const catsRef = useRef<HTMLDivElement>(null);
+  const { ref: asideRef, replie: paveReplie } = usePaveReplie<HTMLElement>(layout.lignesTicket ?? 0);
 
   useEffect(() => {
     // Caisse fixée par le poste de travail ; sinon, seul un gérant peut en choisir une autre sur cet appareil.
@@ -441,6 +453,7 @@ export default function Pos(props: {
     let posteId = "";
     try { posteId = window.localStorage.getItem("poste_id") ?? ""; if (!posteId) { posteId = crypto.randomUUID(); window.localStorage.setItem("poste_id", posteId); } } catch { posteId = `${Date.now()}`; }
     const appareil = `${navigator.platform || ""} · ${window.screen.width}×${window.screen.height} · ${navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/)?.[0] ?? ""}`;
+    if (props.apercu) return;
     let fini = false;
     const signal = () => signalerPoste({ poste: posteId, caisse: caisse.code, type: "caisse", appareil }).then((r) => {
       if (fini || !r.version) return;
@@ -452,6 +465,7 @@ export default function Pos(props: {
     const bye = () => { quitterPoste(posteId).catch(() => {}); };
     window.addEventListener("pagehide", bye);
     return () => { fini = true; window.clearInterval(t); window.removeEventListener("pagehide", bye); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caisse.code]);
   // Réglages modifiés (back office ou autre poste) : appliqués tout de suite si aucun ticket n'est en cours.
   useEffect(() => {
@@ -459,7 +473,7 @@ export default function Pos(props: {
   }, [majReglages, lines.length, done, paying, router]);
   // Ouverture automatique de la journée (fiche caisse › Journées).
   const autoTente = useRef<string>("");
-  const journeeOuverte = props.openCaisses.includes(caisse.code);
+  const journeeOuverte = !!props.apercu || props.openCaisses.includes(caisse.code);
   const auto = OPT.journees.ouverture === "automatique";
   useEffect(() => {
     if (journeeOuverte || !auto || autoTente.current === caisse.code) return;
@@ -502,7 +516,13 @@ export default function Pos(props: {
   const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
 
   return (
-    <div className="pos" style={layout.largeurTicket ? ({ "--tk-w": `${layout.largeurTicket}px` } as React.CSSProperties) : undefined}>
+    <div className={`pos${props.apercu ? " pos-apercu" : ""}`} style={layout.largeurTicket ? ({ "--tk-w": `${layout.largeurTicket}px` } as React.CSSProperties) : undefined}>
+      {props.apercu && (
+        <div className="pos-apercu-bandeau" role="status">
+          <b>Aperçu en taille réelle</b><span>réglages en cours, rien n&apos;est enregistré ni encaissé</span>
+          <button type="button" onClick={() => window.parent.postMessage({ type: "fermer-apercu-caisse" }, window.location.origin)}><X size={16} /> Fermer (Échap)</button>
+        </div>
+      )}
       {verrou && (
         <div className="pos-closed pos-verrou" role="dialog" aria-label="Caisse verrouillée">
           <div className="card">
@@ -715,7 +735,7 @@ export default function Pos(props: {
         <span className="total">{euros(total)}</span>
       </button>
 
-      <aside className={`pos-right ${cartOpen ? "open" : ""}${layout.lignesTicket ? " lignes-ticket" : ""}`} style={layout.lignesTicket ? ({ "--ltk": layout.lignesTicket } as React.CSSProperties) : undefined}>
+      <aside className={`pos-right ${cartOpen ? "open" : ""}${layout.lignesTicket ? " lignes-ticket" : ""}${paveReplie ? " lignes-hautes" : ""}`} ref={asideRef} style={layout.lignesTicket ? ({ "--ltk": layout.lignesTicket } as React.CSSProperties) : undefined}>
         <div className="pos-sheet-head">
           <button className="icon-btn" onClick={() => setCartOpen(false)} aria-label="Fermer le ticket"><ChevronDown size={24} /></button>
           <b>Ticket en cours</b>

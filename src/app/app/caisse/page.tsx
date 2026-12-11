@@ -15,7 +15,7 @@ import { depotCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
-export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string }> }) {
+export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string }> }) {
   const { user, tenant, d } = await requireUser();
   const sp = await searchParams;
   const s = tenant.settings;
@@ -72,6 +72,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       tableInit={tableCode ? { code: tableCode, covers: tt?.covers ?? null, lines: tt?.lines ?? [], discountCents: tt?.discountCents ?? 0, customerId: tt?.customerId ?? null, extra: tt?.extra ?? {} } : null}
       rdvInit={rdv && rdv.status !== "termine" ? { id: rdv.id, productId: rdv.productId, customerId: rdv.customerId, prestataire: rdv.prestataire, label: `${rdv.start} · ${rdv.customerName || "client"} · ${rdv.prestation}` } : null}
       caisses={caisses}
+      apercu={user.role === "gerant" && sp.apercu && caisses.some((c) => c.code === sp.apercu) ? sp.apercu : undefined}
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
       canChooseCaisse={d.action("choixCaisse")}
       canDrawer={d.action("tiroir")}

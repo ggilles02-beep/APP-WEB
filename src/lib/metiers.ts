@@ -404,12 +404,12 @@ export type CaissePrefs = {
 export type TicketModel = { header: string; footer: string; showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean; mise?: string };
 /** Périphériques branchés sur l'appareil de cette caisse (poste de travail). */
 export type Peripheriques = {
-  imprimante: { connexion: "systeme" | "usb" | "serie" | "reseau" | "service"; nom: string; adresse: string; largeur: 58 | 80; charset: "pc858" | "pc850" | "wpc1252"; coupe: boolean; vitesse: number };
+  imprimante: { connexion: "systeme" | "usb" | "serie" | "reseau" | "service"; nom: string; adresse: string; largeur: 58 | 80; charset: "pc858" | "pc850" | "wpc1252"; coupe: boolean; vitesse: number; modele?: string };
   tiroir: { branchement: "imprimante" | "independant" | "aucun"; broche: 0 | 1; impulsion: number };
   lecteur: { mode: "clavier" | "camera" | "serie"; suffixe: "entree" | "tab" | "aucun" };
-  afficheur: { type: "aucun" | "ecran" | "serie"; message: string };
+  afficheur: { type: "aucun" | "ecran" | "serie"; message: string; modele?: string };
   tpe: { type: "aucun" | "autonome" | "connecte"; connexion: "" | "usb" | "serie" | "reseau"; adresse: string };
-  balance: { type: "aucun" | "serie" | "usb"; protocole: string };
+  balance: { type: "aucun" | "serie" | "usb"; protocole: string; modele?: string };
   /** Borne de prix (vérificateur de prix) rattachée à la caisse (GYL 10 déc.). */
   borne: { type: "aucune" | "ecran" | "reseau"; nom: string; adresse: string; message: string; delai: number };
   /** Périphériques supplémentaires : autres imprimantes ticket, imprimantes A4, bornes… (GYL 11 déc.). */

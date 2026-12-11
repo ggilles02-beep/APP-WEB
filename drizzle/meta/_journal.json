@@ -218,6 +218,20 @@
       "when": 1797050000000,
       "tag": "0030_inventaire_date",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797060000000,
+      "tag": "0031_sauvegardes",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797070000000,
+      "tag": "0032_sauvegardes_chiffrees",
+      "breakpoints": true
     }
   ]
 }

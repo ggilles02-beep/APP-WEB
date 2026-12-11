@@ -4,7 +4,7 @@ import * as schema from "./schema";
 
 const globalForDb = globalThis as unknown as { pool?: Pool };
 
-const pool =
+export const pool =
   globalForDb.pool ??
   new Pool({
     connectionString: process.env.DATABASE_URL,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Monitor, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
@@ -10,6 +10,7 @@ import { cleTouches, ecrireTouches, touchesDe } from "@/lib/touches";
 import { FUNC_ICONS } from "@/app/app/caisse/func-icons";
 import { affecterCategorie } from "../../actions";
 import type { ProdTouche } from "./TouchesArticles";
+import { usePaveReplie } from "@/components/usePaveReplie";
 
 type Choix = { quoi: "touche"; i: number } | { quoi: "bouton"; i: number } | { quoi: "paiement"; i: number } | { quoi: "ranger" } | null;
 
@@ -45,6 +46,8 @@ export function ApercuEcran(props: {
   /** Plein écran (sinon affiché dans l'onglet de la fiche caisse). */
   plein: boolean;
   setPlein: (v: boolean) => void;
+  /** Aperçu en taille réelle : l'écran de vente avec les réglages en cours (GYL 11 déc.). */
+  tailleReelle?: () => void;
 }) {
   const { touches, setTouches, boutons, setBoutons, produits } = props;
   const [cat, setCat] = useState<string | null>(null);
@@ -52,6 +55,8 @@ export function ApercuEcran(props: {
   const [drag, setDrag] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const finTirage = useRef(0);
+  const { ref: asideRef, replie: paveReplie, maxLignes } = usePaveReplie<HTMLElement>(props.lignesTicket);
+  const tropLignes = maxLignes !== null && props.lignesTicket > maxLignes;
   const k = cleTouches(cat);
   const defauts = useMemo(() => produits.filter((p) => !p.parentId && (!cat || p.categoryId === cat)), [produits, cat]);
   const liste = touchesDe({ touches }, cat, defauts, produits);
@@ -122,16 +127,17 @@ export function ApercuEcran(props: {
           {cat && <button type="button" className="pos-bar-btn" onClick={() => { setMsg(""); setChoix({ quoi: "ranger" }); }}><Plus size={18} /><span>Articles dans la catégorie</span></button>}
           <span className="ec-lignes" aria-label="Lignes du ticket">
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de moins" disabled={props.lignesTicket === 0} onClick={() => props.setLignesTicket(props.lignesTicket <= 1 ? 0 : props.lignesTicket - 1)}>−</button>
-            <span>{props.lignesTicket ? `Ticket : ${props.lignesTicket} ligne${props.lignesTicket > 1 ? "s" : ""}` : "Ticket : lignes auto"}</span>
+            <span className={tropLignes ? "ec-trop" : undefined} title={maxLignes !== null ? `Maximum sans défilement sur cet écran : ${maxLignes}` : undefined}>{props.lignesTicket ? `Lignes du ticket : ${props.lignesTicket}` : "Lignes du ticket : auto"}{tropLignes ? ` (max ${maxLignes})` : ""}</span>
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de ticket de plus" disabled={props.lignesTicket >= 30} onClick={() => props.setLignesTicket(Math.max(1, props.lignesTicket + 1))}>+</button>
           </span>
           <span className="ec-lignes" aria-label="Lignes de touches">
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de moins" disabled={props.lignes === 0} onClick={() => props.setLignes(props.lignes <= 1 ? 0 : props.lignes - 1)}>−</button>
-            <span>{props.lignes ? `${props.lignes} ligne${props.lignes > 1 ? "s" : ""}` : "Lignes auto"}</span>
+            <span>{props.lignes ? `Lignes d'articles : ${props.lignes}` : "Lignes d'articles : auto"}</span>
             <button type="button" className="pos-bar-btn" aria-label="Une ligne de plus" disabled={props.lignes >= 20} onClick={() => props.setLignes(Math.max(1, props.lignes + 1))}>+</button>
           </span>
           <button type="button" className="pos-bar-btn" disabled={!touches[k]} onClick={() => { const t = { ...touches }; delete t[k]; setTouches(t); }}><span>Ordre automatique</span></button>
           <button className="pos-bar-btn ec-pos-save"><Save size={18} /><span>Enregistrer</span></button>
+          {props.tailleReelle && <button type="button" className="pos-bar-btn ec-taille-reelle" onClick={props.tailleReelle}><Monitor size={18} /><span>Taille réelle</span></button>}
           <button type="button" className="pos-bar-btn" onClick={() => props.setPlein(!props.plein)}>{props.plein ? <Minimize2 size={18} /> : <Maximize2 size={18} />}<span>{props.plein ? "Réduire" : "Plein écran"}</span></button>
         </header>
 
@@ -198,7 +204,7 @@ export function ApercuEcran(props: {
           </div>
         </section>
 
-        <aside className={`pos-right ec-pos-ticket${props.lignesTicket ? " lignes-ticket" : ""}`} style={props.lignesTicket ? ({ "--ltk": props.lignesTicket } as React.CSSProperties) : undefined}>
+        <aside className={`pos-right ec-pos-ticket${props.lignesTicket ? " lignes-ticket" : ""}${paveReplie ? " lignes-hautes" : ""}`} ref={asideRef} style={props.lignesTicket ? ({ "--ltk": props.lignesTicket } as React.CSSProperties) : undefined}>
           <div className="ec-tk-poignee" title="Tirer pour élargir ou réduire le ticket" aria-label="Largeur du ticket"
             onPointerDown={(e) => {
               const x0 = e.clientX, w0 = props.largeur;
@@ -214,7 +220,10 @@ export function ApercuEcran(props: {
               {exemple.map((p, i) => (
                 <div key={p.id} className="cart-line"><span className="q">{i + 1}</span><span className="a"><b>{p.name}</b><small>{euros(p.priceCents)}</small></span><b className="r">{euros(p.priceCents * (i + 1))}</b></div>
               ))}
-              {!exemple.length && <div className="cart-empty"><ShoppingCart size={32} /></div>}
+              {Array.from({ length: Math.max(0, props.lignesTicket - exemple.length) }, (_, i) => (
+                <div key={`v${i}`} className="cart-line ec-tk-vide"><span className="q">{exemple.length + i + 1}</span><span className="a" /><b className="r" /></div>
+              ))}
+              {!exemple.length && !props.lignesTicket && <div className="cart-empty"><ShoppingCart size={32} /></div>}
             </div>
           </div>
           <div className="tk-totals">
@@ -224,7 +233,7 @@ export function ApercuEcran(props: {
           </div>
           <div className="tk-pad">
             <div className="tk-actions">
-              {B.keypad && <button type="button" disabled><Hash size={16} />Pavé</button>}
+              {B.keypad && <button type="button" className="tk-padbtn" disabled><Hash size={16} />Pavé</button>}
               {B.park && <button type="button" disabled><Pause size={16} />Attente</button>}
               {B.discounts && <button type="button" disabled><Percent size={16} />Remise ligne</button>}
               {B.discounts && <button type="button" disabled><Percent size={16} />Remise ticket</button>}

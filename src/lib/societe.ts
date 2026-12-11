@@ -96,6 +96,7 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "lignesParPage", label: "Lignes par page dans les listes", type: "number", def: 50 },
           { key: "triArticles", label: "Tri des articles", type: "select", options: ["Nom", "Référence", "Catégorie"], def: "Nom" },
           { key: "afficherHT", label: "Afficher aussi les montants HT dans les listes", type: "bool", def: false },
+          { key: "fondFourmi", label: "Fourmi en fond de l'écran d'accueil", type: "bool", def: true },
         ],
       },
       { slug: "etablissements", label: "Établissements et dépôts", icon: "etablissement", kind: "page" },
