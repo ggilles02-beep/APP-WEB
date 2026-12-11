@@ -1,5 +1,6 @@
 "use client";
 
+import { CommandesFenetre } from "./CommandesFenetre";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -24,12 +25,14 @@ type Props = {
   today: string;
   logout: () => Promise<void>;
   compact?: boolean;
+  /** Commandes de fenêtre (installation locale) ; absent en ligne. */
+  fenetre?: { arret: boolean } | null;
   setAffichage?: (f: FormData) => Promise<void>;
   children: React.ReactNode;
 };
 
 /** Habillage de l'application : menu latéral (ordinateur, tablette), tiroir + barre d'onglets (téléphone). */
-export default function AppChrome({ modules, shopName, metierLabel, userName, role, lecture = false, lang = "fr", dir = "ltr", tr = {}, langues = [], choixLangue = "", setLangue, today, logout, compact = false, setAffichage, children }: Props) {
+export default function AppChrome({ modules, shopName, metierLabel, userName, role, lecture = false, lang = "fr", dir = "ltr", tr = {}, langues = [], choixLangue = "", setLangue, today, logout, compact = false, setAffichage, fenetre = null, children }: Props) {
   const t = (s: string) => tr[s] ?? s;
   // Langue et sens d'écriture de la page (l'arabe s'écrit de droite à gauche).
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = dir; }, [lang, dir]);
@@ -209,6 +212,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
           <span className="spacer" />
           <span className="muted topbar-date">{today}</span>
           {modules.some((m) => m.key === "encaissement") && <Link href="/app/caisse" className="btn btn-primary topbar-cta"><Icon name="caisse" size={17} /> <span>{t("Encaisser")}</span></Link>}
+          {fenetre && <CommandesFenetre arret={fenetre.arret} />}
         </header>
         <main className={`main${lecture ? " lecture-seule" : ""}`}>{lecture && <p className="lecture-bandeau">{t("Consultation seule : ton profil ne permet pas de modifier cette rubrique.")}</p>}{children}</main>
       </div>

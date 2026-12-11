@@ -21,6 +21,22 @@ const DANS_DATA = new Set(["import", "export", "fournisseurs", "listes-articles"
 /** Rubriques d'Administration affichées dans Paramètres › Articles (GYL 10 déc.). */
 const DANS_ARTICLES = new Set(["dimensions"]);
 
+/** Modules ouverts sur un poste de front office (caisse) : ouverture/fermeture de journée, fonds, ventes et réglages. */
+export const MODULES_FRONT_OFFICE = new Set(["encaissement", "parametres"]);
+
+/** Module auquel appartient une adresse (rubrique dont l'adresse est le plus long préfixe), ou null. */
+export function moduleDuChemin(modules: NavModule[], path: string): string | null {
+  const m = path.match(/^\/app\/module\/([^/?#]+)/);
+  if (m) return m[1];
+  let best: { key: string; n: number } | null = null;
+  for (const mod of modules) for (const sec of mod.sections) for (const it of flatItems(sec.items)) {
+    if (it.soon || !it.href) continue;
+    const h = it.href.split("?")[0];
+    if ((path === h || path.startsWith(h + "/")) && (!best || h.length > best.n)) best = { key: mod.key, n: h.length };
+  }
+  return best?.key ?? null;
+}
+
 export function freeFieldsLabel(metier: string) {
   if (metier === "restauration") return "Modifier table / service";
   if (metier === "services") return "Modifier le prestataire";
@@ -28,7 +44,7 @@ export function freeFieldsLabel(metier: string) {
 }
 
 /** Modules et rubriques ; avec des droits (utilisateur non gérant), seules les rubriques autorisées restent. null = tout. */
-export function buildModules(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean } = {}): NavModule[] {
+export function buildModules(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean } = {}): NavModule[] {
   const m = settings.modules;
   const modules: NavModule[] = [
     {
@@ -493,7 +509,10 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
   ];
   // Le back office n'affiche pas l'Encaissement (vente = front office sur les caisses), sauf option de test.
   // Le catalogue des droits (d = null) le garde : ses droits servent au front office.
-  if (d && settings.company?.encaissementBackOffice !== true) modules.splice(modules.findIndex((x) => x.key === "encaissement"), 1);
+  // Front office (poste lié à une caisse, GYL 11 déc.) : Encaissement et Paramètres seulement.
+  if (opts.frontOffice) {
+    for (let i = modules.length - 1; i >= 0; i--) if (!MODULES_FRONT_OFFICE.has(modules[i].key)) modules.splice(i, 1);
+  } else if (d && settings.company?.encaissementBackOffice !== true) modules.splice(modules.findIndex((x) => x.key === "encaissement"), 1);
   if (!d || d.gerant) return modules;
   const garde = (mk: string, items: NavItem[]): NavItem[] =>
     items.flatMap((i) => {

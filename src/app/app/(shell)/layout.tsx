@@ -4,18 +4,20 @@ import { setAffichage } from "./affichage-actions";
 import { requireUser } from "@/lib/auth";
 import { METIERS } from "@/lib/metiers";
 import { buildModules } from "@/lib/navigation";
+import { estFrontOffice } from "@/lib/poste";
 import { LANGUES, LOCALE, dirDe, table, tr, traduireModules } from "@/lib/i18n";
 import { langueRequete } from "@/lib/langue-serveur";
 import { setLangue } from "./langue-actions";
 import { SauvegardePosteAuto } from "@/components/SauvegardePosteAuto";
 import { confSauvegarde } from "@/lib/sauvegarde";
 import AppChrome from "@/components/Sidebar";
+import { controleLocal } from "@/app/app/fenetre-actions";
 import { logout } from "@/app/(auth)/actions";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const { user, tenant, d, niveau } = await requireUser();
   const lang = await langueRequete(user.id, tenant.settings);
-  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: user.role === "gerant" }), lang);
+  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: user.role === "gerant", frontOffice: await estFrontOffice(tenant.settings) }), lang);
   const choixLangue = String((tenant.settings.company?.languesUtilisateurs ?? {})[user.id] ?? "");
   const langues = [{ code: "", label: tr(lang, "Langue de l'espace") }, ...LANGUES.map((l) => ({ code: l.code, label: l.label })), { code: "auto", label: tr(lang, "Automatique (navigateur)") }];
   // Affichage compact : choix de l'utilisateur sur cet appareil, sinon réglage par défaut du gérant (compact).
@@ -42,6 +44,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         logout={logout}
         compact={compact}
         setAffichage={setAffichage}
+        fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
       >
         {sv?.auto && sv.poste.actif && <SauvegardePosteAuto heures={{ "6h": 6, "12h": 12, jour: 24, semaine: 168 }[sv.frequence]} conserver={sv.conserver} />}
         {children}

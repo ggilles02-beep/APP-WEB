@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Monitor, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, CreditCard, Gift, Hash, Maximize2, Monitor, Pause, Percent, Printer, Trash2, UserPlus, UserRound, Wallet, Minimize2, Plus, Save, ShoppingCart, X, Layers } from "lucide-react";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosTouches } from "@/lib/metiers";
@@ -251,6 +251,7 @@ export function ApercuEcran(props: {
                 {props.rapides.map((m, i) => (
                   <button type="button" key={`${m}-${i}`} data-paiement={i} className={choix?.quoi === "paiement" && choix.i === i ? "sel" : ""} onClick={() => setChoix({ quoi: "paiement", i })}>{iconePaiement(m)}{nomMode(m)}</button>
                 ))}
+                {props.modes.length > 1 && <button type="button" className="tk-paymulti" disabled><Layers size={16} />Paiement</button>}
                 {props.rapides.length < 12 && libres.length > 0 && (
                   <button type="button" className="ec-pos-fplus" title="Nouveau bouton de paiement" onClick={() => { props.setRapides([...props.rapides, libres[0].code]); setChoix({ quoi: "paiement", i: props.rapides.length }); }}><Plus size={16} /></button>
                 )}

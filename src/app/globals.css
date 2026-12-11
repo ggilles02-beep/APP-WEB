@@ -2265,3 +2265,44 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .rt-alerte { font-size: .78rem; color: #b45309; width: 100%; }
 .rt-confirme input { width: 11rem; }
 .rt-confirme:disabled { opacity: .5; }
+
+/* Fenêtre Paiement : plusieurs modes sur un même ticket (GYL 11 déc.) */
+.tk-pay .tk-paymulti { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+.modal.pay-multi { width: min(760px, 96vw); max-width: 760px; max-height: 96vh; overflow: auto; padding: .7rem .9rem; }
+.pay-multi .modal-head { margin-bottom: .4rem; }
+.pay-multi .pm-tot { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-bottom: .5rem; }
+.pay-multi .pm-tot > div { background: var(--soft); border-radius: 10px; padding: .35rem .6rem; }
+.pay-multi .pm-tot small { display: block; color: var(--muted); font-size: .75rem; }
+.pay-multi .pm-tot b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.pay-multi .pm-tot .rest b { color: var(--danger); }
+.pay-multi .pm-tot .rest.zero b { color: var(--success); }
+.pay-multi .pm-tot .rendu b { color: #b45309; }
+.pay-multi .pm-corps { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: .6rem; align-items: start; }
+.pay-multi .pm-modes { display: grid; gap: .3rem; max-height: 52vh; overflow: auto; }
+.pay-multi .pm-mode { display: grid; grid-template-columns: minmax(130px, 1fr) 110px 58px 26px; gap: .3rem; align-items: center; border: 1px solid var(--border); border-radius: 9px; padding: .2rem .3rem; }
+.pay-multi .pm-mode.actif { border-color: var(--primary, #4f46e5); box-shadow: 0 0 0 2px rgba(79,70,229,.15); }
+.pay-multi .pm-mode.rempli { background: #f0fdf4; }
+.pay-multi .pm-lib { display: flex; align-items: center; gap: .4rem; background: none; border: 0; text-align: left; font-weight: 600; font-size: .9rem; min-height: 36px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pay-multi .pm-mode input { height: 36px; text-align: right; font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; padding: 0 .4rem; }
+.pay-multi .pm-reste { height: 36px; padding: 0 .3rem; font-size: .78rem; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; }
+.pay-multi .pm-x { width: 26px; height: 26px; }
+.pay-multi .pm-pave { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; }
+.pay-multi .pm-pave .btn { min-height: 46px; font-size: 1.25rem; justify-content: center; }
+.pay-multi .pm-pave .pm-c { grid-column: 1 / -1; min-height: 34px; font-size: .95rem; }
+.pay-multi .pm-valider { width: 100%; margin-top: .5rem; min-height: 48px; }
+.pay-multi p.error { margin: .4rem 0 0; }
+@media (max-width: 760px) { .pay-multi .pm-corps { grid-template-columns: 1fr; } .pay-multi .pm-tot { grid-template-columns: 1fr 1fr; } }
+/* Mention « Version bêta » (GYL 11 déc.) */
+.badge-beta { display: inline-block; vertical-align: middle; font-size: .68rem; font-weight: 700; letter-spacing: .02em; padding: .1rem .45rem; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; white-space: nowrap; line-height: 1.3; }
+.pos-bar .badge-beta { font-size: .62rem; margin-left: .3rem; }
+/* Commandes de fenêtre (logiciel installé, GYL 11 déc.) */
+.fen-cmds { display: inline-flex; gap: .2rem; margin-left: .4rem; }
+.fen-btn { width: 32px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #334155; cursor: pointer; }
+.fen-btn:hover { background: #f1f5f9; }
+.fen-btn.fen-x:hover { background: #dc2626; color: #fff; border-color: #dc2626; }
+.pos-bar .fen-btn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); color: #fff; height: 34px; }
+.modal.fen-quitter { width: min(420px, 94vw); padding: .7rem .9rem; }
+.fen-choix { display: grid; gap: .4rem; }
+.fen-choix .btn { justify-content: center; min-height: 40px; }
+.fen-msg { margin: .5rem 0 0; font-size: .85rem; }
+.fen-toast { position: fixed; top: 52px; right: 12px; z-index: 90; background: #0f172a; color: #fff; padding: .4rem .7rem; border-radius: 8px; font-size: .82rem; cursor: pointer; }
