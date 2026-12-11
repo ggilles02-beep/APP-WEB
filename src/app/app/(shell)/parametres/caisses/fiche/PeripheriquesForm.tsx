@@ -1,9 +1,38 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Archive, CreditCard, Monitor, Printer, Scale, ScanBarcode, Tag, X, type LucideIcon } from "lucide-react";
 import type { Peripheriques } from "@/lib/metiers";
 import { appareilAssocie, associer, envoyer, liaisonDirecte, navigateurCompatible, testLines, ticketBytes, tiroirBytes } from "@/lib/escpos";
 
 const Later = () => <span className="badge-later">à venir</span>;
+
+type Cle = "imprimante" | "tiroir" | "lecteur" | "afficheur" | "tpe" | "balance" | "borne";
+const PERIPHS: { k: Cle; titre: string; Icone: LucideIcon }[] = [
+  { k: "imprimante", titre: "Imprimante ticket", Icone: Printer },
+  { k: "tiroir", titre: "Tiroir-caisse", Icone: Archive },
+  { k: "lecteur", titre: "Lecteur de codes-barres", Icone: ScanBarcode },
+  { k: "afficheur", titre: "Afficheur client", Icone: Monitor },
+  { k: "tpe", titre: "Terminal de paiement", Icone: CreditCard },
+  { k: "balance", titre: "Balance", Icone: Scale },
+  { k: "borne", titre: "Borne de prix", Icone: Tag },
+];
+
+/**
+ * GYL 11 déc. : chaque périphérique est une tuile avec son icône ; un clic ouvre sa fenêtre de réglages.
+ * Les champs restent dans le formulaire de la fiche caisse (fenêtres masquées) : « Enregistrer » de la fiche les garde.
+ */
+function Fenetre({ k, open, setOpen, msg, children }: { k: Cle; open: Cle | null; setOpen: (k: Cle | null) => void; msg: { ok: boolean; text: string } | null; children: ReactNode }) {
+  const d = PERIPHS.find((x) => x.k === k)!;
+  return (
+    <div className={`periph-win${open === k ? " on" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && setOpen(null)}>
+      <div className="periph-boite" role="dialog" aria-label={d.titre}>
+        <div className="periph-tete"><d.Icone size={18} /><b>{d.titre}</b><span className="spacer" /><button type="button" className="icon-btn" aria-label="Fermer" onClick={() => setOpen(null)}><X size={18} /></button></div>
+        <div className="periph-corps">{children}</div>
+        <div className="periph-pied">{msg && open === k && <span className={msg.ok ? "ok" : "error"} role="status">{msg.text}</span>}<span className="spacer" /><button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(null)}>OK</button></div>
+      </div>
+    </div>
+  );
+}
 
 /** Onglet Périphériques de la fiche caisse : réglages enregistrés avec la caisse, association et tests sur cet appareil. */
 export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?: string; per: Peripheriques }) {
@@ -16,6 +45,23 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
   const [assoc, setAssoc] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [compat, setCompat] = useState(true);
+  const [open, setOpen] = useState<Cle | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open]);
+  // Résumé affiché sous chaque tuile.
+  const resume: Record<Cle, string> = {
+    imprimante: `${{ systeme: "Système", usb: "USB", serie: "Série", reseau: "Réseau", service: "Service" }[cx]} · ${per.imprimante.largeur} mm`,
+    tiroir: { imprimante: "Sur l'imprimante", independant: "Indépendant", aucun: "Aucun" }[tir],
+    lecteur: { clavier: "Clavier", camera: "Caméra", serie: "Série" }[per.lecteur.mode],
+    afficheur: { aucun: "Aucun", ecran: "Second écran", serie: "Série" }[aff],
+    tpe: { aucun: "Aucun", autonome: "Autonome", connecte: "Relié" }[tpe],
+    balance: { aucun: "Aucune", serie: "Série", usb: "USB" }[per.balance.type],
+    borne: { aucune: "Aucune", ecran: "Écran", reseau: "Réseau" }[borne],
+  };
 
   // Réglages tels qu'ils sont à l'écran (même non enregistrés), pour les tests.
   function current(): Peripheriques {
@@ -62,12 +108,16 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
   const imp = per.imprimante;
   return (
     <div className="periph" ref={box}>
-      <p className="muted" style={{ margin: 0 }}>
-        Périphériques branchés sur l&apos;appareil de la caisse {caisse} (le poste de travail affecté à cette caisse). L&apos;association d&apos;une imprimante USB ou série se fait une fois, depuis cet appareil, avec Chrome ou Edge.
-      </p>
+      <div className="periph-tuiles">
+        {PERIPHS.map(({ k, titre, Icone }) => (
+          <button key={k} type="button" className="periph-tuile" onClick={() => { setMsg(null); setOpen(k); }}>
+            <Icone size={26} /><b>{titre}</b><small>{resume[k]}</small>
+          </button>
+        ))}
+      </div>
 
+      <Fenetre k="imprimante" open={open} setOpen={setOpen} msg={msg}>
       <fieldset>
-        <legend>Imprimante ticket</legend>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="imp_connexion">Branchement</label>
@@ -111,9 +161,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
           <button type="button" className="btn" onClick={testTicket} disabled={cx === "reseau" || cx === "service"}>Tester : ticket de test</button>
         </div>
       </fieldset>
+      </Fenetre>
 
+      <Fenetre k="tiroir" open={open} setOpen={setOpen} msg={msg}>
       <fieldset>
-        <legend>Tiroir-caisse</legend>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="tir_branchement">Branchement</label>
@@ -129,9 +180,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         <p className="note">Quand l&apos;ouvrir : Préférences &gt; Tiroir-caisse (espèces, chaque encaissement ou jamais). L&apos;ouverture se fait même si l&apos;impression des tickets est désactivée, à condition d&apos;une liaison USB ou série.</p>
         <div className="row" style={{ marginTop: ".6rem" }}><button type="button" className="btn" onClick={testTiroir} disabled={tir === "aucun"}>Tester : ouvrir le tiroir</button></div>
       </fieldset>
+      </Fenetre>
 
+      <Fenetre k="lecteur" open={open} setOpen={setOpen} msg={msg}>
       <fieldset>
-        <legend>Lecteur de codes-barres</legend>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="lec_mode">Mode</label>
@@ -145,9 +197,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         <p className="note good">En mode clavier, le lecteur marche déjà : le code lu arrive dans la recherche de l&apos;écran de vente.</p>
       </fieldset>
+      </Fenetre>
 
+      <Fenetre k="afficheur" open={open} setOpen={setOpen} msg={msg}>
       <fieldset>
-        <legend>Afficheur client</legend>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="aff_type">Type</label>
@@ -157,9 +210,10 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         {aff !== "aucun" && <p className="note warn">Réglage conservé ; l&apos;affichage client arrive dans une prochaine version. <Later /></p>}
       </fieldset>
+      </Fenetre>
 
+      <Fenetre k="tpe" open={open} setOpen={setOpen} msg={msg}>
       <fieldset>
-        <legend>Terminal de paiement (carte)</legend>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="tpe_type">Type</label>
@@ -172,17 +226,19 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         {tpe === "connecte" && <p className="note warn">L&apos;envoi du montant au terminal dépend du fabricant et de la banque (protocole du terminal) : à venir. <Later /></p>}
       </fieldset>
+      </Fenetre>
 
+      <Fenetre k="balance" open={open} setOpen={setOpen} msg={msg}>
       <fieldset>
-        <legend>Balance</legend>
         <div className="form-grid">
           <div className="field"><label htmlFor="bal_type">Type</label><select id="bal_type" name="bal_type" defaultValue={per.balance.type}><option value="aucun">Aucune</option><option value="serie">Série · à venir</option><option value="usb">USB · à venir</option></select></div>
           <div className="field"><label htmlFor="bal_protocole">Protocole ou modèle</label><input id="bal_protocole" name="bal_protocole" defaultValue={per.balance.protocole} maxLength={40} /></div>
         </div>
       </fieldset>
+      </Fenetre>
 
+      <Fenetre k="borne" open={open} setOpen={setOpen} msg={msg}>
       <fieldset>
-        <legend>Borne de prix</legend>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="bor_type">Type</label>
@@ -195,8 +251,9 @@ export function PeripheriquesForm({ caisse, code, per }: { caisse: string; code?
         </div>
         {borne === "ecran" && code && <p className="note good"><a href={`/app/borne?caisse=${code}`} target="_blank" rel="noreferrer">Ouvrir la borne de prix</a></p>}
       </fieldset>
+      </Fenetre>
 
-      {msg && <p className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
+      {msg && !open && <p className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
     </div>
   );
 }

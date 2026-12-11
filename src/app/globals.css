@@ -1973,3 +1973,18 @@ table.list.inv-sel td{white-space:nowrap}
 table.list.fusion-carte{width:auto;min-width:22rem}
 table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .fusion-fleche{font-size:1.4rem;align-self:center;color:var(--muted)}
+/* Périphériques de la caisse (GYL 11 déc.) : tuiles à icône, une fenêtre de réglages par périphérique */
+.periph-tuiles{display:flex;flex-wrap:wrap;gap:.5rem}
+.periph-tuile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;width:9.5rem;min-height:5.6rem;padding:.5rem;border:1px solid var(--border);border-radius:12px;background:#fff;color:#0c3558;cursor:pointer;font:inherit;text-align:center;box-shadow:var(--shadow-sm)}
+.periph-tuile:hover{border-color:#9cc9e8;background:#f5fafe}
+.periph-tuile b{font-size:.86rem;line-height:1.15}
+.periph-tuile small{color:var(--muted);font-size:.76rem}
+.periph-win{display:none}
+.periph-win.on{display:flex;position:fixed;inset:0;z-index:60;background:rgba(16,24,40,.45);align-items:center;justify-content:center;padding:1rem}
+.periph-boite{background:#fff;border-radius:14px;width:min(760px,96vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--shadow-lg);overflow:hidden}
+.periph-tete{display:flex;align-items:center;gap:.5rem;padding:.45rem .8rem;background:#0c3558;color:#fff}
+.periph-tete .icon-btn{color:#fff;width:32px;height:32px}
+.periph-corps{padding:.6rem .8rem;overflow:auto}
+.periph-corps fieldset{border:none!important;padding:0!important;margin:0}
+.periph-pied{display:flex;align-items:center;gap:.5rem;padding:.45rem .8rem;border-top:1px solid var(--border)}
+.periph-pied .ok,.periph-pied .error{padding:.2rem .5rem;font-size:.85rem}
