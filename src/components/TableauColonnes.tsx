@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { classeurXlsx, type CelluleX } from "@/lib/xlsx";
+import { ProfilsAffichage } from "@/components/ProfilsAffichage";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 
 export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string; dimUtile?: boolean };
@@ -33,7 +34,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     void (async () => {
       try {
         const r = await fetch("/app/colonnes?t=" + encodeURIComponent(tableId), { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
-        await ecrirePreference("colonnes_tableaux", { ...(r as object), [tableId]: n });
+        await ecrirePreference("colonnes_tableaux", { ...(r as object), [tableId]: n, [`v2:${tableId}`]: ["1"] });
       } catch { /* non enregistré */ }
     })();
   };
@@ -73,6 +74,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
   return (
     <>
     <div className="row" style={{ justifyContent: "flex-end", gap: ".4rem", marginBottom: ".3rem" }}>
+      <ProfilsAffichage tableId={tableId} colonnes={vis} tri={tri} appliquer={(c) => { enregistrer(c.colonnes.filter((k) => colonnes.some((x) => x.cle === k))); setTri(c.tri); }} />
       <button type="button" className="btn" onClick={excel}>Excel</button>
       <button type="button" className="btn" onClick={() => window.print()}>Imprimer</button>
     </div>

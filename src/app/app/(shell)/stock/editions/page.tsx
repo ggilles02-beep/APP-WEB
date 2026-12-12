@@ -8,7 +8,8 @@ import { dimensionsFor } from "@/lib/societe";
 import { depotsInfo, stockParDepot } from "@/lib/transferts";
 import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 import { colonnesArticle, cellulesArticle, colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
-import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
+import { composer, lireSelAff } from "@/lib/stock-generiques";
+import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { DimSelects } from "@/components/DimSelects";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
@@ -50,9 +51,9 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
   // Affichage génériques / dimensionnés, mémorisé.
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
   const cleAff = "aff:tbl-editions-stock";
-  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefs?.[cleAff]?.[0]) ? (prefs![cleAff][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
-  if (estAffichage(sp.aff) && sp.aff !== prefs?.[cleAff]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), [cleAff]: [sp.aff] });
-  if (aff === "dimensionnes") feuilles = feuilles.filter((a) => a.parentId);
+  const { sel: choix, aChange, valeurs: affVals } = lireSelAff(sp, prefs?.[cleAff]);
+  if (aChange && JSON.stringify(affVals) !== JSON.stringify(prefs?.[cleAff])) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), [cleAff]: affVals });
+  feuilles = feuilles.filter((a) => (a.parentId ? choix.dimensionnes || choix.generiques : choix.simples));
 
   // Stock à la date : dernier stock après mouvement ≤ fin du jour ; sans mouvement avant, stock après le 1er mouvement moins sa quantité ; sans mouvement, stock actuel.
   const stockADate = new Map<string, number>();
@@ -126,29 +127,20 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
   const cleTable = `tbl-editions-${etat}`;
   const initial = await colonnesInitiales(cleTable, colonnes, defaut);
   let lignes: LigneT[] = sel.map((a) => ({ id: a.id, href: `/app/stock/article?id=${a.id}`, cells: cell(a, valeurs.get(a.id) ?? {}), tons: etat === "rupture" ? { stock: (a.stock ?? 0) <= 0 ? "#dc2626" : "#d97706" } : undefined }));
-  // Génériques seulement : une ligne par générique, quantités et valeurs cumulées (les prix unitaires restent ceux du générique).
-  if (aff === "generiques") {
-    const nonAdd = new Set(["pa", "pr", "pv", "seuil", "dernier", "statut"]);
-    const nb = (v: string) => (v && /^-?[\d\s\u202f\u00a0]+(,\d+)?(\s|\u00a0|\u202f)*€?$/.test(v) ? Number(v.replace(/[^\d,-]/g, "").replace(",", ".")) : null);
-    const groupes = new Map<string, LigneT[]>(), ordre: (LigneT | string)[] = [];
-    for (const l of lignes) {
-      const pid = arts.find((x) => x.id === l.id)?.parentId;
-      if (!pid) { ordre.push(l); continue; }
-      if (!groupes.has(pid)) { groupes.set(pid, []); ordre.push(pid); }
-      groupes.get(pid)!.push(l);
+  // Génériques : une ligne cumulée par générique (quantités et valeurs additionnées, prix unitaires du générique), seule ou avant ses déclinaisons.
+  const nonAdd = new Set(["pa", "pr", "pv", "seuil", "dernier", "statut"]);
+  const nb = (v: string) => (v && /^-?[\d\s\u202f\u00a0]+(,\d+)?(\s|\u00a0|\u202f)*€?$/.test(v) ? Number(v.replace(/[^\d,-]/g, "").replace(",", ".")) : null);
+  lignes = composer(lignes, choix, (id) => arts.find((x) => x.id === id)?.parentId ?? undefined, (pid, kids) => {
+    const g = arts.find((a) => a.id === pid);
+    const cells: Record<string, string> = { ...cellulesArticle(g, dims.nb), ...Object.fromEntries(Object.entries(kids[0].cells).filter(([k]) => !/^(code|ean|autres|name|type|cat|rayon|famille|sousFamille|marque|saison|collection|fournisseur|unite|dim\d|dimc\d|code[A-Z]\w*)$/.test(k))) };
+    for (const c of colonnes) {
+      if (!c.num || nonAdd.has(c.cle)) continue;
+      const vals = kids.map((k) => nb(k.cells[c.cle] ?? "")).filter((v): v is number => v != null);
+      if (vals.length) { const t = vals.reduce((a, b) => a + b, 0); cells[c.cle] = /€/.test(kids[0].cells[c.cle] ?? "") ? euros(Math.round(t * 100) / 100) : qt(t); }
     }
-    lignes = ordre.map((x) => {
-      if (typeof x !== "string") return x;
-      const kids = groupes.get(x)!, g = arts.find((a) => a.id === x), cells = { ...cellulesArticle(g, dims.nb), ...Object.fromEntries(Object.entries(kids[0].cells).filter(([k]) => !/^(code|ean|autres|name|type|cat|rayon|famille|sousFamille|marque|saison|collection|fournisseur|unite|dim\d)$/.test(k))) };
-      for (const c of colonnes) {
-        if (!c.num || nonAdd.has(c.cle)) continue;
-        const vals = kids.map((k) => nb(k.cells[c.cle] ?? "")).filter((v): v is number => v != null);
-        if (vals.length) { const t = vals.reduce((a, b) => a + b, 0); cells[c.cle] = /€/.test(kids[0].cells[c.cle] ?? "") ? euros(Math.round(t * 100) / 100) : qt(t); }
-      }
-      return { id: x, href: `/app/stock/article?id=${x}`, cells, tons: kids[0].tons };
-    });
-  }
-  const qs = (patch: Record<string, string>) => `?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => v) as [string, string][]), ...patch }).toString()}`;
+    return { id: pid, href: `/app/stock/article?id=${pid}`, cells, tons: kids[0].tons };
+  });
+  const qs = (patch: Record<string, string>) => `?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "af" && k !== "affm") as [string, string][]), ...patch }).toString()}`;
   const dopts = dimOptions(s, tenant.metier);
   return (
     <>
@@ -170,7 +162,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
         </>}
         <div className="field" style={{ margin: 0 }}><label htmlFor="famille">Famille</label><select id="famille" name="famille" defaultValue={sp.famille ?? ""}><option value="">Toutes</option>{familles.map((f) => <option key={f}>{f}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="fournisseur">Fournisseur</label><select id="fournisseur" name="fournisseur" defaultValue={sp.fournisseur ?? ""}><option value="">Tous</option>{fournisseurs.map((f) => <option key={f}>{f}</option>)}</select></div>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
+        <ChoixAffichage sel={choix} />
         <DimSelects opts={dopts} values={dc} idPrefix="ed" />
       </form>
       <ZoneAjustee>

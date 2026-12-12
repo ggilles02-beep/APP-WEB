@@ -42,7 +42,7 @@ export function colonnesArticle(s: TenantSettings, metier: string, sans: string[
 }
 export function cellulesArticle(a: ArticleRow | undefined, nbDims: number, sku = ""): Record<string, string> {
   const c: Record<string, string> = {
-    code: a?.sku ?? sku, ean: a?.codes[0] ?? "", autres: (a?.codes ?? []).slice(1).join(" "), name: a?.name ?? "", type: a?.typeLabel ?? "", cat: a?.category ?? "",
+    code: a?.sku ?? sku, ean: a?.codes[0] ?? "", autres: (a?.codes ?? []).slice(1).join(" "), name: a?.designation ?? a?.name ?? "", type: a?.typeLabel ?? "", cat: a?.category ?? "",
     rayon: a?.rayon ?? "", famille: a?.famille ?? "", sousFamille: a?.sousFamille ?? "", marque: a?.marque ?? "", saison: a?.saison ?? "",
     collection: a?.collection ?? "", fournisseur: a?.fournisseur ?? "", unite: a?.unite ?? "",
   };
@@ -54,7 +54,16 @@ export function cellulesArticle(a: ArticleRow | undefined, nbDims: number, sku =
 export async function colonnesInitiales(tableId: string, colonnes: ColDef[], defaut: string[]) {
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
   const connues = new Set(colonnes.map((c) => c.cle));
-  if (prefs?.[tableId]) return prefs[tableId].filter((c) => connues.has(c));
+  const dimCols0 = colonnes.filter((c) => /^dim\d$/.test(c.cle) && c.dimUtile).map((c) => c.cle);
+  if (prefs?.[tableId]) {
+    const l = prefs[tableId].filter((c) => connues.has(c));
+    // Anciens choix (avant « une colonne par dimension ») : on ajoute les colonnes de dimensions après la désignation, une seule fois.
+    if (!prefs[`v2:${tableId}`] && dimCols0.length && !l.some((c) => /^dim\d$/.test(c))) {
+      const i = l.findIndex((c) => c === "name" || c === "article");
+      return [...l.slice(0, i + 1), ...dimCols0, ...l.slice(i + 1)];
+    }
+    return l;
+  }
   // Par défaut, chaque dimension (Taille, Couleur…) a sa colonne, juste après la désignation, quand les dimensions sont actives ; la colonne « Dimension » en un seul texte disparaît.
   const dimCols = colonnes.filter((c) => /^dim\d$/.test(c.cle) && c.dimUtile).map((c) => c.cle);
   const base = defaut.filter((c) => c !== "dimension" && c !== "dim");

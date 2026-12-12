@@ -6,7 +6,8 @@ import { euros } from "@/lib/money";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
-import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
+import { composer, lireSelAff, modeAff } from "@/lib/stock-generiques";
+import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
@@ -35,16 +36,17 @@ export default async function LignesInternes({ searchParams }: { searchParams: P
   const art = new Map(arts.map((a) => [a.id, a]));
   const dims = dimensionsFor(tenant.settings, tenant.metier);
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefs?.["aff:tbl-lignes-internes"]?.[0]) ? (prefs!["aff:tbl-lignes-internes"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
-  if (estAffichage(sp.aff) && sp.aff !== prefs?.["aff:tbl-lignes-internes"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-lignes-internes": [sp.aff] });
+  const { sel, aChange, valeurs } = lireSelAff(sp, prefs?.["aff:tbl-lignes-internes"]);
+  if (aChange && JSON.stringify(valeurs) !== JSON.stringify(prefs?.["aff:tbl-lignes-internes"])) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-lignes-internes": valeurs });
+  const aff = modeAff(sel);
+  const garde = (aParent: boolean) => (aParent ? sel.dimensionnes || sel.generiques : sel.simples);
   // Les mouvements portent toujours sur un article précis : « Génériques seulement » regroupe les déclinaisons sous leur générique.
-  const rowsAff = aff === "dimensionnes" ? rows.filter((l) => art.get(l.productId)?.parentId) : rows;
+  const rowsAff = rows.filter((l) => garde(Boolean(art.get(l.productId)?.parentId)));
   const colonnes: ColDef[] = [
     triCol("date", "Date", "Mouvement"),
     { cle: "numero", label: "N°", groupe: "Mouvement" },
     ...colonnesArticle(tenant.settings, tenant.metier, ["name"]).map((c) => (c.cle === "code" ? c : c)),
     triCol("article", "Article", "Identification"),
-    { cle: "dimension", label: "Dimension", groupe: "Dimensions" },
     { cle: "sens", label: "Sens", groupe: "Mouvement" },
     triCol("quantite", "Quantité", "Mouvement", true),
     { cle: "stockApres", label: "Stock après", groupe: "Mouvement", num: true },
@@ -54,13 +56,13 @@ export default async function LignesInternes({ searchParams }: { searchParams: P
     triCol("par", "Utilisateur", "Mouvement"),
     { cle: "valeur", label: "Valeur PA", groupe: "Mouvement", num: true },
   ];
-  const initial = await colonnesInitiales("tbl-lignes-internes", colonnes, ["date", "numero", "code", "date", "article", "dimension", "sens", "quantite", "stockApres", "motif", "etab", "commentaire", "par"].filter((c, i, a) => a.indexOf(c) === i));
+  const initial = await colonnesInitiales("tbl-lignes-internes", colonnes, ["date", "numero", "code", "date", "article", "sens", "quantite", "stockApres", "motif", "etab", "commentaire", "par"].filter((c, i, a) => a.indexOf(c) === i));
   const lignes: LigneT[] = rowsAff.map((l) => {
     const pid = aff === "generiques" ? art.get(l.productId)?.parentId : null;
     const a = art.get(pid ?? l.productId);
     return { id: l.id, href: `/app/stock/article?id=${pid ?? l.productId}`, tons: { quantite: l.quantite < 0 ? "#dc2626" : "#059669" }, cells: {
-      ...cellulesArticle(a, dims.nb, l.code), article: pid ? a?.name ?? l.article : l.article, date: l.date.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
-      numero: l.numero, dimension: pid ? "" : l.dimension, sens: l.type === "sortie" ? "Sortie" : "Entrée", quantite: `${l.quantite > 0 ? "+" : ""}${l.quantite.toLocaleString("fr-FR")}`,
+      ...cellulesArticle(a, dims.nb, l.code), article: a?.designation ?? l.article, date: l.date.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+      numero: l.numero, sens: l.type === "sortie" ? "Sortie" : "Entrée", quantite: `${l.quantite > 0 ? "+" : ""}${l.quantite.toLocaleString("fr-FR")}`,
       stockApres: l.stockApres?.toLocaleString("fr-FR") ?? "—", motif: l.motif, etab: l.etablissement, commentaire: l.commentaire, par: l.par, valeur: euros(l.valeurCents) } };
   });
   const sorties = rows.filter((l) => l.type === "sortie");
@@ -79,7 +81,7 @@ export default async function LignesInternes({ searchParams }: { searchParams: P
         <div className="field" style={{ margin: 0 }}><label htmlFor="motif">Motif</label><select id="motif" name="motif" defaultValue={sp.motif ?? ""}><option value="">Tous</option>{[...motifs, "Entrée"].filter((x, i, a) => a.indexOf(x) === i).map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="par">Utilisateur</label><select id="par" name="par" defaultValue={sp.par ?? ""}><option value="">Tous</option>{users.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 200 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="N° de pièce, code, nom…" /></div>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
+        <ChoixAffichage sel={sel} />
         {sp.tri && <input type="hidden" name="tri" value={sp.tri} />}{sp.sens && <input type="hidden" name="sens" value={sp.sens} />}
       </form>
       <div className="stats">

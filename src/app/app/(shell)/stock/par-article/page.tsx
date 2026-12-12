@@ -9,7 +9,8 @@ import { stockList } from "@/lib/stock";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
-import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
+import { composer, lireSelAff } from "@/lib/stock-generiques";
+import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { PeriodFilter } from "@/components/PeriodFilter";
@@ -30,8 +31,8 @@ export default async function ParArticle({ searchParams }: { searchParams: Promi
   const rows = await stockList(tenant.id);
   const n = (v?: number) => (v ? `${v > 0 ? "+" : ""}${v.toLocaleString("fr-FR")}` : "—");
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefs?.["aff:tbl-par-article"]?.[0]) ? (prefs!["aff:tbl-par-article"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
-  if (estAffichage(sp.aff) && sp.aff !== prefs?.["aff:tbl-par-article"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-par-article": [sp.aff] });
+  const { sel, aChange, valeurs } = lireSelAff(sp, prefs?.["aff:tbl-par-article"]);
+  if (aChange && JSON.stringify(valeurs) !== JSON.stringify(prefs?.["aff:tbl-par-article"])) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-par-article": valeurs });
   const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
   const art = new Map(arts.map((a) => [a.id, a]));
   const dims = dimensionsFor(tenant.settings, tenant.metier);
@@ -51,20 +52,17 @@ export default async function ParArticle({ searchParams }: { searchParams: Promi
     const d: Record<string, number> = {};
     for (const r of sub) for (const [t, q] of Object.entries(by.get(r.id) ?? {})) d[t] = (d[t] ?? 0) + q;
     const total = Object.values(d).reduce((x, y) => x + y, 0);
-    const c = cellulesArticle(art.get(id), dims.nb, sub[0].sku ?? ""); c.name = nom ?? sub[0].name;
+    const c = cellulesArticle(art.get(id), dims.nb, sub[0].sku ?? ""); c.name = nom ?? art.get(id)?.designation ?? sub[0].name;
     return { id, href: `/app/stock/article?id=${id}`, cells: { ...c, entrees: n(d.entree), sorties: n(d.sortie), ventes: n(d.vente), annul: n(d.annulation), inv: n((d.inventaire ?? 0) + (d.ajustement ?? 0)), var: n(Math.round(total * 1000) / 1000), stock: sub.reduce((x, r) => x + (r.stock ?? 0), 0).toLocaleString("fr-FR") } };
   };
-  const lignes: LigneT[] = [];
-  if (aff === "generiques") {
-    const g = new Map<string, R[]>();
-    for (const r of rows) { const pid = art.get(r.id)?.parentId; if (pid) g.set(pid, [...(g.get(pid) ?? []), r]); else lignes.push(ligne([r], r.id)); }
-    for (const [pid, sub] of g) lignes.push(ligne(sub, pid, art.get(pid)?.name));
-  } else for (const r of rows) if (aff === "tous" || art.get(r.id)?.parentId) lignes.push(ligne([r], r.id));
+  const items = composer(rows.map((r) => ({ id: r.id, sub: [r] as R[], nom: undefined as string | undefined })), sel, (id) => art.get(id)?.parentId ?? undefined,
+    (pid, kids) => ({ id: pid, sub: kids.flatMap((k) => k.sub), nom: art.get(pid)?.name }));
+  const lignes: LigneT[] = items.map((x) => ligne(x.sub, x.id, x.nom));
   return (
     <>
       <h1>Tableau de bord par article</h1>
       <PeriodFilter base="/app/stock/par-article" from={f.from} to={f.to}>
-        <div><label>Affichage</label><select name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
+        <ChoixAffichage sel={sel} />
       </PeriodFilter>
       <ZoneAjustee>
         <TableauColonnes tableId="tbl-par-article" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" titre="Par article" vide="Aucun article suivi en stock." />

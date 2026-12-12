@@ -6,6 +6,8 @@ import { dimCritFrom, dimInfos, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 import { DimSelects } from "@/components/DimSelects";
 import { ChoixMulti } from "@/components/ChoixMulti";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
+import { dimensionsFor } from "@/lib/societe";
+import { dimsUtiles } from "@/lib/stock-colonnes";
 import { CocherTout } from "../nouveau/CocherTout";
 import { creerInventaireSelection } from "../../achats-actions";
 
@@ -41,6 +43,8 @@ export default async function ListeInventaire({ searchParams }: { searchParams: 
     && (!di || matchDims(di.get(r.id), dc))
   ));
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhui();
+  const dm = dimensionsFor(tenant.settings, tenant.metier);
+  const colsDim = dm.actif ? [...dimsUtiles(tenant.settings, tenant.metier)].sort().filter((d) => d <= dm.nb) : [];
   const catNom = new Map(conf.categories.map((c) => [c.id, c.name]));
   return (
     <>
@@ -66,16 +70,16 @@ export default async function ListeInventaire({ searchParams }: { searchParams: 
           <ZoneAjustee>
             <ExportTableau cible="tbl-inventaire-liste" titre="Inventaire" />
         <table className="list inv-sel" id="tbl-inventaire-liste">
-              <thead><tr>{!total && <th />}<th>Réf.</th><th>Article</th><th>Catégorie</th><th>Famille</th><th>Fournisseur</th><th className="num">Stock</th></tr></thead>
+              <thead><tr>{!total && <th />}<th>Réf.</th><th>Article</th>{colsDim.map((d) => <th key={d}>{dm.noms[d - 1]}</th>)}<th>Catégorie</th><th>Famille</th><th>Fournisseur</th><th className="num">Stock</th></tr></thead>
               <tbody>
                 {retenus.map((r) => (
                   <tr key={r.id}>
                     {!total && <td><input type="checkbox" name="ids" value={r.id} defaultChecked aria-label={`Inclure ${r.name}`} /></td>}
-                    <td>{r.sku}</td><td>{r.name}</td><td>{catNom.get(r.categoryId) ?? val(r, "category")}</td><td>{val(r, "famille")}</td><td>{val(r, "fournisseur")}</td>
+                    <td>{r.sku}</td><td>{r.designation}</td>{colsDim.map((d) => <td key={d}>{r.dimVals[d] ?? ""}</td>)}<td>{catNom.get(r.categoryId) ?? val(r, "category")}</td><td>{val(r, "famille")}</td><td>{val(r, "fournisseur")}</td>
                     <td className="num">{(r.stock ?? 0).toLocaleString("fr-FR")}</td>
                   </tr>
                 ))}
-                {!retenus.length && <tr><td colSpan={7} className="muted">Aucun article ne correspond.</td></tr>}
+                {!retenus.length && <tr><td colSpan={7 + colsDim.length} className="muted">Aucun article ne correspond.</td></tr>}
               </tbody>
             </table>
           </ZoneAjustee>

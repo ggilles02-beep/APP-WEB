@@ -11,8 +11,9 @@ import { lirePreference } from "@/app/app/preferences-actions";
 import { colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
 import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 import { DimSelects } from "@/components/DimSelects";
-import { AFFICHAGES, estAffichage, regrouperParGenerique } from "@/lib/stock-generiques";
+import { composer, lireSelAff } from "@/lib/stock-generiques";
 import { ecrirePreference } from "@/app/app/preferences-actions";
+import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 
 /** Disponible par établissement et par dépôt (dépôt central, magasins), en lecture seule, avec demande de transfert. */
@@ -43,18 +44,14 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
   const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
   const art = new Map(arts.map((x) => [x.id, x]));
   const prefsAff = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const stocke = prefsAff?.["aff:tbl-stock-etab"]?.[0];
-  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(stocke) ? stocke : "tous";
-  if (estAffichage(sp.aff) && sp.aff !== stocke) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock-etab": [sp.aff] });
-  const liste = aff === "dimensionnes" ? listeBrute.filter((p) => p.parentId)
-    : aff === "generiques"
-      ? regrouperParGenerique(listeBrute, (id) => listeBrute.find((x) => x.id === id)?.parentId ?? undefined, (pid, kids) => {
+  const { sel, aChange, valeurs } = lireSelAff(sp, prefsAff?.["aff:tbl-stock-etab"]);
+  if (aChange && JSON.stringify(valeurs) !== JSON.stringify(prefsAff?.["aff:tbl-stock-etab"])) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock-etab": valeurs });
+  const liste = composer(listeBrute, sel, (id) => listeBrute.find((x) => x.id === id)?.parentId ?? undefined, (pid, kids) => {
           const g = art.get(pid);
           const m = new Map<string, number>();
           for (const k of kids) for (const [d, q] of k.s) m.set(d, (m.get(d) ?? 0) + q);
           return { ...kids[0], id: pid, name: g?.name ?? kids[0].name, sku: g?.sku ?? kids[0].sku, costCents: g?.costCents ?? kids[0].costCents, dim: "", s: m, parentId: null };
-        })
-      : listeBrute;
+        });
   const tot = (code: string) => liste.reduce((a, p) => a + Math.max(0, p.s.get(code) ?? 0), 0);
   const val = (code: string) => liste.reduce((a, p) => a + Math.max(0, p.s.get(code) ?? 0) * (p.costCents ?? 0), 0);
   const transit = liste.reduce((a, p) => a + (p.s.get("transit") ?? 0), 0);
@@ -64,7 +61,6 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
     { cle: "code", label: "Code article", groupe: "Identification" },
     { cle: "ean", label: "Code-barres", groupe: "Identification" },
     { cle: "name", label: "Article", groupe: "Identification" },
-    { cle: "dim", label: "Dimension", groupe: "Identification" },
     { cle: "cat", label: "Catégorie", groupe: "Classement" },
     { cle: "rayon", label: "Rayon", groupe: "Classement" },
     { cle: "famille", label: "Famille", groupe: "Classement" },
@@ -86,13 +82,13 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
     { cle: "pa", label: "Prix d'achat HT", groupe: "Prix et valeurs", num: true },
     { cle: "valA", label: "Valeur totale (achat)", groupe: "Prix et valeurs", num: true },
   ];
-  const initial = await colonnesInitiales("tbl-stock-etab", colonnes, ["code", "name", "dim", ...visibles.map((v) => `dep:${v.code}`), "transit"]);
+  const initial = await colonnesInitiales("tbl-stock-etab", colonnes, ["code", "name", ...visibles.map((v) => `dep:${v.code}`), "transit"]);
   const qte = (n: number) => n.toLocaleString("fr-FR");
   const lignes: LigneT[] = liste.slice(0, 1000).map((p) => {
     const a = art.get(p.id);
     const total = visibles.reduce((n, v) => n + (p.s.get(v.code) ?? 0), 0);
     const cells: Record<string, string> = {
-      code: p.sku ?? "", ean: a?.codes[0] ?? "", name: p.name, dim: p.dim, cat: a?.category ?? "", rayon: a?.rayon ?? "", famille: a?.famille ?? "",
+      code: p.sku ?? "", ean: a?.codes[0] ?? "", name: a?.designation ?? p.name, cat: a?.category ?? "", rayon: a?.rayon ?? "", famille: a?.famille ?? "",
       sousFamille: a?.sousFamille ?? "", marque: a?.marque ?? "", saison: a?.saison ?? "", collection: a?.collection ?? "", fournisseur: a?.fournisseur ?? "",
       total: qte(total), transit: p.s.get("transit") ? qte(p.s.get("transit")!) : "",
       pa: p.costCents != null ? euros(p.costCents) : "—", valA: p.costCents != null ? euros(Math.round(Math.max(0, total) * p.costCents)) : "—",
@@ -119,7 +115,7 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
       </div>
       <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: ".5rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="mien">Mon dépôt</label><select id="mien" name="mien" defaultValue={mien?.code}>{tous.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name} ({x.etabName})</option>)}</select></div>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}</select></div>
+        <ChoixAffichage sel={sel} />
         <div className="field" style={{ margin: 0, minWidth: 220 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="Code, nom, dimension…" /></div>
         <DimSelects opts={dimOptions(tenant.settings, tenant.metier)} values={dc} idPrefix="se" />
         {autres && <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="avec" value="1" defaultChecked={sp.avec === "1"} /><span>Disponible ailleurs</span></label>}

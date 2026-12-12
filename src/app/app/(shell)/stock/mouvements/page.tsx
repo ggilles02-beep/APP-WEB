@@ -9,7 +9,8 @@ import { MOVEMENT_LABELS } from "@/lib/stock";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
-import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
+import { composer, lireSelAff, modeAff } from "@/lib/stock-generiques";
+import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { PeriodFilter } from "@/components/PeriodFilter";
@@ -32,8 +33,10 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
     .limit(500);
 
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefs?.["aff:tbl-mouvements"]?.[0]) ? (prefs!["aff:tbl-mouvements"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
-  if (estAffichage(sp.aff) && sp.aff !== prefs?.["aff:tbl-mouvements"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-mouvements": [sp.aff] });
+  const { sel, aChange, valeurs } = lireSelAff(sp, prefs?.["aff:tbl-mouvements"]);
+  if (aChange && JSON.stringify(valeurs) !== JSON.stringify(prefs?.["aff:tbl-mouvements"])) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-mouvements": valeurs });
+  const aff = modeAff(sel);
+  const garde = (aParent: boolean) => (aParent ? sel.dimensionnes || sel.generiques : sel.simples);
   const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
   const art = new Map(arts.map((a) => [a.id, a]));
   const dims = dimensionsFor(tenant.settings, tenant.metier);
@@ -51,11 +54,11 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
     { cle: "etab", label: "Établissement", groupe: "Mouvement" },
   ];
   const initial = await colonnesInitiales("tbl-mouvements", colonnes, ["date", "name", "type2", "qte", "apres", "par", "note"]);
-  const lignes: LigneT[] = rows.filter(({ m: r }) => aff === "tous" || aff === "generiques" ? true : Boolean(art.get(r.productId)?.parentId)).map(({ m: r, product, user: u }) => {
+  const lignes: LigneT[] = rows.filter(({ m: r }) => garde(Boolean(art.get(r.productId)?.parentId))).map(({ m: r, product, user: u }) => {
     const pid = aff === "generiques" ? art.get(r.productId)?.parentId : null;
     const a = art.get(pid ?? r.productId);
     return { id: r.id, href: `/app/stock/article?id=${pid ?? r.productId}`, tons: { qte: r.quantity < 0 ? "#dc2626" : "#059669" }, cells: {
-      ...cellulesArticle(a, dims.nb), name: pid ? a?.name ?? product : product,
+      ...cellulesArticle(a, dims.nb), name: a?.designation ?? product,
       date: r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }), type2: lib(r.type),
       qte: `${r.quantity > 0 ? "+" : ""}${r.quantity.toLocaleString("fr-FR")}`, apres: r.stockAfter?.toLocaleString("fr-FR") ?? "", par: u ?? "", note: r.note ?? "", piece: r.piece ?? "", motif: r.motif ?? "", etab: r.etablissement ?? "" } };
   });
@@ -72,7 +75,7 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
             {Object.entries(MOVEMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
-        <div><label>Affichage</label><select name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
+        <ChoixAffichage sel={sel} />
       </PeriodFilter>
       <ZoneAjustee>
         <TableauColonnes tableId="tbl-mouvements" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" titre="Mouvements de stock" vide="Aucun mouvement sur cette période." />

@@ -5,6 +5,7 @@ import { euros } from "@/lib/money";
 import { stockList } from "@/lib/stock";
 import { stockAttendu } from "@/lib/annonces";
 import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
+import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { articleRows } from "@/lib/recherche";
 import { depotsInfo, stockParDepot } from "@/lib/transferts";
@@ -13,7 +14,7 @@ import { lirePreference } from "@/app/app/preferences-actions";
 import { db, schema } from "@/db";
 import { eq, max } from "drizzle-orm";
 import { colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
-import { AFFICHAGES, estAffichage, regrouperParGenerique } from "@/lib/stock-generiques";
+import { composer, lireSelAff } from "@/lib/stock-generiques";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 import { DimSelects } from "@/components/DimSelects";
 
@@ -42,11 +43,10 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
   const etabs = [...new Map(depots.map((d) => [d.etablissement, d.etabName])).entries()];
 
   const prefsAff = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefsAff?.["aff:tbl-stock"]?.[0]) ? (prefsAff!["aff:tbl-stock"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
-  if (estAffichage(sp.aff) && sp.aff !== prefsAff?.["aff:tbl-stock"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock": [sp.aff] });
-  if (aff === "dimensionnes") rows = rows.filter((r) => art.get(r.id)?.parentId);
-  if (aff === "generiques") {
-    rows = regrouperParGenerique(rows, (id) => art.get(id)?.parentId ?? undefined, (pid, kids) => {
+  const { sel, aChange, valeurs } = lireSelAff(sp, prefsAff?.["aff:tbl-stock"]);
+  if (aChange && JSON.stringify(valeurs) !== JSON.stringify(prefsAff?.["aff:tbl-stock"])) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock": valeurs });
+  {
+    rows = composer(rows, sel, (id) => art.get(id)?.parentId ?? undefined, (pid, kids) => {
       const g = art.get(pid);
       const somme = (f: (k: (typeof rows)[number]) => number) => kids.reduce((n, k) => n + f(k), 0);
       attendu.set(pid, somme((k) => attendu.get(k.id) ?? 0));
@@ -105,7 +105,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     const s = r.stock ?? 0;
     const dp = parDepot.get(r.id) ?? new Map<string, number>();
     const cells: Record<string, string> = {
-      code: r.sku ?? "", ean: a?.codes[0] ?? "", autres: (a?.codes ?? []).slice(1).join(" "), name: r.name, type: a?.typeLabel ?? "",
+      code: r.sku ?? "", ean: a?.codes[0] ?? "", autres: (a?.codes ?? []).slice(1).join(" "), name: a?.designation ?? r.name, type: a?.typeLabel ?? "",
       cat: r.category ?? "", rayon: a?.rayon ?? "", famille: a?.famille ?? "", sousFamille: a?.sousFamille ?? "", marque: a?.marque ?? "", saison: a?.saison ?? "",
       collection: a?.collection ?? "", fournisseur: a?.fournisseur ?? "", unite: a?.unite ?? "",
       stock: qte(s), seuil: qte(a?.seuil ?? LOW_STOCK), transit: dp.get("transit") ? qte(dp.get("transit")!) : "",
@@ -137,7 +137,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
             <option value="rupture">En rupture</option>
           </select>
         </div>
-        <div><label>Affichage</label><select name="aff" defaultValue={aff}>{AFFICHAGES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}</select></div>
+        <ChoixAffichage sel={sel} />
         <DimSelects opts={dopts} values={dc} idPrefix="sd" />
       </form>
       <ZoneAjustee>

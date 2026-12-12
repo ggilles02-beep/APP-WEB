@@ -9,15 +9,17 @@ import { onOrder } from "@/lib/achats";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
-import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
+import { composer, lireSelAff } from "@/lib/stock-generiques";
+import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { socNum } from "@/lib/societe";
 
 /** Flash article (stock) : vue rapide du stock, de ce qui est en commande et des ventes récentes. */
-export default async function FlashStock({ searchParams }: { searchParams: Promise<{ q?: string; aff?: string }> }) {
+export default async function FlashStock({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { tenant } = await requireRight("gestion");
-  const { q = "", aff: affSp } = await searchParams;
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q : "";
   const seuil = socNum(tenant.settings, "stock", "seuilAlerte");
   const all = await stockList(tenant.id);
   const rows = q ? all.filter((r) => `${r.name} ${r.sku ?? ""} ${r.category ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
@@ -37,8 +39,8 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
   const art = new Map(arts.map((a) => [a.id, a]));
   const dims = dimensionsFor(tenant.settings, tenant.metier);
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const aff = estAffichage(affSp) ? affSp : estAffichage(prefs?.["aff:tbl-flash-stock"]?.[0]) ? (prefs!["aff:tbl-flash-stock"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
-  if (estAffichage(affSp) && affSp !== prefs?.["aff:tbl-flash-stock"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-flash-stock": [affSp] });
+  const { sel, aChange, valeurs } = lireSelAff(sp, prefs?.["aff:tbl-flash-stock"]);
+  if (aChange && JSON.stringify(valeurs) !== JSON.stringify(prefs?.["aff:tbl-flash-stock"])) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-flash-stock": valeurs });
   const colonnes: ColDef[] = [
     ...colonnesArticle(tenant.settings, tenant.metier),
     { cle: "stock", label: "Stock", groupe: "Stock", num: true },
@@ -56,25 +58,20 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
     const s = sm((k) => k.stock ?? 0), o = sm((k) => ordered.get(k.id) ?? 0), v = sm((k) => soldBy.get(k.id) ?? 0);
     const cover = v > 0 ? Math.round((s / v) * 30) : null;
     const c = cellulesArticle(art.get(id), dims.nb, sku ?? r.sku ?? "");
-    c.name = nom ?? r.name;
+    c.name = nom ?? art.get(id)?.designation ?? r.name;
     return { id, href: `/app/stock/article?id=${id}`, tons: { stock: s <= 0 ? "#dc2626" : s <= seuil ? "#d97706" : "" }, cells: {
       ...c, stock: qt(s), commande: o ? qt(o) : "—", stockCmd: qt(s + o), vendu: v ? qt(v) : "—", couv: cover === null ? "—" : `${cover} j`,
       valA: sub.some((k) => k.valueCost != null) ? euros(sm((k) => k.valueCost ?? 0)) : "—" } };
   };
-  const lignes: LigneT[] = [];
-  if (aff === "generiques") {
-    const vus = new Map<string, L[]>();
-    for (const r of rows) { const pid = art.get(r.id)?.parentId; if (pid) vus.set(pid, [...(vus.get(pid) ?? []), r]); else lignes.push(ligne(r, [r], r.id)); }
-    for (const [pid, sub] of vus) lignes.push(ligne(sub[0], sub, pid, art.get(pid)?.name, art.get(pid)?.sku));
-  } else {
-    for (const r of rows) if (aff !== "dimensionnes" || art.get(r.id)?.parentId) lignes.push(ligne(r, [r], r.id));
-  }
+  const items = composer(rows.map((r) => ({ id: r.id, r, sub: [r] as L[], nom: undefined as string | undefined, sku: undefined as string | undefined })), sel, (id) => art.get(id)?.parentId ?? undefined,
+    (pid, kids) => ({ id: pid, r: kids[0].r, sub: kids.map((k) => k.r), nom: art.get(pid)?.name, sku: art.get(pid)?.sku }));
+  const lignes: LigneT[] = items.map((x) => ligne(x.r, x.sub, x.id, x.nom, x.sku));
   return (
     <>
       <h1>Flash article (stock)</h1>
       <form data-filtres className="card row" style={{ marginBottom: "1.2rem", alignItems: "flex-end" }}>
         <div style={{ flex: 1, minWidth: 220 }}><label htmlFor="q">Article, référence ou catégorie</label><input id="q" name="q" defaultValue={q} placeholder="Rechercher ou scanner…" autoFocus /></div>
-        <div><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
+        <ChoixAffichage sel={sel} />
       </form>
       <ZoneAjustee>
         <TableauColonnes tableId="tbl-flash-stock" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" titre="Flash stock" vide="Aucun article trouvé." />

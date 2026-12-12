@@ -18,6 +18,8 @@ export type ArticleRow = {
   priceCents: number; costCents: number | null; stock: number | null; seuil: number;
   active: boolean; enVente: boolean; suspendu: boolean; ferme: boolean; temporaire: boolean;
   created: string; updated: string; values: string[]; dimVals: Record<number, string>; nbDecl: number; masque: string; nbMatch?: number;
+  /** Désignation affichée dans les listes : celle du générique pour une déclinaison (sans le suffixe « M / Noir »). */
+  designation: string;
   /** Codes (listes et grilles de Paramètres › Articles) : catégorie, famille, sous-famille, rayon, et code de la valeur de chaque dimension. */
   codeCategorie: string; codeFamille: string; codeSousFamille: string; codeRayon: string; dimCodes: Record<number, string>;
 };
@@ -60,6 +62,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
     const dimCodes: Record<number, string> = {};
     for (const [d, val] of Object.entries(dimVals)) dimCodes[Number(d)] = grillesDim.filter((g) => g.dim === Number(d)).flatMap((g) => g.items ?? []).find((i) => i.label.toLowerCase() === String(val).toLowerCase())?.code ?? "";
     return {
+      designation: (p.parentId ? byId.get(p.parentId)?.name : undefined) ?? p.name,
       codeCategorie: splitValue(catName.get(p.categoryId ?? "") ?? "").code, codeFamille: famille ? (familleDe(famille, listes.familles)?.code ?? splitValue(famille).code) : "",
       codeSousFamille: sousFam ? (sfs.find((x) => x.label.toLowerCase() === splitValue(sousFam).label.toLowerCase())?.code ?? splitValue(sousFam).code) : "",
       codeRayon: rayon ? codeListe(listes.rayons, rayon) : "", dimCodes,
