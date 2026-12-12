@@ -1702,7 +1702,7 @@ table.list.rv-frais { width: auto; }
 .rv-filtres { flex-wrap: nowrap; margin-bottom: .3rem; }
 /* Barres de filtres : libellé à gauche du champ, tout sur une ligne (GYL « serrer systématiquement »). */
 @media (min-width: 761px) {
-  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) { padding-top: .3rem; padding-bottom: .3rem; align-items: center !important; gap: .3rem .6rem; margin-bottom: .4rem !important; }
+  .shell main :is(form.card.row, form.row, .filtres, .se-filtres) { padding-top: .3rem; padding-bottom: .3rem; align-items: flex-end !important; gap: .3rem .6rem; margin-bottom: .4rem !important; }
   .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div:has(> label + :is(input, select))) { display: flex; align-items: center; gap: .3rem; margin: 0; flex: 0 1 auto !important; }
   .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div:has(> label + :is(input, select))) > label { margin: 0; white-space: nowrap; color: #475467; }
   .shell main :is(form.card.row, form.row, .filtres, .se-filtres) > :is(.field, div) > :is(input:not([type=checkbox]):not([type=radio]), select) { width: auto; min-width: 7rem; max-width: 16rem; }
@@ -2505,3 +2505,21 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .tc-pop .tc-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: .1rem .6rem; }
 .tc-pop label { display: flex; gap: .3rem; align-items: center; margin: 0; font-size: .8rem; white-space: nowrap; }
 .tc-pop input { width: auto; }
+
+/* ---- Barres de filtres : alignement commun (libellé au-dessus, contrôles de même hauteur sur une ligne) ---- */
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) { --h-ctl: 2.1rem; align-items: flex-end; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) > .field,
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .field { display: flex; flex-direction: column; justify-content: flex-end; gap: .15rem; margin: 0; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .field > label:not(.chk) { margin: 0; font-size: .78rem; font-weight: 500; line-height: 1rem; color: var(--muted); white-space: nowrap; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select) { height: var(--h-ctl); min-height: var(--h-ctl); box-sizing: border-box; padding: 0 .55rem; font-size: .88rem; line-height: 1.2; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .btn, :is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) button { height: var(--h-ctl); min-height: var(--h-ctl); box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .chk { display: inline-flex; align-items: center; gap: .35rem; height: var(--h-ctl); padding: 0; margin: 0; font-size: .86rem; font-weight: 400; line-height: 1; color: var(--text); white-space: nowrap; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .chk input { width: 16px; height: 16px; margin: 0; flex: none; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .field > .row { align-items: center; height: var(--h-ctl); }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) > div:has(> label):not(.field) { display: flex; flex-direction: column; justify-content: flex-end; gap: .15rem; margin: 0; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) > div:has(> label):not(.field) > label:not(.chk) { margin: 0; font-size: .78rem; font-weight: 500; line-height: 1rem; color: var(--muted); white-space: nowrap; }
+.shell main form.filtres-1l { align-items: flex-end !important; }
+.tc-pied td { position: sticky; bottom: 0; background: #eef2ff; border-top: 2px solid #c7d2fe; z-index: 2; }
+table.list:has(> tfoot.tc-pied) { overflow: visible; }
+.grille-scroll table.list:not(.grille-saisie):has(> tfoot) { overflow: visible; }
+.grille-scroll table.list:not(.grille-saisie) > tfoot :is(td, th) { position: sticky; bottom: 0; z-index: 2; background: #eef2ff; border-top: 2px solid #c7d2fe; }

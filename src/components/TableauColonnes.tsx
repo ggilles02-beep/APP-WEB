@@ -59,7 +59,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     const feuilles = [{
       nom: titre ?? "Stock",
       colonnes: affichees.map((c) => ({ titre: libelle(c), type: c.num ? (euro(c) ? ("euro" as const) : ("decimal" as const)) : ("texte" as const) })),
-      lignes: [...triees.map((l) => ({ ...l })), ...(pied ? [{ id: "pied", cells: pied } as LigneT] : [])].map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
+      lignes: [...triees.map((l) => ({ ...l })), ...(pieds ? [{ id: "pied", cells: pieds } as LigneT] : [])].map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
     }, {
       nom: "Filtres",
       colonnes: [{ titre: "Filtre" }, { titre: "Valeur" }],
@@ -84,6 +84,33 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "fr", { numeric: true })) * tri.sens;
   }) : lignes;
   const affichees = vis.map((k) => colonnes.find((c) => c.cle === k)).filter((c): c is ColDef => Boolean(c));
+  /** Totaux de pied (GYL 12 déc.) : somme des colonnes numériques affichées sur toute la sélection ; rien pour les prix, taux et marges (la somme n'a pas de sens) ; « pied » fourni par la page prime. */
+  const pieds: Record<string, string> | undefined = (() => {
+    if (!lignes.length && !pied) return undefined;
+    const r: Record<string, string> = { ...(pied ?? {}) };
+    const lire = (v: string) => { const t = v.replace(/[\s\u202f\u00a0]*(€|%)$/, ""); return /^-?[\d\s\u202f\u00a0]+(,\d+)?$/.test(t) && t.trim() !== "" ? Number(t.replace(/[\s\u202f\u00a0]/g, "").replace(",", ".")) : null; };
+    let any = false;
+    for (const c of affichees) {
+      if (!c.num || r[c.cle] !== undefined || /prix|pmp|cump|taux|%|marge|remise|co[uû]t/i.test(c.label)) continue;
+      let somme = 0, n = 0, dec = 0, euro = false;
+      for (const l of lignes) {
+        const b = l.brut?.[c.cle];
+        const t = l.cells[c.cle] ?? "";
+        const v = typeof b === "number" ? b : lire(t);
+        if (v === null || Number.isNaN(v)) continue;
+        somme += v; n++;
+        const m = /,(\d+)/.exec(t); if (m) dec = Math.max(dec, m[1].length);
+        if (/€\s*$/.test(t)) euro = true;
+      }
+      if (!n) continue;
+      any = true;
+      r[c.cle] = somme.toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: Math.max(dec, 0) }) + (euro ? " €" : "");
+    }
+    if (!any && !pied) return undefined;
+    const premiere = affichees.find((c) => !c.num);
+    if (!pied && premiere && r[premiere.cle] === undefined) r[premiere.cle] = "Total";
+    return r;
+  })();
   const groupes = [...new Set(colonnes.map((c) => c.groupe))];
   return (
     <>
@@ -143,7 +170,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
         ))}
         {!lignes.length && <tr><td colSpan={affichees.length + 1} className="muted">{vide ?? "Aucun résultat."}</td></tr>}
       </tbody>
-      {pied && <tfoot><tr className="total">{affichees.map((c) => <td key={c.cle} className={c.num ? "num" : undefined}><b>{pied[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}
+      {pieds && <tfoot className="tc-pied"><tr className="total">{affichees.map((c) => <td key={c.cle} className={c.num ? "num" : undefined}><b>{pieds[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}
     </table>
     </>
   );

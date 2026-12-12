@@ -54,6 +54,19 @@ export default async function ArticlesVendusPage({ searchParams }: { searchParam
             ))}
             {!rows.length && <tr><td colSpan={9} className="muted">Aucune vente sur cette période.</td></tr>}
           </tbody>
+          {rows.length > 0 && (
+            <tfoot>
+              <tr style={{ fontWeight: 700 }}>
+                <td colSpan={2}>Total</td>
+                <td className="num">{rows.reduce((a, r) => a + r.qty, 0).toLocaleString("fr-FR")}</td>
+                <td /><td />
+                <td className="num">{euros(rows.reduce((a, r) => a + (r.discount || 0), 0))}</td>
+                <td className="num">{euros(rows.reduce((a, r) => a + r.ht, 0))}</td>
+                <td className="num">{euros(rows.reduce((a, r) => a + r.total, 0))}</td>
+                <td />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </ZoneAjustee>
     </>

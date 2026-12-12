@@ -153,6 +153,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
                 </tr>
               ))}
               {!lignes.length && <tr><td colSpan={10} className="muted">Aucun ticket sur la période.</td></tr>}
+            </tbody>
+            <tfoot>
               {lignes.length > 0 && (
                 <tr style={{ fontWeight: 700 }}>
                   <td colSpan={(plusieurs ? 6 : 5) + (clients ? 1 : 0)}>{total.tickets} ticket{total.tickets > 1 ? "s" : ""}{lignes.length > 2000 ? " (2 000 premiers affichés)" : ""}</td>
@@ -161,7 +163,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
                   <td className="num">{euros(total.ca)}</td>
                 </tr>
               )}
-            </tbody>
+            </tfoot>
           </table>
         ) : vue === "vendeur" || vue === "client" ? (
           <table className="list">
@@ -180,10 +182,12 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
                 );
               })}
               {!lignes.length && <tr><td colSpan={8} className="muted">Aucune vente sur la période.</td></tr>}
+            </tbody>
+            <tfoot>
               {lignes.length > 0 && (
                 <tr style={{ fontWeight: 700 }}><td>Total</td><td className="num">{total.tickets}</td><td className="num">{total.articles.toLocaleString("fr-FR")}</td><td className="num">{euros(total.ca)}</td><td className="num">{euros(total.remise)}</td><td className="num">{panier(total)}</td><td className="num">100 %</td><td /></tr>
               )}
-            </tbody>
+            </tfoot>
           </table>
         ) : (
           <>
@@ -199,10 +203,12 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
                   </tr>
                 ))}
                 {!parEtab.size && <tr><td colSpan={8} className="muted">Aucune vente sur la période.</td></tr>}
+              </tbody>
+              <tfoot>
                 {parEtab.size > 1 && (
                   <tr style={{ fontWeight: 700 }}><td>Total</td><td className="num">{total.tickets}</td><td className="num">{total.articles.toLocaleString("fr-FR")}</td><td className="num">{euros(total.ca)}</td><td className="num">{euros(total.remise)}</td><td className="num">{panier(total)}</td><td className="num">100 %</td><td /></tr>
                 )}
-              </tbody>
+              </tfoot>
             </table>
             {parCaisse.size > 0 && (
               <table className="list" style={{ marginTop: ".6rem" }}>

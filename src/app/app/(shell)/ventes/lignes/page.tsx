@@ -96,6 +96,8 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan={10} className="muted">Aucune ligne sur cette période.</td></tr>}
+            </tbody>
+            <tfoot>
               {rows.length > 0 && (
                 <tr style={{ fontWeight: 700 }}>
                   <td colSpan={3}>{Number(tot.n)} ligne{Number(tot.n) > 1 ? "s" : ""} · {Number(tot.tickets)} ticket{Number(tot.tickets) > 1 ? "s" : ""}{Number(tot.n) > rows.length ? ` (${rows.length} affichées)` : ""}</td>
@@ -103,7 +105,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
                   <td className="num">{euros(Number(tot.remise))}</td><td className="num">{euros(total)}</td><td colSpan={clients ? 2 : 1} />
                 </tr>
               )}
-            </tbody>
+            </tfoot>
           </table>
         ) : (
           <table className="list">
@@ -118,10 +120,12 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
                 </tr>
               ))}
               {!groupes.length && <tr><td colSpan={8} className="muted">Aucune ligne sur cette période.</td></tr>}
+            </tbody>
+            <tfoot>
               {groupes.length > 0 && (
                 <tr style={{ fontWeight: 700 }}><td>Total</td><td className="num">{Number(tot.tickets)}</td><td className="num">{Number(tot.n)}</td><td className="num">{Number(tot.qty).toLocaleString("fr-FR")}</td><td className="num">{euros(Number(tot.remise))}</td><td className="num">{euros(total)}</td><td className="num">100 %</td><td /></tr>
               )}
-            </tbody>
+            </tfoot>
           </table>
         )}
       </ZoneAjustee>
