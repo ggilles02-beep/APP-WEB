@@ -2523,3 +2523,12 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 table.list:has(> tfoot.tc-pied) { overflow: visible; }
 .grille-scroll table.list:not(.grille-saisie):has(> tfoot) { overflow: visible; }
 .grille-scroll table.list:not(.grille-saisie) > tfoot :is(td, th) { position: sticky; bottom: 0; z-index: 2; background: #eef2ff; border-top: 2px solid #c7d2fe; }
+/* Fenêtre « colonnes à afficher » : large, groupes en colonnes, lignes serrées (GYL 12 déc.) */
+.tc-pop { width: min(1080px, calc(100vw - 296px)); max-height: 74vh; padding: .4rem .6rem; }
+.tc-pop .tc-groupes { columns: 4 13rem; column-gap: .9rem; }
+.tc-pop .tc-groupe { break-inside: avoid; margin-bottom: .3rem; }
+.tc-pop h4 { margin: .15rem 0 .05rem; font-size: .68rem; }
+.tc-pop .tc-grille { display: block; }
+.tc-pop .tc-grille label { display: flex; gap: .3rem; align-items: center; margin: 0; padding: 0; height: 1.15rem; font-size: .76rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; }
+.tc-pop input[type=checkbox] { width: 13px; height: 13px; min-height: 0; margin: 0; flex: none; }
+.tc-pop { position: fixed; right: 1rem; top: 3.6rem; max-height: calc(100vh - 4.6rem); z-index: 80; }

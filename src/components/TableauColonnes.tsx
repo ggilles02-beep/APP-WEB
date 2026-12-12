@@ -139,8 +139,9 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
                     </select>
                   </div>
                 )}
+                <div className="tc-groupes">
                 {groupes.map((g) => (
-                  <div key={g}>
+                  <div key={g} className="tc-groupe">
                     <h4 style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>{g}
                       <label style={{ fontWeight: 400, textTransform: "none" }}><input type="checkbox" aria-label={`Tout le groupe ${g}`} checked={colonnes.filter((c) => c.groupe === g).every((c) => vis.includes(c.cle))}
                         onChange={(e) => { const cles = colonnes.filter((c) => c.groupe === g).map((c) => c.cle); enregistrer(e.target.checked ? [...vis, ...cles.filter((k) => !vis.includes(k))] : vis.filter((k) => !cles.includes(k))); }} />tout</label></h4>
@@ -151,6 +152,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
                     </div>
                   </div>
                 ))}
+                </div>
               </div>
             )}
           </th>
