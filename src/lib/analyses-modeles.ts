@@ -75,7 +75,7 @@ export const PERIODES: Record<string, string> = {
 
 export const GRAPHIQUES: Record<string, string> = { barres: "Barres", colonnes: "Colonnes", aucun: "Pas de graphique" };
 
-export type Filtres = { caisse?: string; vendeur?: string; categorie?: string; rayon?: string; famille?: string; marque?: string; mode?: string; clientsSeuls?: boolean };
+export type Filtres = { caisse?: string; vendeur?: string; categorie?: string; rayon?: string; famille?: string; marque?: string; mode?: string; clientsSeuls?: boolean; etab?: string };
 
 export type Modele = {
   id: string;
@@ -192,7 +192,7 @@ export function modeleDepuis(base: Modele, sp: Record<string, string | undefined
   const axes = sp.axe1 !== undefined ? [sp.axe1, sp.axe2].filter((k): k is string => okAxe(k)) : base.axes;
   const mes = sp.mesures !== undefined ? sp.mesures.split(",").filter((k) => MESURES.some((m) => m.key === k && m.sources.includes(src))) : base.mesures;
   const f: Filtres = { ...base.filtres };
-  for (const k of ["caisse", "vendeur", "categorie", "rayon", "famille", "marque", "mode"] as const) if (sp[k] !== undefined) f[k] = sp[k] || undefined;
+  for (const k of ["caisse", "vendeur", "categorie", "rayon", "famille", "marque", "mode", "etab"] as const) if (sp[k] !== undefined) f[k] = sp[k] || undefined;
   return {
     ...base,
     axes: axes.length ? axes.slice(0, 2) : base.axes,

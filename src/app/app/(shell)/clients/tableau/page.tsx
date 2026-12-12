@@ -1,15 +1,24 @@
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
+import { todayParis } from "@/lib/encaissements";
 
-export default async function ClientsTableau() {
-  const { tenant } = await requireRight("clients");
+export default async function ClientsTableau({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { tenant, d } = await requireRight("clients");
+  const sp = await searchParams;
   const c = schema.customers;
   const s = schema.sales;
   const month = new Date(Date.now() - 30 * 86400_000);
+  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const fin = todayParis();
+  const debut = new Date(Date.now() - 30 * 86400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, debut, fin);
+  const dansEtab = ids ? (ids.length ? inArray(s.id, ids) : sql`false`) : undefined;
   const [counts] = await db
     .select({
       clients: sql<number>`count(*) filter (where ${c.status} = 'client')::int`,
@@ -26,12 +35,12 @@ export default async function ClientsTableau() {
       caClients: sql<number>`coalesce(sum(${s.totalCents}) filter (where ${s.customerId} is not null),0)::int`,
     })
     .from(s)
-    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, month), isNull(s.cancelsSaleId)));
+    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, month), isNull(s.cancelsSaleId), dansEtab));
   const top = await db
     .select({ id: c.id, name: c.name, total: sql<number>`sum(${s.totalCents})::int`, visits: sql<number>`count(*)::int` })
     .from(s)
     .innerJoin(c, eq(c.id, s.customerId))
-    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, month)))
+    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, month), dansEtab))
     .groupBy(c.id, c.name)
     .orderBy(desc(sql`sum(${s.totalCents})`))
     .limit(10);
@@ -39,6 +48,11 @@ export default async function ClientsTableau() {
   return (
     <>
       <h1>Tableau de bord clients</h1>
+      {per.autres && (
+        <form data-filtres className="card row filtres" style={{ marginBottom: ".5rem", alignItems: "flex-end" }}>
+          <ChoixEtablissements options={per.visibles} value={per.choix} />
+        </form>
+      )}
       <div className="stats">
         <div className="card stat"><div className="muted">Clients</div><div className="value">{counts.clients}</div></div>
         <div className="card stat"><div className="muted">Prospects</div><div className="value">{counts.prospects}</div></div>

@@ -7,6 +7,8 @@ import { caissesFor, PAYMENT_LABELS } from "@/lib/metiers";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { AXES, GRAPHIQUES, MES_MODELES, MESURES, MODELES, PERIODES, formatMesure, lireConfig, modeleDepuis } from "@/lib/analyses-modeles";
+import { perimetreVentes } from "@/lib/ventes-perimetre";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { executer } from "@/lib/analyses";
 import { enregistrerModele, supprimerModele } from "../actions";
 
@@ -15,13 +17,15 @@ type SP = Record<string, string | string[] | undefined>;
 const fmt = formatMesure;
 
 export default async function Analyse({ searchParams }: { searchParams: Promise<SP> }) {
-  const { user, tenant, ecrire } = await requireUser();
+  const { user, tenant, ecrire, d } = await requireUser();
   const raw = await searchParams;
   const sp = lireConfig(raw);
   const s = tenant.settings;
   const base = (s.analyses ?? []).find((m) => m.id === sp.modele) ?? MODELES.find((m) => m.id === sp.modele);
   if (!base) notFound();
   const m = modeleDepuis(base, sp);
+  const per = await perimetreVentes(tenant.settings, d, m.filtres?.etab);
+  m.filtres = { ...m.filtres, etab: per.choix.join(",") || undefined };
   const r = await executer(tenant, m, sp.du, sp.au);
   const mesures = m.mesures.map((k) => MESURES.find((x) => x.key === k)!).filter(Boolean);
   const dims = dimensionsFor(s, tenant.metier);
@@ -91,6 +95,7 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
             </fieldset>
             <fieldset><legend>Filtres</legend>
               <div className="form-grid">
+                {(m.source === "ventes" || m.source === "reglements") && per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
                 {(m.source === "ventes" || m.source === "reglements") && sel("caisse", f.caisse, caissesFor(s).map((c) => [c.label, c.label]), "Caisse")}
                 {(m.source === "ventes" || m.source === "reglements") && sel("vendeur", f.vendeur, users.map((u) => [u.name, u.name]), "Vendeur")}
                 {m.source === "reglements" && sel("mode", f.mode, s.paymentMethods.map((k) => [k, libellePaiement(s, k)]), "Mode de règlement")}

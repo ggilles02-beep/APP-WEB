@@ -1,22 +1,27 @@
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
-import { and, desc, eq, ilike, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { PeriodFilter } from "@/components/PeriodFilter";
 
 // Articles achetés par les clients identifiés, sur une période.
 export default async function ArticlesAchetes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { tenant } = await requireRight("clients");
+  const { tenant, d } = await requireRight("clients");
   const sp = await searchParams;
   const f = readFilters(sp);
   const q = (sp.q ?? "").trim();
   const s = schema.sales;
   const l = schema.saleLines;
   const conds = [eq(s.tenantId, tenant.id), isNotNull(s.customerId), betweenDays(s.createdAt, f.from, f.to)];
+  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
+  if (ids) conds.push(ids.length ? inArray(s.id, ids) : sql`false`);
   if (q) conds.push(ilike(schema.customers.name, `%${q}%`));
   const rows = await db
     .select({
@@ -37,7 +42,9 @@ export default async function ArticlesAchetes({ searchParams }: { searchParams: 
   return (
     <>
       <h1>Articles achetés par les clients</h1>
-      <PeriodFilter base="/app/clients/articles" from={f.from} to={f.to} search={q} searchLabel="Client" />
+      <PeriodFilter base="/app/clients/articles" from={f.from} to={f.to} search={q} searchLabel="Client">
+        {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+      </PeriodFilter>
       <ZoneAjustee>
         <table className="list">
           <thead><tr><th>Client</th><th>Article</th><th className="num">Quantité</th><th className="num">Total</th><th>Dernier achat</th></tr></thead>

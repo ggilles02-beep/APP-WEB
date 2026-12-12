@@ -1,11 +1,12 @@
 import { requireUser } from "@/lib/auth";
 import { MESURES, MODELES, lireConfig, modeleDepuis } from "@/lib/analyses-modeles";
 import { executer } from "@/lib/analyses";
+import { perimetreVentes } from "@/lib/ventes-perimetre";
 import { logEvent } from "@/lib/events";
 
 /** Export Excel (CSV) d'une analyse, avec les réglages de l'adresse. */
 export async function GET(req: Request) {
-  const { user, tenant } = await requireUser();
+  const { user, tenant, d } = await requireUser();
   const url = new URL(req.url);
   const raw: Record<string, string | string[]> = {};
   for (const k of new Set(url.searchParams.keys())) { const all = url.searchParams.getAll(k); raw[k] = all.length > 1 ? all : all[0]; }
@@ -13,6 +14,8 @@ export async function GET(req: Request) {
   const base = (tenant.settings.analyses ?? []).find((m) => m.id === sp.modele) ?? MODELES.find((m) => m.id === sp.modele);
   if (!base) return new Response("Modèle introuvable", { status: 404 });
   const m = modeleDepuis(base, sp);
+  const per = await perimetreVentes(tenant.settings, d, m.filtres?.etab);
+  m.filtres = { ...m.filtres, etab: per.choix.join(",") || undefined };
   const r = await executer(tenant, m, sp.du, sp.au);
   const mes = m.mesures.map((k) => MESURES.find((x) => x.key === k)!).filter(Boolean);
   const num = (v: number | undefined, f: string) => { const x = v ?? 0; return (f === "eur" ? (x / 100).toFixed(2) : f === "pct" ? x.toFixed(1) : String(Math.round(x * 100) / 100)).replace(".", ","); };

@@ -7,6 +7,7 @@ import { betweenDays } from "./periode";
 import { todayParis } from "./encaissements";
 import { caissesFor, PAYMENT_LABELS, formatVat, type TenantSettings } from "./metiers";
 import { dimensionsFor } from "./societe";
+import { etabVente } from "./ventes-etab";
 import { lireAxes } from "./declinaisons";
 import { AXES, MESURES, type Modele } from "./analyses-modeles";
 
@@ -183,7 +184,10 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     const days = await db.query.days.findMany({ where: eq(schema.days.tenantId, t.id), columns: { id: true, caisseCode: true, caisseLabel: true } });
     const dayCaisse = new Map(days.map((d) => [d.id, d.caisseLabel || d.caisseCode]));
     const caisseOf = (s: (typeof sales)[number]) => (s.dayId && dayCaisse.get(s.dayId)) || s.extra.caisse || caisses[0]?.label || "Caisse";
-    const keep = sales.filter((s) =>
+    const etabs = (f.etab ?? "").split(",").filter(Boolean);
+    const dayCode = new Map(days.map((d) => [d.id, d.caisseCode]));
+    const etabOk = (s: (typeof sales)[number]) => !etabs.length || etabs.includes(etabVente(t.settings, s.extra, (s.dayId && dayCode.get(s.dayId)) || caisses.find((c) => c.label === s.extra.caisse)?.code || ""));
+    const keep = sales.filter((s) => etabOk(s) &&
       (!f.vendeur || uName.get(s.userId ?? "") === f.vendeur) && (!f.caisse || caisseOf(s) === f.caisse) && (!f.clientsSeuls || !!s.customerId));
     const ids = keep.map((s) => s.id);
     const saleAxe = (a: string, s: (typeof sales)[number]): [string, string] | null => {
