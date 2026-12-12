@@ -13,14 +13,14 @@ export function FiltresTickets({ c, clients, caches = {}, sansNumero, extra }: {
       {!per.autres && <div className="field"><label>Établissement</label><b style={{ lineHeight: "26px" }}>{per.visibles[0]?.code} · {per.visibles[0]?.name}</b></div>}
       {c.caisses.length > 1 && (
         <div className="field">
-          <select id="caisse" name="caisse" aria-label="Caisse" defaultValue={c.caisse} style={{ width: "7rem" }}>
+          <select id="caisse" name="caisse" aria-label="Caisse" defaultValue={c.caisse}>
             <option value="">Toutes les caisses</option>
             {c.caisses.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
           </select>
         </div>
       )}
       <div className="field">
-        <select id="vendeur" name="vendeur" aria-label="Vendeur" defaultValue={c.vendeur} style={{ width: "7rem" }}>
+        <select id="vendeur" name="vendeur" aria-label="Vendeur" defaultValue={c.vendeur}>
           <option value="">Tous les vendeurs</option>
           {c.vendeurs.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>

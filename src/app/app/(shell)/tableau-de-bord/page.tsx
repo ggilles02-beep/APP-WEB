@@ -1,15 +1,23 @@
 import Link from "next/link";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
+import { todayParis } from "@/lib/encaissements";
 
-export default async function Dashboard() {
-  const { tenant } = await requireRight("gestion");
+export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { tenant, d } = await requireRight("gestion");
+  const sp = await searchParams;
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
   const s = schema.sales;
+  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const jour = todayParis();
+  const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, jour, jour);
+  const dansEtab = ids ? (ids.length ? inArray(s.id, ids) : sql`false`) : undefined;
   const [today] = await db
     .select({ count: sql<number>`count(*)::int`, total: sql<number>`coalesce(sum(${s.totalCents}),0)::int` })
     .from(s)
@@ -27,13 +35,13 @@ export default async function Dashboard() {
     })
     .from(schema.saleLines)
     .innerJoin(s, eq(s.id, schema.saleLines.saleId))
-    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, startOfDay)))
+    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, startOfDay), dansEtab))
     .groupBy(schema.saleLines.label)
     .orderBy(desc(sql`sum(${schema.saleLines.totalCents})`))
     .limit(5);
 
   const recent = await db.query.sales.findMany({
-    where: eq(s.tenantId, tenant.id),
+    where: and(eq(s.tenantId, tenant.id), dansEtab),
     orderBy: desc(s.createdAt),
     limit: 8,
   });
@@ -41,6 +49,11 @@ export default async function Dashboard() {
   return (
     <>
       <h1>Tableau de bord</h1>
+      {per.autres && (
+        <form data-filtres className="card row filtres" style={{ marginBottom: ".5rem", alignItems: "flex-end" }}>
+          <ChoixEtablissements options={per.visibles} value={per.choix} />
+        </form>
+      )}
       <div className="stats">
         <div className="card stat">
           <div className="muted">Chiffre d&apos;affaires du jour</div>

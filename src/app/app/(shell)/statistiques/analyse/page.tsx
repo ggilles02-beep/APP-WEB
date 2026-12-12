@@ -62,6 +62,12 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
         <span className="spacer" />
         <a className="btn" href={`/app/statistiques-export?${qs}`}>⬇ Exporter (Excel)</a>
       </div>
+      {(m.source === "ventes" || m.source === "reglements") && per.autres && (
+        <form data-filtres className="card row filtres" style={{ marginBottom: ".4rem" }}>
+          {Object.entries(sp).filter(([k]) => k !== "etab" && k !== "ok").map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+          <ChoixEtablissements options={per.visibles} value={per.choix} />
+        </form>
+      )}
       <p className="muted" style={{ marginTop: 0 }}>{m.description} · du {r.from.split("-").reverse().join("/")} au {r.to.split("-").reverse().join("/")}{m.source === "stock" ? " (stock actuel)" : ""}</p>
       {raw.ok && <p className="ok">✅ Modèle enregistré dans « Mes modèles ».</p>}
 

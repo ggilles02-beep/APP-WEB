@@ -2592,3 +2592,11 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell main form[data-filtres] > .field { margin-bottom: 0 !important; }
 .shell main form[data-filtres] .choix-etab > summary { height: 33px; }
 .shell main form[data-filtres] > :is(.btn, a.btn, button) { height: 33px; display: inline-flex; align-items: center; }
+
+/* Listes déroulantes lisibles (GYL 12 déc.) : jamais de texte coupé, la liste s'adapte à son contenu. */
+.shell select { field-sizing: content; }
+.shell main :is(form, .row, .field, .filtres, .filtres-1l, .se-filtres, .entete) select,
+.shell main :is(form.card.row, form.row, .filtres, .se-filtres, form.filtres-1l) > :is(.field, div) > select { max-width: none !important; }
+.sidebar .sb-user .sb-langue select { max-width: none; }
+.shell main form.filtres-1l > .field > select { min-width: 0 !important; }
+.shell main form.filtres-1l > .field > select { max-width: none !important; width: auto !important; flex: none; }
