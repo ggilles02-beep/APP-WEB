@@ -2541,3 +2541,4 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .tc-pop { z-index: 1000; }
 .tc-pop select { width: auto; height: 26px; min-height: 0; padding: 0 .4rem; font-size: .8rem; border-radius: 6px; }
 .tc-pop > .row { font-size: .8rem; }
+:is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) > div:has(> label), :is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .field { align-items: stretch !important; text-align: left; }
