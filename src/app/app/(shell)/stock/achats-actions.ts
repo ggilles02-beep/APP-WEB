@@ -23,6 +23,7 @@ import type { OrderLine } from "@/db/schema";
 import { lireTableur } from "@/lib/tableur";
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 import { codesArticle } from "@/lib/achats";
+import { mouvementsDeValidation } from "@/lib/inventaire-devalidation";
 import { METHODES_VALO, estMethodeValo, valorisationArticles, type MethodeValo } from "@/lib/valorisation";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -347,10 +348,12 @@ export async function editerInventaire(f: FormData) {
     const lignes = [...inv.lines].sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "", "fr") || a.name.localeCompare(b.name, "fr"));
     rapport = { titre: `Feuille de comptage I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Articles", lignes.length]], sections: [{ titre: "Articles à compter", colonnes: ["Réf.", "Article", "Catégorie", "Stock théorique", "Compté"], num: [3], lignes: lignes.map((l) => [l.sku ?? "", l.name, l.category ?? "", qte(l.expected), "........."]) }] };
   } else if (etat === "ecarts") {
+    // Écarts valorisés (GYL 12 déc.) : écart × prix de la base choisie, au prix de la date de l'inventaire ; totaux positif, négatif et net.
     const comptes = inv.lines.filter((l) => l.counted !== null);
-    const ec = comptes.filter((l) => l.counted !== l.expected);
-    const val = ec.reduce((a, l) => a + Math.round(((l.counted ?? 0) - l.expected) * cout(l.productId)), 0);
-    rapport = { titre: `État des écarts I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Articles", inv.lines.length], ["Comptés", comptes.length], ["Avec écart", ec.length], ["Valeur de l'écart", eur(val)]], sections: [{ titre: "Écarts", colonnes: ["Réf.", "Article", "Théorique", "Compté", "Écart", "Valeur"], num: [2, 3, 4, 5], lignes: ec.map((l) => [l.sku ?? "", l.name, qte(l.expected), qte(l.counted ?? 0), qte((l.counted ?? 0) - l.expected), eur(Math.round(((l.counted ?? 0) - l.expected) * cout(l.productId)))]), total: ["", "Total", "", "", "", eur(val)] }], notes: ["Valeur au prix de revient (prix d'achat de la fiche article)."] };
+    const ec = comptes.filter((l) => l.counted !== l.expected).map((l) => { const e = Math.round(((l.counted ?? 0) - l.expected) * 1000) / 1000; const u = cout(l.productId); return { l, e, u, v: Math.round(e * u) }; }).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+    const plus = ec.filter((x) => x.v > 0).reduce((a, x) => a + x.v, 0), moins = ec.filter((x) => x.v < 0).reduce((a, x) => a + x.v, 0);
+    const val = plus + moins;
+    rapport = { titre: `État des écarts valorisés I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Articles", inv.lines.length], ["Comptés", comptes.length], ["Avec écart", ec.length], ["Écarts positifs", eur(plus)], ["Écarts négatifs", eur(moins)], ["Écart net", eur(val)]], sections: [{ titre: "Écarts", colonnes: ["Réf.", "Article", "Théorique", "Compté", "Écart", "Prix unitaire", "Valeur"], num: [2, 3, 4, 5, 6], lignes: ec.map((x) => [x.l.sku ?? "", x.l.name, qte(x.l.expected), qte(x.l.counted ?? 0), qte(x.e), eur(x.u), eur(x.v)]), total: ["", "Total", "", "", qte(ec.reduce((a, x) => a + x.e, 0)), "", eur(val)] }], notes: [`Valeur de chaque écart = écart × prix (${METHODES_VALO[baseV].toLowerCase()}${inv.dateInventaire ? `, au ${jour}` : ""}).`] };
   } else if (etat === "valorisation") {
     const g = new Map<string, { n: number; avant: number; apres: number }>();
     for (const l of inv.lines) {
@@ -490,4 +493,37 @@ export async function annulerAnnonce(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Annonce de livraison AL${pad(a.number)} annulée` });
   revalidatePath("/app/achats", "layout");
   redirect(`/app/achats/annonces/fiche?id=${a.id}&ok=${encodeURIComponent("Annonce annulée.")}`);
+}
+
+/**
+ * Dévalider un inventaire (GYL 12 déc.) : gérant seulement. Chaque mouvement d'écart généré à la validation est repris par un
+ * mouvement inverse tracé (« Annulation… », jamais de suppression) ; seul l'écart de l'inventaire est retiré, les mouvements faits depuis
+ * (ventes, réceptions…) sont conservés. L'inventaire repasse « en cours » avec ses lignes comptées, prêt à être corrigé puis revalidé :
+ * à la revalidation les écarts sont recalculés sur le stock du moment et régénérés, sans doublon.
+ */
+export async function devaliderInventaire(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const id = str(f, "id");
+  const retour = `/app/stock/inventaires/fiche?id=${id}`;
+  const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, id), eq(schema.inventories.tenantId, tenant.id)) });
+  if (!inv || inv.status !== "valide") redirect(`${retour}&err=devalide`);
+  const mvts = await mouvementsDeValidation(tenant.id, inv);
+  // Passage à « en cours » d'abord (une seule dévalidation même en cas de double clic), puis les contre-mouvements.
+  const pris = await db.update(schema.inventories).set({ status: "en_cours" }).where(and(eq(schema.inventories.id, inv.id), eq(schema.inventories.status, "valide"))).returning({ id: schema.inventories.id });
+  if (!pris.length) redirect(`${retour}&err=devalide`);
+  let n = 0;
+  try {
+    for (const m of mvts) {
+      if (!m.quantity) continue;
+      await addMovement({ tenantId: tenant.id, userId: user.id, productId: m.productId, type: m.quantity > 0 ? "sortie" : "entree", quantity: Math.abs(m.quantity), note: `Annulation de la validation de l'inventaire I${pad(inv.number)} (écart repris : ${m.quantity > 0 ? "-" : "+"}${Math.abs(m.quantity)})`, motif: "Dévalidation d'inventaire" });
+      n++;
+    }
+  } catch (e) {
+    await db.update(schema.inventories).set({ status: "valide" }).where(eq(schema.inventories.id, inv.id));
+    throw e;
+  }
+  await db.update(schema.inventories).set({ validatedAt: null, validatedBy: null }).where(eq(schema.inventories.id, inv.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Inventaire I${pad(inv.number)} dévalidé par ${user.name} : ${n} mouvement(s) d'écart annulé(s) par contre-mouvement` });
+  revalidatePath("/app/stock", "layout");
+  redirect(`${retour}&ok=devalide`);
 }

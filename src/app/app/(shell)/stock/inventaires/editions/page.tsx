@@ -30,7 +30,7 @@ export default async function EditionsInventaires({ searchParams }: { searchPara
           <h2>Édition</h2>
           <div className="inv-grille">
             <label className="chk inv-large"><input type="radio" name="etat" value="comptage" defaultChecked /><span>Feuille de comptage (articles, stock théorique, case à remplir)</span></label>
-            <label className="chk inv-large"><input type="radio" name="etat" value="ecarts" /><span>État des écarts (théorique, compté, écart, valeur)</span></label>
+            <label className="chk inv-large"><input type="radio" name="etat" value="ecarts" /><span>État des écarts valorisés (théorique, compté, écart, prix, valeur ; totaux positif, négatif, net)</span></label>
             <label className="chk inv-large"><input type="radio" name="etat" value="valorisation" /><span>Valorisation de l&apos;inventaire (avant / après, par famille)</span></label>
           </div>
           <div className="field" style={{ marginTop: ".4rem", maxWidth: "26rem" }}>

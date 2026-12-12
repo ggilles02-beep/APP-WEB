@@ -5,9 +5,11 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { INV_STATUS, ref } from "@/lib/achats";
-import { importerInventaire, saisirInventaire } from "../../achats-actions";
+import { devaliderInventaire, importerInventaire, saisirInventaire } from "../../achats-actions";
+import { mouvementsDepuisValidation } from "@/lib/inventaire-devalidation";
+import { BoutonConfirme } from "@/components/BoutonConfirme";
 
-const ERR: Record<string, string> = { fichier: "Choisis d'abord un fichier.", format: "Fichier illisible : CSV ou Excel (.xlsx).", vide: "Le fichier est vide." };
+const ERR: Record<string, string> = { devalide: "Cet inventaire n'est pas validé : rien à dévalider.", fichier: "Choisis d'abord un fichier.", format: "Fichier illisible : CSV ou Excel (.xlsx).", vide: "Le fichier est vide." };
 
 export default async function FicheInventaire({ searchParams }: { searchParams: Promise<{ id?: string; ok?: string; err?: string }> }) {
   const { tenant } = await requireManager();
@@ -24,6 +26,7 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
   const mvt = (l: (typeof inv.lines)[number]) => (open ? Math.round(((info.get(l.productId)?.stock ?? l.expected) - l.expected) * 1000) / 1000 : l.mvt ?? 0);
   const gap = counted.reduce((s, l) => s + Math.round(((l.counted ?? 0) - l.expected) * (info.get(l.productId)?.costCents ?? 0)), 0);
   const avecMvt = inv.lines.filter((l) => mvt(l) !== 0).length;
+  const depuis = inv.status === "valide" ? await mouvementsDepuisValidation(tenant.id, inv) : { n: 0, articles: 0 };
   return (
     <>
       <div className="row">
@@ -34,11 +37,18 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
       <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.type === "total" ? "Inventaire total" : "Inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · {inv.label} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par ${inv.validatedBy}` : ""}</p>
       {sp.ok === "1" && <p className="ok">✅ Comptage enregistré (le stock n&apos;est modifié qu&apos;à la validation).</p>}
       {sp.ok === "valide" && <p className="ok">✅ Inventaire validé : le stock des articles comptés a été mis à jour.</p>}
+      {sp.ok === "devalide" && <p className="ok">✅ Inventaire dévalidé : les écarts ont été repris par des contre-mouvements. Corrige les lignes puis revalide.</p>}
       {sp.ok === "import" && <p className="ok">✅ Comptage importé.</p>}
       {sp.err && ERR[sp.err] && <p className="error">{ERR[sp.err]}</p>}
       <div className="row inv-outils">
         <a className="btn btn-sm" href={`/app/achats/imprimer?doc=inventaire&id=${inv.id}`} target="_blank" rel="noreferrer">Feuille de comptage</a>
         <a className="btn btn-sm" href={`/app/achats/imprimer?doc=inventaire&id=${inv.id}&fournisseur=ecarts`} target="_blank" rel="noreferrer">État des écarts</a>
+        {inv.status === "valide" && (
+          <form action={devaliderInventaire} style={{ display: "inline" }}>
+            <input type="hidden" name="id" value={inv.id} />
+            <BoutonConfirme className="btn btn-sm btn-danger" message={`Dévalider l'inventaire ${ref("I", inv.number)} ?\n\nLes écarts de stock générés à la validation seront annulés par des mouvements inverses tracés, puis l'inventaire repassera « en cours » pour correction.${depuis.n ? `\n\nAttention : ${depuis.n} mouvement(s) sur ${depuis.articles} article(s) ont eu lieu depuis la validation (ventes, réceptions…). Ils sont conservés ; seul l'écart de l'inventaire est retiré.` : ""}`}>Dévalider</BoutonConfirme>
+          </form>
+        )}
         {open && (
           <form action={importerInventaire} className="row inv-import">
             <input type="hidden" name="id" value={inv.id} />
