@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { lireRapport } from "@/lib/rapports";
+import { ExcelRapport } from "@/components/ExcelRapport";
 import { ApercuBarre } from "@/components/ApercuBarre";
 
 const fr = (n: string | number) => (typeof n === "number" ? n.toLocaleString("fr-FR") : n);
@@ -35,7 +36,7 @@ export default async function RapportPage({ searchParams }: { searchParams: Prom
         @page { size: A4; margin: 10mm; }
         @media print { body:has(.rp) { background: #fff; } .rp-barre { display: none; } .rp { padding: 0; margin: 0; max-width: none; box-shadow: none; } .rp tr { break-inside: avoid; } }
       `}</style>
-      <div className="rp-barre no-print"><ApercuBarre cible=".rp" fichier={r.titre} retour={retour?.startsWith("/app/") ? retour : undefined} /></div>
+      <div className="rp-barre no-print"><ApercuBarre cible=".rp" fichier={r.titre} retour={retour?.startsWith("/app/") ? retour : undefined} /><ExcelRapport titre={r.titre} infos={r.infos} sections={r.sections} /></div>
       <header>
         <div><h1>{r.titre}</h1><div>{quand} · {r.par}</div></div>
         <div className="soc">{tenant.name}</div>

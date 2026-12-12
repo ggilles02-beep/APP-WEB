@@ -17,6 +17,9 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
   const [vis, setVis] = useState<string[]>(initial);
   const [ouvert, setOuvert] = useState(false);
   const [glisse, setGlisse] = useState<string | null>(null);
+  // Tri par clic sur l'en-tête : croissant, décroissant, puis ordre d'origine. Nombres, montants et dates (jj/mm/aaaa) sont comparés comme tels.
+  const [tri, setTri] = useState<{ cle: string; sens: 1 | -1 } | null>(null);
+  const clic = (cle: string) => setTri((t) => (t?.cle !== cle ? { cle, sens: 1 } : t.sens === 1 ? { cle, sens: -1 } : null));
   const bascule = (cle: string) => enregistrer(vis.includes(cle) ? vis.filter((c) => c !== cle) : [...vis, cle]);
   /** Glisser-déposer d'un en-tête : la colonne prend la place de celle sur laquelle elle est déposée. */
   const deplacer = (de: string, vers: string) => {
@@ -41,7 +44,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     const feuilles = [{
       nom: titre ?? "Stock",
       colonnes: affichees.map((c) => ({ titre: c.label, type: c.num ? (euro(c) ? ("euro" as const) : ("decimal" as const)) : ("texte" as const) })),
-      lignes: [...lignes.map((l) => ({ ...l })), ...(pied ? [{ id: "pied", cells: pied } as LigneT] : [])].map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
+      lignes: [...triees.map((l) => ({ ...l })), ...(pied ? [{ id: "pied", cells: pied } as LigneT] : [])].map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
     }, {
       nom: "Filtres",
       colonnes: [{ titre: "Filtre" }, { titre: "Valeur" }],
@@ -53,6 +56,18 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     a.href = url; a.download = `${tableId}-${new Date().toISOString().slice(0, 10)}.xlsx`; a.click();
     URL.revokeObjectURL(url);
   };
+  const valeurTri = (v: string): number | string => {
+    const d = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(v);
+    if (d) return Date.UTC(+d[3], +d[2] - 1, +d[1]);
+    const x = v.replace(/[\s\u202f\u00a0+]|€|%|j$/g, "").replace(",", ".");
+    return x !== "" && x !== "—" && Number.isFinite(Number(x)) ? Number(x) : v.toLowerCase();
+  };
+  const triees = tri ? [...lignes].sort((a, b) => {
+    const x = valeurTri(a.cells[tri.cle] ?? ""), y = valeurTri(b.cells[tri.cle] ?? "");
+    const vide = (v: number | string) => v === "" || v === "—";
+    if (vide(x) !== vide(y)) return vide(x) ? 1 : -1;
+    return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "fr", { numeric: true })) * tri.sens;
+  }) : lignes;
   const affichees = vis.map((k) => colonnes.find((c) => c.cle === k)).filter((c): c is ColDef => Boolean(c));
   const groupes = [...new Set(colonnes.map((c) => c.groupe))];
   return (
@@ -68,7 +83,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
             onDragStart={(e) => { setGlisse(c.cle); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.cle); }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const de = e.dataTransfer.getData("text/plain") || glisse; if (de) deplacer(de, c.cle); setGlisse(null); }}
-            onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : c.label}</th>)}
+            onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : <span onClick={() => clic(c.cle)} style={{ cursor: "pointer" }}>{c.label}{tri?.cle === c.cle ? (tri.sens === 1 ? " ▲" : " ▼") : ""}</span>}</th>)}
           <th style={{ width: 28, position: "relative", textAlign: "right" }}>
             <button type="button" className="tc-btn" title="Colonnes à afficher" aria-label="Colonnes à afficher" onClick={() => setOuvert((o) => !o)}>⊞</button>
             {ouvert && (
@@ -89,7 +104,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
         </tr>
       </thead>
       <tbody>
-        {lignes.map((l) => (
+        {triees.map((l) => (
           <tr key={l.id}>
             {affichees.map((c) => (
               <td key={c.cle} className={c.num ? "num" : undefined} style={l.tons?.[c.cle] ? { color: l.tons[c.cle], fontWeight: 700 } : undefined}>
