@@ -1,3 +1,5 @@
+import { RechercheAssistee } from "@/components/RechercheAssistee";
+import { contient } from "@/lib/recherche-texte";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -44,7 +46,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
   const familles = [...new Set(arts.map((a) => a.famille).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const fournisseurs = [...new Set(arts.map((a) => a.fournisseur).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   if (sp.famille) feuilles = feuilles.filter((a) => a.famille === sp.famille);
-  if (sp.fournisseur) feuilles = feuilles.filter((a) => a.fournisseur === sp.fournisseur);
+  if (sp.fournisseur) feuilles = feuilles.filter((a) => contient(a.fournisseur, sp.fournisseur ?? ""));
   const depots = depotsInfo(s).filter((d) => !d.ferme);
   const etabs = [...new Map(depots.map((d) => [d.etablissement, d.etabName])).entries()];
   const depotsVoulus = depots.filter((d) => (!sp.etab || d.etablissement === sp.etab) && (!sp.depot || d.code === sp.depot));
@@ -176,7 +178,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
           <div className="field" style={{ margin: 0 }}><label htmlFor="depot">Dépôt</label><select id="depot" name="depot" defaultValue={sp.depot ?? ""}><option value="">Tous</option>{depots.map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></div>
         </>}
         <div className="field" style={{ margin: 0 }}><label htmlFor="famille">Famille</label><select id="famille" name="famille" defaultValue={sp.famille ?? ""}><option value="">Toutes</option>{familles.map((f) => <option key={f}>{f}</option>)}</select></div>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="fournisseur">Fournisseur</label><select id="fournisseur" name="fournisseur" defaultValue={sp.fournisseur ?? ""}><option value="">Tous</option>{fournisseurs.map((f) => <option key={f}>{f}</option>)}</select></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor="fournisseur">Fournisseur</label><RechercheAssistee type="fournisseur" id="fournisseur" name="fournisseur" defaultValue={sp.fournisseur ?? ""} placeholder="Tous" /></div>
         <ChoixAffichage sel={choix} />
         <DimSelects opts={dopts} values={dc} idPrefix="ed" />
       </form>

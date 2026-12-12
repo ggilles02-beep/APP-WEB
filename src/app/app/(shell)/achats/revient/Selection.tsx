@@ -1,3 +1,5 @@
+import { RechercheAssistee } from "@/components/RechercheAssistee";
+import { contient } from "@/lib/recherche-texte";
 import Link from "next/link";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -60,14 +62,14 @@ export async function RevientSelection({ tenantId, company, sp, ecrire }: { tena
   const fournisseurs = [...new Set(tous.map((p) => str(p, "fournisseur")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const liste = tous.filter((p) =>
     (!q || [p.sku, p.name, str(p, "codeBarre")].some((v) => (v ?? "").toLowerCase().includes(q))) &&
-    (!sp.famille || str(p, "famille") === sp.famille) && (!sp.fournisseur || str(p, "fournisseur") === sp.fournisseur));
+    (!sp.famille || str(p, "famille") === sp.famille) && (!sp.fournisseur || contient(str(p, "fournisseur"), sp.fournisseur)));
   return (
     <>
       <form data-filtres className="row rv-filtres">
         <input type="hidden" name="type" value="revient" /><input type="hidden" name="vue" value="selection" />
         <input name="q" defaultValue={sp.q} placeholder="Code, libellé, code-barres" aria-label="Recherche article" />
         <select name="famille" defaultValue={sp.famille ?? ""} aria-label="Famille"><option value="">Toutes les familles</option>{familles.map((f) => <option key={f}>{f}</option>)}</select>
-        <select name="fournisseur" defaultValue={sp.fournisseur ?? ""} aria-label="Fournisseur"><option value="">Tous les fournisseurs</option>{fournisseurs.map((f) => <option key={f}>{f}</option>)}</select>
+        <RechercheAssistee type="fournisseur" name="fournisseur" defaultValue={sp.fournisseur ?? ""} placeholder="Fournisseur" ariaLabel="Fournisseur" />
         <span className="muted">{liste.length} article(s)</span>
       </form>
       <form id="rv-sel" action="/app/achats/traitements" className="rv-sel">

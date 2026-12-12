@@ -1,3 +1,5 @@
+import { RechercheAssistee } from "@/components/RechercheAssistee";
+import { contient } from "@/lib/recherche-texte";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { LigneClic } from "@/components/LigneClic";
@@ -22,7 +24,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
   const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((d) =>
-    (!sp.type || d.type === sp.type) && (!sp.client || d.customerName === sp.client) &&
+    (!sp.type || d.type === sp.type) && (!sp.client || contient(d.customerName, sp.client)) &&
     (!sp.statut || d.status === sp.statut) && (!du || d.date >= du) && (!au || d.date <= au) &&
     (!q || refDoc(d.type, d.number).toLowerCase().includes(q) || (d.customerRef ?? "").toLowerCase().includes(q) || d.lines.some((l) => l.name.toLowerCase().includes(q))));
   const qte = (d: (typeof all)[number]) => d.lines.reduce((t, l) => t + (Number(l.qty) || 0), 0);
@@ -38,7 +40,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
         <div className="field"><label htmlFor="f-type">Pièce</label>
           <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}</select></div>
         <div className="field"><label htmlFor="f-cl">Client</label>
-          <select id="f-cl" name="client" defaultValue={sp.client ?? ""}><option value="">Tous</option>{clients.map((c) => <option key={c}>{c}</option>)}</select></div>
+          <RechercheAssistee type="client" id="f-cl" name="client" defaultValue={sp.client ?? ""} placeholder="Tous" ariaLabel="Client" /></div>
         {mode === "consultation" && (
           <div className="field"><label htmlFor="f-statut">Statut</label>
             <select id="f-statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{statuts.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>

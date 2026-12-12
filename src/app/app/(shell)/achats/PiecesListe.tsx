@@ -1,3 +1,5 @@
+import { RechercheAssistee } from "@/components/RechercheAssistee";
+import { contient } from "@/lib/recherche-texte";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
@@ -33,7 +35,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
   const auj = jour(new Date());
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((p) =>
-    (!sp.type || p.type === sp.type) && (!sp.fournisseur || p.supplier === sp.fournisseur) && (!sp.statut || p.status === sp.statut) &&
+    (!sp.type || p.type === sp.type) && (!sp.fournisseur || contient(p.supplier, sp.fournisseur)) && (!sp.statut || p.status === sp.statut) &&
     (!du || jour(p.date) >= du) && (!au || jour(p.date) <= au));
   // Consultation (GYL 11 déc.) : toutes les pièces s'ouvrent de la même façon, en aperçu, et « Fermer » revient à cette liste.
   const ici = `${M.base}?${new URLSearchParams(Object.entries({ type: sp.type, fournisseur: sp.fournisseur, statut: sp.statut, du, au }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
@@ -59,7 +61,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
         <div className="field"><label htmlFor="f-type">Pièce</label>
           <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="field"><label htmlFor="f-four">Fournisseur</label>
-          <select id="f-four" name="fournisseur" defaultValue={sp.fournisseur ?? ""}><option value="">Tous</option>{suppliers.map((s) => <option key={s}>{s}</option>)}</select></div>
+          <RechercheAssistee type="fournisseur" id="f-four" name="fournisseur" defaultValue={sp.fournisseur ?? ""} placeholder="Tous" ariaLabel="Fournisseur" /></div>
         {mode === "consultation" && (
           <div className="field"><label htmlFor="f-statut">Statut</label>
             <select id="f-statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{Object.entries(ORDER_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>

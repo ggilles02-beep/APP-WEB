@@ -42,7 +42,7 @@ export default async function ArticlesAchetes({ searchParams }: { searchParams: 
   return (
     <>
       <h1>Articles achetés par les clients</h1>
-      <PeriodFilter base="/app/clients/articles" from={f.from} to={f.to} search={q} searchLabel="Client">
+      <PeriodFilter base="/app/clients/articles" from={f.from} to={f.to} search={q} searchLabel="Client" assist="client">
         {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
       </PeriodFilter>
       <ZoneAjustee>

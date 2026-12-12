@@ -1,3 +1,4 @@
+import { RechercheAssistee } from "@/components/RechercheAssistee";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { VuesTri } from "@/components/VuesTri";
 import Link from "next/link";
@@ -73,7 +74,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
         <span className="spacer" />
         <VuesTri active={vue} vues={VUES.filter((v) => v.key !== "client" || clients).map((v) => ({ key: v.key, label: v.label, href: qs({ vue: v.key }), n: Number(v.key === "lignes" ? tot.n : v.key === "vendeur" ? tot.nVendeurs : v.key === "client" ? tot.nClients : tot.nArticles) }))} />
       </div>
-      <FiltresTickets c={crit} clients={clients} caches={{ vue }} extra={<div className="field"><input id="art" name="art" aria-label="Article" defaultValue={q} placeholder="Article" style={{ width: "5.5rem" }} /></div>} />
+      <FiltresTickets c={crit} clients={clients} caches={{ vue }} extra={<div className="field"><RechercheAssistee type="article" id="art" name="art" ariaLabel="Article" defaultValue={q} placeholder="Article" largeur="10rem" /></div>} />
       <ZoneAjustee key={vue} className="vue-fondu">
         {vue === "lignes" ? (
           <table className="list">

@@ -1,3 +1,4 @@
+import { RechercheAssistee } from "@/components/RechercheAssistee";
 import Link from "next/link";
 
 /** Formulaire de filtre par période (paramètres du, au, q). */
@@ -7,6 +8,7 @@ export function PeriodFilter({
   to,
   search,
   searchLabel,
+  assist,
   children,
 }: {
   base: string;
@@ -14,6 +16,7 @@ export function PeriodFilter({
   to: string;
   search?: string;
   searchLabel?: string;
+  assist?: "client" | "fournisseur" | "article";
   children?: React.ReactNode;
 }) {
   return (
@@ -23,7 +26,7 @@ export function PeriodFilter({
       {searchLabel && (
         <div style={{ flex: 1, minWidth: 180 }}>
           <label>{searchLabel}</label>
-          <input name="q" defaultValue={search} placeholder="Rechercher…" />
+          {assist ? <RechercheAssistee type={assist} name="q" defaultValue={search} placeholder="Rechercher…" largeur="100%" /> : <input name="q" defaultValue={search} placeholder="Rechercher…" />}
         </div>
       )}
       {children}

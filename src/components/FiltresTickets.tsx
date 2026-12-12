@@ -1,3 +1,4 @@
+import { RechercheAssistee } from "@/components/RechercheAssistee";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import type { CriteresTickets } from "@/lib/tickets-filtres";
 
@@ -25,7 +26,7 @@ export function FiltresTickets({ c, clients, caches = {}, sansNumero, extra }: {
           {c.vendeurs.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
       </div>
-      {clients && <div className="field"><input id="client" name="client" aria-label="Client" defaultValue={c.client} placeholder="Client" style={{ width: "5.5rem" }} /></div>}
+      {clients && <div className="field"><RechercheAssistee type="client" id="client" name="client" ariaLabel="Client" defaultValue={c.client} placeholder="Client" largeur="9rem" /></div>}
       {!sansNumero && <div className="field"><input id="q" name="q" aria-label="Recherche" defaultValue={c.q} placeholder="N° ticket" style={{ width: "5rem" }} /></div>}
       {extra}
     </form>
