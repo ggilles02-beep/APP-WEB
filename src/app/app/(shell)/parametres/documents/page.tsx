@@ -40,6 +40,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
             </div>
           ))}
         </nav>
+        <div className="docm-droite">
         <div className="docm-liste">
           {modeles.map((m) => (
             <div key={m.id} className={`docm-carte${m.id === defaut ? " defaut" : ""}`}>
@@ -60,6 +61,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
               </form>
             </div>
           ))}
+        </div>
           {avecPrix && (
             <form action={enregistrerTaxes} className="card docm-taxes">
               <input type="hidden" name="nature" value={nature} />

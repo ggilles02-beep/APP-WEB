@@ -1,3 +1,4 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -174,12 +175,13 @@ function ComptesForm({ s }: { s: TenantSettings }) {
   const c = comptesFor(s);
   const Acc = ({ n, v }: { n: string; v: string }) => <input name={n} defaultValue={v} className="acc" inputMode="numeric" />;
   return (
-    <form action={saveComptes} className="card soc-card">
-      <p className="muted">Comptes utilisés pour la passation comptable. Les valeurs proposées suivent le plan comptable général ; ton comptable peut te donner les siens.</p>
+    <form action={saveComptes} className="card dim-page">
       <div className="grid2">
         <div className="field"><label>Code du journal des ventes</label><Acc n="journal" v={c.journal} /></div>
         <div className="field"><label>Compte client divers</label><Acc n="clientDivers" v={c.clientDivers} /></div>
       </div>
+      <div className="dim-cols">
+        <section className="dim-panel">
       <h3>Ventes et TVA, par taux</h3>
       <table className="list soc-table">
         <thead><tr><th>Taux</th><th>Compte de ventes (HT)</th><th>Compte de TVA collectée</th></tr></thead>
@@ -189,6 +191,8 @@ function ComptesForm({ s }: { s: TenantSettings }) {
           ))}
         </tbody>
       </table>
+        </section>
+        <section className="dim-panel">
       <h3>Règlements</h3>
       <table className="list soc-table">
         <thead><tr><th>Mode de paiement</th><th>Compte de trésorerie</th></tr></thead>
@@ -196,6 +200,8 @@ function ComptesForm({ s }: { s: TenantSettings }) {
           {s.paymentMethods.map((m) => <tr key={m}><td>{libellePaiement(s, m)}</td><td><Acc n={`r_${m}`} v={c.reglements[m]} /></td></tr>)}
         </tbody>
       </table>
+        </section>
+      </div>
       <h3>Écarts de caisse</h3>
       <div className="grid2">
         <div className="field"><label>Excédent de caisse</label><Acc n="ecartPlus" v={c.ecartPlus} /></div>
@@ -241,8 +247,9 @@ function Etablissements({ s }: { s: TenantSettings }) {
   const eRows = [...etablissements, { code: "", name: "", address: "", zip: "", city: "", siret: "" }];
   const dRows = [...depots, { code: "", name: "", etablissement: etablissements[0]?.code ?? "" }];
   return (
-    <form action={saveEtablissements} className="card soc-card">
-      <p className="muted">Tes points de vente et les dépôts (lieux de stockage) de chacun. La dernière ligne vide sert à en ajouter un ; vide le code d'une ligne pour la supprimer. Le dépôt d'une caisse se choisit dans sa fiche.</p>
+    <form action={saveEtablissements} className="card dim-page">
+      <div className="dim-cols">
+        <section className="dim-panel">
       <h3>Établissements</h3>
       <div className="table-wrap">
         <table className="list soc-table">
@@ -261,6 +268,8 @@ function Etablissements({ s }: { s: TenantSettings }) {
           </tbody>
         </table>
       </div>
+        </section>
+        <section className="dim-panel">
       <h3>Dépôts</h3>
       <div className="table-wrap">
         <table className="list soc-table">
@@ -280,7 +289,9 @@ function Etablissements({ s }: { s: TenantSettings }) {
           </tbody>
         </table>
       </div>
-      <button className="btn btn-primary">Enregistrer</button>
+        </section>
+      </div>
+      <button className="btn btn-primary" style={{ marginTop: ".5rem" }}>Enregistrer</button>
     </form>
   );
 }
@@ -292,9 +303,8 @@ async function Listes({ s, tenantId }: { s: TenantSettings; tenantId: string }) 
   const champ: Record<ListeKey, string> = { civilites: "civilite", formes: "legalForm", pays: "country", regions: "region", nationalites: "nationality", langues: "language", zones: "zone", origines: "origin", secteurs: "sector" };
   const used = (k: ListeKey) => [...new Set(custs.map((c) => (c.profile as Record<string, unknown>)?.[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
-    <form action={saveListes} className="card soc-card">
-      <p className="muted">Valeurs proposées dans la fiche client. Le « Commercial » se choisit parmi les utilisateurs. Une valeur utilisée ne peut pas être supprimée : décoche « Actif ».</p>
-      <div className="vt-grid">
+    <form action={saveListes} className="card dim-page pleine">
+      <div className="vt-grid pleine-zone">
         {(Object.keys(LISTES) as ListeKey[]).map((k) => (
           <ValuesTable key={k} name={k} title={LISTES[k].label} initial={l[k]} used={used(k)} withCode={false} />
         ))}
@@ -310,9 +320,8 @@ async function ListesArticles({ s, tenantId }: { s: TenantSettings; tenantId: st
   const champ: Record<ListeArticleKey, string> = { rayons: "rayon", familles: "famille", saisons: "saison", marques: "marque", collections: "collection", divisions: "division", tailles: "taille", couleurs: "couleur", etiquettes: "etiquette", tarifs: "categorieTarif", unites: "unite" };
   const used = (k: ListeArticleKey) => [...new Set(prods.map((p) => p.profile[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
-    <form action={saveListesArticles} className="card soc-card">
-      <p className="muted">Valeurs proposées dans la fiche article et dans la recherche. Code facultatif. Une valeur utilisée par des articles ne peut pas être supprimée : décoche « Actif » pour ne plus la proposer.</p>
-      <div className="vt-grid">
+    <form action={saveListesArticles} className="card dim-page pleine">
+      <div className="vt-grid pleine-zone">
         {(Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).filter((k) => !LISTES_PARAM_ARTICLES.includes(k)).map((k) => (
           <ValuesTable key={k} name={k} title={LISTES_ARTICLES[k].label} initial={l[k]} used={used(k)} hint={LISTES_ARTICLES[k].hint} />
         ))}
@@ -504,7 +513,7 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
           </select>
         </div>
       </form>
-      <div className="table-wrap" style={{ marginTop: "1rem" }}>
+      <ZoneAjustee>
         <table className="list">
           <thead><tr><th>Date</th><th>Type</th><th>Utilisateur</th><th>Évènement</th></tr></thead>
           <tbody>
@@ -519,7 +528,7 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
             {!rows.length && <tr><td colSpan={4} className="muted">Aucun évènement pour ces critères.</td></tr>}
           </tbody>
         </table>
-      </div>
+      </ZoneAjustee>
       <p className="muted" style={{ fontSize: ".85rem" }}>Les 300 derniers évènements sont affichés. Le journal ne peut être ni modifié ni effacé.</p>
     </>
   );

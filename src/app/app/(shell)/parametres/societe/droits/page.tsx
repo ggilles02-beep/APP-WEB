@@ -50,6 +50,8 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
         </div>
       </section>
 
+      <div className="dim-cols">
+      <div>
       <form action={enregistrerProfil} className="card" key={p.code}>
         <input type="hidden" name="code" value={p.code} />
         <div className="se-actions" style={{ marginTop: 0 }}>
@@ -61,7 +63,6 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
           <div>
             <h3 className="se-sub">Modules et rubriques</h3>
             <GrilleDroits mods={cat} modules={p.modules} rubriques={p.rubriques} lecture={lecture} />
-            <p className="hint">Clique sur un module pour régler ses rubriques une à une. Les niveaux : {NIVEAUX.map((n) => `${n.label} = ${n.aide.toLowerCase()}`).join(" ; ")}.</p>
           </div>
           <div>
             <h3 className="se-sub">Actions sensibles</h3>
@@ -86,6 +87,8 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
         </form>
       )}
 
+      </div>
+      <div>
       <form action={affecterProfils} className="card" id="utilisateurs">
         <h2 className="se-h">Profil de chaque utilisateur</h2>
         <table className="list se-table">
@@ -107,9 +110,10 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
             ))}
           </tbody>
         </table>
-        <p className="hint">Pour des droits propres à une personne, crée un profil à son nom (à partir d&apos;un profil existant) et attribue-le-lui. Les comptes se créent dans <Link href="/app/parametres/societe/utilisateurs">Utilisateurs</Link>.</p>
         <div className="se-actions se-valider"><button className="btn btn-primary">Enregistrer les profils des utilisateurs</button></div>
       </form>
+      </div>
+      </div>
     </div>
   );
 }
