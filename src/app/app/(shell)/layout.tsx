@@ -1,3 +1,4 @@
+import { DoubleClicFichiers } from "@/components/DoubleClicFichiers";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { setAffichage } from "./affichage-actions";
@@ -51,6 +52,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       >
         {sv?.auto && sv.poste.actif && <SauvegardePosteAuto heures={{ "6h": 6, "12h": 12, jour: 24, semaine: 168 }[sv.frequence]} conserver={sv.conserver} />}
         <FiltresAuto />
+        <DoubleClicFichiers />
         {socBool(tenant.settings, "preferences", "aideFourmi") && <AideFourmi userId={user.id} />}
         {children}
       </AppChrome>

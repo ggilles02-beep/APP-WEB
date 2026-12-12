@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { FichierArticles } from "@/components/FichierArticles";
 
 export type ArticleChoix = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; stock?: number | null; info?: string; gen?: { id: string; sku: string; name: string } };
 
@@ -14,7 +15,7 @@ const codeDe = (p: ArticleChoix) => p.sku || p.ean || p.name;
  * (ou Tab), ou on clique dans la zone pour rechercher l'article par code, code-barres ou libellé.
  * Après le choix, le curseur passe à la quantité de la même ligne.
  */
-export function ArticleCell({ products, value, onChange, label = "Article", code = false, autoFocus = false, onGenerique }: { products: ArticleChoix[]; value: string; onChange: (id: string, parCode?: boolean) => void | boolean; label?: string; code?: boolean; autoFocus?: boolean; onGenerique?: (g: { id: string; sku: string; name: string }) => void }) {
+export function ArticleCell({ products, value, onChange, label = "Article", code = false, autoFocus = false, onGenerique, onSelection }: { products: ArticleChoix[]; value: string; onChange: (id: string, parCode?: boolean) => void | boolean; label?: string; code?: boolean; autoFocus?: boolean; onGenerique?: (g: { id: string; sku: string; name: string }) => void; onSelection?: (ids: string[]) => void }) {
   // Grille tableur : la cellule montre le code article (la désignation est dans la colonne suivante).
   const aff = (p: ArticleChoix) => (code ? codeDe(p) : libelle(p));
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -24,6 +25,7 @@ export function ArticleCell({ products, value, onChange, label = "Article", code
   const [sel, setSel] = useState(0);
   const [err, setErr] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
+  const [fichier, setFichier] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const tape = useRef(false);
   const ambigu = useRef(false);
@@ -81,6 +83,7 @@ export function ArticleCell({ products, value, onChange, label = "Article", code
         className={err ? "art-err" : undefined}
         onFocus={(e) => { e.target.select(); setSel(0); if (!code) { placer(); setOuvert(true); } }}
         onClick={() => { placer(); setOuvert(true); }}
+        onDoubleClick={() => { setOuvert(false); setFichier(true); }}
         onChange={(e) => { tape.current = true; ambigu.current = false; setTxt(e.target.value); setSel(0); setErr(false); placer(); setOuvert(true); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setOuvert(true); setSel((s) => Math.min(s + 1, liste.length - 1)); }
@@ -98,6 +101,10 @@ export function ArticleCell({ products, value, onChange, label = "Article", code
         }, 150)}
       />
       <Search size={14} className="art-loupe" aria-hidden />
+      {fichier && (
+        <FichierArticles products={products} onFermer={() => setFichier(false)}
+          onValider={(ids, gen) => { setFichier(false); if (gen && onGenerique) { onGenerique(gen); return; } if (ids.length > 1 && onSelection) { onSelection(ids); return; } const p = byId.get(ids[0]); if (p) choisir(p); }} />
+      )}
       {ouvert && pos && (
         <ul className="art-liste" role="listbox" style={{ left: pos.left, top: pos.top, width: pos.width }}>
           {liste.length ? liste.map((p, i) => (

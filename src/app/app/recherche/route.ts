@@ -22,12 +22,13 @@ export async function GET(req: Request) {
     const rows = await db.select({ name: schema.products.name, sku: schema.products.sku }).from(schema.products).where(and(eq(schema.products.tenantId, tenant.id), eq(schema.products.active, true))).limit(50000);
     items = rows.map((r) => ({ valeur: r.name, code: r.sku ?? "", detail: "" }));
   }
-  if (!q) return Response.json(items.slice(0, 12));
+  const n = Math.min(300, Number(u.searchParams.get("n")) || 12);
+  if (!q) return Response.json(items.slice(0, n));
   const mots = (s: string) => norm(s).split(/[\s,;·\-/]+/).filter(Boolean);
   const scored = items.map((i) => {
     const n = norm(i.valeur), c = norm(i.code);
     const rang = n.startsWith(q) || c.startsWith(q) ? 0 : mots(i.valeur).some((m) => m.startsWith(q)) ? 1 : n.includes(q) || c.includes(q) ? 2 : -1;
     return { i, rang };
   }).filter((x) => x.rang >= 0).sort((a, b) => a.rang - b.rang || a.i.valeur.localeCompare(b.i.valeur, "fr"));
-  return Response.json(scored.slice(0, 12).map((x) => x.i));
+  return Response.json(scored.slice(0, n).map((x) => x.i));
 }
