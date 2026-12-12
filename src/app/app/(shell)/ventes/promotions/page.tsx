@@ -5,6 +5,7 @@ import { BoutonConfirme } from "@/components/BoutonConfirme";
 import { chargerPromos } from "@/lib/promotions-serveur";
 import { etablissementsFor } from "@/lib/societe";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { VuesTri } from "@/components/VuesTri";
 import { basculerPromo, dupliquerPromo, supprimerPromo } from "./actions";
 
@@ -27,10 +28,13 @@ export default async function Promotions({ searchParams, modification = false }:
   const ok = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "");
   const du = ok(sp.du), au = ok(sp.au) || du;
   const dansPeriode = (p: PromoDef) => (!du || !p.fin || p.fin >= du) && (!au || !p.debut || p.debut <= au);
-  const vues = toutes.filter((p) => (!etat || etatPromo(p, jour).k === etat) && (!q || norm(`${p.number} ${p.nom}`).includes(q)) && dansPeriode(p));
-  const compte = (k: string) => toutes.filter((p) => (!k || etatPromo(p, jour).k === k) && (!q || norm(`${p.number} ${p.nom}`).includes(q)) && dansPeriode(p)).length;
-  const lien = (k: string) => `${modification ? "/app/ventes/promotions/modification" : "/app/ventes/promotions"}?${new URLSearchParams(Object.entries({ etat: k || "toutes", q: sp.q, du, au: sp.au }).filter(([, v]) => v) as [string, string][]).toString()}`;
-  const qs = new URLSearchParams(Object.entries({ etat: etat || "toutes", q: sp.q, du, au: sp.au }).filter(([, v]) => v) as [string, string][]).toString();
+  const choixE = (sp.etab ?? "").split(",").filter((c) => etablissements.some((e) => e.code === c));
+  // Une promotion sans établissement s'applique à tous : elle ressort quel que soit le choix.
+  const dansEtab = (p: PromoDef) => !choixE.length || !p.regle.etablissements.length || p.regle.etablissements.some((c) => choixE.includes(c));
+  const vues = toutes.filter((p) => dansEtab(p) && (!etat || etatPromo(p, jour).k === etat) && (!q || norm(`${p.number} ${p.nom}`).includes(q)) && dansPeriode(p));
+  const compte = (k: string) => toutes.filter((p) => dansEtab(p) && (!k || etatPromo(p, jour).k === k) && (!q || norm(`${p.number} ${p.nom}`).includes(q)) && dansPeriode(p)).length;
+  const lien = (k: string) => `${modification ? "/app/ventes/promotions/modification" : "/app/ventes/promotions"}?${new URLSearchParams(Object.entries({ etat: k || "toutes", q: sp.q, du, au: sp.au, etab: choixE.join(",") }).filter(([, v]) => v) as [string, string][]).toString()}`;
+  const qs = new URLSearchParams(Object.entries({ etat: etat || "toutes", q: sp.q, du, au: sp.au, etab: choixE.join(",") }).filter(([, v]) => v) as [string, string][]).toString();
   const cible = (p: PromoDef) => (p.regle.cible === "tous" ? "Tous" : `${CIBLES_PROMO[p.regle.cible]} (${p.regle.valeurs.length})`);
   const quand = (p: PromoDef) => {
     const j = p.regle.jours.length && p.regle.jours.length < 7 ? p.regle.jours.map((x) => JOURS[x - 1]).join(" ") : "";
@@ -38,7 +42,7 @@ export default async function Promotions({ searchParams, modification = false }:
     return [j, h].filter(Boolean).join(" · ") || "Tous les jours";
   };
   const etabs = (p: PromoDef) => [
-    p.regle.etablissements.length ? p.regle.etablissements.map((c) => etablissements.find((e) => e.code === c)?.name ?? c).join(", ") : "Tous",
+    p.regle.etablissements.length ? p.regle.etablissements.map((c) => `${c} · ${etablissements.find((e) => e.code === c)?.name ?? c}`).join(", ") : "Tous",
     p.regle.depots.length ? `dépôts ${p.regle.depots.join(", ")}` : "",
   ].filter(Boolean).join(" · ");
   return (
@@ -57,6 +61,7 @@ export default async function Promotions({ searchParams, modification = false }:
         <input type="hidden" name="etat" value={etat || "toutes"} />
         <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
         <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={sp.au ?? ""} /></div>
+        <ChoixEtablissements options={etablissements.map((e) => ({ code: e.code, name: e.name }))} value={choixE} />
         <div className="field"><label htmlFor="q">Recherche</label><input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="N° ou nom" style={{ width: "12rem" }} /></div>
       </form>
       <VuesTri active={etat || "toutes"} vues={[

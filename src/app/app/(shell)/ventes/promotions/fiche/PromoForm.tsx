@@ -118,7 +118,7 @@ export function PromoForm({ promo, valeurs, etablissements, depots = [], voirPA 
             <select id="clients" name="clients" defaultValue={r?.clients ?? "tous"}>{Object.entries(CLIENTS_PROMO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           </div>
           <label className="chk"><input type="checkbox" name="cumulable" defaultChecked={r?.cumulable} /><span>Cumulable avec les autres promotions</span></label>
-          {etablissements.length > 1 && (
+          {etablissements.length > 0 && (
             <div className="field"><label>Établissements {etabs.size ? `(${etabs.size})` : "(tous)"}</label>
               <div className="promo-liste" style={{ maxHeight: "7rem" }}>
                 {etablissements.map((e) => <label key={e.code} className="chk"><input type="checkbox" name="etablissements" value={e.code} checked={etabs.has(e.code)} onChange={(ev) => setEtabs((x) => { const n = new Set(x); if (ev.target.checked) n.add(e.code); else n.delete(e.code); return n; })} /><span>{e.code} · {e.name}</span></label>)}
