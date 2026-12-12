@@ -36,3 +36,17 @@ export function ean13Svg(code: string, hauteur = 40): string {
   const txt = t(4, code[0]) + t(x0 + 3 + 21, code.slice(1, 7)) + t(x0 + 50 + 21, code.slice(7));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x0 + 95 + 4} ${hauteur + 11}" preserveAspectRatio="xMidYMid meet">${bars}${txt}</svg>`;
 }
+
+/** Code-barres EAN 13 du numéro de ticket (préfixe 29 = usage interne + 10 chiffres + clé) : imprimé sur tous les modèles de ticket. */
+export function codeTicket(numero: number): string {
+  const base = "29" + String(Math.max(0, Math.floor(numero))).padStart(10, "0").slice(-10);
+  let somme = 0;
+  for (let i = 0; i < 12; i++) somme += Number(base[i]) * (i % 2 ? 3 : 1);
+  return base + String((10 - (somme % 10)) % 10);
+}
+/** Numéro de ticket lu dans un code scanné (13 chiffres commençant par 29) ou tapé à la main. */
+export function numeroDeCode(saisie: string): number | null {
+  const t = saisie.trim().replace(/\s/g, "");
+  if (/^29\d{11}$/.test(t)) return Number(t.slice(2, 12));
+  return /^\d{1,10}$/.test(t) ? Number(t) : null;
+}

@@ -875,3 +875,39 @@ export const expeditions = pgTable(
   },
   (t) => [uniqueIndex("expeditions_tenant_number_idx").on(t.tenantId, t.number), index("expeditions_tenant_statut_idx").on(t.tenantId, t.statut)],
 );
+
+export type RetourLigne = { saleLineId: string; productId: string | null; label: string; qty: number; unitCents: number };
+export const bons = pgTable(
+  "bons",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    kind: text("kind").notNull().default("avoir"),
+    initialCents: integer("initial_cents").notNull(),
+    balanceCents: integer("balance_cents").notNull(),
+    expires: text("expires"),
+    origine: text("origine").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("bons_tenant_code_idx").on(t.tenantId, t.code)],
+);
+export const retoursClients = pgTable(
+  "retours_clients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+    saleNumber: integer("sale_number"),
+    mode: text("mode").notNull().default("controle"),
+    lines: jsonb("lines").$type<RetourLigne[]>().notNull().default([]),
+    totalCents: integer("total_cents").notNull().default(0),
+    bonCode: text("bon_code"),
+    motif: text("motif").notNull().default(""),
+    userName: text("user_name").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("retours_clients_tenant_number_idx").on(t.tenantId, t.number)],
+);

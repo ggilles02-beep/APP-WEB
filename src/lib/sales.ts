@@ -9,6 +9,7 @@ import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { ajusterDepot, principalDe, stockParDepot } from "./transferts";
 import { etablissementDeCaisse } from "./depots-caisse";
+import { debiterBon } from "./retours";
 import { appliquerPromos, instantParis, reglagesPromo, type PromoAppliquee } from "./promotions";
 import { chargerPromos, estFidele, ligneP } from "./promotions-serveur";
 
@@ -25,7 +26,7 @@ export const saleInput = z.object({
     )
     .min(1, "Le panier est vide"),
   discountCents: z.number().int().min(0).default(0),
-  payments: z.array(z.object({ method: z.string(), amountCents: z.number().int().positive() })).min(1),
+  payments: z.array(z.object({ method: z.string(), amountCents: z.number().int().positive(), bon: z.string().max(40).optional() })).min(1),
   customerId: z.uuid().nullable().optional(),
   extra: z.record(z.string(), z.string()).default({}),
   caisseCode: z.string().max(10).optional(),
@@ -170,6 +171,11 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       return p;
     }).filter((p) => p.amountCents > 0);
 
+    // C7 de l'audit : le règlement « avoir » consomme un bon d'avoir réel (numéro, solde, validité).
+    const bonsUtilises: string[] = [];
+    for (const p of payments) if (p.method === "avoir") bonsUtilises.push(`${await debiterBon(tx, tenantId, p.bon ?? "", p.amountCents)}:${p.amountCents}`);
+    if (bonsUtilises.length) input.extra = { ...input.extra, bons: bonsUtilises.join(",") };
+
     let customerId = input.customerId ?? null;
     if (customerId) {
       const c = await tx.query.customers.findFirst({
@@ -245,7 +251,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         promos: l.promos.length ? l.promos : null,
       })),
     );
-    await tx.insert(schema.payments).values(payments.map((p) => ({ ...p, saleId: sale.id })));
+    await tx.insert(schema.payments).values(payments.map((p) => ({ method: p.method, amountCents: p.amountCents, saleId: sale.id })));
     for (const l of lines) if (l.serie && suivis.has(l.p.id)) await deplacerNumeros(tx, tenantId, l.p.id, [l.serie], { statut: "vendu", saleId: sale.id, customerId }, evt("vente", `Ticket N° ${sale.number}`, undefined, "Vente en caisse"), true);
 
     if (settings.modules.stock) {
@@ -340,6 +346,11 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
         .update(schema.customers)
         .set({ loyaltyPoints: sql`greatest(0, ${schema.customers.loyaltyPoints} - ${points})` })
         .where(eq(schema.customers.id, original.customerId));
+    }
+    // Bons d'avoir utilisés pour ce ticket : leur solde est rétabli par l'annulation.
+    for (const part of String(original.extra.bons ?? "").split(",").filter(Boolean)) {
+      const [code, montant] = part.split(":");
+      await tx.update(schema.bons).set({ balanceCents: sql`${schema.bons.balanceCents} + ${Number(montant) || 0}` }).where(and(eq(schema.bons.tenantId, tenantId), eq(schema.bons.code, code)));
     }
     const pays = await tx.query.payments.findMany({ where: eq(schema.payments.saleId, saleId) });
     // Numéros de série vendus sur ce ticket : ils reviennent en stock.

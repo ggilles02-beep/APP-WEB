@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { euros } from "@/lib/money";
 import { blocVisible, SUIT_OPTIONS, type BlocTicket, type MiseTicket, type TicketData } from "@/lib/tickets-modeles";
+import { codeTicket, ean13Svg } from "@/lib/barcode";
 
 const GROUPE: Record<BlocTicket, string> = {
   logo: "tete", entete: "tete", coordonnees: "tete", titre: "tete",
@@ -128,6 +129,8 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
     if (g === "pied") out.push(<div key={g + i} className="c" style={{ whiteSpace: "pre-line" }}>{d.pied}</div>);
     if (g === "empreinte") out.push(<div key={g + i} className="c" style={{ fontSize: 9, marginTop: 6, wordBreak: "break-all" }}>Empreinte : {d.empreinte}</div>);
   });
+  // Code-barres du n° de ticket (retour client avec contrôle), sur tous les modèles.
+  if (d.numero) out.push(<div key="codebarres" className="c ticket-codebarres" style={{ width: 150, margin: "6px auto 0" }} dangerouslySetInnerHTML={{ __html: ean13Svg(codeTicket(Number(d.numero)), 30) }} />);
   if (m.sansPrix) out.push(<div key="cadeau" className="c" style={{ fontSize: 10, marginTop: 6 }}>Ticket sans prix : ne vaut pas justificatif de paiement.</div>);
   return <>{out}</>;
 }

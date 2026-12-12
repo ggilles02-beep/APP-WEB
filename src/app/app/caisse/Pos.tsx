@@ -50,7 +50,7 @@ type Product = {
 };
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; fidele?: boolean };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string };
-type Payment = { method: string; amountCents: number };
+type Payment = { method: string; amountCents: number; bon?: string };
 type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
 
 
@@ -163,6 +163,7 @@ export default function Pos(props: {
   const [lastTicket, setLastTicket] = useState<string | null>(null);
   /** Montant saisi par mode de paiement (fenêtre Paiement : plusieurs modes sur un ticket, GYL 11 déc.). */
   const [montants, setMontants] = useState<Record<string, string>>({});
+  const [bonCode, setBonCode] = useState(""); // N° du bon d'avoir (règlement « avoir »)
   const [modeActif, setModeActif] = useState<string>("");
   /** Montant mis automatiquement (reste à payer) : la première touche du pavé le remplace. */
   const [remplace, setRemplace] = useState("");
@@ -245,7 +246,7 @@ export default function Pos(props: {
   // La remise sur le total ne porte que sur les articles qui l'acceptent (comme au serveur).
   const eligibleSub = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length)).reduce((s, l) => s + lineNet(l), 0);
   const total = Math.max(0, subtotal - Math.min(globalDiscount, eligibleSub));
-  const payments: Payment[] = MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]) }));
+  const payments: Payment[] = MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]), ...(m === "avoir" ? { bon: bonCode.trim() } : {}) }));
   const paid = payments.reduce((s, p) => s + p.amountCents, 0);
   const due = Math.max(0, total - paid);
   const change = Math.max(0, paid - total);
@@ -397,6 +398,8 @@ export default function Pos(props: {
     if (!lines.length) return;
     const n = takeBuffer();
     const amount = n ? Math.round(n * 100) : total;
+    // Un bon d'avoir se règle avec son numéro : la fenêtre de paiement le demande.
+    if (method === "avoir") { ouvrirPaiement({ [method]: enEuros(Math.min(amount, total)) }, method); return; }
     if (amount < total) {
       const reste = MODES.find((m) => m !== method && m === "especes") ?? MODES.find((m) => m !== method);
       ouvrirPaiement({ [method]: enEuros(amount) }, reste ?? method);
@@ -415,6 +418,7 @@ export default function Pos(props: {
     if (SALE.gridPreposition) { setCat(null); setSearch(""); }
     setFlash("");
     setMontants({});
+    setBonCode("");
     setPaying(false);
     setCartOpen(false);
     setError("");
@@ -837,6 +841,7 @@ export default function Pos(props: {
           <div className="tk-actions">
             {B.keypad && <button type="button" className="tk-padbtn" onClick={() => setPadOpen(!padOpen)} aria-pressed={padOpen}><Hash size={17} />Pavé</button>}
             {B.park && <button onClick={park} disabled={!lines.length}><Pause size={17} />Attente</button>}
+            <button className="tk-reprise" onClick={() => (lines.length ? setFlash("Termine ou mets le ticket en attente avant un retour client.") : (window.location.href = "/app/caisse/retour"))} title="Retour client (bon d'avoir)"><RotateCcw size={17} />Retour</button>
             {B.park && <button className="tk-reprise" onClick={() => setShowParked(true)} title="Reprise de tickets en attente"><Play size={17} />Reprise{parked.length ? ` (${parked.length})` : ""}</button>}
             <button onClick={() => removeLine(selected)} disabled={!sel}><Ban size={17} />Annuler ligne</button>
             {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}><X size={17} />Quantité</button>}
@@ -1004,6 +1009,12 @@ export default function Pos(props: {
                   </div>
                 ))}
               </div>
+              {parseEuros(montants.avoir) > 0 && (
+                <div className="field pm-bon" style={{ margin: 0 }}>
+                  <label htmlFor="pm-bon">N° du bon d&apos;avoir</label>
+                  <input id="pm-bon" value={bonCode} onChange={(e) => setBonCode(e.target.value.toUpperCase())} placeholder="AV000001123" autoComplete="off" />
+                </div>
+              )}
               <div className="pm-pave">
                 {["7", "8", "9", "4", "5", "6", "1", "2", "3", ",", "0", "⌫"].map((k) => (
                   <button key={k} type="button" className="btn" onClick={() => touche(k)} aria-label={k === "⌫" ? "Effacer" : k}>
