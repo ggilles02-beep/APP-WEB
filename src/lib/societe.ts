@@ -512,7 +512,9 @@ export const valeurListe = (code: string, libelle: string) => (code ? `${code} -
 
 // ---- Dimensions et grilles (tailles, couleurs… jusqu'à 6 dimensions par article) ----
 export const MAX_DIMENSIONS = 6;
-export const MAX_COMBINAISONS = 500;
+export const MAX_COMBINAISONS = 3000;
+/** Au-delà, l'écran avertit qu'un très grand nombre d'articles dimensionnés va être créé. */
+export const ALERTE_COMBINAISONS = 500;
 export type Grille = { code: string; label: string; dim: number; values: string[]; items?: ValueItem[] };
 const NOMS_DIM: Record<string, string[]> = {
   detail: ["Taille", "Couleur", "Longueur", "Matière", "Pointure", "Finition"],

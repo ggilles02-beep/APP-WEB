@@ -6,6 +6,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import { codesLibres, lireReferences, type Reference } from "@/lib/referencement";
 import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerSousFamille, creerValeurListe } from "../listes-actions";
 import type { SousFamilleChoix } from "@/lib/societe";
+import { ALERTE_COMBINAISONS, MAX_COMBINAISONS } from "@/lib/societe";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 import { ARRONDIS, BARCODE_TYPES, CASES, NATURES, eanInterne, eanValide, htFromTtc, marge, prixCalcule, type ArticleProfile } from "@/lib/articles";
@@ -314,18 +315,18 @@ function Declinaisons({ dims, grilles: grilles0, masques: masques0, initial, ini
               </div>
             );
           })}
-          {usedSorted.length > 1 && allKeys.length <= 500 && <GrilleCombos axes={usedSorted} noms={dims.noms} exclus={exclus} setExclus={setExclus} />}
+          {usedSorted.length > 1 && allKeys.length <= ALERTE_COMBINAISONS && <GrilleCombos axes={usedSorted} noms={dims.noms} exclus={exclus} setExclus={setExclus} />}
           <input type="hidden" name="combos_exclus" value={JSON.stringify(allKeys.filter((k) => exclus.has(k)))} />
           {panel?.kind === "masque" && <DimInline panel={panel} onClose={() => setPanel(null)} onDone={done} dims={dims} grilles={grilles} codes={used.map((a) => a.grille)} />}
           <div className="decl-foot">
             {canManage && !masque && !hasVariants && used.length > 0 && <button type="button" className="btn btn-sm" onClick={() => setPanel({ kind: "masque" })}>Enregistrer comme masque</button>}
             {!lockGrids && nextDim && <button type="button" className="btn btn-sm" onClick={() => setShown([...shown, nextDim])}>+ {dims.noms[nextDim - 1]}</button>}
-            <span className={`decl-count ${count > 500 ? "bad" : count > 100 ? "warn" : ""}`}>
+            <span className={`decl-count ${count > MAX_COMBINAISONS ? "bad" : count > 100 ? "warn" : ""}`}>
               {count ? `${count} combinaison${count > 1 ? "s" : ""}` : "Aucune combinaison"}
               {allKeys.length > count ? ` sur ${allKeys.length}` : ""}
-              {count > 500 ? " : trop pour un article (500 au maximum)" : count > 100 ? " : c'est beaucoup, vérifie les valeurs cochées" : ""}
+              {count > MAX_COMBINAISONS ? ` : trop pour un article (${MAX_COMBINAISONS} au maximum)` : count > ALERTE_COMBINAISONS ? ` : attention, ${count} articles dimensionnés vont être créés (codes-barres, stocks) ; vérifie les valeurs avant de générer` : count > 100 ? " : c'est beaucoup, vérifie les valeurs cochées" : ""}
             </span>
-            <button className="btn btn-primary btn-sm" name="action" value="generer" disabled={!count || count > 500}>
+            <button className="btn btn-primary btn-sm" name="action" value="generer" disabled={!count || count > MAX_COMBINAISONS}>
               {hasVariants ? "Mettre à jour les articles dimensionnés" : "Générer les articles dimensionnés"}
             </button>
           </div>
