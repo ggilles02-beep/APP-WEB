@@ -446,6 +446,8 @@ export const inventories = pgTable(
     status: text("status").notNull().default("en_cours"), // en_cours | valide | abandonne
     type: text("type").notNull().default("tournant"), // total | tournant (GYL 10 déc.)
     dateInventaire: text("date_inventaire"), // AAAA-MM-JJ, choisie à la création (GYL 11 déc.)
+    etablissement: text("etablissement"), // code de l'établissement inventorié (GYL 12 déc.) ; vide = stock total (anciens inventaires)
+    depot: text("depot"), // code du dépôt inventorié (GYL 12 déc.) ; vide = stock total
     lines: jsonb("lines").$type<InventoryLine[]>().notNull().default([]),
     createdBy: text("created_by").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

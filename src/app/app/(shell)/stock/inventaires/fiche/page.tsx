@@ -7,6 +7,7 @@ import { euros } from "@/lib/money";
 import { INV_STATUS, ref } from "@/lib/achats";
 import { devaliderInventaire, importerInventaire, saisirInventaire } from "../../achats-actions";
 import { mouvementsDepuisValidation } from "@/lib/inventaire-devalidation";
+import { listeDepots, stockDesDepots } from "@/lib/inventaire-depots";
 import { BoutonConfirme } from "@/components/BoutonConfirme";
 
 const ERR: Record<string, string> = { devalide: "Cet inventaire n'est pas validé : rien à dévalider.", fichier: "Choisis d'abord un fichier.", format: "Fichier illisible : CSV ou Excel (.xlsx).", vide: "Le fichier est vide." };
@@ -18,7 +19,9 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
   if (!inv) notFound();
   const ids = inv.lines.map((l) => l.productId);
   const prods = ids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true, costCents: true, stock: true } }) : [];
-  const info = new Map(prods.map((p) => [p.id, p]));
+  const deps = listeDepots(inv.depot);
+  const stockDep = deps.length && inv.status === "en_cours" ? await stockDesDepots(tenant.id, ids, deps) : null;
+  const info = new Map(prods.map((p) => [p.id, stockDep ? { ...p, stock: stockDep.get(p.id)?.cumul ?? 0 } : p]));
   const open = inv.status === "en_cours";
   const st = INV_STATUS[inv.status];
   const counted = inv.lines.filter((l) => l.counted !== null);
@@ -34,7 +37,7 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
         <CrumbExtra texte={`Inventaire ${ref("I", inv.number)}`} />
         <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.type === "total" ? "Inventaire total" : "Inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · {inv.label} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par ${inv.validatedBy}` : ""}</p>
+      <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.etablissement ? `Établissement ${inv.etablissement} · dépôt${deps.length > 1 ? "s" : ""} ${deps.join(", ")} · ` : ""}{inv.type === "total" ? "Inventaire total" : "Inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · {inv.label} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par ${inv.validatedBy}` : ""}</p>
       {sp.ok === "1" && <p className="ok">✅ Comptage enregistré (le stock n&apos;est modifié qu&apos;à la validation).</p>}
       {sp.ok === "valide" && <p className="ok">✅ Inventaire validé : le stock des articles comptés a été mis à jour.</p>}
       {sp.ok === "devalide" && <p className="ok">✅ Inventaire dévalidé : les écarts ont été repris par des contre-mouvements. Corrige les lignes puis revalide.</p>}

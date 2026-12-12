@@ -58,6 +58,8 @@ export default async function ListeInventaire({ searchParams }: { searchParams: 
         <form action={creerInventaireSelection}>
           <input type="hidden" name="type" value={total ? "total" : "tournant"} />
           <input type="hidden" name="date" value={date} />
+          <input type="hidden" name="etab" value={sp.etab ?? ""} />
+          <input type="hidden" name="depot" value={([] as string[]).concat(sp.depot ?? []).join(",")} />
           <input type="hidden" name="label" value={sp.label ?? ""} />
           <input type="hidden" name="criteres" value={total ? "total" : CRITERES.filter(([k]) => choix[k].length).map(([k, l]) => `${l.toLowerCase()} ${choix[k].join(", ")}`).join(" — ")} />
           <div className="row inv-sel-barre">

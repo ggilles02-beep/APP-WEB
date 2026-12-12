@@ -21,7 +21,7 @@ export default async function EditionsInventaires({ searchParams }: { searchPara
             <div className="field inv-large"><label htmlFor="ed-inv">Inventaire</label>
               <select id="ed-inv" name="id" required defaultValue="">
                 <option value="" disabled>Choisir…</option>
-                {rows.map((i) => <option key={i.id} value={i.id}>{ref("I", i.number)} · {i.dateInventaire ? i.dateInventaire.split("-").reverse().join("/") : ""} · {i.label} ({INV_STATUS[i.status]?.label ?? i.status})</option>)}
+                {rows.map((i) => <option key={i.id} value={i.id}>{ref("I", i.number)}{i.etablissement ? ` · ${i.etablissement}${i.depot ? `/${i.depot.replace(/,/g, "+")}` : ""}` : ""} · {i.dateInventaire ? i.dateInventaire.split("-").reverse().join("/") : ""} · {i.label} ({INV_STATUS[i.status]?.label ?? i.status})</option>)}
               </select>
             </div>
           </div>

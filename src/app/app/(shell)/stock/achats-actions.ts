@@ -24,6 +24,9 @@ import { lireTableur } from "@/lib/tableur";
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 import { codesArticle } from "@/lib/achats";
 import { mouvementsDeValidation } from "@/lib/inventaire-devalidation";
+import { listeDepots, stockDesDepots, depotsValides } from "@/lib/inventaire-depots";
+import { etablissementsInventaire } from "@/lib/inventaire-etab";
+import { lirePreference } from "@/app/app/preferences-actions";
 import { METHODES_VALO, estMethodeValo, valorisationArticles, type MethodeValo } from "@/lib/valorisation";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -228,12 +231,20 @@ export async function creerInventaireSelection(f: FormData) {
   if (!rows.length) redirect("/app/stock/inventaires/nouveau?err=vide");
   const number = await nextNumber(schema.inventories, tenant.id);
   const jour = date.split("-").reverse().join("/");
+  // Établissement et dépôts inventoriés (GYL 12 déc.) : le stock théorique est celui de ces dépôts, les écarts et mouvements ne touchent qu'eux.
+  const { d: droits } = await requireManager();
+  const pref = (await lirePreference("etablissement")) as string | null;
+  const { mien, liste } = etablissementsInventaire(tenant.settings, { gerant: droits.gerant, autres: droits.action("stockAutres"), pref });
+  const etabVoulu = str(f, "etab");
+  const etab = liste.some((e) => e.code === etabVoulu) ? etabVoulu : mien;
+  const depotsInv = depotsValides(tenant.settings, etab, f.getAll("depot").flatMap((v) => listeDepots(String(v))));
+  const stockDep = await stockDesDepots(tenant.id, rows.map(({ p }) => p.id), depotsInv);
   const [inv] = await db
     .insert(schema.inventories)
     .values({
-      tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant", dateInventaire: date,
+      tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant", dateInventaire: date, etablissement: etab, depot: depotsInv.join(","),
       label: str(f, "label").slice(0, 80) || [`Inventaire du ${jour}`, total ? "total" : str(f, "criteres") || "tournant"].filter(Boolean).join(" — ").slice(0, 80),
-      lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: p.stock ?? 0, counted: null })),
+      lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: stockDep.get(p.id)?.cumul ?? 0, counted: null })),
     })
     .returning();
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Inventaire I${String(number).padStart(5, "0")} créé (${total ? "total" : "tournant"}, ${rows.length} article(s), date ${jour})` });
@@ -252,7 +263,7 @@ export async function saisirInventaire(f: FormData) {
   });
   const action = str(f, "action");
   // Stock bloqué à la création (expected) : les mouvements faits depuis (ventes, réceptions…) réajustent le compté.
-  const actuels = await stocksActuels(tenant.id, lines.map((l) => l.productId));
+  const actuels = await stocksActuels(tenant.id, lines.map((l) => l.productId), listeDepots(inv.depot));
   for (const l of lines) l.mvt = Math.round(((actuels.get(l.productId) ?? l.expected) - l.expected) * 1000) / 1000;
   if (action === "abandonner") {
     await db.update(schema.inventories).set({ status: "abandonne", lines }).where(eq(schema.inventories.id, id));
@@ -279,15 +290,40 @@ type LigneInv = typeof schema.inventories.$inferSelect["lines"][number];
 async function appliquerValidation(user: { id: string; name: string }, tenantId: string, inv: typeof schema.inventories.$inferSelect, lines: LigneInv[], aZero: boolean) {
   const pris = await db.update(schema.inventories).set({ status: "valide", validatedAt: new Date(), validatedBy: user.name }).where(and(eq(schema.inventories.id, inv.id), eq(schema.inventories.status, "en_cours"))).returning({ id: schema.inventories.id });
   if (!pris.length) return null;
-  const actuels = await stocksActuels(tenantId, lines.map((l) => l.productId));
+  const depots = listeDepots(inv.depot);
+  const actuels = await stocksActuels(tenantId, lines.map((l) => l.productId), depots);
   for (const l of lines) l.mvt = Math.round(((actuels.get(l.productId) ?? l.expected) - l.expected) * 1000) / 1000;
   if (aZero) for (const l of lines) if (l.counted === null) l.counted = 0;
   let n = 0;
   try {
+    const parDep = depots.length ? await stockDesDepots(tenantId, lines.map((l) => l.productId), depots) : null;
+    const totaux = await stocksActuels(tenantId, lines.map((l) => l.productId));
     for (const l of lines) {
       if (l.counted === null) continue;
       const retenu = Math.max(0, Math.round((l.counted + (l.mvt ?? 0)) * 1000) / 1000);
-      await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "inventaire", quantity: retenu, note: `Inventaire I${pad(inv.number)}${l.mvt ? ` (compté ${l.counted}, mouvements depuis ${l.mvt})` : ""}` });
+      const noteBase = `Inventaire I${pad(inv.number)}`;
+      const detail = l.mvt ? ` (compté ${l.counted}, mouvements depuis ${l.mvt})` : "";
+      if (!parDep) {
+        await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "inventaire", quantity: retenu, note: noteBase + detail });
+        n++;
+        continue;
+      }
+      // Inventaire de dépôts : seul l'écart entre le retenu et le stock actuel des dépôts inventoriés est appliqué, sur ces dépôts.
+      // Écart positif : au premier dépôt ; écart négatif : prélevé dépôt par dépôt dans l'ordre (sans passer sous zéro), le reste sur le premier.
+      let ecart = Math.round((retenu - (actuels.get(l.productId) ?? 0)) * 1000) / 1000;
+      const dep = parDep.get(l.productId)!.parDepot;
+      const parts: [string, number][] = [];
+      if (ecart > 0) parts.push([depots[0], ecart]);
+      else if (ecart < 0) {
+        for (const d of depots) { const prise = Math.min(Math.max(0, dep.get(d) ?? 0), -ecart); if (prise > 0) { parts.push([d, -prise]); ecart += prise; } if (ecart >= 0) break; }
+        if (ecart < 0) parts.push([depots[0], ecart]);
+      }
+      let courant = totaux.get(l.productId) ?? 0;
+      for (const [d, delta] of parts) {
+        courant = Math.round((courant + delta) * 1000) / 1000;
+        await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "inventaire", quantity: courant, depot: d, note: `${noteBase} [dépôt ${d}]${detail}` });
+      }
+      if (!parts.length) await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "inventaire", quantity: courant, depot: depots[0], note: `${noteBase} [dépôt ${depots[0]}]${detail}` });
       n++;
     }
   } catch (e) {
@@ -341,7 +377,7 @@ export async function editerInventaire(f: FormData) {
   const qte = (n: number) => n.toLocaleString("fr-FR");
   const retenu = (l: LigneInv) => (l.counted === null ? l.expected + (l.mvt ?? 0) : Math.max(0, l.counted + (l.mvt ?? 0)));
   const jour = inv.dateInventaire ? inv.dateInventaire.split("-").reverse().join("/") : "";
-  const infos: [string, string][] = [["Inventaire", `I${pad(inv.number)} · ${inv.type === "total" ? "total" : "tournant"}`], ["Date", jour], ["Libellé", inv.label], ["Statut", inv.status === "valide" ? "Validé" : inv.status === "abandonne" ? "Abandonné" : "En cours"]];
+  const infos: [string, string][] = [["Inventaire", `I${pad(inv.number)} · ${inv.type === "total" ? "total" : "tournant"}`], ...(inv.etablissement ? [["Établissement", inv.etablissement], ["Dépôts", listeDepots(inv.depot).join(", ") || "tous"]] as [string, string][] : []), ["Date", jour], ["Libellé", inv.label], ["Statut", inv.status === "valide" ? "Validé" : inv.status === "abandonne" ? "Abandonné" : "En cours"]];
   const infoBase = () => { if (etat !== "comptage") infos.push(["Base de valorisation", METHODES_VALO[baseV] + (inv.dateInventaire ? ` · prix au ${jour}` : "") + (replis ? ` (${replis} article${replis > 1 ? "s" : ""} sans cette valeur : prix d'achat de la fiche)` : "")]); };
   let rapport: Parameters<typeof enregistrerRapport>[1];
   if (etat === "comptage") {
@@ -368,8 +404,9 @@ export async function editerInventaire(f: FormData) {
   redirect(lienRapport(rid, retour));
 }
 
-async function stocksActuels(tenantId: string, ids: string[]) {
+async function stocksActuels(tenantId: string, ids: string[], depots: string[] = []) {
   if (!ids.length) return new Map<string, number>();
+  if (depots.length) return new Map([...(await stockDesDepots(tenantId, ids, depots)).entries()].map(([id, v]) => [id, v.cumul] as const));
   const rows = await db.select({ id: schema.products.id, stock: schema.products.stock }).from(schema.products).where(and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)));
   return new Map(rows.map((r) => [r.id, r.stock ?? 0]));
 }
@@ -515,7 +552,7 @@ export async function devaliderInventaire(f: FormData) {
   try {
     for (const m of mvts) {
       if (!m.quantity) continue;
-      await addMovement({ tenantId: tenant.id, userId: user.id, productId: m.productId, type: m.quantity > 0 ? "sortie" : "entree", quantity: Math.abs(m.quantity), note: `Annulation de la validation de l'inventaire I${pad(inv.number)} (écart repris : ${m.quantity > 0 ? "-" : "+"}${Math.abs(m.quantity)})`, motif: "Dévalidation d'inventaire" });
+      await addMovement({ tenantId: tenant.id, userId: user.id, productId: m.productId, type: m.quantity > 0 ? "sortie" : "entree", quantity: Math.abs(m.quantity), note: `Annulation de la validation de l'inventaire I${pad(inv.number)} (écart repris : ${m.quantity > 0 ? "-" : "+"}${Math.abs(m.quantity)})`, motif: "Dévalidation d'inventaire", depot: /\[dépôt ([^\]]+)\]/.exec(m.note ?? "")?.[1] });
       n++;
     }
   } catch (e) {
