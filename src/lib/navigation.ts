@@ -209,6 +209,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Génération", href: "/app/negoce/generation", icon: "achats" },
             { label: "Abonnements", href: "/app/negoce/abonnements", icon: "fidelite" },
             { label: "Relances", href: "/app/negoce/relances", icon: "journee" },
+            ...(socBool(settings, "logistique", "actif") ? [{ label: "Expéditions", href: "/app/negoce/expeditions", icon: "stock" }] : []),
             { label: "Analyses", href: "/app/negoce/analyses", icon: "dashboard" },
           ],
         },

@@ -267,6 +267,13 @@
       "when": 1797349200000,
       "tag": "0037_taches_planifiees",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797435600000,
+      "tag": "0038_expeditions",
+      "breakpoints": true
     }
   ]
 }

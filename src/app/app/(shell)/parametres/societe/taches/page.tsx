@@ -1,11 +1,12 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
+import { JEUX } from "@/lib/echanges-serveur";
 import { FREQUENCES, JOURS_SEMAINE, TYPES_TACHE, libelleFrequence } from "@/lib/taches";
 import { ajouterTache, basculerTache, executerMaintenant, supprimerTache } from "./actions";
 
 const fr = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 16)}` : "—");
-const ERR: Record<string, string> = { champs: "Choisis un type et une fréquence.", titre: "Donne un titre au rappel." };
+const ERR: Record<string, string> = { champs: "Choisis un type et une fréquence.", titre: "Donne un titre au rappel.", jeu: "Choisis le jeu de données à exporter." };
 
 /** Tâches planifiées : traitements automatiques et rappels personnalisés, avec leur journal. */
 export default async function TachesPlanifiees({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; lance?: string }> }) {
@@ -27,6 +28,7 @@ export default async function TachesPlanifiees({ searchParams }: { searchParams:
         <div className="field"><label htmlFor="t-n">Nom</label><input id="t-n" name="nom" maxLength={120} /></div>
         <div className="field"><label htmlFor="t-t">Tâche</label><select id="t-t" name="type" defaultValue="abonnements">{Object.entries(TYPES_TACHE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
         <div className="field"><label htmlFor="t-ti">Titre du rappel</label><input id="t-ti" name="titre" maxLength={160} /></div>
+        <div className="field"><label htmlFor="t-je">Jeu de données</label><select id="t-je" name="jeu"><option value="">—</option>{JEUX.map((j) => <option key={j.nom} value={j.nom}>{j.label}</option>)}</select></div>
         <div className="field"><label htmlFor="t-as">Pour</label><select id="t-as" name="assigne"><option value="">—</option>{users.map((u) => <option key={u.name}>{u.name}</option>)}</select></div>
         <div className="field"><label htmlFor="t-f">Fréquence</label><select id="t-f" name="frequence" defaultValue="quotidienne">{Object.entries(FREQUENCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="field"><label htmlFor="t-h">Heure</label><input id="t-h" name="heure" type="time" defaultValue="07:00" /></div>

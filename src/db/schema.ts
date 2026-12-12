@@ -850,3 +850,28 @@ export const tachesPlanifieesJournal = pgTable(
   },
   (t) => [index("taches_planifiees_journal_idx").on(t.tenantId, t.createdAt)],
 );
+
+// ---- Logistique : expéditions (GYL 12 déc.) ----
+export const expeditions = pgTable(
+  "expeditions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    docId: uuid("doc_id"),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    transporteur: text("transporteur").notNull().default(""),
+    suivi: text("suivi").notNull().default(""),
+    colis: integer("colis").notNull().default(1),
+    poidsKg: text("poids_kg").notNull().default(""),
+    datePrevue: text("date_prevue"),
+    dateExpedition: text("date_expedition"),
+    dateLivraison: text("date_livraison"),
+    statut: text("statut").notNull().default("a_preparer"), // a_preparer | expediee | livree
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("expeditions_tenant_number_idx").on(t.tenantId, t.number), index("expeditions_tenant_statut_idx").on(t.tenantId, t.statut)],
+);

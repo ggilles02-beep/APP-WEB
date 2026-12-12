@@ -6,6 +6,7 @@ import { genererEcheances } from "@/lib/abonnements-serveur";
 import { joursRetard } from "@/lib/abonnements";
 import { refDoc } from "@/lib/negoce";
 import { socNum } from "@/lib/societe";
+import { csvJeu, ecrireEchange, ecrituresNegoce } from "@/lib/echanges-serveur";
 import { estTypeTache, maintenantParis, prochaineExecution } from "@/lib/taches";
 
 type Tache = typeof schema.tachesPlanifiees.$inferSelect;
@@ -47,6 +48,21 @@ async function executerType(t: Tache): Promise<string> {
     return `${n} facture(s) générée(s)`;
   }
   if (t.type === "relances") return relancesDuJour(t.tenantId, t.params.assigne ?? "");
+  if (t.type === "export") {
+    const r = await csvJeu(t.tenantId, t.params.jeu ?? "");
+    const nom = await ecrireEchange(t.tenantId, t.params.jeu, r.csv);
+    return `${r.lignes} ligne(s) dans ${nom}`;
+  }
+  if (t.type === "ecritures") {
+    const te = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, t.tenantId), columns: { settings: true } });
+    if (!te) throw new Error("Entreprise introuvable");
+    const [y, m] = aujourdhui().split("-").map(Number);
+    const pm = m === 1 ? [y - 1, 12] : [y, m - 1];
+    const du = `${pm[0]}-${String(pm[1]).padStart(2, "0")}-01`, au = `${pm[0]}-${String(pm[1]).padStart(2, "0")}-31`;
+    const r = await ecrituresNegoce(t.tenantId, te.settings, du, au);
+    const nom = await ecrireEchange(t.tenantId, `ecritures-${du.slice(0, 7)}`, r.csv);
+    return `${r.rows.length} écriture(s) dans ${nom}`;
+  }
   const j = aujourdhui();
   const titre = (t.params.titre || t.nom).slice(0, 160);
   const r = await pool.query(

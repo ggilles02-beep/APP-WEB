@@ -22,6 +22,7 @@ function lire(f: FormData) {
   for (const c of TYPES_TACHE[type].champs) params[c] = str(f, c).slice(0, 160);
   const nom = str(f, "nom").slice(0, 120) || TYPES_TACHE[type].label;
   if (type === "rappel" && !params.titre) redirect(`${PAGE}?err=titre`);
+  if (type === "export" && !params.jeu) redirect(`${PAGE}?err=jeu`);
   return { nom, type, frequence, heure, jour, pas, params };
 }
 const fin = () => revalidatePath(PAGE);

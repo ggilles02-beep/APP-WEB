@@ -3,6 +3,8 @@ export const TYPES_TACHE = {
   abonnements: { label: "Générer les factures d'abonnement échues", champs: [] as string[] },
   relances: { label: "Préparer les relances de factures en retard", champs: ["assigne"] },
   rappel: { label: "Tâche personnalisée (rappel)", champs: ["titre", "assigne"] },
+  export: { label: "Exporter un jeu de données (CSV, dossier d'échange)", champs: ["jeu"] },
+  ecritures: { label: "Exporter les écritures comptables du mois précédent (CSV)", champs: [] as string[] },
 } as const;
 export type TypeTache = keyof typeof TYPES_TACHE;
 export const estTypeTache = (t: unknown): t is TypeTache => typeof t === "string" && t in TYPES_TACHE;
