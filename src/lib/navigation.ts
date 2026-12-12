@@ -296,6 +296,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
               ],
             },
             { title: "Inventaires", icon: "liste", items: [{ label: "Inventaires", href: "/app/stock/inventaires", icon: "liste" }, { label: "Validation des inventaires", href: "/app/stock/inventaires/validation", icon: "liste" }, { label: "Éditions", href: "/app/stock/inventaires/editions", icon: "liste" }] },
+            { title: "Éditions", icon: "liste", items: [{ label: "Éditions de stock", href: "/app/stock/editions", icon: "liste" }] },
             { title: "Réassortiment", icon: "achats", items: [{ label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" }] },
           ],
         } as NavModule]

@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { VuesTri } from "@/components/VuesTri";
 import { requireRight } from "@/lib/auth";
@@ -40,7 +41,8 @@ export default async function Transferts({ searchParams }: { searchParams: Promi
         <div className="field" style={{ margin: 0, minWidth: 200 }}><label htmlFor="q">N° ou article</label><input id="q" name="q" defaultValue={sp.q} /></div>
       </form>
       <div className="grille-scroll">
-        <table className="list grille-saisie">
+        <ExportTableau cible="tbl-transferts" titre="Transferts" />
+        <table className="list grille-saisie" id="tbl-transferts">
           <thead><tr><th>N°</th><th>Créé le</th><th>Émetteur</th><th>Récepteur</th><th>Statut</th><th className="num">Lignes</th><th className="num">Qté envoyée</th><th className="num">Qté reçue</th><th className="num">Valeur HT</th><th>Facture</th><th>Émis le</th><th>Reçu le</th></tr></thead>
           <tbody>
             {rows.map((t) => {

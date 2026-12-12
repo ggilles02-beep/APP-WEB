@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { DELAIS_ALERTE, delaiAlerte, lotsDlc } from "@/lib/dlc";
@@ -53,7 +54,8 @@ export default async function Dlc({ searchParams }: { searchParams: Promise<Reco
       <form action={enregistrerDlc}>
         <input type="hidden" name="retour" value={retour} />
         <ZoneAjustee reserve={52}>
-          <table className="list grille-saisie">
+          <ExportTableau cible="tbl-dlc" titre="Dates de péremption" />
+        <table className="list grille-saisie" id="tbl-dlc">
             <thead><tr><th>Code</th><th>Article</th><th>Famille</th><th>Réception</th><th>Date d&apos;achat</th><th>Date de péremption</th><th className="num">Jours restants</th><th className="num">Qté reçue</th><th className="num">Qté restante</th><th>État</th></tr></thead>
             <tbody>
               {lots.map((l) => {

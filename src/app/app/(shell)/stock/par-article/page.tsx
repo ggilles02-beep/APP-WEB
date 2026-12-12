@@ -6,6 +6,12 @@ import { requireRight } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
 import { stockList } from "@/lib/stock";
+import { articleRows } from "@/lib/recherche";
+import { dimensionsFor } from "@/lib/societe";
+import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
+import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
+import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
+import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { PeriodFilter } from "@/components/PeriodFilter";
 
 /** Tableau de bord par article : entrées, sorties, ventes, inventaires sur la période. */
@@ -23,33 +29,45 @@ export default async function ParArticle({ searchParams }: { searchParams: Promi
   for (const s of sums) by.set(s.id, { ...(by.get(s.id) ?? {}), [s.type]: s.q });
   const rows = await stockList(tenant.id);
   const n = (v?: number) => (v ? `${v > 0 ? "+" : ""}${v.toLocaleString("fr-FR")}` : "—");
+  const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
+  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefs?.["aff:tbl-par-article"]?.[0]) ? (prefs!["aff:tbl-par-article"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
+  if (estAffichage(sp.aff) && sp.aff !== prefs?.["aff:tbl-par-article"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-par-article": [sp.aff] });
+  const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
+  const art = new Map(arts.map((a) => [a.id, a]));
+  const dims = dimensionsFor(tenant.settings, tenant.metier);
+  const colonnes: ColDef[] = [
+    ...colonnesArticle(tenant.settings, tenant.metier),
+    { cle: "entrees", label: "Entrées", groupe: "Mouvements", num: true },
+    { cle: "sorties", label: "Sorties", groupe: "Mouvements", num: true },
+    { cle: "ventes", label: "Ventes", groupe: "Mouvements", num: true },
+    { cle: "annul", label: "Annulations", groupe: "Mouvements", num: true },
+    { cle: "inv", label: "Inventaires / ajust.", groupe: "Mouvements", num: true },
+    { cle: "var", label: "Variation", groupe: "Mouvements", num: true },
+    { cle: "stock", label: "Stock actuel", groupe: "Stock", num: true },
+  ];
+  const initial = await colonnesInitiales("tbl-par-article", colonnes, ["name", "entrees", "sorties", "ventes", "annul", "inv", "var", "stock"]);
+  type R = (typeof rows)[number];
+  const ligne = (sub: R[], id: string, nom?: string): LigneT => {
+    const d: Record<string, number> = {};
+    for (const r of sub) for (const [t, q] of Object.entries(by.get(r.id) ?? {})) d[t] = (d[t] ?? 0) + q;
+    const total = Object.values(d).reduce((x, y) => x + y, 0);
+    const c = cellulesArticle(art.get(id), dims.nb, sub[0].sku ?? ""); c.name = nom ?? sub[0].name;
+    return { id, href: `/app/stock/article?id=${id}`, cells: { ...c, entrees: n(d.entree), sorties: n(d.sortie), ventes: n(d.vente), annul: n(d.annulation), inv: n((d.inventaire ?? 0) + (d.ajustement ?? 0)), var: n(Math.round(total * 1000) / 1000), stock: sub.reduce((x, r) => x + (r.stock ?? 0), 0).toLocaleString("fr-FR") } };
+  };
+  const lignes: LigneT[] = [];
+  if (aff === "generiques") {
+    const g = new Map<string, R[]>();
+    for (const r of rows) { const pid = art.get(r.id)?.parentId; if (pid) g.set(pid, [...(g.get(pid) ?? []), r]); else lignes.push(ligne([r], r.id)); }
+    for (const [pid, sub] of g) lignes.push(ligne(sub, pid, art.get(pid)?.name));
+  } else for (const r of rows) if (aff === "tous" || art.get(r.id)?.parentId) lignes.push(ligne([r], r.id));
   return (
     <>
       <h1>Tableau de bord par article</h1>
-      <PeriodFilter base="/app/stock/par-article" from={f.from} to={f.to} />
+      <PeriodFilter base="/app/stock/par-article" from={f.from} to={f.to}>
+        <div><label>Affichage</label><select name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
+      </PeriodFilter>
       <ZoneAjustee>
-        <table className="list">
-          <thead><tr><th>Article</th><th className="num">Entrées</th><th className="num">Sorties</th><th className="num">Ventes</th><th className="num">Annulations</th><th className="num">Inventaires / ajust.</th><th className="num">Variation</th><th className="num">Stock actuel</th></tr></thead>
-          <tbody>
-            {rows.map((r) => {
-              const d = by.get(r.id) ?? {};
-              const total = Object.values(d).reduce((a, b) => a + b, 0);
-              return (
-                <tr key={r.id}>
-                  <td><Link href={`/app/stock/article?id=${r.id}`}>{r.name}</Link></td>
-                  <td className="num">{n(d.entree)}</td>
-                  <td className="num">{n(d.sortie)}</td>
-                  <td className="num">{n(d.vente)}</td>
-                  <td className="num">{n(d.annulation)}</td>
-                  <td className="num">{n((d.inventaire ?? 0) + (d.ajustement ?? 0))}</td>
-                  <td className="num"><b>{n(Math.round(total * 1000) / 1000)}</b></td>
-                  <td className="num">{(r.stock ?? 0).toLocaleString("fr-FR")}</td>
-                </tr>
-              );
-            })}
-            {!rows.length && <tr><td colSpan={8} className="muted">Aucun article suivi en stock.</td></tr>}
-          </tbody>
-        </table>
+        <TableauColonnes tableId="tbl-par-article" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" titre="Par article" vide="Aucun article suivi en stock." />
       </ZoneAjustee>
     </>
   );

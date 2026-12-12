@@ -6,6 +6,12 @@ import { requireRight } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
 import { MOVEMENT_LABELS } from "@/lib/stock";
+import { articleRows } from "@/lib/recherche";
+import { dimensionsFor } from "@/lib/societe";
+import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
+import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
+import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
+import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import { PeriodFilter } from "@/components/PeriodFilter";
 
 export default async function MouvementsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -25,6 +31,34 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
     .orderBy(desc(m.createdAt))
     .limit(500);
 
+  const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
+  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefs?.["aff:tbl-mouvements"]?.[0]) ? (prefs!["aff:tbl-mouvements"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
+  if (estAffichage(sp.aff) && sp.aff !== prefs?.["aff:tbl-mouvements"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefs ?? {}), "aff:tbl-mouvements": [sp.aff] });
+  const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
+  const art = new Map(arts.map((a) => [a.id, a]));
+  const dims = dimensionsFor(tenant.settings, tenant.metier);
+  const lib = (t: string) => MOVEMENT_LABELS[t] ?? t;
+  const colonnes: ColDef[] = [
+    { cle: "date", label: "Date", groupe: "Mouvement" },
+    ...colonnesArticle(tenant.settings, tenant.metier),
+    { cle: "type2", label: "Mouvement", groupe: "Mouvement" },
+    { cle: "qte", label: "Quantité", groupe: "Mouvement", num: true },
+    { cle: "apres", label: "Stock après", groupe: "Mouvement", num: true },
+    { cle: "par", label: "Par", groupe: "Mouvement" },
+    { cle: "note", label: "Commentaire", groupe: "Mouvement" },
+    { cle: "piece", label: "N° de pièce", groupe: "Mouvement" },
+    { cle: "motif", label: "Motif", groupe: "Mouvement" },
+    { cle: "etab", label: "Établissement", groupe: "Mouvement" },
+  ];
+  const initial = await colonnesInitiales("tbl-mouvements", colonnes, ["date", "name", "type2", "qte", "apres", "par", "note"]);
+  const lignes: LigneT[] = rows.filter(({ m: r }) => aff === "tous" || aff === "generiques" ? true : Boolean(art.get(r.productId)?.parentId)).map(({ m: r, product, user: u }) => {
+    const pid = aff === "generiques" ? art.get(r.productId)?.parentId : null;
+    const a = art.get(pid ?? r.productId);
+    return { id: r.id, href: `/app/stock/article?id=${pid ?? r.productId}`, tons: { qte: r.quantity < 0 ? "#dc2626" : "#059669" }, cells: {
+      ...cellulesArticle(a, dims.nb), name: pid ? a?.name ?? product : product,
+      date: r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }), type2: lib(r.type),
+      qte: `${r.quantity > 0 ? "+" : ""}${r.quantity.toLocaleString("fr-FR")}`, apres: r.stockAfter?.toLocaleString("fr-FR") ?? "", par: u ?? "", note: r.note ?? "", piece: r.piece ?? "", motif: r.motif ?? "", etab: r.etablissement ?? "" } };
+  });
   return (
     <>
       <h1>Mouvements de stock</h1>
@@ -38,25 +72,10 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
             {Object.entries(MOVEMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
+        <div><label>Affichage</label><select name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
       </PeriodFilter>
       <ZoneAjustee>
-        <table className="list">
-          <thead><tr><th>Date</th><th>Article</th><th>Type</th><th className="num">Quantité</th><th className="num">Stock après</th><th>Par</th><th>Commentaire</th></tr></thead>
-          <tbody>
-            {rows.map(({ m: r, product, user: u }) => (
-              <tr key={r.id}>
-                <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
-                <td><Link href={`/app/stock/article?id=${r.productId}`}>{product}</Link></td>
-                <td>{MOVEMENT_LABELS[r.type] ?? r.type}</td>
-                <td className="num" style={{ color: r.quantity < 0 ? "#dc2626" : "#059669" }}>{r.quantity > 0 ? "+" : ""}{r.quantity.toLocaleString("fr-FR")}</td>
-                <td className="num">{r.stockAfter?.toLocaleString("fr-FR")}</td>
-                <td>{u}</td>
-                <td>{r.saleId ? <Link href={`/app/ventes/${r.saleId}`}>{r.note}</Link> : r.note}</td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td colSpan={7} className="muted">Aucun mouvement sur cette période.</td></tr>}
-          </tbody>
-        </table>
+        <TableauColonnes tableId="tbl-mouvements" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" titre="Mouvements de stock" vide="Aucun mouvement sur cette période." />
       </ZoneAjustee>
     </>
   );

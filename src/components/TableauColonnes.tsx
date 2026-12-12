@@ -13,7 +13,7 @@ export type LigneT = { id: string; href?: string; cells: Record<string, string>;
  * (préférence « colonnes_tableaux », une entrée par tableau). Réutilisable pour toute liste d'articles ou d'état de stock.
  * La colonne « lienCle » porte le lien vers la fiche.
  */
-export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre }: { titre?: string; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
+export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre, pied }: { titre?: string; pied?: Record<string, string>; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
   const [vis, setVis] = useState<string[]>(initial);
   const [ouvert, setOuvert] = useState(false);
   const [glisse, setGlisse] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     const feuilles = [{
       nom: titre ?? "Stock",
       colonnes: affichees.map((c) => ({ titre: c.label, type: c.num ? (euro(c) ? ("euro" as const) : ("decimal" as const)) : ("texte" as const) })),
-      lignes: lignes.map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
+      lignes: [...lignes.map((l) => ({ ...l })), ...(pied ? [{ id: "pied", cells: pied } as LigneT] : [])].map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
     }, {
       nom: "Filtres",
       colonnes: [{ titre: "Filtre" }, { titre: "Valeur" }],
@@ -102,6 +102,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
         ))}
         {!lignes.length && <tr><td colSpan={affichees.length + 1} className="muted">{vide ?? "Aucun résultat."}</td></tr>}
       </tbody>
+      {pied && <tfoot><tr className="total">{affichees.map((c) => <td key={c.cle} className={c.num ? "num" : undefined}><b>{pied[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}
     </table>
     </>
   );

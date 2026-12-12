@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -31,7 +32,8 @@ export default async function ValidationInventaires({ searchParams }: { searchPa
           <button className="btn btn-primary btn-sm" disabled={!rows.length}>Valider la sélection</button>
         </div>
         <ZoneAjustee>
-          <table className="list">
+          <ExportTableau cible="tbl-inventaires-validation" titre="Validation inventaires" />
+        <table className="list" id="tbl-inventaires-validation">
             <thead><tr><th /><th>N°</th><th>Type</th><th>Date</th><th>Libellé</th><th className="num">Articles</th><th className="num">Comptés</th><th className="num">Avec écart</th><th className="num">Valeur de l&apos;écart</th><th>Statut</th></tr></thead>
             <tbody>
               {rows.map((i) => {

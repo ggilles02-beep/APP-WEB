@@ -2498,7 +2498,8 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .inv-grille .field input:not([type=checkbox]), .inv-grille .field select { height: 26px; }
 .inv-grille.inv-art { grid-template-columns: 2fr 1fr; align-items: center; }
 
-.tc-btn { background: none; border: 0; cursor: pointer; padding: 0 .2rem; font-size: 1rem; line-height: 1; color: var(--muted, #6b7280); }
+.tc-btn { background: none; border: 0; cursor: pointer; padding: 0 .2rem; font-size: 1.3rem; line-height: 1; height: 1rem; display: inline-flex; align-items: center; color: var(--primary, #4f46e5); font-weight: 700; }
+.tc-btn:hover { color: var(--primary-dark, #4338ca); }
 .tc-pop { position: absolute; right: 0; top: 1.6rem; z-index: 30; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.15); padding: .5rem .7rem; width: 520px; max-height: 60vh; overflow: auto; font-weight: 400; text-align: left; text-transform: none; }
 .tc-pop h4 { margin: .3rem 0 .15rem; font-size: .72rem; text-transform: uppercase; color: #6b7280; }
 .tc-pop .tc-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: .1rem .6rem; }

@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { requireManager } from "@/lib/auth";
 import { articleRows, type ArticleRow } from "@/lib/recherche";
@@ -63,7 +64,8 @@ export default async function ListeInventaire({ searchParams }: { searchParams: 
             <button className="btn btn-primary btn-sm" disabled={!retenus.length}>Créer l&apos;inventaire</button>
           </div>
           <ZoneAjustee>
-            <table className="list inv-sel">
+            <ExportTableau cible="tbl-inventaire-liste" titre="Inventaire" />
+        <table className="list inv-sel" id="tbl-inventaire-liste">
               <thead><tr>{!total && <th />}<th>Réf.</th><th>Article</th><th>Catégorie</th><th>Famille</th><th>Fournisseur</th><th className="num">Stock</th></tr></thead>
               <tbody>
                 {retenus.map((r) => (

@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { stockList } from "@/lib/stock";
@@ -26,7 +27,8 @@ export default async function Reassort({ searchParams }: { searchParams: Promise
       <h1>Propositions de réassort</h1>
       {err === "vide" && <p className="error">Coche au moins un article avec une quantité.</p>}
       <form action={commandeDepuisReassort}>
-        <table className="list">
+        <ExportTableau cible="tbl-reassort" titre="Réassort" />
+        <table className="list" id="tbl-reassort">
           <thead><tr><th>Article</th><th>Catégorie</th><th className="num">Stock</th><th className="num">En commande</th><th className="num">À commander</th><th className="num">Prix d&apos;achat HT</th></tr></thead>
           <tbody>
             {props.map((r) => (

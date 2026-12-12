@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
@@ -16,7 +17,8 @@ export default async function Inventaires({ searchParams }: { searchParams: Prom
       {sp.err === "vide" && <p className="error">Aucun article suivi en stock pour cet inventaire.</p>}
       <div className="row" style={{ margin: ".3rem 0" }}><Link className="btn btn-primary btn-sm" href="/app/stock/inventaires/nouveau">Créer un inventaire</Link></div>
       <ZoneAjustee>
-        <table className="list">
+        <ExportTableau cible="tbl-inventaires" titre="Inventaires" />
+        <table className="list" id="tbl-inventaires">
           <thead><tr><th>N°</th><th>Type</th><th>Date</th><th>Libellé</th><th>Stock bloqué le</th><th className="num">Articles</th><th className="num">Comptés</th><th className="num">Avec écart</th><th>Statut</th></tr></thead>
           <tbody>
             {rows.map((i) => {

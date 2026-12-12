@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, ilike, or } from "drizzle-orm";
@@ -36,7 +37,8 @@ export default async function Series({ searchParams }: { searchParams: Promise<R
         <div className="field" style={{ margin: 0 }}><label htmlFor="depot">Dépôt</label><select id="depot" name="depot" defaultValue={sp.depot ?? ""}><option value="">Tous</option>{depots.map((d) => <option key={d.code} value={d.code}>{d.name} ({d.etabName})</option>)}</select></div>
       </form>
       <div className="grille-scroll">
-        <table className="list grille-saisie">
+        <ExportTableau cible="tbl-series" titre="Numéros de série" />
+        <table className="list grille-saisie" id="tbl-series">
           <thead><tr><th>N° de série</th><th>Code</th><th>Article</th><th>Statut</th><th>Dépôt</th><th>Dernier évènement</th></tr></thead>
           <tbody>
             {rows.map(({ s, name, sku }) => {

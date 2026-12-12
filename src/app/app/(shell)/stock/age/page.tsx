@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
@@ -50,7 +51,8 @@ export default async function AgeStock({ searchParams }: { searchParams: Promise
         </select>
       </form>
       <ZoneAjustee>
-        <table className="list age-stock">
+        <ExportTableau cible="tbl-age" titre="Âge du stock" />
+        <table className="list age-stock" id="tbl-age">
           <thead><tr>
             <th>{REGROUPEMENTS[par]}</th><th className="num">Articles</th><th className="num">Unités</th><th className="num">Valeur</th>
             {COLONNES.map((c) => <th key={c.cle} className="num">{c.label}</th>)}

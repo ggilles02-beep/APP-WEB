@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -74,7 +75,8 @@ export default async function Exceptionnels({ searchParams }: { searchParams: Pr
         <select name="type" defaultValue={sensF} aria-label="Sens"><option value="">Entrées et sorties</option><option value="sortie">Sorties</option><option value="entree">Entrées</option></select>
       </PeriodFilter>
       <div className="grille-scroll">
-        <table className="list grille-saisie">
+        <ExportTableau cible="tbl-exceptionnels" titre="Mouvements exceptionnels" />
+        <table className="list grille-saisie" id="tbl-exceptionnels">
           <thead><tr><th>Date</th><th>N° pièce</th><th>Sens</th><th>Motif</th><th>Établissement</th><th className="num">Lignes</th><th className="num">Quantité</th><th className="num">Valeur PA</th><th>Par</th></tr></thead>
           <tbody>
             {liste.map((p) => (

@@ -107,13 +107,13 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
         <span className="spacer" />
         <Link className="btn" href="/app/stock/transferts">Transferts</Link>
       </div>
-      <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
+      <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: ".5rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="mien">Mon dépôt</label><select id="mien" name="mien" defaultValue={mien?.code}>{tous.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name} ({x.etabName})</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 220 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="Code, nom, dimension…" /></div>
-        {autres && <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="avec" value="1" defaultChecked={sp.avec === "1"} /><span>Seulement ce qui est disponible ailleurs</span></label>}
+        {autres && <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="avec" value="1" defaultChecked={sp.avec === "1"} /><span>Disponible ailleurs</span></label>}
       </form>
-      <div className="stats" style={{ maxHeight: 74, overflowY: "auto" }}>
+      <div className="stats" style={{ maxHeight: 64, overflowY: "auto" }}>
         {visibles.map((v) => (
           <div key={v.code} className="card stat"><div className="muted">{v.code} · {v.name}{v.central ? " (dépôt central)" : ""}</div><div className="value">{tot(v.code).toLocaleString("fr-FR")}</div><div className="muted" style={{ fontSize: ".8rem" }}>{v.etabName} · {euros(val(v.code))}</div></div>
         ))}

@@ -1,3 +1,4 @@
+import { ExportTableau } from "@/components/ExportTableau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
@@ -57,7 +58,8 @@ export default async function Valorisation({ searchParams }: { searchParams: Pro
         <tbody><tr>{(Object.keys(METHODES_VALO) as MethodeValo[]).map((m) => <td key={m} className="num" data-methode={m}>{euros(totaux[m])}</td>)}</tr></tbody>
       </table>
       <ZoneAjustee>
-        <table className="list">
+        <ExportTableau cible="tbl-valorisation" titre="Valorisation" />
+        <table className="list" id="tbl-valorisation">
           <thead><tr>
             <th>{REGROUPEMENTS[par]}</th><th className="num">Articles</th><th className="num">Unités</th>
             <th className="num">Valeur ({METHODES_VALO[methode].toLowerCase()})</th><th className="num">Valeur vente HT</th><th className="num">Marge</th>
