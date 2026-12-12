@@ -91,7 +91,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     const lire = (v: string) => { const t = v.replace(/[\s\u202f\u00a0]*(€|%)$/, ""); return /^-?[\d\s\u202f\u00a0]+(,\d+)?$/.test(t) && t.trim() !== "" ? Number(t.replace(/[\s\u202f\u00a0]/g, "").replace(",", ".")) : null; };
     let any = false;
     for (const c of affichees) {
-      if (!c.num || r[c.cle] !== undefined || /prix|pmp|cump|taux|%|marge|remise|co[uû]t/i.test(c.label)) continue;
+      if (!c.num || (r[c.cle] ?? "") !== "" || /taux|%|marge|remise/i.test(c.label)) continue;
       let somme = 0, n = 0, dec = 0, euro = false;
       for (const l of lignes) {
         const b = l.brut?.[c.cle];
@@ -170,7 +170,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
         ))}
         {!lignes.length && <tr><td colSpan={affichees.length + 1} className="muted">{vide ?? "Aucun résultat."}</td></tr>}
       </tbody>
-      {pieds && <tfoot className="tc-pied"><tr className="total">{affichees.map((c) => <td key={c.cle} className={c.num ? "num" : undefined}><b>{pieds[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}
+      {pieds && <tfoot className="tc-pied"><tr className="total">{affichees.map((c) => <td key={c.cle} className={c.num ? "num" : undefined} title={c.num && pieds[c.cle] && /prix|pmp|cump|co[uû]t/i.test(c.label) ? "Somme des prix de la sélection" : undefined}><b>{pieds[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}
     </table>
     </>
   );
