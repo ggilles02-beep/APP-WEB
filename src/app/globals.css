@@ -2586,3 +2586,9 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .prev-alertes-pli { margin-bottom: .3rem; }
 .prev-alertes-pli > summary { cursor: pointer; }
 .prev-alertes-pli .prev-alertes { max-height: 7rem; overflow: auto; }
+
+/* Barres de filtres (GYL 12 déc.) : Du, Au, recherche, Établissement et « Aujourd'hui » sur une même ligne, même hauteur, bas alignés. */
+.shell main form[data-filtres] { align-items: flex-end !important; }
+.shell main form[data-filtres] > .field { margin-bottom: 0 !important; }
+.shell main form[data-filtres] .choix-etab > summary { height: 33px; }
+.shell main form[data-filtres] > :is(.btn, a.btn, button) { height: 33px; display: inline-flex; align-items: center; }
