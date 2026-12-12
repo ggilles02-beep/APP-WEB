@@ -143,7 +143,7 @@ export async function saveProduct(form: FormData) {
   if (cc.auto) {
     // Mode automatique : un nouvel article reçoit le code suivant ; un code existant n'est jamais changé.
     values.sku = before ? before.sku ?? (await prochainsCodesArticles(tenant.id, S))[0] : (await prochainsCodesArticles(tenant.id, S))[0];
-  } else if (socBool(S, "articles", "referenceObligatoire") && !values.sku) throw new Error("Le code article est obligatoire (mode manuel)");
+  } else if (!values.sku) throw new Error("Le code article est obligatoire : un article ne peut pas être créé sans code");
   if (socBool(S, "articles", "prixAchatObligatoire") && values.costCents === null) throw new Error("Le prix d'achat est obligatoire");
   // Le stock passe par un mouvement « ajustement » pour garder l'historique.
   const { stock, ...rest } = values;

@@ -47,6 +47,7 @@ export async function createTenant(input: {
       .returning();
 
     if (input.withDemo) {
+      let numArt = 0;
       for (const [i, cat] of profile.demo.entries()) {
         const [c] = await tx
           .insert(schema.categories)
@@ -55,6 +56,7 @@ export async function createTenant(input: {
         await tx.insert(schema.products).values(
           cat.products.map((p) => ({
             tenantId: tenant.id,
+            sku: `A${String(++numArt).padStart(4, "0")}`,
             categoryId: c.id,
             name: p.name,
             priceCents: p.price,

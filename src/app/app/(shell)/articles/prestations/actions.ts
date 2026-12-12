@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { confArticle, prochainsCodesArticles } from "@/lib/codes";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { parseEuros } from "@/lib/money";
@@ -21,7 +22,13 @@ export async function enregistrerPrestation(f: FormData) {
   const vat = Number(str(f, "tva"));
   if (!tenant.settings.vatRates.includes(vat)) redirect(`${BASE}?err=tva`);
   const duree = Math.max(0, Math.min(1440, Math.round(Number(str(f, "duree").replace(",", ".")) || 0)));
-  const sku = str(f, "sku").slice(0, 40) || null;
+  let sku: string | null = str(f, "sku").slice(0, 40) || null;
+  if (!id && !sku && confArticle(tenant.settings).auto) sku = (await prochainsCodesArticles(tenant.id, tenant.settings))[0] ?? null;
+  if (!sku) redirect(`${BASE}?err=code`);
+  {
+    const dup = await db.query.products.findFirst({ where: and(eq(schema.products.tenantId, tenant.id), eq(schema.products.sku, sku), isNull(schema.products.parentId), id ? ne(schema.products.id, id) : undefined), columns: { id: true } });
+    if (dup) redirect(`${BASE}?err=codepris`);
+  }
   const famille = str(f, "famille").slice(0, 80);
   const prestataire = str(f, "prestataire").slice(0, 60);
   const active = f.get("active") === "on";

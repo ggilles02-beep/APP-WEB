@@ -585,7 +585,7 @@ export function ArticleForm({
       <div className="af-head">
         <div className="field af-code">
           <label htmlFor="a-sku">Code article</label>
-          <input id="a-sku" name="sku" defaultValue={a?.sku ?? ""} required={refRequired && !autoCode} readOnly={autoCode && !!(a?.sku || !a)} placeholder={autoCode ? `Automatique : ${nextCode}` : "Saisi à la main, unique"} title={autoCode ? "Code automatique (Paramètres société > Articles)" : undefined} />
+          <input id="a-sku" name="sku" defaultValue={a?.sku ?? ""} required={!autoCode} readOnly={autoCode && !!(a?.sku || !a)} placeholder={autoCode ? `Automatique : ${nextCode}` : "Saisi à la main, unique"} title={autoCode ? "Code automatique (Paramètres société > Articles)" : undefined} />
         </div>
         <div className="af-names">
           <div className="field"><label htmlFor="a-name">Libellé</label><input id="a-name" name="name" required defaultValue={a?.name ?? ""} placeholder="Nom affiché en caisse et sur le ticket" /></div>

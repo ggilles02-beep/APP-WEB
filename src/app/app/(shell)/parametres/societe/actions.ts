@@ -284,6 +284,7 @@ export async function importData(f: FormData) {
       const price = parseEuros(r.prix_ttc || r.prix || "");
       const sku = (r.reference || r.code || "").slice(0, 40) || (autoArt ? codesAuto.shift() ?? null : null);
       if (!name) { rejet(i, sku ?? "", "Libellé manquant"); continue; }
+      if (!sku) { rejet(i, name, "Code article manquant : un article ne peut pas être créé sans code"); continue; }
       if (!price) { rejet(i, name, "Prix de vente manquant ou nul"); continue; }
       if (sku && skus.has(sku)) { rejet(i, name, `Code ${sku} déjà utilisé`); continue; }
       const vatRaw = Number((r.tva || "").replace("%", "").replace(",", "."));

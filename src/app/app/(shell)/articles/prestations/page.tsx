@@ -11,7 +11,7 @@ import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { enregistrerPrestation, supprimerPrestation } from "./actions";
 
 const MSG: Record<string, string> = { cree: "Prestation créée.", modif: "Prestation enregistrée.", supprimee: "Prestation supprimée.", desactivee: "Prestation déjà vendue ou planifiée : désactivée au lieu d'être supprimée." };
-const ERR: Record<string, string> = { nom: "Le libellé est obligatoire.", prix: "Prix invalide.", tva: "Taux de TVA invalide." };
+const ERR: Record<string, string> = { nom: "Le libellé est obligatoire.", prix: "Prix invalide.", tva: "Taux de TVA invalide.", code: "Le code est obligatoire : une prestation ne peut pas être créée sans code.", codepris: "Ce code est déjà utilisé par un autre article." };
 const eur = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
 /** Data › Articles › Prestations (GYL 10 déc.) : créer, modifier, supprimer une prestation. */
