@@ -44,7 +44,17 @@ export function freeFieldsLabel(metier: string) {
 }
 
 /** Modules et rubriques ; avec des droits (utilisateur non gérant), seules les rubriques autorisées restent. null = tout. */
+/** Menus sans les rubriques « à venir » (audit : un client croirait le logiciel inachevé). Le catalogue des droits (d = null) les garde. */
 export function buildModules(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean } = {}): NavModule[] {
+  const mods = buildModulesComplet(metier, settings, d, opts);
+  if (!d) return mods;
+  const sans = (items: NavItem[]): NavItem[] => items.flatMap((i) => (i.soon ? [] : i.children ? (() => { const c = sans(i.children); return c.length ? [{ ...i, children: c }] : []; })() : [i]));
+  return mods
+    .map((mod) => ({ ...mod, sections: mod.sections.map((sec) => ({ ...sec, items: sans(sec.items) })).filter((sec) => sec.items.length > 0) }))
+    .filter((mod) => mod.sections.length > 0);
+}
+
+function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean } = {}): NavModule[] {
   const m = settings.modules;
   const modules: NavModule[] = [
     {
@@ -282,7 +292,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
                 { label: "Transferts reçus", href: "/app/stock/transferts?vue=recus", icon: "liste" },
                 { label: "Tous les transferts", href: "/app/stock/transferts", icon: "liste" },
                 { label: "Facturation des transferts", href: "/app/stock/transferts/facturation", icon: "liste" },
-                { label: "Prix et facturation des transferts", href: "/app/stock/transferts/prix", icon: "tarifs" },
+                { label: "Prix de cession des transferts", href: "/app/stock/transferts/prix", icon: "tarifs" },
               ],
             },
             { title: "Inventaires", icon: "liste", items: [{ label: "Inventaires", href: "/app/stock/inventaires", icon: "liste" }] },
@@ -293,7 +303,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
     {
       // Remplace l'ancien module Collaborateurs (demande GYL, 8 déc.) : vendeurs et droits sont dans Paramètres.
       key: "statistiques",
-      label: "Statistics",
+      label: "Statistiques",
       icon: "stats",
       color: "#16a34a",
       description: "Chiffres de ventes, clients et stock",
@@ -517,7 +527,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Natures de pièces", href: "/app/parametres/natures", icon: "liste" },
           ],
         },
-        { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee"), { label: "Base de test", href: "/app/parametres/base-test", icon: "liste" }] },
+        { title: "Traitements", icon: "general", items: [soon("Traitements de fin de période", "journee"), ...(settings.company?.espaceDemo === true ? [{ label: "Base de test", href: "/app/parametres/base-test", icon: "liste" }] : [])] },
         // GYL 10 déc. : requêtes SQL dans Paramètres › Assistance, réservées au compte habilité sur le serveur.
         { title: "Assistance", icon: "general", items: [soon("Aide et contact", "document"), ...(opts.requetesSql ? [{ label: "Requêtes SQL", href: "/app/parametres/requetes", icon: "liste" }] : [])] },
       ],

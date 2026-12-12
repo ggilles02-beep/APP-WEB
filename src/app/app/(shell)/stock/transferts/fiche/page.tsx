@@ -149,7 +149,7 @@ export default async function FicheTransfert({ searchParams }: { searchParams: P
       {ecrire && reg.facturation && recu && !facture && (
         <form action={facturerTransfert} style={{ marginTop: ".6rem" }}><input type="hidden" name="id" value={t.id} /><button className="btn btn-primary">Facturer le transfert ({euros(totalHt)} HT)</button></form>
       )}
-      {ecrire && !reg.facturation && recu && <p className="muted" style={{ marginTop: ".6rem" }}>La facturation des transferts se met en route dans <Link href="/app/stock/transferts/prix">Prix et facturation des transferts</Link>.</p>}
+      {ecrire && !reg.facturation && recu && <p className="muted" style={{ marginTop: ".6rem" }}>La facturation des transferts se met en route dans <Link href="/app/stock/transferts/prix">Prix de cession des transferts</Link>.</p>}
       {ecrire && (t.status === "demande" || t.status === "emis") && (
         <div className="row" style={{ gap: ".5rem", marginTop: ".8rem" }}>
           {t.status === "demande" && <form action={emettreTransfert}><input type="hidden" name="id" value={t.id} /><button className="btn btn-primary">Émettre le transfert</button></form>}

@@ -12,6 +12,8 @@ const CHAMPS = [
 export default async function BaseTest({ searchParams }: { searchParams: Promise<SP> }) {
   const { tenant } = await requireManager();
   const sp = await searchParams;
+  // NF525 (C5 de l'audit) : la base de test crée de vrais tickets chaînés, elle est réservée aux espaces de démonstration.
+  if (tenant.settings.company?.espaceDemo !== true) return <><h1>Base de test</h1><p className="error">Réservée aux espaces de démonstration : elle créerait de vrais tickets dans la chaîne fiscale.</p></>;
   const n = await compterBaseTest(tenant.id);
   return (
     <>

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantSettings } from "@/lib/metiers";
 import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
@@ -11,6 +11,7 @@ import { freeFields } from "@/lib/navigation";
 import { socStr } from "@/lib/societe";
 import { droitsDe } from "@/lib/droits";
 import { logEvent } from "@/lib/events";
+import { flag } from "@/lib/articles";
 
 // Ces modifications ne touchent ni aux montants ni aux articles (données fiscales inaltérables) :
 // seuls le client, le vendeur, les champs libres et le moyen de paiement (avant clôture) sont modifiables.
@@ -59,8 +60,25 @@ export async function rattacherClient(form: FormData) {
     });
     if (!c) throw new Error("Client introuvable");
   }
-  await db.update(schema.sales).set({ customerId }).where(eq(schema.sales.id, sale.id));
-  await logEvent({ tenantId: tenant.id, userId: ctx.user.id, userName: ctx.user.name, type: "correction", message: `Ticket N° ${sale.number} : client ${sale.customerId ? "changé" : "rattaché"}${customerId ? "" : " (retiré)"}` });
+  // Fidélité (confort de l'audit) : les points du ticket suivent le client — retirés à l'ancien, donnés au nouveau.
+  let points = 0;
+  if (customerId !== sale.customerId && !sale.cancelsSaleId) {
+    const ancien = Number(sale.extra.points ?? 0);
+    if (ancien > 0 && sale.customerId) await db.update(schema.customers).set({ loyaltyPoints: sql`greatest(0, ${schema.customers.loyaltyPoints} - ${ancien})` }).where(eq(schema.customers.id, sale.customerId));
+    const reglages = tenant.settings.loyalty;
+    if (customerId && reglages?.enabled) {
+      const lignes = await db.query.saleLines.findMany({ where: eq(schema.saleLines.saleId, sale.id) });
+      const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, lignes.map((l) => l.productId).filter((x): x is string => !!x))), columns: { id: true, profile: true } });
+      const fid = new Set(prods.filter((p) => flag(p.profile, "fidelite")).map((p) => p.id));
+      const base = lignes.filter((l) => l.productId && fid.has(l.productId)).reduce((x, l) => x + l.totalCents, 0);
+      points = Math.max(0, Math.floor((base / 100) * reglages.pointsPerEuro));
+      if (points > 0) await db.update(schema.customers).set({ loyaltyPoints: sql`${schema.customers.loyaltyPoints} + ${points}` }).where(eq(schema.customers.id, customerId));
+    }
+  }
+  const extra = { ...sale.extra };
+  if (points > 0) extra.points = String(points); else delete extra.points;
+  await db.update(schema.sales).set({ customerId, extra }).where(eq(schema.sales.id, sale.id));
+  await logEvent({ tenantId: tenant.id, userId: ctx.user.id, userName: ctx.user.name, type: "correction", message: `Ticket N° ${sale.number} : client ${sale.customerId ? "changé" : "rattaché"}${customerId ? "" : " (retiré)"}${points ? `, ${points} point(s) de fidélité` : ""}` });
   back("client", sale.number, "Client enregistré");
 }
 

@@ -10,6 +10,7 @@ const borne = (v: FormDataEntryValue | null, def: number, max: number) => { cons
 
 export async function alimenter(f: FormData) {
   const { user, tenant } = await requireManager();
+  if (tenant.settings.company?.espaceDemo !== true) redirect(`${B}?err=${encodeURIComponent("Base de test réservée aux espaces de démonstration.")}`);
   const D = DEFAUT_BASE_TEST;
   const o: OptionsBaseTest = {
     articles: borne(f.get("articles"), D.articles, 1000), clients: borne(f.get("clients"), D.clients, 200), fournisseurs: borne(f.get("fournisseurs"), D.fournisseurs, 30),
@@ -23,6 +24,7 @@ export async function alimenter(f: FormData) {
 
 export async function retirer(f: FormData) {
   const { user, tenant } = await requireManager();
+  if (tenant.settings.company?.espaceDemo !== true) redirect(`${B}?err=${encodeURIComponent("Base de test réservée aux espaces de démonstration.")}`);
   if (f.get("confirme") !== "on") redirect(`${B}?err=${encodeURIComponent("Coche la confirmation pour retirer les données de test.")}`);
   const rapport = await retirerBaseTest(tenant.id, user);
   revalidatePath("/app", "layout");

@@ -61,7 +61,7 @@ export default async function Ouverture({ searchParams }: { searchParams: Promis
                 </select>
               )}
             </div>
-            <div className="field"><label>Date de travail</label><input type="date" name="date" defaultValue={todayParis()} required /></div>
+            <div className="field"><label>Date de travail</label><input type="date" name="date" defaultValue={todayParis()} readOnly={user.role !== "gerant"} required /></div>
             <div className="field">
               <label>Vendeur</label>
               <select name="seller" defaultValue={user.name}>

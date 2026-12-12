@@ -18,7 +18,7 @@ export default async function PrixTransferts({ searchParams }: { searchParams: P
   );
   return (
     <>
-      <h1>Prix et facturation des transferts</h1>
+      <h1>Prix de cession des transferts</h1>
       {sp.ok && <p className="ok">✅ Enregistré</p>}
       <form action={enregistrerPrixTransferts} className="card" style={{ maxWidth: 980 }}>
         <fieldset disabled={!ecrire} style={{ border: 0, padding: 0, margin: 0 }}>

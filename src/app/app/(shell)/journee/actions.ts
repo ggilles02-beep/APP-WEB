@@ -24,7 +24,8 @@ export async function ouvrirJournee(f: FormData) {
   const code = user.role !== "gerant" && poste ? poste.caisseCode : str(f, "caisse");
   const caisse = caissesFor(s).find((c) => c.code === code && !c.unavailable);
   if (!caisse) redirect("/app/journee/ouverture?err=caisse");
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : todayParis();
+  // Date du jour imposée à un vendeur (confort de l'audit) ; seul le gérant peut ouvrir à une autre date.
+  const date = user.role === "gerant" && /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : todayParis();
   const counted = str(f, "fundCounted");
   const fund = counted ? Number(counted) : parseEuros(str(f, "fund"));
   const seller = str(f, "seller").slice(0, 60) || user.name;

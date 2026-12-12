@@ -31,6 +31,9 @@ export async function POST(req: Request) {
     }
     if (!buf) return retour(req, `err=${encodeURIComponent("Choisis un fichier de sauvegarde.")}`);
     const contenu = lireFichier(buf, String(f.get("phrase") ?? ""));
+    // NF525 (C4 de l'audit) : tickets, clôtures et journal sont inaltérables. Si des tickets sont plus récents que la sauvegarde, la restauration les effacerait : refusée.
+    const recents = Number((await pool.query<{ n: string }>(`select count(*) n from sales where tenant_id = $1 and created_at > $2`, [tenant.id, contenu.date])).rows[0]?.n ?? 0);
+    if (recents > 0) throw new Error(`Restauration refusée : ${recents} ticket(s) sont plus récents que cette sauvegarde (${contenu.date.slice(0, 16).replace("T", " ")}) et seraient effacés. Les tickets de caisse ne peuvent pas être supprimés (NF525).`);
     await lancerSauvegarde(tenant.id, conf, "avant-restauration", user.name);
     const n = await restaurerEspace(tenant.id, contenu);
     if (id) await pool.query(`update sauvegardes set restauree_le = now() where id::text = $1`, [id]);
