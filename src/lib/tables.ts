@@ -1,5 +1,5 @@
 import "server-only";
-// Rubrique Data › Tables : lecture des tables de la base, limitée aux données de l'entreprise connectée.
+// Rubrique Administration › Tables : lecture des tables de la base, limitée aux données de l'entreprise connectée.
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 

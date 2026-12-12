@@ -38,7 +38,7 @@ const sur = (tenantId: string, nom: string) => { if (!/^[\w.-]+\.csv$/.test(nom)
 export const lireEchange = (tenantId: string, nom: string) => readFile(sur(tenantId, nom));
 export const supprimerEchange = (tenantId: string, nom: string) => unlink(sur(tenantId, nom)).catch(() => {});
 
-/** Jeux de données exportables : les tables de la liste blanche de Data › Tables. */
+/** Jeux de données exportables : les tables de la liste blanche d'Administration › Tables. */
 export const JEUX = TABLES.filter((t) => t.nom !== "tenants" && t.nom !== "users").map((t) => ({ nom: t.nom, label: t.label }));
 export async function csvJeu(tenantId: string, nom: string) {
   const t = TABLES.find((x) => x.nom === nom);
