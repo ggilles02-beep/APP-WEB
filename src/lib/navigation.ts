@@ -336,13 +336,6 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           title: "Ventes",
           icon: "ventes",
           items: [
-            { label: "Tableau de bord", href: "/app/tableau-de-bord", icon: "dashboard" },
-            { label: "Articles vendus", href: "/app/ventes/articles", icon: "ventes" },
-            { label: "Journal des ventes", href: "/app/ventes", icon: "ticket" },
-            { label: "Encaissements", href: "/app/encaissements", icon: "reglements" },
-            { label: "Ventes par vendeur", href: "/app/statistiques/analyse?modele=ca-vendeur", icon: "vendeur" },
-            { label: "Ventes par famille", href: "/app/statistiques/analyse?modele=ventes-famille", icon: "liste" },
-            { label: "Marges", href: "/app/statistiques/analyse?modele=marge-famille", icon: "valorisation" },
             { label: "Évolution sur 12 mois", href: "/app/statistiques/analyse?modele=ca-mois", icon: "ventes" },
           ],
         },
