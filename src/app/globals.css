@@ -2609,3 +2609,10 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .ra-liste li.actif, .ra-liste li:hover { background: #eef2ff; }
 .ra-code { color: #64748b; font-size: .78rem; min-width: 4.5rem; }
 .ra-det { color: #64748b; margin-left: auto; font-size: .78rem; }
+
+/* Grille de saisie d'un article générique */
+.grille-dim-fond { position: fixed; inset: 0; z-index: 90; background: rgba(15, 23, 42, .35); display: flex; align-items: center; justify-content: center; }
+.grille-dim { width: min(900px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: .5rem; }
+.grille-dim-zone { overflow: auto; min-height: 0; }
+.grille-dim .qty-in { width: 4.5rem; text-align: right; }
+.grille-dim th { white-space: nowrap; }

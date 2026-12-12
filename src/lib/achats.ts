@@ -36,7 +36,7 @@ export async function productsForLines(tenantId: string) {
   const di = await dimInfos(tenantId);
   const ecoDe = (pr: unknown) => { const v = (pr as Record<string, unknown> | null)?.ecoCents; return typeof v === "number" && v > 0 ? v : null; };
   const par = new Map(rows.map((r) => [r.id, r]));
-  return rows.filter((r) => !parents.has(r.id)).map(({ parentId, profile, attributes, ...r }) => ({ ...r, cl: { p: parentId, c: r.categoryId, f: typeof profile.famille === "string" ? profile.famille : null }, ...codesArticle(profile, attributes), four: tarifsParFournisseur(profile), dim: di.get(r.id), ecoCents: ecoDe(profile) ?? (parentId ? ecoDe(par.get(parentId)?.profile) : null) }));
+  return rows.filter((r) => !parents.has(r.id)).map(({ parentId, profile, attributes, ...r }) => ({ ...r, cl: { p: parentId, c: r.categoryId, f: typeof profile.famille === "string" ? profile.famille : null }, ...codesArticle(profile, attributes), four: tarifsParFournisseur(profile), dim: di.get(r.id), gen: parentId ? { id: parentId, sku: par.get(parentId)?.sku ?? "", name: par.get(parentId)?.name ?? "" } : undefined, ecoCents: ecoDe(profile) ?? (parentId ? ecoDe(par.get(parentId)?.profile) : null) }));
 }
 
 /** Fournisseurs déjà utilisés (pour la saisie). */

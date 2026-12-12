@@ -9,11 +9,12 @@ import { useMenuLigne } from "@/components/MenuLigne";
 import { useOrdreColonnes } from "@/components/useOrdreColonnes";
 import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 
+import { GrilleDimensions } from "@/components/GrilleDimensions";
 import { DimSelects } from "@/components/DimSelects";
 import { conditionLigne, conditionsDuTiers, resumeGenerales, type ConditionsSaisie } from "@/lib/conditions";
 import { hasDimCrit, matchDims, type DimCrit, type DimInfo, type DimOpts } from "@/lib/dimcrit";
 
-type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo; ecoCents?: number | null; four?: Record<string, { pa: number | null; ref: string }>; cl?: { p?: string | null; c?: string | null; f?: string | null } };
+type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; costCents: number | null; vatRate?: number; stock: number | null; dim?: DimInfo; ecoCents?: number | null; four?: Record<string, { pa: number | null; ref: string }>; cl?: { p?: string | null; c?: string | null; f?: string | null }; gen?: { id: string; sku: string; name: string } };
 type L = { key: number; productId: string; qty: string; cost: string; info?: string; eco?: string; auto?: boolean; cond?: string };
 /** Lignes vides de la grille de saisie : on en propose beaucoup d'emblée, et on en rajoute quand la dernière est remplie. */
 const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", cost: "" }));
@@ -80,6 +81,22 @@ export function LinesEditor({
     const add = offer.filter((p) => !kept.some((l) => l.productId === p.id)).map((p) => ({ key: k++, productId: p.id, qty: "", cost: money(p.costCents) }));
     return [...kept, ...add];
   });
+  // Grille d'un article générique : une ligne par case remplie (GYL 12 déc.).
+  const [grille, setGrille] = useState<{ id: string; sku: string; name: string } | null>(null);
+  const insererGrille = (qtys: Record<string, string>) => {
+    setLines((ls) => {
+      let k = Math.max(0, ...ls.map((x) => x.key)) + 1;
+      const kept = ls.filter((l) => l.productId).map((l) => ({ ...l }));
+      for (const [id, v] of Object.entries(qtys)) {
+        const q = Number(v.replace(",", ".")) || 0; if (!q) continue;
+        const ex = kept.find((l) => l.productId === id);
+        if (ex) ex.qty = String((Number(ex.qty.replace(",", ".")) || 0) + q).replace(".", ",");
+        else kept.push(avecCondition({ key: k++, productId: id, qty: String(q).replace(".", ","), cost: money(paFourn(byId.get(id))), eco: money(byId.get(id)?.ecoCents ?? null), auto: true }));
+      }
+      return [...kept, ...vides(k, 10)];
+    });
+    setGrille(null);
+  };
   const set = (key: number, patch: Partial<L>) => setLines((ls) => {
     const next = ls.map((l) => (l.key === key ? { ...l, ...patch } : l));
     return next[next.length - 1]?.productId ? [...next, ...vides(Math.max(0, ...next.map((x) => x.key)) + 1, 5)] : next;
@@ -101,6 +118,11 @@ export function LinesEditor({
   return (
     <div className="lines-ed">
       {menu}
+      {grille && dimOpts && (
+        <GrilleDimensions titre={`${grille.sku} · ${grille.name}`} noms={dimOpts.noms} ordre={dimOpts.vals}
+          enfants={products.filter((p) => p.gen?.id === grille.id && p.dim).map((p) => ({ id: p.id, dimVals: p.dim!.dimVals, stock: p.stock, pa: money(paFourn(p)) }))}
+          onValider={insererGrille} onFermer={() => setGrille(null)} />
+      )}
       {generales && <p className="cond-info">Conditions : {generales}</p>}
       {!readOnly && dimOpts?.actif && (
         <details className="lines-dim-pli" open={dimOn || undefined}>
@@ -128,8 +150,8 @@ export function LinesEditor({
                     <><input type="hidden" name="line_product" value={l.productId} />{p ? p.sku || p.ean || "" : ""}</>
                   ) : (
                     <><input type="hidden" name="line_product" value={l.productId} />
-                    <ArticleCell code autoFocus={idx === 0 && !initial.length} products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
-                      onChange={(id) => { const base = { ...l, productId: id, cost: id ? l.cost || money(paFourn(byId.get(id))) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" }; set(l.key, id && conditions && (!l.productId || l.auto || !l.cost) ? avecCondition(base) : base); }} /></>
+                    <ArticleCell code onGenerique={dimOpts ? setGrille : undefined} autoFocus={idx === 0 && !initial.length} products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
+                      onChange={(id, parCode) => { const autre = id && parCode ? lines.find((x) => x.productId === id && x.key !== l.key && x.qty) : undefined; if (autre) { set(autre.key, { qty: String((Number(autre.qty.replace(",", ".")) || 0) + 1).replace(".", ",") }); return false; } const base = { ...l, productId: id, cost: id ? l.cost || money(paFourn(byId.get(id))) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" }; set(l.key, id && conditions && (!l.productId || l.auto || !l.cost) ? avecCondition(base) : base); }} /></>
                   )}
                 </td>
                 <td className="tb-desc">{l.productId ? p?.name ?? "Article supprimé" : ""}{p?.four?.[fournPiece()]?.ref ? <small className="muted"> · Réf. {p.four[fournPiece()].ref}</small> : null}</td>

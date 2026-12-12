@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
-export type ArticleChoix = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; stock?: number | null; info?: string };
+export type ArticleChoix = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; stock?: number | null; info?: string; gen?: { id: string; sku: string; name: string } };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const libelle = (p: ArticleChoix) => `${p.sku ? `${p.sku} · ` : ""}${p.name}`;
@@ -14,7 +14,7 @@ const codeDe = (p: ArticleChoix) => p.sku || p.ean || p.name;
  * (ou Tab), ou on clique dans la zone pour rechercher l'article par code, code-barres ou libellé.
  * Après le choix, le curseur passe à la quantité de la même ligne.
  */
-export function ArticleCell({ products, value, onChange, label = "Article", code = false, autoFocus = false }: { products: ArticleChoix[]; value: string; onChange: (id: string) => void; label?: string; code?: boolean; autoFocus?: boolean }) {
+export function ArticleCell({ products, value, onChange, label = "Article", code = false, autoFocus = false, onGenerique }: { products: ArticleChoix[]; value: string; onChange: (id: string, parCode?: boolean) => void | boolean; label?: string; code?: boolean; autoFocus?: boolean; onGenerique?: (g: { id: string; sku: string; name: string }) => void }) {
   // Grille tableur : la cellule montre le code article (la désignation est dans la colonne suivante).
   const aff = (p: ArticleChoix) => (code ? codeDe(p) : libelle(p));
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -47,10 +47,11 @@ export function ArticleCell({ products, value, onChange, label = "Article", code
     const r = ref.current?.getBoundingClientRect();
     if (r) setPos({ left: r.left, top: r.bottom + 2, width: Math.max(r.width, 380) });
   };
-  const choisir = (p: ArticleChoix) => {
+  const choisir = (p: ArticleChoix, parCode = false) => {
     tape.current = false; ambigu.current = false;
     setTxt(aff(p)); setOuvert(false); setErr(false);
-    onChange(p.id);
+    // Retour « false » : la ligne existait déjà, sa quantité a été augmentée ; la cellule se vide pour le scan suivant.
+    if (onChange(p.id, parCode) === false) { setTxt(""); setTimeout(() => ref.current?.focus(), 0); return; }
     // Curseur sur la quantité de la même ligne.
     setTimeout(() => { const q = ref.current?.closest("tr")?.querySelector<HTMLInputElement>("input[name=line_qty]"); q?.focus(); q?.select(); }, 0);
   };
@@ -61,7 +62,12 @@ export function ArticleCell({ products, value, onChange, label = "Article", code
     if (!v) { tape.current = false; onChange(""); setErr(false); return false; }
     // Le code article est partagé par les articles dimensionnés d'un générique : plusieurs résultats → on montre la liste.
     const exacts = products.filter((p) => [p.sku ?? "", p.ean ?? "", ...(p.codes ?? [])].some((c) => norm(c) === v));
-    if (exacts.length === 1) { choisir(exacts[0]); return true; }
+    if (exacts.length === 1) { choisir(exacts[0], true); return true; }
+    // Code d'un article générique : la grille de ses articles dimensionnés s'ouvre.
+    if (!exacts.length && onGenerique) {
+      const g = products.find((p) => p.gen && norm(p.gen.sku) === v)?.gen;
+      if (g) { tape.current = false; setTxt(""); setOuvert(false); setErr(false); onGenerique(g); return true; }
+    }
     if (exacts.length > 1) { ambigu.current = true; setSel(0); placer(); setOuvert(true); return false; }
     if (liste.length === 1) { choisir(liste[0]); return true; }
     setErr(true); placer(); setOuvert(true);
