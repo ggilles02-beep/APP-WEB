@@ -757,3 +757,57 @@ export const crmTaches = pgTable(
   },
   (t) => [index("crm_taches_tenant_idx").on(t.tenantId, t.done, t.dueDate)],
 );
+
+// ---- Abonnements (facturation récurrente) et relances de factures (GYL 12 déc.) ----
+export const abonnements = pgTable(
+  "abonnements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    label: text("label").notNull().default(""),
+    lines: jsonb("lines").$type<NegoceLine[]>().notNull().default([]),
+    periodicite: text("periodicite").notNull().default("mensuelle"), // mensuelle | trimestrielle | annuelle
+    jour: integer("jour").notNull().default(1),
+    dateDebut: text("date_debut").notNull(),
+    dateFin: text("date_fin"),
+    statut: text("statut").notNull().default("actif"), // actif | suspendu | resilie | termine
+    prochaine: text("prochaine").notNull(),
+    dernier: text("dernier"),
+    nbFactures: integer("nb_factures").notNull().default(0),
+    delaiJours: integer("delai_jours").notNull().default(30),
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("abonnements_tenant_idx").on(t.tenantId, t.statut, t.prochaine)],
+);
+export const abonnementEcheances = pgTable(
+  "abonnement_echeances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    abonnementId: uuid("abonnement_id").notNull().references(() => abonnements.id, { onDelete: "cascade" }),
+    periode: text("periode").notNull(),
+    docId: uuid("doc_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("abonnement_echeances_uniq").on(t.abonnementId, t.periode)],
+);
+export const relancesFactures = pgTable(
+  "relances_factures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    docId: uuid("doc_id").notNull(),
+    niveau: integer("niveau").notNull(),
+    date: text("date").notNull(),
+    userName: text("user_name").notNull().default(""),
+    objet: text("objet").notNull().default(""),
+    corps: text("corps").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("relances_factures_doc_idx").on(t.tenantId, t.docId, t.niveau)],
+);

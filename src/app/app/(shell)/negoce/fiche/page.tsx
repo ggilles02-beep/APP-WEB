@@ -12,6 +12,8 @@ import { MODES_REGLEMENT, STOCK, TYPES, estType, modifiable, naturesActives, ref
 import { aujourdhui, clientsNegoce, produitsNegoce, plusJours } from "@/lib/negoce-serveur";
 import { NegoceLines } from "@/components/NegoceLines";
 import { creerAcompte, enregistrerDoc, generer, traiter } from "../actions";
+import { relancerFacture } from "../relances/actions";
+import { LIBELLE_RELANCE } from "@/lib/abonnements";
 
 type SP = { id?: string; type?: string; depuis?: string; client?: string; ok?: string; err?: string; lecture?: string; retour?: string };
 const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -33,6 +35,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
     d ? db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id) }) : Promise.resolve([]),
   ]);
   const lecture = !!d && sp.lecture === "1";
+  const relances = d?.type === "facture" ? await db.query.relancesFactures.findMany({ where: and(eq(schema.relancesFactures.tenantId, tenant.id), eq(schema.relancesFactures.docId, d.id)), orderBy: schema.relancesFactures.createdAt }) : [];
   const retourUrl = sp.retour && sp.retour.startsWith("/app/negoce/") ? sp.retour : "/app/negoce/consultation";
   const edit = !lecture && ecrire && (!d || modifiable(d));
   const st = d ? statut(d.type, d.status) : null;
@@ -133,10 +136,18 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
           {d.type === "retour" && d.status === "recu" && <>{aff("retours_avoir", "Créer l'avoir…")}{gen("retours_avoir", "Tout créditer", "btn")}</>}
           {(d.type === "facture" || d.type === "acompte") && d.status === "a_regler" && lot("regler", "Marquer réglée", "btn btn-primary", true)}
           {(d.type === "avoir" || d.type === "avoir_stock") && d.status === "a_rembourser" && lot("rembourser", "Remboursé ou imputé", "btn btn-primary", true)}
+          {d.type === "facture" && d.status === "a_regler" && (
+            <form action={relancerFacture} className="row" style={{ gap: ".25rem", alignItems: "center" }}>
+              <input type="hidden" name="id" value={d.id} /><input type="hidden" name="retour" value={back} />
+              <span>Relancer :</span>
+              {[1, 2, 3].map((n) => <button key={n} name="niveau" value={n} className="btn" title={LIBELLE_RELANCE[n]}>{n === 1 ? "1re" : `${n}e`} relance</button>)}
+            </form>
+          )}
           {d.paidAt && <span className="muted">Soldé le {d.paidAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} ({MODES_REGLEMENT[d.paymentMethod ?? ""] ?? d.paymentMethod})</span>}
           <span className="muted" style={{ alignSelf: "center" }}>Créé(e) le {d.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} par {d.createdBy} · {euros(d.totalTtcCents)} TTC{d.dueDate ? ` · ${ECHEANCE[type]?.toLowerCase() ?? "échéance"} ${jj(d.dueDate)}` : ""}</span>
         </div>
       )}
+      {relances.length > 0 && <p className="muted" style={{ marginTop: ".5rem" }}>Relances : {relances.map((r) => `${LIBELLE_RELANCE[r.niveau].split(" (")[0]} le ${r.date.split("-").reverse().join("/")} (${r.userName})`).join(" · ")}</p>}
       {d && ecrire && !lecture && d.type === "commande" && ["en_cours", "partielle"].includes(d.status) && on("acompte") && (
         <form action={creerAcompte} className="card row" style={{ marginTop: "1rem", alignItems: "flex-end" }}>
           <input type="hidden" name="id" value={d.id} />

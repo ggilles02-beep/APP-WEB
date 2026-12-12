@@ -207,6 +207,8 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Consultation", href: "/app/negoce/consultation", icon: "liste" },
             { label: "Modification", href: "/app/negoce/modification", icon: "modifier" },
             { label: "Génération", href: "/app/negoce/generation", icon: "achats" },
+            { label: "Abonnements", href: "/app/negoce/abonnements", icon: "fidelite" },
+            { label: "Relances", href: "/app/negoce/relances", icon: "journee" },
             { label: "Analyses", href: "/app/negoce/analyses", icon: "dashboard" },
           ],
         },

@@ -119,6 +119,7 @@ export type Droits = {
 const ALIAS: Record<string, [string, string[]]> = {
   "/app/negoce/fiche": ["gestion", ["/app/negoce/saisie", "/app/negoce/modification", "/app/negoce/generation"]],
   "/app/negoce/imprimer": ["gestion", ["/app/negoce/consultation"]],
+  "/app/negoce/relance": ["gestion", ["/app/negoce/relances"]],
   "/app/achats/imprimer": ["gestion", ["/app/achats/editions"]],
   // Borne de prix (Périphériques de la caisse) : ouverte par qui peut vendre.
   "/app/borne": ["encaissement", ["/app/caisse"]],
