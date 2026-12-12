@@ -2619,3 +2619,21 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .grille-dim > * { flex-shrink: 0; }
 .grille-dim > .grille-dim-zone { flex-shrink: 1; }
 .grille-dim > input { width: 100%; height: 34px !important; min-height: 34px !important; font-size: .95rem !important; padding: 0 .6rem !important; border: 2px solid var(--primary) !important; background: #fff; }
+
+/* Menu d'une ligne du panier (caisse) : clic droit ou appui long */
+.ligne-menu-fond { position: fixed; inset: 0; z-index: 95; }
+.ligne-menu { position: fixed; min-width: 11rem; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(15, 23, 42, .2); padding: .25rem; display: grid; }
+.ligne-menu button { text-align: left; padding: .65rem .8rem; background: none; border: 0; border-radius: 8px; font-size: 1rem; cursor: pointer; min-height: 44px; }
+.ligne-menu button:hover:not(:disabled) { background: #eef2ff; }
+.ligne-menu button:disabled { color: #94a3b8; cursor: default; }
+.ligne-menu button.danger { color: #b91c1c; }
+.shell main form[data-filtres] > :is(.btn, a.btn, button) { align-self: flex-end !important; }
+.shell main form[data-filtres] > .field { align-self: flex-end; }
+
+/* Barres de filtres et de création : boutons de la hauteur des champs, bas alignés (mesure e2e barres.js, GYL 12 déc.). */
+.shell main :is(form[data-filtres], form.card.row, form.filtres, form.ach-filtres) > :is(.btn, a.btn, button) { align-self: flex-end !important; height: 33px !important; min-height: 33px !important; display: inline-flex; align-items: center; margin-top: 0 !important; margin-bottom: 0 !important; }
+.shell main :is(form[data-filtres], form.card.row, form.filtres) > div:has(> label) > label { margin-top: 0; }
+.shell main form[data-filtres] > :is(.field, div) > label { margin: 0 0 .25rem !important; line-height: 1.1rem; display: block; }
+.shell main form[data-filtres] > :is(.field, div) > :is(input, select, .recherche-assistee, .choix-etab) { margin: 0 !important; }
+.shell main form[data-filtres] > :is(.field, div) { margin: 0 !important; }
+.shell main form[data-filtres] > :is(.field, div):has(> label) { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; }

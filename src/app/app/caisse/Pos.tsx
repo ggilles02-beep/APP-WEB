@@ -316,6 +316,10 @@ export default function Pos(props: {
       }),
     );
   }
+  // Menu d'une ligne du panier (clic droit ou appui long) : avant validation seulement, la vente enregistrée n'est jamais touchée.
+  const [menuLigne, setMenuLigne] = useState<{ key: number; x: number; y: number } | null>(null);
+  const appui = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dupliquerLigne = (key: number) => setLines((ls) => { const i = ls.findIndex((l) => l.key === key); if (i < 0 || ls[i].serie) return ls; const k = Date.now(); setSelected(k); return [...ls.slice(0, i + 1), { ...ls[i], key: k }, ...ls.slice(i + 1)]; });
   const removeLine = (key: number | null) => { if (key === null) return; setLines((ls) => ls.filter((l) => l.key !== key)); setSelected(null); };
 
   function setQtyFromBuffer() {
@@ -796,7 +800,10 @@ export default function Pos(props: {
               const gross = lineGross(l);
               const manuel = manuelDe(l);
               return (
-                <div key={l.key} className={`cart-line ${selected === l.key ? "sel" : ""}`} onClick={() => setSelected(l.key)}>
+                <div key={l.key} className={`cart-line ${selected === l.key ? "sel" : ""}`} onClick={() => setSelected(l.key)}
+                  onContextMenu={(e) => { e.preventDefault(); setSelected(l.key); setMenuLigne({ key: l.key, x: e.clientX, y: e.clientY }); }}
+                  onTouchStart={(e) => { const t0 = e.touches[0]; appui.current = setTimeout(() => { setSelected(l.key); setMenuLigne({ key: l.key, x: t0.clientX, y: t0.clientY }); }, 600); }}
+                  onTouchEnd={() => { if (appui.current) clearTimeout(appui.current); }} onTouchMove={() => { if (appui.current) clearTimeout(appui.current); }}>
                   <span className="q">{l.product.type === "poids" ? `${l.quantity.toLocaleString("fr-FR")} kg` : l.quantity}</span>
                   <span className="a">
                     <b>{l.product.name}</b>
@@ -910,6 +917,14 @@ export default function Pos(props: {
         </div>
       </aside>
 
+      {menuLigne && (
+        <div className="ligne-menu-fond" onMouseDown={() => setMenuLigne(null)} onContextMenu={(e) => { e.preventDefault(); setMenuLigne(null); }}>
+          <div className="ligne-menu" role="menu" style={{ left: Math.min(menuLigne.x, window.innerWidth - 190), top: Math.min(menuLigne.y, window.innerHeight - 110) }} onMouseDown={(e) => e.stopPropagation()}>
+            <button type="button" role="menuitem" disabled={!!lines.find((l) => l.key === menuLigne.key)?.serie} onClick={() => { dupliquerLigne(menuLigne.key); setMenuLigne(null); }}>Dupliquer la ligne</button>
+            <button type="button" role="menuitem" className="danger" onClick={() => { removeLine(menuLigne.key); setMenuLigne(null); }}>Supprimer la ligne</button>
+          </div>
+        </div>
+      )}
       {searchWin === "article" && (
         <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setSearchWin(null)}>
           <div className="modal pos-search-win" role="dialog" aria-modal="true" aria-label="Recherche article">

@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { ArticleCell } from "@/components/ArticleCell";
 import { DimSelects } from "@/components/DimSelects";
 import { navTableur } from "@/components/tableur";
+import { useMenuLigne } from "@/components/MenuLigne";
 import { useOrdreColonnes } from "@/components/useOrdreColonnes";
 import { euros } from "@/lib/money";
 import { hasDimCrit, matchDims, type DimCrit, type DimOpts } from "@/lib/dimcrit";
@@ -21,6 +22,10 @@ export function GrilleEtiquettes({ rows, liste, setListe, qteDe, dimOpts, enProm
   rows: EtqRow[]; liste: Ligne[]; setListe: (l: Ligne[]) => void; qteDe: (r: EtqRow) => number; dimOpts?: DimOpts; enPromo: (r: EtqRow) => boolean;
 }) {
   const col = useOrdreColonnes();
+  // Clic droit sur une ligne : supprimer (insérer ou dupliquer n'a pas de sens, la liste est un cumul par article).
+  const { ouvrir, menu } = useMenuLigne(true, {
+    supprimer: (i) => { if (i < liste.length) setListe(liste.filter((_, j) => j !== i)); },
+  });
   const [vides, setVides] = useState(liste.length ? 10 : 30);
   const [dc, setDc] = useState<DimCrit>({});
   // Génération des lignes vides : changée à chaque saisie pour que la cellule article reparte vide.
@@ -52,6 +57,7 @@ export function GrilleEtiquettes({ rows, liste, setListe, qteDe, dimOpts, enProm
   const lignes: (Ligne | null)[] = [...liste, ...Array.from({ length: vides }, () => null)];
   return (
     <div className="lines-ed etq-grille">
+      {menu}
       {dimOpts?.actif && (
         <details className="lines-dim-pli" open={dimOn || undefined}>
           <summary>Ajouter par dimension</summary>
@@ -70,7 +76,7 @@ export function GrilleEtiquettes({ rows, liste, setListe, qteDe, dimOpts, enProm
             {lignes.map((l, i) => {
               const r = l ? byId.get(l.id) : undefined;
               return (
-                <tr key={l ? `l${l.id}` : `v${gen}-${i}`} data-ligne={i}>
+                <tr key={l ? `l${l.id}` : `v${gen}-${i}`} data-ligne={i} onContextMenu={(e) => { if (l) ouvrir(e, i); }}>
                   <td className="tb-ind">{i + 1}</td>
                   <td className="tb-code"><ArticleCell code autoFocus={i === 0 && !liste.length} products={choix} value={l?.id ?? ""} onChange={(id) => poser(i, id)} /></td>
                   <td className="tb-desc">{r ? <>{r.name}{r.dims ? <small className="muted"> {r.dims}</small> : null}</> : ""}</td>

@@ -3,7 +3,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-type Actions = { inserer: (index: number, apres: boolean) => void; supprimer: (index: number) => void; dupliquer?: (index: number) => void };
+type Actions = { inserer?: (index: number, apres: boolean) => void; supprimer: (index: number) => void; dupliquer?: (index: number) => void };
 
 /**
  * Menu du clic droit sur une ligne d'une grille de saisie (GYL 12 déc.) : insérer au-dessus / en dessous, dupliquer, supprimer.
@@ -29,8 +29,8 @@ export function useMenuLigne(actif: boolean, a: Actions) {
   const menu: ReactNode = m && typeof document !== "undefined"
     ? createPortal(
         <div className="menu-ligne" role="menu" style={{ left: m.x, top: m.y }} onContextMenu={(e) => e.preventDefault()}>
-          {item("Insérer une ligne au-dessus", () => a.inserer(m.i, false))}
-          {item("Insérer une ligne en dessous", () => a.inserer(m.i, true))}
+          {a.inserer && item("Insérer une ligne au-dessus", () => a.inserer!(m.i, false))}
+          {a.inserer && item("Insérer une ligne en dessous", () => a.inserer!(m.i, true))}
           {a.dupliquer && item("Dupliquer la ligne", () => a.dupliquer!(m.i))}
           {item("Supprimer la ligne", () => a.supprimer(m.i), true)}
         </div>,
