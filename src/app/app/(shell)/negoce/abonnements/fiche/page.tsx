@@ -1,3 +1,4 @@
+import { dimOptions } from "@/lib/dimfiltre";
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -48,7 +49,7 @@ export default async function FicheAbonnement({ searchParams }: { searchParams: 
           <div className="field"><label htmlFor="ab-d">Délai de paiement (j)</label><input id="ab-d" name="delai" type="number" min={0} max={180} defaultValue={a?.delaiJours ?? socNum(tenant.settings, "abonnements", "delaiJours")} style={{ width: "5.5rem" }} disabled={dis} /></div>
           <div className="field" style={{ flex: 1 }}><label htmlFor="ab-n">Remarque</label><input id="ab-n" name="note" defaultValue={a?.note ?? ""} disabled={dis} /></div>
         </div>
-        <NegoceLines products={products} initial={initial} readOnly={dis} />
+        <NegoceLines dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={initial} readOnly={dis} />
         <div className="soc-actions" style={{ marginTop: ".5rem" }}>
           {edit && <button className="btn btn-primary">Enregistrer</button>}
           <Link className="btn" href="/app/negoce/abonnements" data-pleine-page>Fermer</Link>

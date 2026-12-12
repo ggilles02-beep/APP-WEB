@@ -660,6 +660,7 @@ export default function Pos(props: {
             placeholder="Rechercher ou scanner un code-barres…"
             value={search}
             onChange={(e) => setSearch(SALE.forceUppercase ? e.target.value.toUpperCase() : e.target.value)}
+            onDoubleClick={() => setSearchWin("article")}
             onKeyDown={(e) => {
               if (e.key === "Enter" && visible.length === 1) {
                 choose(visible[0]);

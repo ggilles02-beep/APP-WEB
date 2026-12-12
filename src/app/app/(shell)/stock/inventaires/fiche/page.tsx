@@ -8,6 +8,8 @@ import { INV_STATUS, ref } from "@/lib/achats";
 import { devaliderInventaire, importerInventaire, saisirInventaire } from "../../achats-actions";
 import { mouvementsDepuisValidation } from "@/lib/inventaire-devalidation";
 import { listeDepots, stockDesDepots } from "@/lib/inventaire-depots";
+import { ScanInventaire } from "@/components/ScanInventaire";
+import { codesArticle } from "@/lib/achats";
 import { BoutonConfirme } from "@/components/BoutonConfirme";
 
 const ERR: Record<string, string> = { devalide: "Cet inventaire n'est pas validé : rien à dévalider.", fichier: "Choisis d'abord un fichier.", format: "Fichier illisible : CSV ou Excel (.xlsx).", vide: "Le fichier est vide." };
@@ -18,7 +20,7 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
   const inv = sp.id ? await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, sp.id), eq(schema.inventories.tenantId, tenant.id)) }) : undefined;
   if (!inv) notFound();
   const ids = inv.lines.map((l) => l.productId);
-  const prods = ids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true, costCents: true, stock: true } }) : [];
+  const prods = ids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true, costCents: true, stock: true, sku: true, profile: true, attributes: true } }) : [];
   const deps = listeDepots(inv.depot);
   const stockDep = deps.length && inv.status === "en_cours" ? await stockDesDepots(tenant.id, ids, deps) : null;
   const info = new Map(prods.map((p) => [p.id, stockDep ? { ...p, stock: stockDep.get(p.id)?.cumul ?? 0 } : p]));
@@ -70,6 +72,7 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
       </div>
       <form action={saisirInventaire}>
         <input type="hidden" name="id" value={inv.id} />
+        {open && <ScanInventaire lignes={inv.lines.map((l) => { const p = prods.find((x) => x.id === l.productId); const c = p ? codesArticle(p.profile, p.attributes) : { ean: null, codes: [] }; return { id: l.productId, name: l.name, codes: [l.sku ?? "", c.ean ?? "", ...c.codes].filter(Boolean) }; })} />}
         <div className="grille-scroll">
         <table className="list grille-saisie">
           <thead><tr><th className="num n-ligne">N°</th><th>Article</th><th>Catégorie</th><th className="num">Stock bloqué</th><th className="num">Compté</th><th className="num">Mouvements depuis</th><th className="num">Stock retenu</th><th className="num">Écart</th></tr></thead>
