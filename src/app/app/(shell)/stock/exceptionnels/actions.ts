@@ -46,11 +46,13 @@ export async function saisirPieceExceptionnelle(f: FormData) {
   const piece = await prochainePiece(tenant.id);
   const note = [motif, commentaire].filter(Boolean).join(" — ");
   let n = 0;
-  for (const l of lignes) {
-    if (!connus.has(l.id)) continue;
-    await addMovement({ tenantId: tenant.id, userId: user.id, productId: l.id, type: sens, quantity: l.qty, note, piece, motif, etablissement: etab });
-    n++;
-  }
+  await db.transaction(async (tx) => {
+    for (const l of lignes) {
+      if (!connus.has(l.id)) continue;
+      await addMovement({ tenantId: tenant.id, userId: user.id, productId: l.id, type: sens, quantity: l.qty, note, piece, motif, etablissement: etab }, tx);
+      n++;
+    }
+  });
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Mouvement exceptionnel ${piece} : ${sens === "sortie" ? "sortie" : "entrée"} « ${motif} », ${n} ligne(s)` });
   revalidatePath("/app/stock", "layout");
   redirect(`${back}?ok=${encodeURIComponent(`Pièce ${piece} enregistrée : ${sens === "sortie" ? "sortie" : "entrée"} de ${n} article(s), stock mis à jour.`)}&piece=${piece}`);

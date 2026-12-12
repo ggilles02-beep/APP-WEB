@@ -18,6 +18,7 @@ export const LOW_STOCK = 5;
  * Enregistre un mouvement manuel. Pour un inventaire, `quantity` est le stock compté :
  * le mouvement enregistre l'écart.
  */
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export async function addMovement(input: {
   tenantId: string;
   userId: string;
@@ -32,8 +33,8 @@ export async function addMovement(input: {
   depot?: string;
   /** Établissement de la pièce : le mouvement va dans son dépôt (l'établissement du mouvement exceptionnel sert aussi). */
   etabDepot?: string | null;
-}) {
-  return db.transaction(async (tx) => {
+}, outer?: Tx) {
+  const run = async (tx: Tx) => {
     const [p] = await tx
       .select()
       .from(schema.products)
@@ -67,7 +68,8 @@ export async function addMovement(input: {
       });
     }
     return { delta, after };
-  });
+  };
+  return outer ? run(outer) : db.transaction(run);
 }
 
 /** Articles suivis en stock, avec leur valeur. */
