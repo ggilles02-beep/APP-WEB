@@ -13,7 +13,7 @@ import { dimensionsFor } from "@/lib/societe";
 import { lirePreference } from "@/app/app/preferences-actions";
 import { db, schema } from "@/db";
 import { eq, max } from "drizzle-orm";
-import { colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
+import { colonnesInitiales, dimsUtiles, cellulesPrix } from "@/lib/stock-colonnes";
 import { composer, lireSelAff } from "@/lib/stock-generiques";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 import { DimSelects } from "@/components/DimSelects";
@@ -98,6 +98,8 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     { cle: "dernierPr", label: "Dernier prix de revient", groupe: "Prix et valeurs", num: true },
     { cle: "valA", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true },
     { cle: "valV", label: "Valeur (vente HT)", groupe: "Prix et valeurs", num: true },
+    { cle: "valR", label: "Valeur (revient)", groupe: "Prix et valeurs", num: true },
+    { cle: "valVT", label: "Valeur (vente TTC)", groupe: "Prix et valeurs", num: true },
   ];
   const DEFAUT = ["code", "name", "ean", "cat", "stock", "attendu", "pv", "pa", "valA"];
   const initial = await colonnesInitiales("tbl-stock", colonnes, ["code", "name", "ean", "cat", "stock", "attendu", "pv", "pa", "valA"]);
@@ -118,6 +120,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
       pv: euros(r.price), pvht: euros(Math.round(r.price / (1 + r.vatRate / 10000))), pa: r.cost != null ? euros(r.cost) : "—",
       pr: f(pr.revientCents), dernierPr: f(pr.dernierRevientCents), valA: r.valueCost != null ? euros(r.valueCost) : "—", valV: euros(r.valueSale),
     };
+    { const cp = cellulesPrix(a, s); cells.valR = cp.valR ?? ""; cells.valVT = cp.valVT ?? ""; }
     cells.codeCat = a?.codeCategorie ?? ""; cells.codeRayon = a?.codeRayon ?? ""; cells.codeFamille = a?.codeFamille ?? ""; cells.codeSousFamille = a?.codeSousFamille ?? "";
     for (let i = 1; i <= dims.nb; i++) { cells[`dim${i}`] = a?.dimVals[i] ?? ""; cells[`dimc${i}`] = a?.dimCodes[i] ?? ""; }
     for (const d of depots) cells[`dep:${d.code}`] = qte(dp.get(d.code) ?? 0);

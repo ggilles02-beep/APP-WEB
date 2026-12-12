@@ -8,7 +8,7 @@ import { depotsInfo, stockParDepot } from "@/lib/transferts";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { lirePreference } from "@/app/app/preferences-actions";
-import { colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
+import { colonnesInitiales, dimsUtiles, colonnesPrix, cellulesPrix } from "@/lib/stock-colonnes";
 import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
 import { DimSelects } from "@/components/DimSelects";
 import { composer, lireSelAff } from "@/lib/stock-generiques";
@@ -79,8 +79,7 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
     ...etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: `Établissement ${n}`, code: c, nom: n, groupe: "Stock par établissement", num: true })),
     { cle: "total", label: "Stock total", groupe: "Stock", num: true },
     { cle: "transit", label: "Transit", groupe: "Stock", num: true },
-    { cle: "pa", label: "Prix d'achat HT", groupe: "Prix et valeurs", num: true },
-    { cle: "valA", label: "Valeur totale (achat)", groupe: "Prix et valeurs", num: true },
+    ...colonnesPrix(" · total"),
   ];
   const initial = await colonnesInitiales("tbl-stock-etab", colonnes, ["code", "name", ...visibles.map((v) => `dep:${v.code}`), "transit"]);
   const qte = (n: number) => n.toLocaleString("fr-FR");
@@ -93,6 +92,7 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
       total: qte(total), transit: p.s.get("transit") ? qte(p.s.get("transit")!) : "",
       pa: p.costCents != null ? euros(p.costCents) : "—", valA: p.costCents != null ? euros(Math.round(Math.max(0, total) * p.costCents)) : "—",
     };
+    Object.assign(cells, cellulesPrix(a, total));
     cells.codeCat = a?.codeCategorie ?? ""; cells.codeRayon = a?.codeRayon ?? ""; cells.codeFamille = a?.codeFamille ?? ""; cells.codeSousFamille = a?.codeSousFamille ?? "";
     for (let i = 1; i <= dims.nb; i++) { cells[`dim${i}`] = a?.dimVals[i] ?? ""; cells[`dimc${i}`] = a?.dimCodes[i] ?? ""; }
     const tons: Record<string, string> = {};

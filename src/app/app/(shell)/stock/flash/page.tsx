@@ -8,7 +8,7 @@ import { stockList } from "@/lib/stock";
 import { onOrder } from "@/lib/achats";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
-import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
+import { colonnesArticle, cellulesArticle, colonnesInitiales, colonnesPrix, cellulesPrix } from "@/lib/stock-colonnes";
 import { composer, lireSelAff } from "@/lib/stock-generiques";
 import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
@@ -48,7 +48,7 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
     { cle: "stockCmd", label: "Stock + commandes", groupe: "Stock", num: true },
     { cle: "vendu", label: "Vendu (30 j)", groupe: "Stock", num: true },
     { cle: "couv", label: "Couverture", groupe: "Stock", num: true },
-    { cle: "valA", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true },
+    ...colonnesPrix(),
   ];
   const initial = await colonnesInitiales("tbl-flash-stock", colonnes, ["name", "code", "cat", "stock", "commande", "stockCmd", "vendu", "couv", "valA"]);
   const qt = (n: number) => n.toLocaleString("fr-FR");
@@ -61,7 +61,10 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
     c.name = nom ?? art.get(id)?.designation ?? r.name;
     return { id, href: `/app/stock/article?id=${id}`, tons: { stock: s <= 0 ? "#dc2626" : s <= seuil ? "#d97706" : "" }, cells: {
       ...c, stock: qt(s), commande: o ? qt(o) : "—", stockCmd: qt(s + o), vendu: v ? qt(v) : "—", couv: cover === null ? "—" : `${cover} j`,
-      valA: sub.some((k) => k.valueCost != null) ? euros(sm((k) => k.valueCost ?? 0)) : "—" } };
+      ...cellulesPrix(art.get(id), s),
+      ...(sub.length > 1 ? (() => { const som = (f: (a: NonNullable<ReturnType<typeof art.get>>, q: number) => number) => euros(sub.reduce((n, k) => { const a = art.get(k.id); return a ? n + f(a, Math.max(0, k.stock ?? 0)) : n; }, 0));
+        return { valA: som((a, q) => (a.costCents ?? 0) * q), valR: som((a, q) => (a.revientCents ?? 0) * q), valV: som((a, q) => Math.round(a.priceCents / (1 + a.vatRate / 10000)) * q), valVT: som((a, q) => a.priceCents * q) }; })() : {}),
+    } };
   };
   const items = composer(rows.map((r) => ({ id: r.id, r, sub: [r] as L[], nom: undefined as string | undefined, sku: undefined as string | undefined })), sel, (id) => art.get(id)?.parentId ?? undefined,
     (pid, kids) => ({ id: pid, r: kids[0].r, sub: kids.map((k) => k.r), nom: art.get(pid)?.name, sku: art.get(pid)?.sku }));

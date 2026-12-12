@@ -7,7 +7,7 @@ import { etablissementsFor } from "@/lib/societe";
 import { stockLocal, stockParDepot, depotsInfo } from "@/lib/transferts";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
-import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
+import { colonnesArticle, cellulesArticle, colonnesInitiales, colonnesPrix, cellulesPrix } from "@/lib/stock-colonnes";
 import { composer, lireSelAff } from "@/lib/stock-generiques";
 import { ChoixAffichage } from "@/components/ChoixAffichage";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
@@ -50,10 +50,12 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
     ...(choix.length > 1 ? [...choix.map((x) => ({ cle: `etab:${x.code}`, label: `Étab. ${x.code} · ${x.name}`, code: x.code, nom: x.name, groupe: "Stock par établissement", num: true })), { cle: "totEtab", label: "Total des établissements", groupe: "Stock par établissement", num: true }] : []),
     { cle: "total", label: "Total", groupe: "Stock", num: true },
     { cle: "valeur", label: "Valeur PA", groupe: "Prix et valeurs", num: true },
+    ...colonnesPrix().filter((c) => c.cle !== "valA"),
   ];
   const initial = await colonnesInitiales("tbl-stock-local", colonnes, ["code", "name", "famille", ...depots.map((x) => `dep:${x.code}`), "total", "valeur"]);
   const lignes: LigneT[] = rows.slice(0, 2000).map((r) => {
     const cells: Record<string, string> = { ...cellulesArticle(art.get(r.id), dims.nb, r.code), name: art.get(r.id)?.designation ?? r.article, famille: art.get(r.id)?.famille || r.famille, dimension: r.dimension, total: r.total.toLocaleString("fr-FR"), valeur: euros(r.valeurCents) };
+    Object.assign(cells, cellulesPrix(art.get(r.id), r.total));
     const tons: Record<string, string> = {};
     depots.forEach((x, i) => { const q = r.parDepot[i]; cells[`dep:${x.code}`] = q.toLocaleString("fr-FR"); tons[`dep:${x.code}`] = q < 0 ? "#dc2626" : q === 0 ? "#9ca3af" : ""; });
     for (const x of choix) cells[`etab:${x.code}`] = stockEtab(r.id, x.code).toLocaleString("fr-FR");

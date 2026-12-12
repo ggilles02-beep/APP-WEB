@@ -71,3 +71,30 @@ export async function colonnesInitiales(tableId: string, colonnes: ColDef[], def
   const avecDims = dimCols.length ? [...base.slice(0, i + 1), ...dimCols, ...base.slice(i + 1)] : base;
   return avecDims.filter((c) => connues.has(c));
 }
+
+/** Toutes les colonnes de prix et de valeur proposées de la même façon dans les écrans de stock (GYL 12 déc.) ; « qte » = quantité de la ligne pour les valeurs. */
+export function colonnesPrix(libelleQte = ""): ColDef[] {
+  const g = "Prix et valeurs";
+  return [
+    { cle: "pv", label: "Prix vente TTC", groupe: g, num: true },
+    { cle: "pvht", label: "Prix vente HT", groupe: g, num: true },
+    { cle: "pa", label: "Prix d'achat HT", groupe: g, num: true },
+    { cle: "pr", label: "Prix de revient", groupe: g, num: true },
+    { cle: "dernierPr", label: "Dernier prix de revient", groupe: g, num: true },
+    { cle: "valA", label: `Valeur (achat)${libelleQte}`, groupe: g, num: true },
+    { cle: "valR", label: `Valeur (revient)${libelleQte}`, groupe: g, num: true },
+    { cle: "valV", label: `Valeur (vente HT)${libelleQte}`, groupe: g, num: true },
+    { cle: "valVT", label: `Valeur (vente TTC)${libelleQte}`, groupe: g, num: true },
+  ];
+}
+const eur = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+export function cellulesPrix(a: ArticleRow | undefined, qte: number): Record<string, string> {
+  if (!a) return {};
+  const q = Math.max(0, qte);
+  const ht = Math.round(a.priceCents / (1 + a.vatRate / 10000));
+  const v = (c: number | null, m = 1) => (c == null ? "—" : eur(Math.round(c * m)));
+  return {
+    pv: eur(a.priceCents), pvht: eur(ht), pa: v(a.costCents), pr: v(a.revientCents), dernierPr: v(a.dernierRevientCents),
+    valA: v(a.costCents, q), valR: v(a.revientCents, q), valV: eur(ht * q), valVT: eur(a.priceCents * q),
+  };
+}

@@ -15,7 +15,7 @@ export type ArticleRow = {
   categoryId: string; category: string; fournisseur: string; collection: string; rayon: string; famille: string; marque: string;
   sousFamille: string; saison: string;
   nature: string; division: string; unite: string; origine: string; tarif: string; motsCles: string;
-  priceCents: number; costCents: number | null; stock: number | null; seuil: number;
+  priceCents: number; costCents: number | null; vatRate: number; revientCents: number | null; dernierRevientCents: number | null; stock: number | null; seuil: number;
   active: boolean; enVente: boolean; suspendu: boolean; ferme: boolean; temporaire: boolean;
   created: string; updated: string; values: string[]; dimVals: Record<number, string>; nbDecl: number; masque: string; nbMatch?: number;
   /** Désignation affichée dans les listes : celle du générique pour une déclinaison (sans le suffixe « M / Noir »). */
@@ -70,7 +70,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
       categoryId: p.categoryId ?? "", category: catName.get(p.categoryId ?? "") ?? "", fournisseur: S(pr.fournisseur), collection: S(pr.collection),
       rayon: S(pr.rayon), famille: S(pr.famille), sousFamille: S(pr.sousFamille), saison: S(pr.saison), marque: S(pr.marque) || S(p.attributes.marque), nature: S(pr.nature), division: S(pr.division),
       unite: S(pr.unite), origine: S(pr.origine), tarif: S(pr.categorieTarif), motsCles: `${S(pr.motsCles)} ${S(pr.libelle2)}`.trim(),
-      priceCents: p.priceCents, costCents: p.costCents,
+      priceCents: p.priceCents, costCents: p.costCents, vatRate: p.vatRate, revientCents: typeof pr.revientCents === "number" ? pr.revientCents : null, dernierRevientCents: typeof pr.dernierRevientCents === "number" ? pr.dernierRevientCents : null,
       stock: ks.length ? ks.reduce((n, k) => n + (k.stock ?? 0), 0) : p.stock,
       seuil: typeof pr.seuilAlerte === "number" ? pr.seuilAlerte : seuil,
       active: p.active, enVente: p.active && enVente(pr), suspendu: pr.suspendu === true, ferme: pr.ferme === true, temporaire: pr.temporaire === true,
