@@ -372,7 +372,7 @@ async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: 
                 <select id={`gd${i}`} name="g_dim" defaultValue={g.dim}>{noms.map((n, j) => <option key={j} value={j + 1}>{j + 1} · {n}</option>)}</select>
               </div>
             </div>
-            <ValuesTable name={`gv${i}`} initial={g.items ?? []} used={used} withCode={false} />
+            <ValuesTable name={`gv${i}`} initial={g.items ?? []} used={used} />
           </div>
         ))}
       </div>
