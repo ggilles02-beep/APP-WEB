@@ -8,6 +8,9 @@ import { depotsInfo, stockParDepot } from "@/lib/transferts";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { lirePreference } from "@/app/app/preferences-actions";
+import { colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
+import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
+import { DimSelects } from "@/components/DimSelects";
 import { AFFICHAGES, estAffichage, regrouperParGenerique } from "@/lib/stock-generiques";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
@@ -29,9 +32,12 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
   });
   const parents = new Set(prods.map((p) => p.parentId).filter(Boolean));
   const stocks = await stockParDepot(tenant.id, tenant.settings);
+  const dc = dimCritFrom(sp);
+  const di = hasDimCrit(dc) ? await dimInfos(tenant.id) : null;
   const listeBrute = prods
     .filter((p) => !parents.has(p.id))
     .map((p) => ({ ...p, dim: (p.variant?.values ?? []).join(" / "), s: stocks.get(p.id) ?? new Map<string, number>() }))
+    .filter((p) => !di || matchDims(di.get(p.id), dc))
     .filter((p) => !q || [p.name, p.sku ?? "", p.dim].some((v) => v.toLowerCase().includes(q)))
     .filter((p) => sp.avec !== "1" || visibles.some((v) => v.code !== mien?.code && (p.s.get(v.code) ?? 0) > 0));
   const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
@@ -67,7 +73,7 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
     { cle: "saison", label: "Saison", groupe: "Classement" },
     { cle: "collection", label: "Collection", groupe: "Classement" },
     { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
-    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions" })) : []),
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions", dimUtile: dimsUtiles(tenant.settings, tenant.metier).has(i + 1) })) : []),
     ...visibles.map((v) => ({ cle: `dep:${v.code}`, label: v.code === mien?.code ? `${v.name} ★` : v.name, groupe: "Stock par dépôt", num: true })),
     ...etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: `Établissement ${n}`, groupe: "Stock par établissement", num: true })),
     { cle: "total", label: "Stock total", groupe: "Stock", num: true },
@@ -75,9 +81,7 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
     { cle: "pa", label: "Prix d'achat HT", groupe: "Prix et valeurs", num: true },
     { cle: "valA", label: "Valeur totale (achat)", groupe: "Prix et valeurs", num: true },
   ];
-  const connues = new Set(colonnes.map((c) => c.cle));
-  const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const initial = (prefs?.["tbl-stock-etab"] ?? ["code", "name", "dim", ...visibles.map((v) => `dep:${v.code}`), "transit"]).filter((c) => connues.has(c));
+  const initial = await colonnesInitiales("tbl-stock-etab", colonnes, ["code", "name", "dim", ...visibles.map((v) => `dep:${v.code}`), "transit"]);
   const qte = (n: number) => n.toLocaleString("fr-FR");
   const lignes: LigneT[] = liste.slice(0, 1000).map((p) => {
     const a = art.get(p.id);
@@ -111,6 +115,7 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
         <div className="field" style={{ margin: 0 }}><label htmlFor="mien">Mon dépôt</label><select id="mien" name="mien" defaultValue={mien?.code}>{tous.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name} ({x.etabName})</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 220 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="Code, nom, dimension…" /></div>
+        <DimSelects opts={dimOptions(tenant.settings, tenant.metier)} values={dc} idPrefix="se" />
         {autres && <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="avec" value="1" defaultChecked={sp.avec === "1"} /><span>Disponible ailleurs</span></label>}
       </form>
       <div className="stats" style={{ maxHeight: 64, overflowY: "auto" }}>

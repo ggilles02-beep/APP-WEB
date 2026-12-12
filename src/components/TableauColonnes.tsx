@@ -4,7 +4,7 @@ import { useState } from "react";
 import { classeurXlsx, type CelluleX } from "@/lib/xlsx";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 
-export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string };
+export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string; dimUtile?: boolean };
 /** Valeurs brutes (nombres) des cellules pour l'export Excel, sinon le texte affiché. */
 export type LigneT = { id: string; href?: string; cells: Record<string, string>; tons?: Record<string, string>; brut?: Record<string, number | string>; liens?: Record<string, { href: string; label: string; titre?: string }> };
 

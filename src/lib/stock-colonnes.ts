@@ -1,12 +1,21 @@
 import type { ColDef } from "@/components/TableauColonnes";
 import type { ArticleRow } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
+import { dimOptions } from "@/lib/dimfiltre";
 import { lirePreference } from "@/app/app/preferences-actions";
 import type { TenantSettings } from "@/lib/metiers";
 
+/** Dimensions utilisées par les masques (sinon les deux premières). */
+export function dimsUtiles(s: TenantSettings, metier: string) {
+  const u = new Set(dimOptions(s, metier).masques.flatMap((m) => m.dims));
+  if (!u.size) { u.add(1); u.add(2); }
+  return u;
+}
 /** Colonnes « article » communes à tous les écrans de stock (identification, classement, dimensions). */
 export function colonnesArticle(s: TenantSettings, metier: string, sans: string[] = []): ColDef[] {
   const dims = dimensionsFor(s, metier);
+  // Dimensions réellement utilisées par les masques (sinon les deux premières) : ce sont elles qui s'affichent par défaut.
+  const utiles = dimsUtiles(s, metier);
   const l: ColDef[] = [
     { cle: "code", label: "Code article", groupe: "Identification" },
     { cle: "ean", label: "Code-barres", groupe: "Identification" },
@@ -22,7 +31,7 @@ export function colonnesArticle(s: TenantSettings, metier: string, sans: string[
     { cle: "collection", label: "Collection", groupe: "Classement" },
     { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
     { cle: "unite", label: "Unité", groupe: "Classement" },
-    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions" })) : []),
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions", dimUtile: utiles.has(i + 1) })) : []),
   ];
   return l.filter((c) => !sans.includes(c.cle));
 }
@@ -39,5 +48,11 @@ export function cellulesArticle(a: ArticleRow | undefined, nbDims: number, sku =
 export async function colonnesInitiales(tableId: string, colonnes: ColDef[], defaut: string[]) {
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
   const connues = new Set(colonnes.map((c) => c.cle));
-  return (prefs?.[tableId] ?? defaut).filter((c) => connues.has(c));
+  if (prefs?.[tableId]) return prefs[tableId].filter((c) => connues.has(c));
+  // Par défaut, chaque dimension (Taille, Couleur…) a sa colonne, juste après la désignation, quand les dimensions sont actives ; la colonne « Dimension » en un seul texte disparaît.
+  const dimCols = colonnes.filter((c) => /^dim\d$/.test(c.cle) && c.dimUtile).map((c) => c.cle);
+  const base = defaut.filter((c) => c !== "dimension" && c !== "dim");
+  const i = base.findIndex((c) => c === "name" || c === "article");
+  const avecDims = dimCols.length ? [...base.slice(0, i + 1), ...dimCols, ...base.slice(i + 1)] : base;
+  return avecDims.filter((c) => connues.has(c));
 }

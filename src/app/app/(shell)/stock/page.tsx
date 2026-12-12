@@ -12,6 +12,7 @@ import { dimensionsFor } from "@/lib/societe";
 import { lirePreference } from "@/app/app/preferences-actions";
 import { db, schema } from "@/db";
 import { eq, max } from "drizzle-orm";
+import { colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
 import { AFFICHAGES, estAffichage, regrouperParGenerique } from "@/lib/stock-generiques";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 import { DimSelects } from "@/components/DimSelects";
@@ -73,7 +74,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     { cle: "collection", label: "Collection", groupe: "Classement" },
     { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
     { cle: "unite", label: "Unité", groupe: "Classement" },
-    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions" })) : []),
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions", dimUtile: dimsUtiles(tenant.settings, tenant.metier).has(i + 1) })) : []),
     { cle: "stock", label: "Stock", groupe: "Stock", num: true },
     { cle: "seuil", label: "Seuil d'alerte", groupe: "Stock", num: true },
     ...depots.map((d) => ({ cle: `dep:${d.code}`, label: `Dépôt ${d.name}`, groupe: "Stock par dépôt", num: true })),
@@ -90,9 +91,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     { cle: "valV", label: "Valeur (vente HT)", groupe: "Prix et valeurs", num: true },
   ];
   const DEFAUT = ["code", "name", "ean", "cat", "stock", "attendu", "pv", "pa", "valA"];
-  const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
-  const connues = new Set(colonnes.map((c) => c.cle));
-  const initial = (prefs?.["tbl-stock"] ?? DEFAUT).filter((c) => connues.has(c));
+  const initial = await colonnesInitiales("tbl-stock", colonnes, ["code", "name", "ean", "cat", "stock", "attendu", "pv", "pa", "valA"]);
   const qte = (n: number) => n.toLocaleString("fr-FR");
   const f = (v: unknown) => (typeof v === "number" ? euros(v) : "");
   const lignes: LigneT[] = rows.map((r) => {

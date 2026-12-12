@@ -7,7 +7,7 @@ import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { depotsInfo, stockParDepot } from "@/lib/transferts";
 import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
-import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
+import { colonnesArticle, cellulesArticle, colonnesInitiales, dimsUtiles } from "@/lib/stock-colonnes";
 import { AFFICHAGES, estAffichage } from "@/lib/stock-generiques";
 import { DimSelects } from "@/components/DimSelects";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
