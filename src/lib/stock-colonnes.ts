@@ -31,7 +31,12 @@ export function colonnesArticle(s: TenantSettings, metier: string, sans: string[
     { cle: "collection", label: "Collection", groupe: "Classement" },
     { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
     { cle: "unite", label: "Unité", groupe: "Classement" },
+    { cle: "codeCat", label: "Code catégorie", groupe: "Codes" },
+    { cle: "codeRayon", label: "Code rayon", groupe: "Codes" },
+    { cle: "codeFamille", label: "Code famille", groupe: "Codes" },
+    { cle: "codeSousFamille", label: "Code sous-famille", groupe: "Codes" },
     ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions", dimUtile: utiles.has(i + 1) })) : []),
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dimc${i + 1}`, label: `Code ${dims.noms[i].toLowerCase()}`, groupe: "Codes" })) : []),
   ];
   return l.filter((c) => !sans.includes(c.cle));
 }
@@ -41,7 +46,8 @@ export function cellulesArticle(a: ArticleRow | undefined, nbDims: number, sku =
     rayon: a?.rayon ?? "", famille: a?.famille ?? "", sousFamille: a?.sousFamille ?? "", marque: a?.marque ?? "", saison: a?.saison ?? "",
     collection: a?.collection ?? "", fournisseur: a?.fournisseur ?? "", unite: a?.unite ?? "",
   };
-  for (let i = 1; i <= nbDims; i++) c[`dim${i}`] = a?.dimVals[i] ?? "";
+  c.codeCat = a?.codeCategorie ?? ""; c.codeRayon = a?.codeRayon ?? ""; c.codeFamille = a?.codeFamille ?? ""; c.codeSousFamille = a?.codeSousFamille ?? "";
+  for (let i = 1; i <= nbDims; i++) { c[`dim${i}`] = a?.dimVals[i] ?? ""; c[`dimc${i}`] = a?.dimCodes[i] ?? ""; }
   return c;
 }
 /** Colonnes affichées (et leur ordre) mémorisées par utilisateur pour un tableau, sinon la sélection par défaut. */

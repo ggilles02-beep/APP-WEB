@@ -74,6 +74,11 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
     { cle: "collection", label: "Collection", groupe: "Classement" },
     { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
     ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions", dimUtile: dimsUtiles(tenant.settings, tenant.metier).has(i + 1) })) : []),
+    { cle: "codeCat", label: "Code catégorie", groupe: "Codes" },
+    { cle: "codeRayon", label: "Code rayon", groupe: "Codes" },
+    { cle: "codeFamille", label: "Code famille", groupe: "Codes" },
+    { cle: "codeSousFamille", label: "Code sous-famille", groupe: "Codes" },
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dimc${i + 1}`, label: `Code ${dims.noms[i].toLowerCase()}`, groupe: "Codes" })) : []),
     ...visibles.map((v) => ({ cle: `dep:${v.code}`, label: v.code === mien?.code ? `${v.name} ★` : v.name, groupe: "Stock par dépôt", num: true })),
     ...etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: `Établissement ${n}`, groupe: "Stock par établissement", num: true })),
     { cle: "total", label: "Stock total", groupe: "Stock", num: true },
@@ -92,7 +97,8 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
       total: qte(total), transit: p.s.get("transit") ? qte(p.s.get("transit")!) : "",
       pa: p.costCents != null ? euros(p.costCents) : "—", valA: p.costCents != null ? euros(Math.round(Math.max(0, total) * p.costCents)) : "—",
     };
-    for (let i = 1; i <= dims.nb; i++) cells[`dim${i}`] = a?.dimVals[i] ?? "";
+    cells.codeCat = a?.codeCategorie ?? ""; cells.codeRayon = a?.codeRayon ?? ""; cells.codeFamille = a?.codeFamille ?? ""; cells.codeSousFamille = a?.codeSousFamille ?? "";
+    for (let i = 1; i <= dims.nb; i++) { cells[`dim${i}`] = a?.dimVals[i] ?? ""; cells[`dimc${i}`] = a?.dimCodes[i] ?? ""; }
     const tons: Record<string, string> = {};
     const liens: LigneT["liens"] = {};
     for (const v of visibles) {

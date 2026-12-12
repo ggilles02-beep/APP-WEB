@@ -3,7 +3,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { TenantSettings } from "@/lib/metiers";
 import { PRODUCT_TYPES } from "@/lib/metiers";
-import { dimensionsFor, grillesFor, listesArticlesFor, socNum } from "@/lib/societe";
+import { dimensionsFor, familleDe, grillesFor, listesArticlesFor, listesArticlesItems, sousFamillesFor, socNum } from "@/lib/societe";
+import { splitValue } from "@/lib/valeurs";
 import { knownSuppliers } from "@/lib/achats";
 import { enVente } from "@/lib/articles";
 import { lireAxes } from "@/lib/declinaisons";
@@ -17,6 +18,8 @@ export type ArticleRow = {
   priceCents: number; costCents: number | null; stock: number | null; seuil: number;
   active: boolean; enVente: boolean; suspendu: boolean; ferme: boolean; temporaire: boolean;
   created: string; updated: string; values: string[]; dimVals: Record<number, string>; nbDecl: number; masque: string; nbMatch?: number;
+  /** Codes (listes et grilles de Paramètres › Articles) : catégorie, famille, sous-famille, rayon, et code de la valeur de chaque dimension. */
+  codeCategorie: string; codeFamille: string; codeSousFamille: string; codeRayon: string; dimCodes: Record<number, string>;
 };
 export type SearchConf = {
   listes: ReturnType<typeof listesArticlesFor>;
@@ -37,6 +40,10 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
     knownSuppliers(tenantId),
   ]);
   const catName = new Map(cats.map((c) => [c.id, c.name]));
+  const listes = listesArticlesItems(s);
+  const sfs = sousFamillesFor(s);
+  const grillesDim = grillesFor(s, metier);
+  const codeListe = (items: { code: string; label: string }[], v: string) => { const l = splitValue(v).label.toLowerCase(); return items.find((x) => x.label.toLowerCase() === l)?.code ?? splitValue(v).code; };
   const seuil = socNum(s, "stock", "seuilAlerte");
   const kids = new Map<string, typeof prods>();
   for (const k of prods) if (k.parentId) kids.set(k.parentId, [...(kids.get(k.parentId) ?? []), k]);
@@ -49,7 +56,13 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
     const mq = (p.parentId ? byId.get(p.parentId)?.profile.masque : pr.masque);
     const ks = (kids.get(p.id) ?? []).filter((k) => k.active);
     const codes = [S(pr.codeBarre) || S(p.attributes.code_barre), ...S(pr.autresCodes).split(/\s+/)].filter(Boolean);
+    const famille = S(pr.famille), sousFam = S(pr.sousFamille), rayon = S(pr.rayon);
+    const dimCodes: Record<number, string> = {};
+    for (const [d, val] of Object.entries(dimVals)) dimCodes[Number(d)] = grillesDim.filter((g) => g.dim === Number(d)).flatMap((g) => g.items ?? []).find((i) => i.label.toLowerCase() === String(val).toLowerCase())?.code ?? "";
     return {
+      codeCategorie: splitValue(catName.get(p.categoryId ?? "") ?? "").code, codeFamille: famille ? (familleDe(famille, listes.familles)?.code ?? splitValue(famille).code) : "",
+      codeSousFamille: sousFam ? (sfs.find((x) => x.label.toLowerCase() === splitValue(sousFam).label.toLowerCase())?.code ?? splitValue(sousFam).code) : "",
+      codeRayon: rayon ? codeListe(listes.rayons, rayon) : "", dimCodes,
       id: p.id, parentId: p.parentId, sku: p.sku ?? "", name: p.name, codes, type: p.type, typeLabel: PRODUCT_TYPES[p.type as keyof typeof PRODUCT_TYPES] ?? p.type,
       categoryId: p.categoryId ?? "", category: catName.get(p.categoryId ?? "") ?? "", fournisseur: S(pr.fournisseur), collection: S(pr.collection),
       rayon: S(pr.rayon), famille: S(pr.famille), sousFamille: S(pr.sousFamille), saison: S(pr.saison), marque: S(pr.marque) || S(p.attributes.marque), nature: S(pr.nature), division: S(pr.division),

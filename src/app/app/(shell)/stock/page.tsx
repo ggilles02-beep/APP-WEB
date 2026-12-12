@@ -75,6 +75,11 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
     { cle: "unite", label: "Unité", groupe: "Classement" },
     ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions", dimUtile: dimsUtiles(tenant.settings, tenant.metier).has(i + 1) })) : []),
+    { cle: "codeCat", label: "Code catégorie", groupe: "Codes" },
+    { cle: "codeRayon", label: "Code rayon", groupe: "Codes" },
+    { cle: "codeFamille", label: "Code famille", groupe: "Codes" },
+    { cle: "codeSousFamille", label: "Code sous-famille", groupe: "Codes" },
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dimc${i + 1}`, label: `Code ${dims.noms[i].toLowerCase()}`, groupe: "Codes" })) : []),
     { cle: "stock", label: "Stock", groupe: "Stock", num: true },
     { cle: "seuil", label: "Seuil d'alerte", groupe: "Stock", num: true },
     ...depots.map((d) => ({ cle: `dep:${d.code}`, label: `Dépôt ${d.name}`, groupe: "Stock par dépôt", num: true })),
@@ -109,7 +114,8 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
       pv: euros(r.price), pvht: euros(Math.round(r.price / (1 + r.vatRate / 10000))), pa: r.cost != null ? euros(r.cost) : "—",
       pr: f(pr.revientCents), dernierPr: f(pr.dernierRevientCents), valA: r.valueCost != null ? euros(r.valueCost) : "—", valV: euros(r.valueSale),
     };
-    for (let i = 1; i <= dims.nb; i++) cells[`dim${i}`] = a?.dimVals[i] ?? "";
+    cells.codeCat = a?.codeCategorie ?? ""; cells.codeRayon = a?.codeRayon ?? ""; cells.codeFamille = a?.codeFamille ?? ""; cells.codeSousFamille = a?.codeSousFamille ?? "";
+    for (let i = 1; i <= dims.nb; i++) { cells[`dim${i}`] = a?.dimVals[i] ?? ""; cells[`dimc${i}`] = a?.dimCodes[i] ?? ""; }
     for (const d of depots) cells[`dep:${d.code}`] = qte(dp.get(d.code) ?? 0);
     for (const [c] of etabs) cells[`etab:${c}`] = qte(depots.filter((d) => d.etablissement === c).reduce((n, d) => n + (dp.get(d.code) ?? 0), 0));
     return { id: r.id, href: `/app/stock/article?id=${r.id}`, cells, tons: { stock: s <= 0 ? "#dc2626" : s <= LOW_STOCK ? "#d97706" : "" } };
