@@ -2616,3 +2616,6 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .grille-dim-zone { overflow: auto; min-height: 0; }
 .grille-dim .qty-in { width: 4.5rem; text-align: right; }
 .grille-dim th { white-space: nowrap; }
+.grille-dim > * { flex-shrink: 0; }
+.grille-dim > .grille-dim-zone { flex-shrink: 1; }
+.grille-dim > input { width: 100%; height: 34px !important; min-height: 34px !important; font-size: .95rem !important; padding: 0 .6rem !important; border: 2px solid var(--primary) !important; background: #fff; }
