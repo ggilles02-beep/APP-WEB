@@ -16,7 +16,9 @@ export async function produitsNegoce(tenantId: string) {
     orderBy: asc(schema.products.name),
   });
   const parents = new Set(rows.map((r) => r.parentId).filter(Boolean));
-  return rows.filter((r) => !parents.has(r.id)).map((r) => ({ id: r.id, name: r.name, sku: r.sku, ...codesArticle(r.profile, r.attributes), vatRate: r.vatRate, stock: r.stock, prixHtCents: Math.round(r.priceCents / (1 + r.vatRate / 10000)), cl: { p: r.parentId, c: r.categoryId, f: typeof r.profile.famille === "string" ? r.profile.famille : null } }));
+  const par = new Map(rows.map((r) => [r.id, r]));
+  const di = await (await import("./dimfiltre")).dimInfos(tenantId);
+  return rows.filter((r) => !parents.has(r.id)).map((r) => ({ dim: di.get(r.id), gen: r.parentId ? { id: r.parentId, sku: par.get(r.parentId)?.sku ?? "", name: par.get(r.parentId)?.name ?? "" } : undefined, id: r.id, name: r.name, sku: r.sku, ...codesArticle(r.profile, r.attributes), vatRate: r.vatRate, stock: r.stock, prixHtCents: Math.round(r.priceCents / (1 + r.vatRate / 10000)), cl: { p: r.parentId, c: r.categoryId, f: typeof r.profile.famille === "string" ? r.profile.famille : null } }));
 }
 
 export async function clientsNegoce(tenantId: string) {

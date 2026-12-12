@@ -21,9 +21,16 @@ function typeDe(el: HTMLInputElement): Type | null {
  */
 export function DoubleClicFichiers() {
   const [ouvert, setOuvert] = useState<{ type: Type; champ: HTMLInputElement } | null>(null);
+  const [liste, setListe] = useState<{ champ: HTMLSelectElement; titre: string; options: { valeur: string; libelle: string }[] } | null>(null);
   useEffect(() => {
     const f = (e: MouseEvent) => {
       const el = e.target;
+      // Établissement ou dépôt : fenêtre de choix (liste déjà limitée par les droits côté serveur).
+      if (el instanceof HTMLSelectElement && /etab|etablissement|depot/i.test(`${el.name} ${el.id}`) && !el.disabled) {
+        const options = [...el.options].filter((o) => o.value !== "" || o.text).map((o) => ({ valeur: o.value, libelle: o.text }));
+        setListe({ champ: el, titre: /depot/i.test(`${el.name} ${el.id}`) ? "Dépôts" : "Établissements", options });
+        return;
+      }
       if (!(el instanceof HTMLInputElement)) return;
       const type = typeDe(el);
       if (type) setOuvert({ type, champ: el });
@@ -31,6 +38,8 @@ export function DoubleClicFichiers() {
     document.addEventListener("dblclick", f);
     return () => document.removeEventListener("dblclick", f);
   }, []);
+  if (liste) return <FenetreListe titre={liste.titre} options={liste.options} onFermer={() => setListe(null)}
+    onChoix={(v) => { liste.champ.value = v; liste.champ.dispatchEvent(new Event("change", { bubbles: true })); setListe(null); }} />;
   if (!ouvert) return null;
   return <Fenetre type={ouvert.type} depart={ouvert.champ.value} onFermer={() => { ouvert.champ.focus(); setOuvert(null); }}
     onChoix={(v) => {
@@ -78,6 +87,27 @@ function Fenetre({ type, depart, onChoix, onFermer }: { type: Type; depart: stri
           <button type="button" className="btn" onClick={onFermer}>Annuler</button>
           <button type="button" className="btn btn-primary" disabled={!items[cur]} onClick={() => items[cur] && onChoix(items[cur].valeur)}>Choisir</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function FenetreListe({ titre, options, onChoix, onFermer }: { titre: string; options: { valeur: string; libelle: string }[]; onChoix: (v: string) => void; onFermer: () => void }) {
+  const [q, setQ] = useState("");
+  const n = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const vues = options.filter((o) => !q || n(o.libelle).includes(n(q)));
+  return (
+    <div className="grille-dim-fond" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div className="grille-dim card" role="dialog" aria-label={titre} style={{ width: "min(520px, 94vw)" }} onKeyDown={(e) => { if (e.key === "Escape") onFermer(); }}>
+        <div className="row"><b>{titre}</b><span className="spacer" /><span className="muted">{vues.length} résultat(s)</span></div>
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" aria-label="Recherche" onKeyDown={(e) => { if (e.key === "Enter" && vues.length === 1) onChoix(vues[0].valeur); }} />
+        <div className="grille-dim-zone">
+          <table className="list"><tbody>
+            {vues.map((o) => <tr key={o.valeur} className="ligne-clic" onDoubleClick={() => onChoix(o.valeur)} onClick={() => onChoix(o.valeur)}><td>{o.libelle}</td></tr>)}
+            {!vues.length && <tr><td className="muted">Aucun résultat.</td></tr>}
+          </tbody></table>
+        </div>
+        <div className="row"><span className="spacer" /><button type="button" className="btn" onClick={onFermer}>Annuler</button></div>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import type { DimOpts } from "@/lib/dimcrit";
 import { FichierArticles } from "@/components/FichierArticles";
 
 export type ArticleChoix = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; stock?: number | null; info?: string; gen?: { id: string; sku: string; name: string } };
@@ -15,7 +16,7 @@ const codeDe = (p: ArticleChoix) => p.sku || p.ean || p.name;
  * (ou Tab), ou on clique dans la zone pour rechercher l'article par code, code-barres ou libellé.
  * Après le choix, le curseur passe à la quantité de la même ligne.
  */
-export function ArticleCell({ products, value, onChange, label = "Article", code = false, autoFocus = false, onGenerique, onSelection }: { products: ArticleChoix[]; value: string; onChange: (id: string, parCode?: boolean) => void | boolean; label?: string; code?: boolean; autoFocus?: boolean; onGenerique?: (g: { id: string; sku: string; name: string }) => void; onSelection?: (ids: string[]) => void }) {
+export function ArticleCell({ products, value, onChange, label = "Article", code = false, autoFocus = false, onGenerique, onSelection, dimOpts }: { products: ArticleChoix[]; value: string; onChange: (id: string, parCode?: boolean) => void | boolean; label?: string; code?: boolean; autoFocus?: boolean; onGenerique?: (g: { id: string; sku: string; name: string }) => void; onSelection?: (ids: string[]) => void; dimOpts?: DimOpts }) {
   // Grille tableur : la cellule montre le code article (la désignation est dans la colonne suivante).
   const aff = (p: ArticleChoix) => (code ? codeDe(p) : libelle(p));
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -102,7 +103,7 @@ export function ArticleCell({ products, value, onChange, label = "Article", code
       />
       <Search size={14} className="art-loupe" aria-hidden />
       {fichier && (
-        <FichierArticles products={products} onFermer={() => setFichier(false)}
+        <FichierArticles products={products} dimOpts={dimOpts} onFermer={() => setFichier(false)}
           onValider={(ids, gen) => { setFichier(false); if (gen && onGenerique) { onGenerique(gen); return; } if (ids.length > 1 && onSelection) { onSelection(ids); return; } const p = byId.get(ids[0]); if (p) choisir(p); }} />
       )}
       {ouvert && pos && (

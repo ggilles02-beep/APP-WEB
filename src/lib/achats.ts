@@ -128,5 +128,11 @@ export function codesArticle(profile: Record<string, unknown>, attributes?: Reco
   const cb = typeof profile.codeBarre === "string" && profile.codeBarre.trim() ? profile.codeBarre : attributes?.code_barre;
   const ean = typeof cb === "string" && cb.trim() ? cb.trim() : null;
   const autres = typeof profile.autresCodes === "string" ? profile.autresCodes.split(/[\s,;]+/).filter(Boolean) : [];
-  return { ean, codes: autres };
+  // Codes-barres fournisseurs du référencement : ils retrouvent aussi l'article au scan.
+  let fournisseurs: string[] = [];
+  try {
+    const cf = JSON.parse(typeof profile.codesFournisseurs === "string" ? profile.codesFournisseurs : "{}") as Record<string, { codes?: string[] }>;
+    fournisseurs = Object.values(cf).flatMap((x) => (Array.isArray(x?.codes) ? x.codes.map(String) : []));
+  } catch { /* référencement illisible : ignoré */ }
+  return { ean, codes: [...new Set([...autres, ...fournisseurs])] };
 }

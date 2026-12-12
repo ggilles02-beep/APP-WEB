@@ -156,7 +156,7 @@ export function LinesEditor({
                     <><input type="hidden" name="line_product" value={l.productId} />{p ? p.sku || p.ean || "" : ""}</>
                   ) : (
                     <><input type="hidden" name="line_product" value={l.productId} />
-                    <ArticleCell code onGenerique={dimOpts ? setGrille : undefined} onSelection={insererIds} autoFocus={idx === 0 && !initial.length} products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
+                    <ArticleCell code dimOpts={dimOpts} onGenerique={dimOpts ? setGrille : undefined} onSelection={insererIds} autoFocus={idx === 0 && !initial.length} products={dimOn ? [...offer, ...products.filter((x) => x.id === l.productId && !offer.includes(x))] : products} value={l.productId}
                       onChange={(id, parCode) => { const autre = id && parCode ? lines.find((x) => x.productId === id && x.key !== l.key && x.qty) : undefined; if (autre) { set(autre.key, { qty: String((Number(autre.qty.replace(",", ".")) || 0) + 1).replace(".", ",") }); return false; } const base = { ...l, productId: id, cost: id ? l.cost || money(paFourn(byId.get(id))) : "", eco: id ? l.eco || money(byId.get(id)?.ecoCents ?? null) : "" }; set(l.key, id && conditions && (!l.productId || l.auto || !l.cost) ? avecCondition(base) : base); }} /></>
                   )}
                 </td>

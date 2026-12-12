@@ -6,11 +6,13 @@ import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
 import { useMenuLigne } from "@/components/MenuLigne";
 import { ArticleCell } from "@/components/ArticleCell";
+import { GrilleDimensions } from "@/components/GrilleDimensions";
+import type { DimInfo, DimOpts } from "@/lib/dimcrit";
 import { navTableur } from "@/components/tableur";
 import { useOrdreColonnes } from "@/components/useOrdreColonnes";
 import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 
-type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; prixHtCents: number; vatRate: number; stock: number | null; cl?: { p?: string | null; c?: string | null; f?: string | null } };
+type P = { id: string; name: string; sku: string | null; ean?: string | null; codes?: string[]; prixHtCents: number; vatRate: number; stock: number | null; cl?: { p?: string | null; c?: string | null; f?: string | null }; dim?: DimInfo; gen?: { id: string; sku: string; name: string } };
 type L = { key: number; productId: string; name?: string; qty: string; price: string; remise: string; info?: string; auto?: boolean; cond?: string };
 const vides = (k0: number, n: number): L[] => Array.from({ length: n }, (_, i) => ({ key: k0 + i, productId: "", qty: "", price: "", remise: "" }));
 const money = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
@@ -18,7 +20,8 @@ const n = (v: string) => Number(v.replace(",", ".").replace(/\s/g, "")) || 0;
 const fmt = (x: number) => x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 
 /** Lignes d'une pièce de vente négoce : article, quantité, prix unitaire HT, remise %, TVA. */
-export function NegoceLines({ products, initial, readOnly = false, infoLabel, pied, conditions, tiersInput = "n-client", dateInput = "n-date" }: {
+export function NegoceLines({ products, initial, readOnly = false, infoLabel, pied, conditions, tiersInput = "n-client", dateInput = "n-date", dimOpts }: {
+  dimOpts?: DimOpts;
   pied?: PiedOptions;
   /** Conditions commerciales de vente (prix nets, remises, paliers) appliquées à la saisie, modifiables à la ligne. */
   conditions?: ConditionsSaisie;
@@ -66,6 +69,28 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
     setLines((ls) => ls.map((l) => (l.auto ? avecCondition(l) : l)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cleConds]);
+  // Grille d'un article générique (GYL 12 déc.) : une ligne par case remplie.
+  const [grille, setGrille] = useState<{ id: string; sku: string; name: string } | null>(null);
+  const insererGrille = (qtys: Record<string, string>) => {
+    setLines((ls) => {
+      let k = Math.max(0, ...ls.map((x) => x.key)) + 1;
+      const kept = ls.filter((l) => l.productId).map((l) => ({ ...l }));
+      for (const [id, v] of Object.entries(qtys)) {
+        const q = n(v); if (!q) continue;
+        const ex = kept.find((l) => l.productId === id);
+        if (ex) ex.qty = String(n(ex.qty) + q).replace(".", ",");
+        else kept.push(avecCondition({ key: k++, productId: id, qty: String(q).replace(".", ","), price: money(byId.get(id)?.prixHtCents), remise: "", auto: true }));
+      }
+      return [...kept, ...vides(k, 10)];
+    });
+    setGrille(null);
+  };
+  const insererIds = (ids: string[]) => setLines((ls) => {
+    let k = Math.max(0, ...ls.map((x) => x.key)) + 1;
+    const kept = ls.filter((l) => l.productId);
+    const add = ids.filter((id) => !kept.some((l) => l.productId === id)).map((id) => avecCondition({ key: k++, productId: id, qty: "1", price: money(byId.get(id)?.prixHtCents), remise: "", auto: true }));
+    return [...kept, ...add, ...vides(k, 10)];
+  });
   const set = (key: number, patch: Partial<L>) => setLines((ls) => {
     const next = ls.map((l) => (l.key === key ? { ...l, ...patch } : l));
     return next[next.length - 1]?.productId ? [...next, ...vides(Math.max(0, ...next.map((x) => x.key)) + 1, 5)] : next;
@@ -89,6 +114,11 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
   return (
     <div className="lines-ed">
       {menu}
+      {grille && dimOpts && (
+        <GrilleDimensions titre={`${grille.sku} · ${grille.name}`} noms={dimOpts.noms} ordre={dimOpts.vals}
+          enfants={products.filter((p) => p.gen?.id === grille.id && p.dim).map((p) => ({ id: p.id, dimVals: p.dim!.dimVals, stock: p.stock, pa: money(p.prixHtCents) }))}
+          onValider={insererGrille} onFermer={() => setGrille(null)} />
+      )}
       {generales && <p className="cond-info">Conditions : {generales}</p>}
       <div className="grille-scroll" ref={zone}>
       <table className="list an-liste grille-saisie tableur" ref={col.ref} onKeyDown={navTableur}>
@@ -106,8 +136,8 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
                     <><input type="hidden" name="line_product" value={l.productId} />{p ? p.sku || p.ean || "" : ""}</>
                   ) : (
                     <><input type="hidden" name="line_product" value={l.productId} />
-                    <ArticleCell code autoFocus={idx === 0 && !initial.length} products={[...offre, ...(p && !offre.includes(p) ? [p] : [])]} value={l.productId}
-                      onChange={(id) => { const np = byId.get(id); const base = { ...l, productId: id, price: id ? l.price || money(np?.prixHtCents) : "", qty: id ? l.qty || "1" : l.qty }; set(l.key, id && conditions && (!l.productId || l.auto || !l.price) ? avecCondition({ ...base, price: "" }) : base); }} /></>
+                    <ArticleCell code dimOpts={dimOpts} onGenerique={dimOpts ? setGrille : undefined} onSelection={insererIds} autoFocus={idx === 0 && !initial.length} products={[...offre, ...(p && !offre.includes(p) ? [p] : [])]} value={l.productId}
+                      onChange={(id, parCode) => { const autre = id && parCode ? lines.find((x) => x.productId === id && x.key !== l.key) : undefined; if (autre) { set(autre.key, { qty: String(n(autre.qty) + 1).replace(".", ",") }); return false; } const np = byId.get(id); const base = { ...l, productId: id, price: id ? l.price || money(np?.prixHtCents) : "", qty: id ? l.qty || "1" : l.qty }; set(l.key, id && conditions && (!l.productId || l.auto || !l.price) ? avecCondition({ ...base, price: "" }) : base); }} /></>
                   )}
                 </td>
                 <td className="tb-desc">{l.productId ? p?.name ?? l.name ?? "Article supprimé" : ""}</td>
