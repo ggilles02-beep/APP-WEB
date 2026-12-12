@@ -200,8 +200,8 @@ export const SOCIETE_TREE: SocGroup[] = [
       soon("front-office", "Front office", "caisse"),
       soon("hors-ligne", "Caisse hors connexion", "caisse"),
       soon("connexions", "Connexions externes", "modifier"),
-      soon("echanges", "Échanges de données", "modifier"),
-      soon("liaisons", "Liaisons avec d'autres logiciels", "modifier"),
+      { slug: "echanges", label: "Échanges de données", icon: "modifier", kind: "form", intro: "Échanges de fichiers avec l'extérieur (import et export automatiques).", fields: [{ key: "actif", label: "Activer", type: "bool", def: false }] },
+      { slug: "liaisons", label: "Liaisons avec d'autres logiciels", icon: "modifier", kind: "form", intro: "Liaison avec la comptabilité, un site marchand ou un autre logiciel.", fields: [{ key: "actif", label: "Activer", type: "bool", def: false }] },
       {
         slug: "mail",
         label: "Envoi de mail",
@@ -228,10 +228,10 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "margeAlerte", label: "Alerter si la marge est inférieure à", type: "number", def: 0, suffix: "%" },
         ],
       },
-      soon("logistique", "Logistique", "stock"),
+      { slug: "logistique", label: "Logistique", icon: "stock", kind: "form", intro: "Préparation, expéditions et transporteurs.", fields: [{ key: "actif", label: "Activer", type: "bool", def: false }] },
       { slug: "import", label: "Import de données", icon: "nouveau", kind: "page" },
       { slug: "export", label: "Export de données", icon: "export", kind: "page" },
-      soon("taches", "Tâches planifiées", "journee"),
+      { slug: "taches", label: "Tâches planifiées", icon: "journee", kind: "form", intro: "Traitements lancés automatiquement à heure fixe.", fields: [{ key: "actif", label: "Activer", type: "bool", def: false }] },
       {
         slug: "crm",
         label: "CRM",
