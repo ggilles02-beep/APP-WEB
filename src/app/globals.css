@@ -2451,3 +2451,28 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .dim-un { grid-template-columns: 1fr; }
 .dim-pleine { max-height: calc(100vh - 12.5rem); }
 .dim-un .dim-grilles { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+/* Grille de dimension : cartes serrées, lignes de valeurs ~26 px, libellé pleine largeur (GYL 12 déc.) */
+.dim-page .dim-grille { padding: .35rem .45rem .2rem; }
+.dim-page .dim-grille .dim-grille-head { margin-bottom: .2rem; }
+.dim-page .dim-grille .field { margin-bottom: .2rem; }
+.dim-page .dim-grille .field label { font-size: .72rem; margin-bottom: 0; }
+.dim-page .dim-grille .field input, .dim-page .dim-grille .field select { height: 26px; min-height: 0; padding: .1rem .4rem; font-size: .84rem; }
+.dim-page .dim-grille .vt-scroll { max-height: none; }
+.dim-page .dim-grille table.vt-table { table-layout: fixed; width: 100%; }
+.dim-page .dim-grille .vt-table th, .dim-page .dim-grille .vt-table td { padding: 1px 3px; height: 26px; font-size: .74rem; }
+.dim-page .dim-grille .vt-table th:nth-child(1) { width: 50px !important; }
+.dim-page .dim-grille .vt-table th:nth-child(2) { width: 25% !important; }
+.dim-page .dim-grille .vt-table th:nth-child(4) { width: 38px !important; }
+.dim-page .dim-grille .vt-table th:nth-child(5) { width: 30px !important; }
+.dim-page .dim-grille .vt-table input:not([type=checkbox]) { height: 22px; min-height: 0; padding: 0 .35rem; font-size: .82rem; }
+.dim-page .dim-grille .vt-ord button { width: 20px; height: 20px; margin-right: 1px; }
+.dim-page .dim-grille .vt-ord button svg { width: 11px; height: 11px; }
+.dim-page .dim-grille .vt-table .icon-btn { width: 22px; height: 22px; min-height: 0; padding: 0; }
+.dim-page .dim-grille .vt-foot { margin-top: .25rem; }
+.dim-page .dim-grille .vt-foot .btn { padding: .1rem .5rem; font-size: .78rem; min-height: 0; }
+.dim-page .dim-grille .vt-table th, .dim-page .dim-grille .vt-table td { padding: 0 3px; height: 24px; line-height: 1; }
+.dim-page .dim-grille .vt-table th:nth-child(2) { width: 22% !important; }
+.dim-page .dim-grille .vt-table input:not([type=checkbox]) { height: 20px; }
+.dim-page .dim-grille .vt-table input[type=checkbox] { width: 14px; height: 14px; }
+.dim-page .dim-grille .dim-grille-head { grid-template-columns: 1.1fr 1.1fr 1fr; gap: 0 .3rem; }
+.dim-page .dim-grille .field select { padding-right: 1.2rem; }
