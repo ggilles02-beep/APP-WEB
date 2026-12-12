@@ -811,3 +811,42 @@ export const relancesFactures = pgTable(
   },
   (t) => [index("relances_factures_doc_idx").on(t.tenantId, t.docId, t.niveau)],
 );
+
+// ---- Tâches planifiées (GYL 12 déc.) ----
+export const tachesPlanifiees = pgTable(
+  "taches_planifiees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    nom: text("nom").notNull(),
+    type: text("type").notNull(), // abonnements | relances | rappel
+    params: jsonb("params").$type<Record<string, string>>().notNull().default({}),
+    frequence: text("frequence").notNull().default("quotidienne"), // heures | quotidienne | hebdomadaire | mensuelle
+    heure: text("heure").notNull().default("07:00"),
+    jour: integer("jour").notNull().default(1),
+    pas: integer("pas").notNull().default(1),
+    actif: boolean("actif").notNull().default(true),
+    prochaine: text("prochaine").notNull(), // AAAA-MM-JJ HH:MM, heure de Paris
+    derniere: text("derniere"),
+    dernierStatut: text("dernier_statut"),
+    dernierMessage: text("dernier_message").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("taches_planifiees_due_idx").on(t.actif, t.prochaine)],
+);
+export const tachesPlanifieesJournal = pgTable(
+  "taches_planifiees_journal",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    tacheId: uuid("tache_id"),
+    nom: text("nom").notNull(),
+    debut: text("debut").notNull(),
+    statut: text("statut").notNull(),
+    message: text("message").notNull().default(""),
+    declencheur: text("declencheur").notNull().default("auto"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("taches_planifiees_journal_idx").on(t.tenantId, t.createdAt)],
+);

@@ -231,7 +231,7 @@ export const SOCIETE_TREE: SocGroup[] = [
       { slug: "logistique", label: "Logistique", icon: "stock", kind: "form", intro: "Préparation, expéditions et transporteurs.", fields: [{ key: "actif", label: "Activer", type: "bool", def: false }] },
       { slug: "import", label: "Import de données", icon: "nouveau", kind: "page" },
       { slug: "export", label: "Export de données", icon: "export", kind: "page" },
-      { slug: "taches", label: "Tâches planifiées", icon: "journee", kind: "form", intro: "Traitements lancés automatiquement à heure fixe.", fields: [{ key: "actif", label: "Activer", type: "bool", def: false }] },
+      { slug: "taches", label: "Tâches planifiées", icon: "journee", kind: "page" },
       {
         slug: "crm",
         label: "CRM",
