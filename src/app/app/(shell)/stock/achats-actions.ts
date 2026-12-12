@@ -260,22 +260,96 @@ export async function saisirInventaire(f: FormData) {
   if (action === "valider") {
     // Les articles comptés prennent la quantité comptée (mouvement « inventaire ») ;
     // les non comptés restent inchangés, ou passent à zéro si on l'a choisi.
-    const aZero = str(f, "nonComptes") === "zero";
-    if (aZero) for (const l of lines) if (l.counted === null) l.counted = 0;
-    let n = 0;
-    for (const l of lines) {
-      if (l.counted === null) continue;
-      const retenu = Math.max(0, Math.round((l.counted + (l.mvt ?? 0)) * 1000) / 1000);
-      await addMovement({ tenantId: tenant.id, userId: user.id, productId: l.productId, type: "inventaire", quantity: retenu, note: `Inventaire I${pad(inv.number)}${l.mvt ? ` (compté ${l.counted}, mouvements pendant le comptage ${l.mvt > 0 ? "+" : ""}${l.mvt})` : ""}` });
-      n++;
-    }
-    await db.update(schema.inventories).set({ status: "valide", lines, validatedAt: new Date(), validatedBy: user.name }).where(eq(schema.inventories.id, id));
-    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Inventaire I${pad(inv.number)} validé : ${n} article(s) mis à jour${aZero ? " (non comptés mis à zéro)" : ""}` });
+    const r = await appliquerValidation({ id: user.id, name: user.name }, tenant.id, inv, lines, str(f, "nonComptes") === "zero");
+    if (!r) redirect(`/app/stock/inventaires/fiche?id=${id}&err=deja`);
     revalidatePath("/app/stock", "layout");
     redirect(`/app/stock/inventaires/fiche?id=${id}&ok=valide`);
   }
   await db.update(schema.inventories).set({ lines }).where(eq(schema.inventories.id, id));
   redirect(`/app/stock/inventaires/fiche?id=${id}&ok=1`);
+}
+
+type LigneInv = typeof schema.inventories.$inferSelect["lines"][number];
+/**
+ * Valide un inventaire : l'état passe d'abord à « validé » (une seule validation possible, même en cas de double clic),
+ * puis chaque article compté reçoit son mouvement « inventaire ». Renvoie le nombre d'articles mis à jour, ou null si déjà validé.
+ */
+async function appliquerValidation(user: { id: string; name: string }, tenantId: string, inv: typeof schema.inventories.$inferSelect, lines: LigneInv[], aZero: boolean) {
+  const pris = await db.update(schema.inventories).set({ status: "valide", validatedAt: new Date(), validatedBy: user.name }).where(and(eq(schema.inventories.id, inv.id), eq(schema.inventories.status, "en_cours"))).returning({ id: schema.inventories.id });
+  if (!pris.length) return null;
+  const actuels = await stocksActuels(tenantId, lines.map((l) => l.productId));
+  for (const l of lines) l.mvt = Math.round(((actuels.get(l.productId) ?? l.expected) - l.expected) * 1000) / 1000;
+  if (aZero) for (const l of lines) if (l.counted === null) l.counted = 0;
+  let n = 0;
+  try {
+    for (const l of lines) {
+      if (l.counted === null) continue;
+      const retenu = Math.max(0, Math.round((l.counted + (l.mvt ?? 0)) * 1000) / 1000);
+      await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "inventaire", quantity: retenu, note: `Inventaire I${pad(inv.number)}${l.mvt ? ` (compté ${l.counted}, mouvements depuis ${l.mvt})` : ""}` });
+      n++;
+    }
+  } catch (e) {
+    await db.update(schema.inventories).set({ status: "en_cours", validatedAt: null, validatedBy: null }).where(eq(schema.inventories.id, inv.id));
+    throw e;
+  }
+  await db.update(schema.inventories).set({ lines }).where(eq(schema.inventories.id, inv.id));
+  await logEvent({ tenantId, userId: user.id, userName: user.name, type: "cloture", message: `Inventaire I${pad(inv.number)} validé : ${n} article(s) mis à jour${aZero ? " (non comptés mis à zéro)" : ""}` });
+  return n;
+}
+
+/** Validation des inventaires (GYL 12 déc.) : valider à tout moment un ou plusieurs inventaires en cours, sans ouvrir leur fiche. */
+export async function validerInventaires(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const ids = [...new Set(f.getAll("ids").map(String).filter(Boolean))];
+  if (!ids.length) redirect("/app/stock/inventaires/validation?err=vide");
+  const aZero = str(f, "nonComptes") === "zero";
+  let ok = 0, deja = 0;
+  for (const id of ids) {
+    const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, id), eq(schema.inventories.tenantId, tenant.id)) });
+    if (!inv || inv.status !== "en_cours") { deja++; continue; }
+    const r = await appliquerValidation({ id: user.id, name: user.name }, tenant.id, inv, inv.lines.map((l) => ({ ...l })), aZero);
+    if (r === null) deja++; else ok++;
+  }
+  revalidatePath("/app/stock", "layout");
+  redirect(`/app/stock/inventaires/validation?ok=${ok}&deja=${deja}`);
+}
+
+/** Éditions d'un inventaire (GYL 12 déc.) : feuille de comptage, état des écarts, valorisation ; rapport A4 avec Imprimer / Télécharger / Fermer. */
+export async function editerInventaire(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const retour = "/app/stock/inventaires/editions";
+  const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, str(f, "id")), eq(schema.inventories.tenantId, tenant.id)) });
+  if (!inv) redirect(`${retour}?err=choix`);
+  const etat = str(f, "etat");
+  const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, inv.lines.map((l) => l.productId))), columns: { id: true, costCents: true, profile: true, parentId: true } });
+  const par = new Map(prods.map((p) => [p.id, p]));
+  const cout = (id: string) => par.get(id)?.costCents ?? 0;
+  const famille = (id: string) => { const p = par.get(id); const v = p && typeof p.profile.famille === "string" ? p.profile.famille.trim() : ""; return v || "Sans famille"; };
+  const eur = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  const qte = (n: number) => n.toLocaleString("fr-FR");
+  const retenu = (l: LigneInv) => (l.counted === null ? l.expected + (l.mvt ?? 0) : Math.max(0, l.counted + (l.mvt ?? 0)));
+  const jour = inv.dateInventaire ? inv.dateInventaire.split("-").reverse().join("/") : "";
+  const infos: [string, string][] = [["Inventaire", `I${pad(inv.number)} · ${inv.type === "total" ? "total" : "tournant"}`], ["Date", jour], ["Libellé", inv.label], ["Statut", inv.status === "valide" ? "Validé" : inv.status === "abandonne" ? "Abandonné" : "En cours"]];
+  let rapport: Parameters<typeof enregistrerRapport>[1];
+  if (etat === "comptage") {
+    const lignes = [...inv.lines].sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "", "fr") || a.name.localeCompare(b.name, "fr"));
+    rapport = { titre: `Feuille de comptage I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Articles", lignes.length]], sections: [{ titre: "Articles à compter", colonnes: ["Réf.", "Article", "Catégorie", "Stock théorique", "Compté"], num: [3], lignes: lignes.map((l) => [l.sku ?? "", l.name, l.category ?? "", qte(l.expected), "........."]) }] };
+  } else if (etat === "ecarts") {
+    const comptes = inv.lines.filter((l) => l.counted !== null);
+    const ec = comptes.filter((l) => l.counted !== l.expected);
+    const val = ec.reduce((a, l) => a + Math.round(((l.counted ?? 0) - l.expected) * cout(l.productId)), 0);
+    rapport = { titre: `État des écarts I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Articles", inv.lines.length], ["Comptés", comptes.length], ["Avec écart", ec.length], ["Valeur de l'écart", eur(val)]], sections: [{ titre: "Écarts", colonnes: ["Réf.", "Article", "Théorique", "Compté", "Écart", "Valeur"], num: [2, 3, 4, 5], lignes: ec.map((l) => [l.sku ?? "", l.name, qte(l.expected), qte(l.counted ?? 0), qte((l.counted ?? 0) - l.expected), eur(Math.round(((l.counted ?? 0) - l.expected) * cout(l.productId)))]), total: ["", "Total", "", "", "", eur(val)] }], notes: ["Valeur au prix de revient (prix d'achat de la fiche article)."] };
+  } else if (etat === "valorisation") {
+    const g = new Map<string, { n: number; avant: number; apres: number }>();
+    for (const l of inv.lines) {
+      const k = famille(l.productId); const x = g.get(k) ?? { n: 0, avant: 0, apres: 0 };
+      x.n++; x.avant += Math.round(l.expected * cout(l.productId)); x.apres += Math.round(retenu(l) * cout(l.productId)); g.set(k, x);
+    }
+    const tot = [...g.values()].reduce((a, x) => ({ n: a.n + x.n, avant: a.avant + x.avant, apres: a.apres + x.apres }), { n: 0, avant: 0, apres: 0 });
+    rapport = { titre: `Valorisation de l'inventaire I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Valeur avant", eur(tot.avant)], ["Valeur après", eur(tot.apres)], ["Écart de valeur", eur(tot.apres - tot.avant)]], sections: [{ titre: "Par famille", colonnes: ["Famille", "Articles", "Valeur avant", "Valeur après", "Écart"], num: [1, 2, 3, 4], lignes: [...g.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([k, x]) => [k, x.n, eur(x.avant), eur(x.apres), eur(x.apres - x.avant)]), total: ["Total", tot.n, eur(tot.avant), eur(tot.apres), eur(tot.apres - tot.avant)] }], notes: ["Valeur au prix de revient (prix d'achat de la fiche article). « Après » = quantité comptée (articles non comptés : quantité théorique)."] };
+  } else redirect(`${retour}?err=choix`);
+  const rid = await enregistrerRapport(tenant.id, rapport);
+  redirect(lienRapport(rid, retour));
 }
 
 async function stocksActuels(tenantId: string, ids: string[]) {
