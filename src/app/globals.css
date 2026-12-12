@@ -2534,3 +2534,10 @@ table.list:has(> tfoot.tc-pied) { overflow: visible; }
 .tc-pop { position: fixed; right: 1rem; top: 3.6rem; max-height: calc(100vh - 4.6rem); z-index: 80; }
 .tc-pop .tc-fermer { position: sticky; float: right; top: 0; z-index: 3; width: 28px; height: 28px; min-height: 0; padding: 0; margin: 0 0 0 .4rem; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #111827; font-size: 1rem; line-height: 1; cursor: pointer; }
 .tc-pop .tc-fermer:hover { background: #fee2e2; color: #b91c1c; }
+/* Colonne de l'établissement choisi : teinte ambre discrète (GYL 12 déc.) */
+table.list th.tc-accent { background: rgba(245, 158, 11, .30) !important; color: #7c2d12; box-shadow: inset 0 -3px 0 #f59e0b; }
+table.list td.tc-accent { background: rgba(245, 158, 11, .13); }
+table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
+.tc-pop { z-index: 1000; }
+.tc-pop select { width: auto; height: 26px; min-height: 0; padding: 0 .4rem; font-size: .8rem; border-radius: 6px; }
+.tc-pop > .row { font-size: .8rem; }

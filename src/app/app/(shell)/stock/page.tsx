@@ -87,7 +87,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     { cle: "stock", label: "Stock", groupe: "Stock", num: true },
     { cle: "seuil", label: "Seuil d'alerte", groupe: "Stock", num: true },
     ...depots.map((d) => ({ cle: `dep:${d.code}`, label: `Dépôt ${d.name}`, code: d.code, nom: d.name, groupe: "Stock par dépôt", num: true })),
-    ...(etabs.length > 1 ? [...etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: `Étab. ${c} · ${n}`, code: c, nom: n, groupe: "Stock par établissement", num: true })), { cle: "totEtab", label: "Total des établissements", groupe: "Stock par établissement", num: true }] : []),
+    ...(etabs.length > 1 ? [...etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: `Étab. ${c} · ${n}`, code: c, nom: n, groupe: "Stock par établissement", num: true, accent: c === monEtab })), { cle: "totEtab", label: "Total des établissements", groupe: "Stock par établissement", num: true }] : []),
     { cle: "transit", label: "En transit", groupe: "Stock", num: true },
     { cle: "attendu", label: "Attendu", groupe: "Stock", num: true },
     { cle: "dernierMvt", label: "Dernier mouvement", groupe: "Stock" },

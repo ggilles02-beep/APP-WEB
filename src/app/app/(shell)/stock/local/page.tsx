@@ -46,8 +46,8 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
   const stockEtab = (id: string, c: string) => (kidsDe.get(id) ?? [id]).reduce((n, i) => n + [...(parDepotTous.get(i) ?? [])].filter(([dep]) => depotEtab.get(dep) === c).reduce((a, [, q]) => a + q, 0), 0);
   const colonnes: ColDef[] = [
     ...colonnesArticle(tenant.settings, tenant.metier),
-    ...depots.map((x) => ({ cle: `dep:${x.code}`, label: x.name, code: x.code, nom: x.name, groupe: "Stock par dépôt", num: true })),
-    ...(choix.length > 1 ? [...choix.map((x) => ({ cle: `etab:${x.code}`, label: `Étab. ${x.code} · ${x.name}`, code: x.code, nom: x.name, groupe: "Stock par établissement", num: true })), { cle: "totEtab", label: "Total des établissements", groupe: "Stock par établissement", num: true }] : []),
+    ...depots.map((x) => ({ cle: `dep:${x.code}`, label: x.name, code: x.code, nom: x.name, groupe: "Stock par dépôt", num: true, accent: true })),
+    ...(choix.length > 1 ? [...choix.map((x) => ({ cle: `etab:${x.code}`, label: `Étab. ${x.code} · ${x.name}`, code: x.code, nom: x.name, groupe: "Stock par établissement", num: true, accent: x.code === etab })), { cle: "totEtab", label: "Total des établissements", groupe: "Stock par établissement", num: true }] : []),
     { cle: "total", label: "Total", groupe: "Stock", num: true },
     { cle: "valeur", label: "Valeur PA", groupe: "Prix et valeurs", num: true },
     ...colonnesPrix().filter((c) => c.cle !== "valA"),

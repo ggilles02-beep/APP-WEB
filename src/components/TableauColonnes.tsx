@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { classeurXlsx, type CelluleX } from "@/lib/xlsx";
 import { ProfilsAffichage } from "@/components/ProfilsAffichage";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 
-export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string; dimUtile?: boolean; code?: string; nom?: string };
+export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string; dimUtile?: boolean; accent?: boolean; code?: string; nom?: string };
 export type Entete = "les-deux" | "code" | "nom";
 /** Valeurs brutes (nombres) des cellules pour l'export Excel, sinon le texte affiché. */
 export type LigneT = { id: string; href?: string; cells: Record<string, string>; tons?: Record<string, string>; brut?: Record<string, number | string>; liens?: Record<string, { href: string; label: string; titre?: string }> };
@@ -129,14 +130,14 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     <table className="list" id={tableId}>
       <thead>
         <tr>
-          {affichees.map((c) => <th key={c.cle} className={c.num ? "num" : undefined} draggable title="Glisser pour déplacer la colonne" style={{ cursor: "grab", opacity: glisse === c.cle ? 0.4 : 1 }}
+          {affichees.map((c) => <th key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} draggable title="Glisser pour déplacer la colonne" style={{ cursor: "grab", opacity: glisse === c.cle ? 0.4 : 1 }}
             onDragStart={(e) => { setGlisse(c.cle); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.cle); }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const de = e.dataTransfer.getData("text/plain") || glisse; if (de) deplacer(de, c.cle); setGlisse(null); }}
             onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : <span onClick={() => clic(c.cle)} style={{ cursor: "pointer" }}>{libelle(c)}{tri?.cle === c.cle ? (tri.sens === 1 ? " ▲" : " ▼") : ""}</span>}</th>)}
           <th style={{ width: 28, position: "relative", textAlign: "right" }}>
             <button type="button" className="tc-btn" title="Colonnes à afficher" aria-label="Colonnes à afficher" onClick={() => setOuvert((o) => !o)}>⊞</button>
-            {ouvert && (
+            {ouvert && createPortal(
               <div className="tc-pop" role="dialog" aria-label="Colonnes disponibles">
                 <button type="button" className="tc-fermer" aria-label="Fermer" title="Fermer (Échap)" onClick={() => setOuvert(false)}>✕</button>
                 {colonnes.some((c) => c.code && c.nom) && (
@@ -161,7 +162,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
                   </div>
                 ))}
                 </div>
-              </div>
+              </div>, document.body
             )}
           </th>
         </tr>
@@ -170,7 +171,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
         {triees.map((l) => (
           <tr key={l.id}>
             {affichees.map((c) => (
-              <td key={c.cle} className={c.num ? "num" : undefined} style={l.tons?.[c.cle] ? { color: l.tons[c.cle], fontWeight: 700 } : undefined}>
+              <td key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} style={l.tons?.[c.cle] ? { color: l.tons[c.cle], fontWeight: 700 } : undefined}>
                 {c.cle === lienCle && l.href ? <Link href={l.href}>{l.cells[c.cle]}</Link> : l.cells[c.cle]}
                 {l.liens?.[c.cle] && <> <Link className="mini-lien" href={l.liens[c.cle].href} title={l.liens[c.cle].titre}>{l.liens[c.cle].label}</Link></>}
               </td>
@@ -180,7 +181,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
         ))}
         {!lignes.length && <tr><td colSpan={affichees.length + 1} className="muted">{vide ?? "Aucun résultat."}</td></tr>}
       </tbody>
-      {pieds && <tfoot className="tc-pied"><tr className="total">{affichees.map((c) => <td key={c.cle} className={c.num ? "num" : undefined} title={c.num && pieds[c.cle] && /prix|pmp|cump|co[uû]t/i.test(c.label) ? "Somme des prix de la sélection" : undefined}><b>{pieds[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}
+      {pieds && <tfoot className="tc-pied"><tr className="total">{affichees.map((c) => <td key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} title={c.num && pieds[c.cle] && /prix|pmp|cump|co[uû]t/i.test(c.label) ? "Somme des prix de la sélection" : undefined}><b>{pieds[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}
     </table>
     </>
   );
