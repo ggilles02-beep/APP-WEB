@@ -71,7 +71,7 @@ export function GrilleEtiquettes({ rows, liste, setListe, qteDe, dimOpts, enProm
               const r = l ? byId.get(l.id) : undefined;
               return (
                 <tr key={l ? `l${l.id}` : `v${gen}-${i}`} data-ligne={i}>
-                  <td className="tb-ind" />
+                  <td className="tb-ind">{i + 1}</td>
                   <td className="tb-code"><ArticleCell code autoFocus={i === 0 && !liste.length} products={choix} value={l?.id ?? ""} onChange={(id) => poser(i, id)} /></td>
                   <td className="tb-desc">{r ? <>{r.name}{r.dims ? <small className="muted"> {r.dims}</small> : null}</> : ""}</td>
                   <td>{r ? (r.code || <span className="err-txt">aucun</span>) : ""}</td>

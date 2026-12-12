@@ -1444,8 +1444,8 @@ table.list.grille-saisie.tableur input:not([type=checkbox]):not([type=radio]),
 }
 table.list.grille-saisie.tableur input:focus { outline: 1px dotted #333; outline-offset: -2px; background: #fffef0; }
 table.list.grille-saisie.tableur .qty-in { width: 100%; min-width: 4.5rem; }
-table.list.grille-saisie.tableur .tb-ind { width: 14px; min-width: 14px; padding: 0; background: #f0f0f0; text-align: center; font-size: .6rem; color: #222; }
-table.list.grille-saisie.tableur tbody tr:focus-within .tb-ind::before { content: "▶"; }
+table.list.grille-saisie.tableur .tb-ind { width: 26px; min-width: 26px; padding: 0 .15rem; background: #f0f0f0; text-align: right; font-size: .68rem; color: #555; font-variant-numeric: tabular-nums; }
+table.list.grille-saisie.tableur tbody tr:focus-within .tb-ind { background: #fde68a; color: #111; font-weight: 700; }
 table.list.grille-saisie.tableur .tb-code { width: 9rem; }
 table.list.grille-saisie.tableur .tb-code .art-cell { min-width: 0; }
 table.list.grille-saisie.tableur .art-loupe { display: none; }
@@ -2542,3 +2542,23 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .tc-pop select { width: auto; height: 26px; min-height: 0; padding: 0 .4rem; font-size: .8rem; border-radius: 6px; }
 .tc-pop > .row { font-size: .8rem; }
 :is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) > div:has(> label), :is(form[data-filtres], .ach-filtres, .filtres, main form.card.row) .field { align-items: stretch !important; text-align: left; }
+/* Numéro de ligne (GYL 12 déc.) : colonne étroite en première position. */
+.n-ligne, .dr-n { width: 2.2rem; color: #666; font-variant-numeric: tabular-nums; }
+/* Les numéros de ligne ne servent qu'à l'écran : ni impression, ni PDF, ni Excel. */
+@media print { .n-ligne, .tb-ind, .dr-n { display: none !important; } }
+.menu-ligne { position: fixed; z-index: 1100; background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.2); padding: .2rem; min-width: 12.5rem; display: flex; flex-direction: column; }
+.menu-ligne-item { text-align: left; background: transparent; border: 0; padding: .3rem .6rem; font-size: .82rem; border-radius: 4px; cursor: pointer; }
+.menu-ligne-item:hover { background: #eef2ff; }
+.menu-ligne-item.danger { color: #b91c1c; }
+@media print { .menu-ligne { display: none; } }
+/* Fenêtre de critères en colonnes, sur une seule page (GYL 12 déc.). */
+.inv-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1rem; align-items: start; }
+.inv-cols .inv-grille { grid-template-columns: 1fr; }
+.inv-cols .inv-bloc { margin: 0 0 .3rem; }
+.inv-cols .inv-span2 { grid-column: span 2; }
+.inv-cols .inv-span2 .inv-grille { grid-template-columns: 1fr 1fr; }
+.inv-cols .inv-bloc .inv-grille .chk { margin: 0; }
+.inv-cols .inv-bases .inv-grille { grid-template-columns: 1fr 1fr; }
+.inv-cols .inv-bloc h2 { margin-bottom: .15rem; }
+.inv-cols .inv-grille { gap: .15rem 1rem; }
+.inv-cols .inv-grille .field { grid-template-columns: 5.5rem 1fr; }

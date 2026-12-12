@@ -7,7 +7,9 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { TransfertLine } from "@/db/schema";
-import { requireManager } from "@/lib/auth";
+import { requireAction, requireManager } from "@/lib/auth";
+import { lirePreference } from "@/app/app/preferences-actions";
+import { etabTravail, fournisseursDemande, peutTraiter } from "@/lib/transferts-demande";
 import { addMovement } from "@/lib/stock";
 import { logEvent } from "@/lib/events";
 import { deplacerNumeros, evt } from "@/lib/series";
@@ -227,4 +229,63 @@ export async function facturerSelection(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Facturation de ${nb} transfert(s) : ${numeros.map(refFt).join(", ")}` });
   revalidatePath("/app/stock", "layout");
   retour("ok=" + numeros.join(","));
+}
+
+/** Demande de transfert d'un magasin : il réclame des articles à un autre établissement ou au dépôt central. Aucun stock ne bouge avant l'accord du dépôt qui expédie. */
+export async function creerDemandeTransfert(f: FormData) {
+  const { user, tenant, d } = await requireAction("demandeTransfert");
+  const err = (m: string) => redirect(`/app/stock/transferts/demande?err=${encodeURIComponent(m)}`);
+  const mien = etabTravail(tenant.settings, (await lirePreference("etablissement")) as string | null);
+  const etabDemandeur = d.gerant && String(f.get("etab") ?? "") ? String(f.get("etab")) : mien;
+  const depots = depotsInfo(tenant.settings);
+  const vers = depots.find((x) => x.etablissement === etabDemandeur && x.principal)?.code ?? depots.find((x) => x.etablissement === etabDemandeur)?.code;
+  if (!vers) err("Ton établissement n'a pas de dépôt : la demande ne peut pas être enregistrée.");
+  const de = String(f.get("de") ?? "");
+  if (!fournisseursDemande(tenant.settings, etabDemandeur, d.gerant).some((x) => x.code === de)) err("Choisis un dépôt auquel tu peux demander des articles.");
+  const ids = f.getAll("line_product").map(String), qtys = f.getAll("line_qty");
+  const saisies = ids.map((id, i) => ({ id, qty: num(qtys[i]) })).filter((l) => l.id && l.qty > 0);
+  if (!saisies.length) err("Indique au moins un article et une quantité.");
+  const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, saisies.map((l) => l.id))) });
+  const byId = new Map(prods.map((p) => [p.id, p]));
+  const reg = reglagesTransferts(tenant.settings);
+  const lines: TransfertLine[] = saisies.filter((l) => byId.has(l.id)).map((l) => {
+    const p = byId.get(l.id)!;
+    return { productId: p.id, name: p.name, sku: p.sku, dimension: (p.variant?.values ?? []).join(" / "), qty: l.qty, qtyDemandee: l.qty, prixCents: prixCession(reg, p as never, etabDemandeur), vatRate: reg.tva === "exoneree" ? 0 : p.vatRate };
+  });
+  const souhait = String(f.get("souhait") ?? "").trim();
+  const [r] = await db.select({ n: sql<number>`coalesce(max(${schema.transferts.number}), 0)::int` }).from(schema.transferts).where(eq(schema.transferts.tenantId, tenant.id));
+  const number = (r?.n ?? 0) + 1;
+  const [t] = await db.insert(schema.transferts).values({
+    tenantId: tenant.id, number, depotFrom: de, depotTo: vers!, status: "demande", lines,
+    note: String(f.get("note") ?? "").trim() || null, createdBy: user.name,
+    infos: { etablissement: etabDemandeur, demandeur: user.name, ...(/^\d{4}-\d{2}-\d{2}$/.test(souhait) ? { souhaitLe: souhait } : {}) },
+  }).returning();
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Demande de transfert ${refTr(number)} : ${vers} demande ${lines.length} ligne(s) à ${de}` });
+  revalidatePath("/app/stock", "layout");
+  redirect(fiche(t.id, "ok=" + encodeURIComponent(`Demande ${refTr(number)} envoyée à ${de} : elle attend son accord.`)));
+}
+
+/** Le dépôt qui expédie répond à une demande : accord (quantités éventuellement revues, 0 = ligne retirée) qui émet le transfert, ou refus motivé. */
+export async function traiterDemande(f: FormData) {
+  const { user, tenant, d } = await requireManager();
+  const t = await charger(tenant.id, String(f.get("id")));
+  if (t.status !== "demande") redirect(fiche(t.id));
+  const mien = etabTravail(tenant.settings, (await lirePreference("etablissement")) as string | null);
+  if (!peutTraiter(tenant.settings, t.depotFrom, mien, d.gerant)) redirect(fiche(t.id, "err=" + encodeURIComponent("Seul le dépôt qui expédie peut répondre à cette demande.")));
+  const refuser = String(f.get("decision")) === "refuser";
+  const accordes = f.getAll("accorde");
+  const lines: TransfertLine[] = t.lines.map((l, i) => ({ ...l, qtyDemandee: l.qtyDemandee ?? l.qty, qty: refuser ? l.qty : Math.max(0, accordes[i] === undefined || String(accordes[i]).trim() === "" ? l.qty : num(accordes[i])) })).filter((l) => refuser || l.qty > 0);
+  if (refuser || !lines.length) {
+    const motif = String(f.get("motif") ?? "").trim() || (refuser ? "Refusée" : "Aucune quantité accordée");
+    await db.update(schema.transferts).set({ status: "annule", infos: { ...t.infos, refus: motif, refusPar: user.name } }).where(eq(schema.transferts.id, t.id));
+    await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Demande de transfert ${refTr(t.number)} refusée : ${motif}` });
+    revalidatePath("/app/stock", "layout");
+    redirect(fiche(t.id, "ok=" + encodeURIComponent("Demande refusée : le magasin demandeur le voit dans sa liste.")));
+  }
+  await db.update(schema.transferts).set({ status: "emis", lines, emisLe: new Date(), emisPar: user.name }).where(eq(schema.transferts.id, t.id));
+  await emettreLignes(tenant.id, principalDe(tenant.settings), t.depotFrom, lines, refTr(t.number), user.name);
+  const revu = lines.length !== t.lines.length || lines.some((l) => l.qty !== l.qtyDemandee);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Demande ${refTr(t.number)} acceptée${revu ? " avec quantités modifiées" : ""} et transfert émis` });
+  revalidatePath("/app/stock", "layout");
+  redirect(fiche(t.id, "ok=" + encodeURIComponent(`Demande acceptée${revu ? " (quantités revues)" : ""} : la marchandise est en transit vers ${t.depotTo}.`)));
 }

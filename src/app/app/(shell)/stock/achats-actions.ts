@@ -27,7 +27,9 @@ import { mouvementsDeValidation } from "@/lib/inventaire-devalidation";
 import { listeDepots, stockDesDepots, depotsValides } from "@/lib/inventaire-depots";
 import { etablissementsInventaire } from "@/lib/inventaire-etab";
 import { lirePreference } from "@/app/app/preferences-actions";
-import { METHODES_VALO, estMethodeValo, valorisationArticles, type MethodeValo } from "@/lib/valorisation";
+import { METHODES_VALO, METHODES_COURTES, estMethodeValo, valorisationArticles, type MethodeValo } from "@/lib/valorisation";
+import { articleRows } from "@/lib/recherche";
+import { CRITERES, repondAuxCriteres } from "@/lib/inventaire-criteres";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (v: unknown) => {
@@ -335,69 +337,119 @@ async function appliquerValidation(user: { id: string; name: string }, tenantId:
   return n;
 }
 
-/** Validation des inventaires (GYL 12 déc.) : valider à tout moment un ou plusieurs inventaires en cours, sans ouvrir leur fiche. */
-export async function validerInventaires(f: FormData) {
-  const { user, tenant } = await requireManager();
-  const ids = [...new Set(f.getAll("ids").map(String).filter(Boolean))];
-  if (!ids.length) redirect("/app/stock/inventaires/validation?err=vide");
-  const aZero = str(f, "nonComptes") === "zero";
-  let ok = 0, deja = 0;
-  for (const id of ids) {
-    const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, id), eq(schema.inventories.tenantId, tenant.id)) });
-    if (!inv || inv.status !== "en_cours") { deja++; continue; }
-    const r = await appliquerValidation({ id: user.id, name: user.name }, tenant.id, inv, inv.lines.map((l) => ({ ...l })), aZero);
-    if (r === null) deja++; else ok++;
-  }
-  revalidatePath("/app/stock", "layout");
-  redirect(`/app/stock/inventaires/validation?ok=${ok}&deja=${deja}`);
-}
-
 /** Éditions d'un inventaire (GYL 12 déc.) : feuille de comptage, état des écarts, valorisation ; rapport A4 avec Imprimer / Télécharger / Fermer. */
 export async function editerInventaire(f: FormData) {
   const { user, tenant } = await requireManager();
   const retour = "/app/stock/inventaires/editions";
-  const inv = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, str(f, "id")), eq(schema.inventories.tenantId, tenant.id)) });
-  if (!inv) redirect(`${retour}?err=choix`);
+  const inv0 = await db.query.inventories.findFirst({ where: and(eq(schema.inventories.id, str(f, "id")), eq(schema.inventories.tenantId, tenant.id)) });
+  if (!inv0) redirect(`${retour}?err=choix`);
   const etat = str(f, "etat");
+  // Mêmes critères de sélection que la création d'un inventaire (GYL 12 déc.) : l'édition ne porte que sur les articles retenus.
+  const sp: Record<string, string> = {};
+  for (const [k, v] of f.entries()) if (typeof v === "string" && v) sp[k] = v;
+  const statut = sp.statut ?? "";
+  const infos0: [string, string][] = [];
+  const critere = CRITERES.some(([k]) => sp[k]) || !!sp.q || sp.stock === "1" || !!sp.actif || Object.keys(sp).some((k) => /^dim|^masque/.test(k));
+  let inv = inv0;
+  if (critere) {
+    const { rows } = await articleRows(tenant.id, tenant.settings, tenant.metier);
+    const byIdA = new Map(rows.map((r) => [r.id, r]));
+    const dc = dimCritFrom(sp);
+    const di = hasDimCrit(dc) ? await dimInfos(tenant.id) : null;
+    inv = { ...inv0, lines: inv0.lines.filter((l) => { const r = byIdA.get(l.productId); return !!r && repondAuxCriteres(byIdA, r, sp, dc, di) && (!sp.actif || (sp.actif === "oui") === r.active); }) };
+  }
+  // Statut de ligne : compté, non compté, avec écart, écart positif, écart négatif.
+  const ecartDe = (l: LigneInv) => (l.counted === null ? 0 : Math.round((l.counted - l.expected) * 1000) / 1000);
+  if (statut) {
+    inv = { ...inv, lines: inv.lines.filter((l) => statut === "compte" ? l.counted !== null : statut === "noncompte" ? l.counted === null : statut === "ecart" ? l.counted !== null && ecartDe(l) !== 0 : statut === "plus" ? ecartDe(l) > 0 : statut === "moins" ? ecartDe(l) < 0 : true) };
+  }
+  if ((critere || statut) && !inv.lines.length) redirect(`${retour}?err=vide`);
   const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, inv.lines.map((l) => l.productId))), columns: { id: true, costCents: true, profile: true, parentId: true } });
   const par = new Map(prods.map((p) => [p.id, p]));
-  // Base de valorisation choisie (GYL 12 déc.) : sans valeur pour un article, repli sur le prix d'achat de la fiche, puis 0 ; le nombre d'articles concernés est rappelé dans l'en-tête.
-  const baseV: MethodeValo = estMethodeValo(str(f, "base")) ? (str(f, "base") as MethodeValo) : "pa";
+  // Tri multiple (ordre et sens) choisi dans la fenêtre des critères.
+  const valTri = (l: LigneInv, k: string): string | number => {
+    const p = par.get(l.productId);
+    if (k === "sku") return l.sku ?? "";
+    if (k === "name") return l.name;
+    if (k === "category") return l.category ?? "";
+    if (k === "famille") return p && typeof p.profile.famille === "string" ? p.profile.famille : "";
+    if (k === "expected") return l.expected;
+    if (k === "counted") return l.counted ?? -1e9;
+    if (k === "ecart") return ecartDe(l);
+    return "";
+  };
+  const niveaux = [1, 2, 3].map((n) => ({ k: sp[`tri${n}`] ?? "", dir: sp[`sens${n}`] === "desc" ? -1 : 1 })).filter((x) => x.k);
+  if (niveaux.length) {
+    const cmp = (a: string | number, b: string | number) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "fr", { numeric: true }));
+    inv = { ...inv, lines: [...inv.lines].sort((a, b) => { for (const n of niveaux) { const c = cmp(valTri(a, n.k), valTri(b, n.k)); if (c) return c * n.dir; } return 0; }) };
+  }
+  if (niveaux.length) infos0.push(["Tri", niveaux.map((n) => `${({ sku: "code", name: "désignation", category: "catégorie", famille: "famille", expected: "théorique", counted: "compté", ecart: "écart" } as Record<string, string>)[n.k]} ${n.dir > 0 ? "↑" : "↓"}`).join(", ")]);
+  // Bases de valorisation cochées (GYL 12 déc.) : une colonne de prix et de valeur par base, au prix de la date de l'inventaire ; sans valeur pour un article, repli sur le prix d'achat de la fiche.
+  const choisies = [...new Set(f.getAll("base").map(String))].filter(estMethodeValo);
+  const bases: MethodeValo[] = choisies.length ? choisies : ["pr"];
   const unitesV = etat === "comptage" ? new Map<string, Record<MethodeValo, number | null>>() : new Map((await valorisationArticles(tenant.id, { date: inv.dateInventaire ?? undefined })).map((a) => [a.id, a.unit]));
-  let replis = 0;
-  const repli = new Set<string>();
-  const cout = (id: string) => {
-    const v = unitesV.get(id)?.[baseV];
+  const repli = new Map<MethodeValo, Set<string>>(bases.map((b) => [b, new Set<string>()]));
+  const cout = (id: string, b: MethodeValo) => {
+    const v = unitesV.get(id)?.[b];
     if (v != null) return v;
-    if (!repli.has(id)) { repli.add(id); replis++; }
+    repli.get(b)!.add(id);
     return par.get(id)?.costCents ?? 0;
   };
+  const court = (b: MethodeValo) => METHODES_COURTES[b];
   const famille = (id: string) => { const p = par.get(id); const v = p && typeof p.profile.famille === "string" ? p.profile.famille.trim() : ""; return v || "Sans famille"; };
   const eur = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
   const qte = (n: number) => n.toLocaleString("fr-FR");
   const retenu = (l: LigneInv) => (l.counted === null ? l.expected + (l.mvt ?? 0) : Math.max(0, l.counted + (l.mvt ?? 0)));
   const jour = inv.dateInventaire ? inv.dateInventaire.split("-").reverse().join("/") : "";
   const infos: [string, string][] = [["Inventaire", `I${pad(inv.number)} · ${inv.type === "total" ? "total" : "tournant"}`], ...(inv.etablissement ? [["Établissement", inv.etablissement], ["Dépôts", listeDepots(inv.depot).join(", ") || "tous"]] as [string, string][] : []), ["Date", jour], ["Libellé", inv.label], ["Statut", inv.status === "valide" ? "Validé" : inv.status === "abandonne" ? "Abandonné" : "En cours"]];
-  const infoBase = () => { if (etat !== "comptage") infos.push(["Base de valorisation", METHODES_VALO[baseV] + (inv.dateInventaire ? ` · prix au ${jour}` : "") + (replis ? ` (${replis} article${replis > 1 ? "s" : ""} sans cette valeur : prix d'achat de la fiche)` : "")]); };
+  infos.push(...infos0);
+  if (critere || statut) infos.push(["Sélection", `${inv.lines.length} article(s) sur ${inv0.lines.length}`]);
+  const infoBase = () => { if (etat !== "comptage") for (const b of bases) { const n = repli.get(b)!.size; infos.push([`Base : ${METHODES_VALO[b]}`, (inv.dateInventaire ? `prix au ${jour}` : "prix actuels") + (n ? ` (${n} article${n > 1 ? "s" : ""} sans cette valeur : prix d'achat de la fiche)` : "")]); } };
   let rapport: Parameters<typeof enregistrerRapport>[1];
   if (etat === "comptage") {
-    const lignes = [...inv.lines].sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "", "fr") || a.name.localeCompare(b.name, "fr"));
+    const lignes = [...inv.lines].sort((a, b) => niveaux.length ? 0 : (a.category ?? "").localeCompare(b.category ?? "", "fr") || a.name.localeCompare(b.name, "fr"));
     rapport = { titre: `Feuille de comptage I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Articles", lignes.length]], sections: [{ titre: "Articles à compter", colonnes: ["Réf.", "Article", "Catégorie", "Stock théorique", "Compté"], num: [3], lignes: lignes.map((l) => [l.sku ?? "", l.name, l.category ?? "", qte(l.expected), "........."]) }] };
   } else if (etat === "ecarts") {
-    // Écarts valorisés (GYL 12 déc.) : écart × prix de la base choisie, au prix de la date de l'inventaire ; totaux positif, négatif et net.
+    // Écarts valorisés : écart × prix de chaque base cochée ; totaux positif, négatif et net par base.
     const comptes = inv.lines.filter((l) => l.counted !== null);
-    const ec = comptes.filter((l) => l.counted !== l.expected).map((l) => { const e = Math.round(((l.counted ?? 0) - l.expected) * 1000) / 1000; const u = cout(l.productId); return { l, e, u, v: Math.round(e * u) }; }).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
-    const plus = ec.filter((x) => x.v > 0).reduce((a, x) => a + x.v, 0), moins = ec.filter((x) => x.v < 0).reduce((a, x) => a + x.v, 0);
-    const val = plus + moins;
-    rapport = { titre: `État des écarts valorisés I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Articles", inv.lines.length], ["Comptés", comptes.length], ["Avec écart", ec.length], ["Écarts positifs", eur(plus)], ["Écarts négatifs", eur(moins)], ["Écart net", eur(val)]], sections: [{ titre: "Écarts", colonnes: ["Réf.", "Article", "Théorique", "Compté", "Écart", "Prix unitaire", "Valeur"], num: [2, 3, 4, 5, 6], lignes: ec.map((x) => [x.l.sku ?? "", x.l.name, qte(x.l.expected), qte(x.l.counted ?? 0), qte(x.e), eur(x.u), eur(x.v)]), total: ["", "Total", "", "", qte(ec.reduce((a, x) => a + x.e, 0)), "", eur(val)] }], notes: [`Valeur de chaque écart = écart × prix (${METHODES_VALO[baseV].toLowerCase()}${inv.dateInventaire ? `, au ${jour}` : ""}).`] };
+    const ec = comptes.filter((l) => l.counted !== l.expected).map((l) => {
+      const e = Math.round(((l.counted ?? 0) - l.expected) * 1000) / 1000;
+      const u = bases.map((b) => cout(l.productId, b));
+      return { l, e, u, v: u.map((x) => Math.round(e * x)) };
+    }).sort((a, b) => (niveaux.length ? 0 : Math.abs(b.v[0]) - Math.abs(a.v[0])));
+    const somme = (i: number, signe: 1 | -1) => ec.reduce((a, x) => a + (signe * x.v[i] > 0 ? x.v[i] : 0), 0);
+    const colonnes = ["Réf.", "Article", "Théorique", "Compté", "Écart", ...bases.flatMap((b) => [`Prix ${court(b)}`, `Valeur ${court(b)}`])];
+    rapport = {
+      titre: `État des écarts valorisés I${pad(inv.number)}`, par: user.name, infos,
+      compteurs: [["Articles", inv.lines.length], ["Comptés", comptes.length], ["Avec écart", ec.length], ...bases.flatMap((b, i) => [[`Écarts positifs ${court(b)}`, eur(somme(i, 1))], [`Écarts négatifs ${court(b)}`, eur(somme(i, -1))], [`Écart net ${court(b)}`, eur(somme(i, 1) + somme(i, -1))]] as [string, string][])],
+      sections: [{
+        titre: "Écarts", colonnes, num: colonnes.map((_, i) => i).filter((i) => i >= 2),
+        lignes: ec.map((x) => [x.l.sku ?? "", x.l.name, qte(x.l.expected), qte(x.l.counted ?? 0), qte(x.e), ...bases.flatMap((_, i) => [eur(x.u[i]), eur(x.v[i])])]),
+        total: ["", "Total", "", "", qte(ec.reduce((a, x) => a + x.e, 0)), ...bases.flatMap((_, i) => ["", eur(ec.reduce((a, x) => a + x.v[i], 0))])],
+      }],
+      notes: [`Valeur de chaque écart = écart × prix de la base${inv.dateInventaire ? `, au ${jour}` : ""}.`],
+    };
   } else if (etat === "valorisation") {
-    const g = new Map<string, { n: number; avant: number; apres: number }>();
+    // Valorisation avant / après par famille, une triple colonne (avant, après, écart) par base cochée.
+    type G = { n: number; avant: number[]; apres: number[] };
+    const vide = (): G => ({ n: 0, avant: bases.map(() => 0), apres: bases.map(() => 0) });
+    const g = new Map<string, G>();
     for (const l of inv.lines) {
-      const k = famille(l.productId); const x = g.get(k) ?? { n: 0, avant: 0, apres: 0 };
-      x.n++; x.avant += Math.round(l.expected * cout(l.productId)); x.apres += Math.round(retenu(l) * cout(l.productId)); g.set(k, x);
+      const k = famille(l.productId); const x = g.get(k) ?? vide();
+      x.n++;
+      bases.forEach((b, i) => { const u = cout(l.productId, b); x.avant[i] += Math.round(l.expected * u); x.apres[i] += Math.round(retenu(l) * u); });
+      g.set(k, x);
     }
-    const tot = [...g.values()].reduce((a, x) => ({ n: a.n + x.n, avant: a.avant + x.avant, apres: a.apres + x.apres }), { n: 0, avant: 0, apres: 0 });
-    rapport = { titre: `Valorisation de l'inventaire I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Valeur avant", eur(tot.avant)], ["Valeur après", eur(tot.apres)], ["Écart de valeur", eur(tot.apres - tot.avant)]], sections: [{ titre: "Par famille", colonnes: ["Famille", "Articles", "Valeur avant", "Valeur après", "Écart"], num: [1, 2, 3, 4], lignes: [...g.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([k, x]) => [k, x.n, eur(x.avant), eur(x.apres), eur(x.apres - x.avant)]), total: ["Total", tot.n, eur(tot.avant), eur(tot.apres), eur(tot.apres - tot.avant)] }], notes: ["Valeur au prix de revient (prix d'achat de la fiche article). « Après » = quantité comptée (articles non comptés : quantité théorique)."] };
+    const tot = vide();
+    for (const x of g.values()) { tot.n += x.n; bases.forEach((_, i) => { tot.avant[i] += x.avant[i]; tot.apres[i] += x.apres[i]; }); }
+    const cellules = (x: G) => bases.flatMap((_, i) => [eur(x.avant[i]), eur(x.apres[i]), eur(x.apres[i] - x.avant[i])]);
+    const colonnes = ["Famille", "Articles", ...bases.flatMap((b) => [`Avant ${court(b)}`, `Après ${court(b)}`, `Écart ${court(b)}`])];
+    rapport = {
+      titre: `Valorisation de l'inventaire I${pad(inv.number)}`, par: user.name, infos,
+      compteurs: bases.flatMap((b, i) => [[`Valeur avant ${court(b)}`, eur(tot.avant[i])], [`Valeur après ${court(b)}`, eur(tot.apres[i])], [`Écart de valeur ${court(b)}`, eur(tot.apres[i] - tot.avant[i])]] as [string, string][]),
+      sections: [{ titre: "Par famille", colonnes, num: colonnes.map((_, i) => i).filter((i) => i >= 1), lignes: [...g.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([k, x]) => [k, x.n, ...cellules(x)]), total: ["Total", tot.n, ...cellules(tot)] }],
+      notes: ["« Après » = quantité comptée (articles non comptés : quantité théorique)."],
+    };
   } else redirect(`${retour}?err=choix`);
   infoBase();
   const rid = await enregistrerRapport(tenant.id, rapport);

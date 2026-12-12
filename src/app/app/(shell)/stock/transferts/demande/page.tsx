@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { requireAction } from "@/lib/auth";
+import { productsForLines } from "@/lib/achats";
+import { dimOptions } from "@/lib/dimfiltre";
+import { LinesEditor } from "@/components/LinesEditor";
+import { lirePreference } from "@/app/app/preferences-actions";
+import { etablissementsFor } from "@/lib/societe";
+import { etabTravail, fournisseursDemande } from "@/lib/transferts-demande";
+import { creerDemandeTransfert } from "../actions";
+
+/** Demande de transfert : un magasin réclame des articles à un autre établissement ou au dépôt central. */
+export default async function DemandeTransfert({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { tenant, d } = await requireAction("demandeTransfert");
+  const sp = await searchParams;
+  const mien = etabTravail(tenant.settings, (await lirePreference("etablissement")) as string | null);
+  const { etablissements } = etablissementsFor(tenant.settings);
+  const fournis = fournisseursDemande(tenant.settings, mien, d.gerant);
+  const products = await productsForLines(tenant.id);
+  const initial = sp.article && products.some((p) => p.id === sp.article) ? [{ productId: sp.article, qty: Number(sp.qte) || 1, costCents: products.find((p) => p.id === sp.article)!.costCents }] : [];
+  const nomMien = etablissements.find((e) => e.code === mien)?.name ?? mien;
+  return (
+    <>
+      <h1>Créer une demande de transfert</h1>
+      {sp.err && <p className="error">{sp.err}</p>}
+      <form action={creerDemandeTransfert} className="card">
+        <div className="entete">
+          {d.gerant ? (
+            <div className="field"><label htmlFor="etab">Établissement demandeur</label><select id="etab" name="etab" defaultValue={mien}>{etablissements.filter((e) => !e.closed).map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
+          ) : (
+            <div className="field"><label>Établissement demandeur</label><input value={`${mien} · ${nomMien}`} readOnly aria-label="Établissement demandeur" /></div>
+          )}
+          <div className="field"><label htmlFor="de">Demander à (dépôt)</label>
+            <select id="de" name="de" required defaultValue={sp.de ?? ""}><option value="">— Choisir —</option>
+              {fournis.map((x) => <option key={x.code} value={x.code}>{x.etablissement} · {x.etabName} · {x.code} {x.name}{x.central ? " · central" : ""}</option>)}
+            </select></div>
+          <div className="field"><label htmlFor="souhait">Date souhaitée</label><input id="souhait" name="souhait" type="date" /></div>
+          <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" placeholder="Ex. : réassort urgent de la vitrine" /></div>
+        </div>
+        <h3 className="titre-lignes">Articles demandés</h3>
+        <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={initial} qtyLabel="Quantité" pied={{ tva: false, enregistrer: false, fermer: "/app/stock/transferts" }} />
+        <div className="row" style={{ gap: ".5rem" }}>
+          <button className="btn btn-primary">Envoyer la demande</button>
+          <Link className="btn" href="/app/stock/transferts">Annuler</Link>
+        </div>
+      </form>
+    </>
+  );
+}

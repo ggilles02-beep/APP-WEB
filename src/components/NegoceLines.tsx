@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { conditionLigne, conditionsDuTiers, resumeGenerales, type ConditionsSaisie } from "@/lib/conditions";
 import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
+import { useMenuLigne } from "@/components/MenuLigne";
 import { ArticleCell } from "@/components/ArticleCell";
 import { navTableur } from "@/components/tableur";
 import { useOrdreColonnes } from "@/components/useOrdreColonnes";
@@ -69,6 +70,12 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
     const next = ls.map((l) => (l.key === key ? { ...l, ...patch } : l));
     return next[next.length - 1]?.productId ? [...next, ...vides(Math.max(0, ...next.map((x) => x.key)) + 1, 5)] : next;
   });
+  const cleSuivante = (ls: L[]) => Math.max(0, ...ls.map((x) => x.key)) + 1;
+  const { ouvrir, menu } = useMenuLigne(!readOnly, {
+    inserer: (i, apres) => setLines((ls) => { const at = apres ? i + 1 : i; return [...ls.slice(0, at), ...vides(cleSuivante(ls), 1), ...ls.slice(at)]; }),
+    supprimer: (i) => setLines((ls) => { const r = ls.filter((_, j) => j !== i); return r.length ? r : vides(cleSuivante(ls), 5); }),
+    dupliquer: (i) => setLines((ls) => [...ls.slice(0, i + 1), { ...ls[i], key: cleSuivante(ls) }, ...ls.slice(i + 1)]),
+  });
   const plus = (k: number) => setLines((ls) => [...ls, ...vides(Math.max(0, ...ls.map((x) => x.key)) + 1, k)]);
   const ht = (l: L) => n(l.qty) * n(l.price) * (1 - n(l.remise) / 100);
   const parTaux = new Map<number, number>();
@@ -81,6 +88,7 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
   const generales = conditions && tiers ? resumeGenerales(conditions.generales[tiers]) : "";
   return (
     <div className="lines-ed">
+      {menu}
       {generales && <p className="cond-info">Conditions : {generales}</p>}
       <div className="grille-scroll" ref={zone}>
       <table className="list an-liste grille-saisie tableur" ref={col.ref} onKeyDown={navTableur}>
@@ -91,8 +99,8 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
           {lines.map((l, idx) => {
             const p = byId.get(l.productId);
             return (
-              <tr key={l.key}>
-                <td className="tb-ind" />
+              <tr key={l.key} onContextMenu={(e) => ouvrir(e, idx)}>
+                <td className="tb-ind">{idx + 1}</td>
                 <td className="tb-code">
                   {readOnly ? (
                     <><input type="hidden" name="line_product" value={l.productId} />{p ? p.sku || p.ean || "" : ""}</>

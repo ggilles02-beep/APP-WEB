@@ -33,10 +33,11 @@ export default async function VenteDetail({ params }: { params: Promise<{ id: st
         </div>
       </div>
       <table className="list">
-        <thead><tr><th>Article</th><th className="num">Qté</th><th className="num">PU TTC</th><th className="num">TVA</th><th className="num">Remise</th><th className="num">Total</th></tr></thead>
+        <thead><tr><th className="num n-ligne">N°</th><th>Article</th><th className="num">Qté</th><th className="num">PU TTC</th><th className="num">TVA</th><th className="num">Remise</th><th className="num">Total</th></tr></thead>
         <tbody>
-          {d.lines.map((l) => (
+          {d.lines.map((l, i) => (
             <tr key={l.id}>
+              <td className="num n-ligne">{i + 1}</td>
               <td>{l.label}{l.note && <div className="muted">📝 {l.note}</div>}</td>
               <td className="num">{l.quantity.toLocaleString("fr-FR")}</td>
               <td className="num">{euros(l.unitPriceCents)}</td>

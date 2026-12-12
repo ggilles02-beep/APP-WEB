@@ -11,7 +11,10 @@ export const STATUTS_TR: Record<string, { label: string; bg: string; fg: string 
   recu: { label: "Reçu", bg: "#d1fae5", fg: "#047857" },
   ecart: { label: "Reçu avec écart", bg: "#fee2e2", fg: "#991b1b" },
   annule: { label: "Annulé", bg: "#f3f4f6", fg: "#6b7280" },
+  refuse: { label: "Refusée", bg: "#fee2e2", fg: "#991b1b" },
 };
+/** Clé d'affichage du statut : une demande refusée est un transfert annulé avec un motif de refus. */
+export const cleStatut = (t: { status: string; infos?: { refus?: string } | null }) => (t.status === "annule" && t.infos?.refus ? "refuse" : t.status);
 export const refTr = (n: number) => "TR" + String(n).padStart(5, "0");
 
 export type DepotInfo = { code: string; name: string; etablissement: string; etabName: string; central: boolean; visible: boolean; principal: boolean; ferme: boolean };
@@ -91,9 +94,10 @@ export async function listeTransferts(tenantId: string, s: TenantSettings, f: Fi
   const etabDe = (c: string) => depots.find((d) => d.code === c)?.etablissement ?? "";
   const q = (f.q ?? "").trim().toLowerCase();
   return rows
-    .filter((t) => !f.etab || (f.vue === "recus" ? etabDe(t.depotTo) === f.etab : f.vue === "emis" ? etabDe(t.depotFrom) === f.etab : etabDe(t.depotFrom) === f.etab || etabDe(t.depotTo) === f.etab))
+    .filter((t) => !f.etab || (f.vue === "recus" ? etabDe(t.depotTo) === f.etab : f.vue === "demandes" || f.vue === "emis" ? etabDe(t.depotFrom) === f.etab : etabDe(t.depotFrom) === f.etab || etabDe(t.depotTo) === f.etab))
     .filter((t) => f.vue !== "recus" || t.status !== "demande")
-    .filter((t) => !f.statut || t.status === f.statut)
+    .filter((t) => f.vue !== "demandes" || t.status === "demande")
+    .filter((t) => !f.statut || cleStatut(t) === f.statut)
     .filter((t) => !q || refTr(t.number).toLowerCase().includes(q) || t.lines.some((l) => [l.name, l.sku ?? "", l.dimension].some((v) => v.toLowerCase().includes(q))))
     .map((t) => ({
       ...t, ref: refTr(t.number),

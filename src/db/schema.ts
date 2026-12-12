@@ -329,7 +329,7 @@ export const assets = pgTable(
 // ---- Achats et inventaires (module Gestion) ----
 /** Pied de pièce (GYL, 9 déc.) : remise globale %, port HT et son taux de TVA, acompte versé (centimes). */
 /** En-tête de pièce (GYL, 9 déc.) : commercial, référence interne, devise. */
-export type InfosPiece = { etablissement?: string; commercial?: string; refInterne?: string; devise?: string };
+export type InfosPiece = { etablissement?: string; commercial?: string; refInterne?: string; devise?: string; souhaitLe?: string; demandeur?: string; refus?: string; refusPar?: string };
 /** Frais du pied (GYL 9 déc. : « port et frais autres taxe et éco-participation ») : montant ou % du HT après remise ; tva < 0 = non soumis à TVA. */
 export type PiedFrais = { montantCents?: number; pct?: number; tva: number };
 export type Pied = { remisePct?: number; portCents?: number; portTva?: number; portPct?: number; acompteCents?: number; frais?: Partial<Record<"frais" | "taxes" | "eco", PiedFrais>> };
@@ -523,7 +523,7 @@ export const stockDepots = pgTable(
   (t) => [uniqueIndex("stock_depots_unq").on(t.tenantId, t.productId, t.depot)],
 );
 
-export type TransfertLine = { productId: string; name: string; sku: string | null; dimension: string; qty: number; recu?: number; prixCents?: number; vatRate?: number; series?: string[] };
+export type TransfertLine = { productId: string; name: string; sku: string | null; dimension: string; qty: number; recu?: number; prixCents?: number; vatRate?: number; series?: string[]; qtyDemandee?: number };
 export const transferts = pgTable(
   "transferts",
   {

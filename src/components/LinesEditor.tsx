@@ -5,6 +5,7 @@ import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";
 import { ArticleCell } from "@/components/ArticleCell";
 import { navTableur } from "@/components/tableur";
+import { useMenuLigne } from "@/components/MenuLigne";
 import { useOrdreColonnes } from "@/components/useOrdreColonnes";
 import { PiedPiece, type PiedOptions } from "@/components/PiedPiece";
 
@@ -83,6 +84,12 @@ export function LinesEditor({
     const next = ls.map((l) => (l.key === key ? { ...l, ...patch } : l));
     return next[next.length - 1]?.productId ? [...next, ...vides(Math.max(0, ...next.map((x) => x.key)) + 1, 5)] : next;
   });
+  const cleSuivante = (ls: L[]) => Math.max(0, ...ls.map((x) => x.key)) + 1;
+  const { ouvrir, menu } = useMenuLigne(!readOnly, {
+    inserer: (i, apres) => setLines((ls) => { const at = apres ? i + 1 : i; return [...ls.slice(0, at), ...vides(cleSuivante(ls), 1), ...ls.slice(at)]; }),
+    supprimer: (i) => setLines((ls) => { const r = ls.filter((_, j) => j !== i); return r.length ? r : vides(cleSuivante(ls), 5); }),
+    dupliquer: (i) => setLines((ls) => [...ls.slice(0, i + 1), { ...ls[i], key: cleSuivante(ls) }, ...ls.slice(i + 1)]),
+  });
   const plus = (n: number) => setLines((ls) => [...ls, ...vides(Math.max(0, ...ls.map((x) => x.key)) + 1, n)]);
   const bases = new Map<number, number>();
   for (const l of lines) { const p = byId.get(l.productId); if (!p) continue; const m = Math.round((Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0) * 100); bases.set(p.vatRate ?? 2000, (bases.get(p.vatRate ?? 2000) ?? 0) + m); }
@@ -93,6 +100,7 @@ export function LinesEditor({
   const generales = conditions && fournId ? resumeGenerales(conditions.generales[fournId]) : "";
   return (
     <div className="lines-ed">
+      {menu}
       {generales && <p className="cond-info">Conditions : {generales}</p>}
       {!readOnly && dimOpts?.actif && (
         <details className="lines-dim-pli" open={dimOn || undefined}>
@@ -113,8 +121,8 @@ export function LinesEditor({
             const p = byId.get(l.productId);
             const amount = (Number(l.qty.replace(",", ".")) || 0) * (Number(l.cost.replace(",", ".")) || 0);
             return (
-              <tr key={l.key}>
-                <td className="tb-ind" />
+              <tr key={l.key} onContextMenu={(e) => ouvrir(e, idx)}>
+                <td className="tb-ind">{idx + 1}</td>
                 <td className="tb-code">
                   {readOnly ? (
                     <><input type="hidden" name="line_product" value={l.productId} />{p ? p.sku || p.ean || "" : ""}</>

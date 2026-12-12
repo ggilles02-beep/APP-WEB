@@ -4,8 +4,11 @@ import { classeurXlsx, type CelluleX } from "@/lib/xlsx";
 /** Boutons Excel et Imprimer pour un tableau déjà affiché (lu dans la page : en-têtes, lignes, pied), avec les filtres de l'adresse en 2e feuille. */
 export function ExportTableau({ cible, titre }: { cible: string; titre: string }) {
   const excel = () => {
-    const t = document.getElementById(cible);
-    if (!t) return;
+    const t0 = document.getElementById(cible);
+    if (!t0) return;
+    // Le numéro de ligne reste à l'écran : jamais dans l'Excel.
+    const t = t0.cloneNode(true) as HTMLElement;
+    t.querySelectorAll(".n-ligne, .tb-ind").forEach((x) => x.remove());
     const nombre = (v: string): CelluleX => {
       const x = v.replace(/[\s  ]*(€|%|j)$/, "");
       return x !== "" && /^[+-]?[\d\s  ]+(,\d+)?$/.test(x) ? Number(x.replace(/[\s  +]/g, "").replace(",", ".")) : v;

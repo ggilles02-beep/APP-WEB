@@ -72,14 +72,15 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
         <input type="hidden" name="id" value={inv.id} />
         <div className="grille-scroll">
         <table className="list grille-saisie">
-          <thead><tr><th>Article</th><th>Catégorie</th><th className="num">Stock bloqué</th><th className="num">Compté</th><th className="num">Mouvements depuis</th><th className="num">Stock retenu</th><th className="num">Écart</th></tr></thead>
+          <thead><tr><th className="num n-ligne">N°</th><th>Article</th><th>Catégorie</th><th className="num">Stock bloqué</th><th className="num">Compté</th><th className="num">Mouvements depuis</th><th className="num">Stock retenu</th><th className="num">Écart</th></tr></thead>
           <tbody>
-            {inv.lines.map((l) => {
+            {inv.lines.map((l, i) => {
               const d = l.counted === null ? null : Math.round((l.counted - l.expected) * 1000) / 1000;
               const m = mvt(l);
               const retenu = l.counted === null ? null : Math.max(0, Math.round((l.counted + m) * 1000) / 1000);
               return (
                 <tr key={l.productId} className={open && l.counted === null ? "inv-non-compte" : undefined}>
+                  <td className="num n-ligne">{i + 1}</td>
                   <td>{l.sku && <span className="muted">{l.sku} · </span>}{l.name}</td>
                   <td>{l.category ?? "—"}</td>
                   <td className="num">{l.expected.toLocaleString("fr-FR")}</td>

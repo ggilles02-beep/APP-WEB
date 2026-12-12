@@ -3,7 +3,7 @@ import { articleRows, type ArticleRow } from "@/lib/recherche";
 import { dimCritFrom } from "@/lib/dimfiltre";
 import Link from "next/link";
 import { InvDimensions } from "./InvDimensions";
-import { ChoixMulti } from "@/components/ChoixMulti";
+import { CriteresInventaire } from "@/components/CriteresInventaire";
 import { ChoixDepotInventaire } from "@/components/ChoixDepotInventaire";
 import { etablissementsInventaire } from "@/lib/inventaire-etab";
 import { depotsInfo, principalDe } from "@/lib/transferts";
@@ -63,39 +63,7 @@ export default async function NouvelInventaire({ searchParams }: { searchParams:
             <div className="field"><label htmlFor="inv-label">Libellé</label><input id="inv-label" name="label" defaultValue={sp.label ?? ""} placeholder="Ex. Rayon chaussures" /></div>
           </div>
         </section>
-        {!total && (
-          <>
-            <section className="inv-bloc">
-              <h2>Classement</h2>
-              <div className="inv-grille">
-                {CRITERES.slice(0, 4).map(([k, l]) => (
-                  <ChoixMulti key={k} label={l} name={k} value={choix[k]} options={k === "category" ? [...new Set(suivis.map((r) => val(r, "category")).filter(Boolean))].map((v) => ({ v })) : options(k)} />
-                ))}
-              </div>
-            </section>
-            <section className="inv-bloc">
-              <h2>Origine</h2>
-              <div className="inv-grille">
-                {CRITERES.slice(4).map(([k, l]) => (
-                  <ChoixMulti key={k} label={l} name={k} value={choix[k]} options={options(k)} />
-                ))}
-              </div>
-            </section>
-            {conf.dimOpts.actif && (
-              <section className="inv-bloc">
-                <h2>Dimensions</h2>
-                <div className="inv-grille"><InvDimensions opts={conf.dimOpts} initial={dc} /></div>
-              </section>
-            )}
-            <section className="inv-bloc">
-              <h2>Article</h2>
-              <div className="inv-grille inv-art">
-                <div className="field"><label htmlFor="inv-q">Recherche</label><input id="inv-q" name="q" defaultValue={sp.q ?? ""} placeholder="Réf., nom ou code-barres" /></div>
-                <label className="chk"><input type="checkbox" name="stock" value="1" defaultChecked={sp.stock === "1"} /><span>Stock non nul</span></label>
-              </div>
-            </section>
-          </>
-        )}
+        {!total && <CriteresInventaire rows={rows} dimOpts={conf.dimOpts} sp={sp} />}
         <div className="inv-pied">
           <Link className="btn" href="/app/stock/inventaires">Annuler</Link>
           <button className="btn btn-primary">Créer la liste</button>
