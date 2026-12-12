@@ -8,7 +8,7 @@ import { SauvegardesForm } from "./SauvegardesForm";
 
 const h = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 const taille = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`);
-const ORIGINES: Record<string, string> = { manuelle: "Manuelle", auto: "Automatique", "avant-restauration": "Avant restauration" };
+const ORIGINES: Record<string, string> = { manuelle: "Manuelle", auto: "Automatique", "avant-restauration": "Avant restauration", "avant-maintenance": "Avant maintenance" };
 const OK: Record<string, string> = { reglages: "Réglages enregistrés.", faite: "Sauvegarde faite.", chiffre: "Chiffrement des sauvegardes activé. Garde la phrase secrète en lieu sûr.", dechiffre: "Chiffrement désactivé : les prochaines sauvegardes ne seront pas chiffrées." };
 const Mdp = () => <input type="password" name="motDePasse" placeholder="Ton mot de passe" aria-label="Ton mot de passe" autoComplete="current-password" required className="sv-mdp" />;
 

@@ -314,7 +314,7 @@ export const nomFichier = (nom: string, d = new Date(), chiffree = false) => {
 export type ResultatDest = { dest: Dest; ok: boolean; message?: string; supprimee?: boolean };
 
 /** Fait une sauvegarde, l'envoie aux destinations actives, l'inscrit à l'historique et ne garde que les N dernières. */
-export async function lancerSauvegarde(tenantId: string, conf: ConfSauvegarde, origine: "manuelle" | "auto" | "avant-restauration", userName: string | null) {
+export async function lancerSauvegarde(tenantId: string, conf: ConfSauvegarde, origine: "manuelle" | "auto" | "avant-restauration" | "avant-maintenance", userName: string | null) {
   const ex = await exporterEspace(tenantId);
   const { buf, chiffree } = emballer(ex.buf, conf);
   const fichier = nomFichier(ex.contenu.nom, new Date(), chiffree);

@@ -568,6 +568,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             { label: "Sauvegardes", href: "/app/parametres/sauvegardes", icon: "export" },
             { label: "Restauration", href: "/app/parametres/restauration", icon: "nouveau" },
             { label: "Tables de la base", href: "/app/parametres/tables", icon: "liste" },
+            { label: "Maintenance de la base", href: "/app/parametres/maintenance", icon: "valorisation" },
           ],
         },
       ],
@@ -616,7 +617,7 @@ export function moduleForPath(path: string): string {
   // Administration (GYL 11 déc.) : l'arbre société (sauf ce qui est rangé dans Data ou Articles), les caisses connectées, sauvegardes et restauration.
   const soc = path.match(/^\/app\/parametres\/societe\/([a-z0-9-]+)/);
   if (soc && !DANS_DATA.has(soc[1]) && !DANS_ARTICLES.has(soc[1])) return "administration";
-  if (path === "/app/parametres/societe" || path.startsWith("/app/parametres/caisses-connectees") || path.startsWith("/app/parametres/sauvegardes") || path.startsWith("/app/parametres/restauration") || path.startsWith("/app/parametres/tables")) return "administration";
+  if (path === "/app/parametres/societe" || path.startsWith("/app/parametres/caisses-connectees") || path.startsWith("/app/parametres/sauvegardes") || path.startsWith("/app/parametres/restauration") || path.startsWith("/app/parametres/tables") || path.startsWith("/app/parametres/maintenance")) return "administration";
   if (path.startsWith("/app/parametres")) return "parametres";
   return "encaissement";
 }
