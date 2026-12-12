@@ -2532,3 +2532,5 @@ table.list:has(> tfoot.tc-pied) { overflow: visible; }
 .tc-pop .tc-grille label { display: flex; gap: .3rem; align-items: center; margin: 0; padding: 0; height: 1.15rem; font-size: .76rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; }
 .tc-pop input[type=checkbox] { width: 13px; height: 13px; min-height: 0; margin: 0; flex: none; }
 .tc-pop { position: fixed; right: 1rem; top: 3.6rem; max-height: calc(100vh - 4.6rem); z-index: 80; }
+.tc-pop .tc-fermer { position: sticky; float: right; top: 0; z-index: 3; width: 28px; height: 28px; min-height: 0; padding: 0; margin: 0 0 0 .4rem; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #111827; font-size: 1rem; line-height: 1; cursor: pointer; }
+.tc-pop .tc-fermer:hover { background: #fee2e2; color: #b91c1c; }

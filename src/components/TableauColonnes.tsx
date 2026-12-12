@@ -111,6 +111,13 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     if (!pied && premiere && r[premiere.cle] === undefined) r[premiere.cle] = "Total";
     return r;
   })();
+  useEffect(() => {
+    if (!ouvert) return;
+    const clavier = (e: KeyboardEvent) => { if (e.key === "Escape") setOuvert(false); };
+    const clic = (e: MouseEvent) => { const t = e.target as HTMLElement | null; if (t && !t.closest(".tc-pop") && !t.closest(".tc-btn")) setOuvert(false); };
+    document.addEventListener("keydown", clavier); document.addEventListener("mousedown", clic);
+    return () => { document.removeEventListener("keydown", clavier); document.removeEventListener("mousedown", clic); };
+  }, [ouvert]);
   const groupes = [...new Set(colonnes.map((c) => c.groupe))];
   return (
     <>
@@ -131,6 +138,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
             <button type="button" className="tc-btn" title="Colonnes à afficher" aria-label="Colonnes à afficher" onClick={() => setOuvert((o) => !o)}>⊞</button>
             {ouvert && (
               <div className="tc-pop" role="dialog" aria-label="Colonnes disponibles">
+                <button type="button" className="tc-fermer" aria-label="Fermer" title="Fermer (Échap)" onClick={() => setOuvert(false)}>✕</button>
                 {colonnes.some((c) => c.code && c.nom) && (
                   <div className="row" style={{ gap: ".5rem", alignItems: "center", marginBottom: ".3rem" }}>
                     <span className="muted">En-tête des établissements et dépôts</span>
