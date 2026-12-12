@@ -1,11 +1,19 @@
 import { ZoneAjustee } from "@/components/ZoneAjustee";
-import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { socNum } from "@/lib/societe";
 import { euros } from "@/lib/money";
 import { stockList } from "@/lib/stock";
 import { stockAttendu } from "@/lib/annonces";
 import { dimCritFrom, dimInfos, dimOptions, hasDimCrit, matchDims } from "@/lib/dimfiltre";
+import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
+import { articleRows } from "@/lib/recherche";
+import { depotsInfo, stockParDepot } from "@/lib/transferts";
+import { dimensionsFor } from "@/lib/societe";
+import { lirePreference } from "@/app/app/preferences-actions";
+import { db, schema } from "@/db";
+import { eq, max } from "drizzle-orm";
+import { AFFICHAGES, estAffichage, regrouperParGenerique } from "@/lib/stock-generiques";
+import { ecrirePreference } from "@/app/app/preferences-actions";
 import { DimSelects } from "@/components/DimSelects";
 
 export default async function StockDisponible({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -18,9 +26,95 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
   let rows = await stockList(tenant.id);
   const attendu = await stockAttendu(tenant.id);
   if (hasDimCrit(dc)) { const di = await dimInfos(tenant.id); rows = rows.filter((r) => matchDims(di.get(r.id), dc)); }
-  if (q) rows = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) || r.sku?.toLowerCase().includes(q.toLowerCase()));
+  const codeBarre = (r: (typeof rows)[number]) => { const p = (r.profile ?? {}) as Record<string, unknown>; return typeof p.codeBarre === "string" ? p.codeBarre : ""; };
+  if (q) rows = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) || r.sku?.toLowerCase().includes(q.toLowerCase()) || codeBarre(r).includes(q));
   if (filtre === "rupture") rows = rows.filter((r) => (r.stock ?? 0) <= 0);
   if (filtre === "faible") rows = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= LOW_STOCK);
+
+  const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
+  const art = new Map(arts.map((a) => [a.id, a]));
+  const depots = depotsInfo(tenant.settings);
+  const parDepot = await stockParDepot(tenant.id, tenant.settings, rows.map((r) => r.id));
+  const dm = await db.select({ id: schema.stockMovements.productId, le: max(schema.stockMovements.createdAt) }).from(schema.stockMovements).where(eq(schema.stockMovements.tenantId, tenant.id)).groupBy(schema.stockMovements.productId);
+  const dernier = new Map(dm.map((d) => [d.id, d.le]));
+  const dims = dimensionsFor(tenant.settings, tenant.metier);
+  const etabs = [...new Map(depots.map((d) => [d.etablissement, d.etabName])).entries()];
+
+  const prefsAff = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
+  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefsAff?.["aff:tbl-stock"]?.[0]) ? (prefsAff!["aff:tbl-stock"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
+  if (estAffichage(sp.aff) && sp.aff !== prefsAff?.["aff:tbl-stock"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock": [sp.aff] });
+  if (aff === "dimensionnes") rows = rows.filter((r) => art.get(r.id)?.parentId);
+  if (aff === "generiques") {
+    rows = regrouperParGenerique(rows, (id) => art.get(id)?.parentId ?? undefined, (pid, kids) => {
+      const g = art.get(pid);
+      const somme = (f: (k: (typeof rows)[number]) => number) => kids.reduce((n, k) => n + f(k), 0);
+      attendu.set(pid, somme((k) => attendu.get(k.id) ?? 0));
+      const m = new Map<string, number>();
+      for (const k of kids) for (const [d, q] of parDepot.get(k.id) ?? []) m.set(d, (m.get(d) ?? 0) + q);
+      parDepot.set(pid, m);
+      const dates = kids.map((k) => dernier.get(k.id)).filter((x): x is Date => Boolean(x));
+      if (dates.length) dernier.set(pid, new Date(Math.max(...dates.map((x) => x.getTime()))));
+      return { ...kids[0], id: pid, name: g?.name ?? kids[0].name, sku: g?.sku ?? kids[0].sku, price: g?.priceCents ?? kids[0].price, cost: g?.costCents ?? null, category: g?.category ?? kids[0].category,
+        stock: somme((k) => k.stock ?? 0), valueCost: somme((k) => k.valueCost ?? 0), valueSale: somme((k) => k.valueSale) };
+    });
+  }
+  const colonnes: ColDef[] = [
+    { cle: "code", label: "Code article", groupe: "Identification" },
+    { cle: "ean", label: "Code-barres", groupe: "Identification" },
+    { cle: "autres", label: "Autres codes", groupe: "Identification" },
+    { cle: "name", label: "Désignation", groupe: "Identification" },
+    { cle: "type", label: "Type", groupe: "Identification" },
+    { cle: "cat", label: "Catégorie", groupe: "Classement" },
+    { cle: "rayon", label: "Rayon", groupe: "Classement" },
+    { cle: "famille", label: "Famille", groupe: "Classement" },
+    { cle: "sousFamille", label: "Sous-famille", groupe: "Classement" },
+    { cle: "marque", label: "Marque", groupe: "Classement" },
+    { cle: "saison", label: "Saison", groupe: "Classement" },
+    { cle: "collection", label: "Collection", groupe: "Classement" },
+    { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
+    { cle: "unite", label: "Unité", groupe: "Classement" },
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions" })) : []),
+    { cle: "stock", label: "Stock", groupe: "Stock", num: true },
+    { cle: "seuil", label: "Seuil d'alerte", groupe: "Stock", num: true },
+    ...depots.map((d) => ({ cle: `dep:${d.code}`, label: `Dépôt ${d.name}`, groupe: "Stock par dépôt", num: true })),
+    ...(etabs.length > 1 ? etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: n, groupe: "Stock par établissement", num: true })) : []),
+    { cle: "transit", label: "En transit", groupe: "Stock", num: true },
+    { cle: "attendu", label: "Attendu", groupe: "Stock", num: true },
+    { cle: "dernierMvt", label: "Dernier mouvement", groupe: "Stock" },
+    { cle: "pv", label: "Prix vente TTC", groupe: "Prix et valeurs", num: true },
+    { cle: "pvht", label: "Prix vente HT", groupe: "Prix et valeurs", num: true },
+    { cle: "pa", label: "Prix d'achat HT", groupe: "Prix et valeurs", num: true },
+    { cle: "pr", label: "Prix de revient", groupe: "Prix et valeurs", num: true },
+    { cle: "dernierPr", label: "Dernier prix de revient", groupe: "Prix et valeurs", num: true },
+    { cle: "valA", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true },
+    { cle: "valV", label: "Valeur (vente HT)", groupe: "Prix et valeurs", num: true },
+  ];
+  const DEFAUT = ["code", "name", "ean", "cat", "stock", "attendu", "pv", "pa", "valA"];
+  const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
+  const connues = new Set(colonnes.map((c) => c.cle));
+  const initial = (prefs?.["tbl-stock"] ?? DEFAUT).filter((c) => connues.has(c));
+  const qte = (n: number) => n.toLocaleString("fr-FR");
+  const f = (v: unknown) => (typeof v === "number" ? euros(v) : "");
+  const lignes: LigneT[] = rows.map((r) => {
+    const a = art.get(r.id);
+    const pr = (r.profile ?? {}) as Record<string, unknown>;
+    const s = r.stock ?? 0;
+    const dp = parDepot.get(r.id) ?? new Map<string, number>();
+    const cells: Record<string, string> = {
+      code: r.sku ?? "", ean: a?.codes[0] ?? "", autres: (a?.codes ?? []).slice(1).join(" "), name: r.name, type: a?.typeLabel ?? "",
+      cat: r.category ?? "", rayon: a?.rayon ?? "", famille: a?.famille ?? "", sousFamille: a?.sousFamille ?? "", marque: a?.marque ?? "", saison: a?.saison ?? "",
+      collection: a?.collection ?? "", fournisseur: a?.fournisseur ?? "", unite: a?.unite ?? "",
+      stock: qte(s), seuil: qte(a?.seuil ?? LOW_STOCK), transit: dp.get("transit") ? qte(dp.get("transit")!) : "",
+      attendu: attendu.get(r.id) ? qte(attendu.get(r.id)!) : "",
+      dernierMvt: dernier.get(r.id) ? dernier.get(r.id)!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "",
+      pv: euros(r.price), pvht: euros(Math.round(r.price / (1 + r.vatRate / 10000))), pa: r.cost != null ? euros(r.cost) : "—",
+      pr: f(pr.revientCents), dernierPr: f(pr.dernierRevientCents), valA: r.valueCost != null ? euros(r.valueCost) : "—", valV: euros(r.valueSale),
+    };
+    for (let i = 1; i <= dims.nb; i++) cells[`dim${i}`] = a?.dimVals[i] ?? "";
+    for (const d of depots) cells[`dep:${d.code}`] = qte(dp.get(d.code) ?? 0);
+    for (const [c] of etabs) cells[`etab:${c}`] = qte(depots.filter((d) => d.etablissement === c).reduce((n, d) => n + (dp.get(d.code) ?? 0), 0));
+    return { id: r.id, href: `/app/stock/article?id=${r.id}`, cells, tons: { stock: s <= 0 ? "#dc2626" : s <= LOW_STOCK ? "#d97706" : "" } };
+  });
 
   return (
     <>
@@ -38,36 +132,11 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
             <option value="rupture">En rupture</option>
           </select>
         </div>
+        <div><label>Affichage</label><select name="aff" defaultValue={aff}>{AFFICHAGES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}</select></div>
         <DimSelects opts={dopts} values={dc} idPrefix="sd" />
       </form>
       <ZoneAjustee>
-        <table className="list">
-          <thead>
-            <tr><th>Article</th><th>Catégorie</th><th>Réf.</th><th className="num">Stock</th><th className="num" title="Annoncé par les fournisseurs, pas encore reçu">Attendu</th><th className="num">Prix vente TTC</th><th className="num">Prix d&apos;achat HT</th><th className="num">Valeur (achat)</th><th></th></tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const s = r.stock ?? 0;
-              const color = s <= 0 ? "#dc2626" : s <= LOW_STOCK ? "#d97706" : undefined;
-              return (
-                <tr key={r.id}>
-                  <td><Link href={`/app/stock/article?id=${r.id}`}>{r.name}</Link></td>
-                  <td>{r.category ?? "—"}</td>
-                  <td className="muted">{r.sku}</td>
-                  <td className="num"><b style={{ color }}>{s.toLocaleString("fr-FR")}</b></td>
-                  <td className="num muted">{attendu.get(r.id) ? <Link href="/app/achats/annonces?statut=annoncee">{attendu.get(r.id)!.toLocaleString("fr-FR")}</Link> : ""}</td>
-                  <td className="num">{euros(r.price)}</td>
-                  <td className="num">{r.cost != null ? euros(r.cost) : <span className="muted">—</span>}</td>
-                  <td className="num">{r.valueCost != null ? euros(r.valueCost) : <span className="muted">—</span>}</td>
-                  <td className="num"><Link href={`/app/stock/article?id=${r.id}`}>Fiche</Link></td>
-                </tr>
-              );
-            })}
-            {!rows.length && (
-              <tr><td colSpan={9} className="muted">Aucun article suivi en stock. Renseigne un stock dans la fiche d&apos;un article pour commencer.</td></tr>
-            )}
-          </tbody>
-        </table>
+        <TableauColonnes tableId="tbl-stock" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" vide="Aucun article suivi en stock. Renseigne un stock dans la fiche d'un article pour commencer." />
       </ZoneAjustee>
     </>
   );

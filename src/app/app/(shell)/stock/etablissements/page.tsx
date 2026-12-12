@@ -1,9 +1,16 @@
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { depotsInfo, stockParDepot } from "@/lib/transferts";
+import { articleRows } from "@/lib/recherche";
+import { dimensionsFor } from "@/lib/societe";
+import { lirePreference } from "@/app/app/preferences-actions";
+import { AFFICHAGES, estAffichage, regrouperParGenerique } from "@/lib/stock-generiques";
+import { ecrirePreference } from "@/app/app/preferences-actions";
+import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 
 /** Disponible par établissement et par dépôt (dépôt central, magasins), en lecture seule, avec demande de transfert. */
 export default async function ParEtablissement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -22,14 +29,77 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
   });
   const parents = new Set(prods.map((p) => p.parentId).filter(Boolean));
   const stocks = await stockParDepot(tenant.id, tenant.settings);
-  const liste = prods
+  const listeBrute = prods
     .filter((p) => !parents.has(p.id))
     .map((p) => ({ ...p, dim: (p.variant?.values ?? []).join(" / "), s: stocks.get(p.id) ?? new Map<string, number>() }))
     .filter((p) => !q || [p.name, p.sku ?? "", p.dim].some((v) => v.toLowerCase().includes(q)))
     .filter((p) => sp.avec !== "1" || visibles.some((v) => v.code !== mien?.code && (p.s.get(v.code) ?? 0) > 0));
+  const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
+  const art = new Map(arts.map((x) => [x.id, x]));
+  const prefsAff = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
+  const stocke = prefsAff?.["aff:tbl-stock-etab"]?.[0];
+  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(stocke) ? stocke : "tous";
+  if (estAffichage(sp.aff) && sp.aff !== stocke) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock-etab": [sp.aff] });
+  const liste = aff === "dimensionnes" ? listeBrute.filter((p) => p.parentId)
+    : aff === "generiques"
+      ? regrouperParGenerique(listeBrute, (id) => listeBrute.find((x) => x.id === id)?.parentId ?? undefined, (pid, kids) => {
+          const g = art.get(pid);
+          const m = new Map<string, number>();
+          for (const k of kids) for (const [d, q] of k.s) m.set(d, (m.get(d) ?? 0) + q);
+          return { ...kids[0], id: pid, name: g?.name ?? kids[0].name, sku: g?.sku ?? kids[0].sku, costCents: g?.costCents ?? kids[0].costCents, dim: "", s: m, parentId: null };
+        })
+      : listeBrute;
   const tot = (code: string) => liste.reduce((a, p) => a + Math.max(0, p.s.get(code) ?? 0), 0);
   const val = (code: string) => liste.reduce((a, p) => a + Math.max(0, p.s.get(code) ?? 0) * (p.costCents ?? 0), 0);
   const transit = liste.reduce((a, p) => a + (p.s.get("transit") ?? 0), 0);
+  const dims = dimensionsFor(tenant.settings, tenant.metier);
+  const etabs = [...new Map(visibles.map((v) => [v.etablissement, v.etabName])).entries()];
+  const colonnes: ColDef[] = [
+    { cle: "code", label: "Code article", groupe: "Identification" },
+    { cle: "ean", label: "Code-barres", groupe: "Identification" },
+    { cle: "name", label: "Article", groupe: "Identification" },
+    { cle: "dim", label: "Dimension", groupe: "Identification" },
+    { cle: "cat", label: "Catégorie", groupe: "Classement" },
+    { cle: "rayon", label: "Rayon", groupe: "Classement" },
+    { cle: "famille", label: "Famille", groupe: "Classement" },
+    { cle: "sousFamille", label: "Sous-famille", groupe: "Classement" },
+    { cle: "marque", label: "Marque", groupe: "Classement" },
+    { cle: "saison", label: "Saison", groupe: "Classement" },
+    { cle: "collection", label: "Collection", groupe: "Classement" },
+    { cle: "fournisseur", label: "Fournisseur", groupe: "Classement" },
+    ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dim${i + 1}`, label: dims.noms[i], groupe: "Dimensions" })) : []),
+    ...visibles.map((v) => ({ cle: `dep:${v.code}`, label: v.code === mien?.code ? `${v.name} ★` : v.name, groupe: "Stock par dépôt", num: true })),
+    ...etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: `Établissement ${n}`, groupe: "Stock par établissement", num: true })),
+    { cle: "total", label: "Stock total", groupe: "Stock", num: true },
+    { cle: "transit", label: "Transit", groupe: "Stock", num: true },
+    { cle: "pa", label: "Prix d'achat HT", groupe: "Prix et valeurs", num: true },
+    { cle: "valA", label: "Valeur totale (achat)", groupe: "Prix et valeurs", num: true },
+  ];
+  const connues = new Set(colonnes.map((c) => c.cle));
+  const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
+  const initial = (prefs?.["tbl-stock-etab"] ?? ["code", "name", "dim", ...visibles.map((v) => `dep:${v.code}`), "transit"]).filter((c) => connues.has(c));
+  const qte = (n: number) => n.toLocaleString("fr-FR");
+  const lignes: LigneT[] = liste.slice(0, 1000).map((p) => {
+    const a = art.get(p.id);
+    const total = visibles.reduce((n, v) => n + (p.s.get(v.code) ?? 0), 0);
+    const cells: Record<string, string> = {
+      code: p.sku ?? "", ean: a?.codes[0] ?? "", name: p.name, dim: p.dim, cat: a?.category ?? "", rayon: a?.rayon ?? "", famille: a?.famille ?? "",
+      sousFamille: a?.sousFamille ?? "", marque: a?.marque ?? "", saison: a?.saison ?? "", collection: a?.collection ?? "", fournisseur: a?.fournisseur ?? "",
+      total: qte(total), transit: p.s.get("transit") ? qte(p.s.get("transit")!) : "",
+      pa: p.costCents != null ? euros(p.costCents) : "—", valA: p.costCents != null ? euros(Math.round(Math.max(0, total) * p.costCents)) : "—",
+    };
+    for (let i = 1; i <= dims.nb; i++) cells[`dim${i}`] = a?.dimVals[i] ?? "";
+    const tons: Record<string, string> = {};
+    const liens: LigneT["liens"] = {};
+    for (const v of visibles) {
+      const n = p.s.get(v.code) ?? 0;
+      cells[`dep:${v.code}`] = qte(n);
+      tons[`dep:${v.code}`] = n < 0 ? "#dc2626" : n === 0 ? "#9ca3af" : "";
+      if (v.code !== mien?.code && n > 0 && mien) liens[`dep:${v.code}`] = { href: `/app/stock/transferts/fiche?de=${v.code}&vers=${mien.code}&article=${p.id}`, label: "Demander", titre: `Demander un transfert de ${v.name} vers ${mien.name}` };
+    }
+    for (const [c] of etabs) cells[`etab:${c}`] = qte(visibles.filter((v) => v.etablissement === c).reduce((n, v) => n + (p.s.get(v.code) ?? 0), 0));
+    return { id: p.id, href: `/app/stock/article?id=${p.id}`, cells, tons, liens };
+  });
   return (
     <>
       <div className="row">
@@ -39,41 +109,19 @@ export default async function ParEtablissement({ searchParams }: { searchParams:
       </div>
       <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="mien">Mon dépôt</label><select id="mien" name="mien" defaultValue={mien?.code}>{tous.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name} ({x.etabName})</option>)}</select></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((a) => <option key={a.v} value={a.v}>{a.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 220 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="Code, nom, dimension…" /></div>
         {autres && <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="avec" value="1" defaultChecked={sp.avec === "1"} /><span>Seulement ce qui est disponible ailleurs</span></label>}
       </form>
-      <div className="stats">
+      <div className="stats" style={{ maxHeight: 74, overflowY: "auto" }}>
         {visibles.map((v) => (
           <div key={v.code} className="card stat"><div className="muted">{v.code} · {v.name}{v.central ? " (dépôt central)" : ""}</div><div className="value">{tot(v.code).toLocaleString("fr-FR")}</div><div className="muted" style={{ fontSize: ".8rem" }}>{v.etabName} · {euros(val(v.code))}</div></div>
         ))}
         {transit > 0 && <div className="card stat"><div className="muted">En transit</div><div className="value">{transit.toLocaleString("fr-FR")}</div></div>}
       </div>
-      <div className="grille-scroll">
-        <table className="list grille-saisie">
-          <thead><tr><th>Code</th><th>Article</th><th>Dimension</th>{visibles.map((v) => <th key={v.code} className="num" title={`${v.name} (${v.etabName})`}>{v.code === mien?.code ? <b>{v.name} ★</b> : v.name}</th>)}<th className="num">Transit</th></tr></thead>
-          <tbody>
-            {liste.slice(0, 1000).map((p) => (
-              <tr key={p.id}>
-                <td>{p.sku ?? ""}</td>
-                <td><Link href={`/app/stock/article?id=${p.id}`}>{p.name}</Link></td>
-                <td>{p.dim}</td>
-                {visibles.map((v) => {
-                  const n = p.s.get(v.code) ?? 0;
-                  return (
-                    <td key={v.code} className="num" style={{ color: n < 0 ? "#dc2626" : n === 0 ? "#9ca3af" : undefined }}>
-                      {n.toLocaleString("fr-FR")}
-                      {v.code !== mien?.code && n > 0 && mien && <> <Link className="mini-lien" href={`/app/stock/transferts/fiche?de=${v.code}&vers=${mien.code}&article=${p.id}`} title={`Demander un transfert de ${v.name} vers ${mien.name}`}>Demander</Link></>}
-                    </td>
-                  );
-                })}
-                <td className="num muted">{p.s.get("transit") ? p.s.get("transit")!.toLocaleString("fr-FR") : ""}</td>
-              </tr>
-            ))}
-            {!liste.length && <tr><td colSpan={visibles.length + 4} className="muted">Aucun article.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <p className="muted" style={{ fontSize: ".85rem" }}>Ventes et réceptions mouvementent le dépôt principal ({tous.find((x) => x.principal)?.name}) ; les autres dépôts sont alimentés par les transferts.</p>
+      <ZoneAjustee>
+        <TableauColonnes tableId="tbl-stock-etab" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" vide="Aucun article." />
+      </ZoneAjustee>
     </>
   );
 }

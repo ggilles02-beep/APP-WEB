@@ -1,0 +1,108 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { classeurXlsx, type CelluleX } from "@/lib/xlsx";
+import { ecrirePreference } from "@/app/app/preferences-actions";
+
+export type ColDef = { cle: string; label: string; groupe: string; num?: boolean };
+/** Valeurs brutes (nombres) des cellules pour l'export Excel, sinon le texte affiché. */
+export type LigneT = { id: string; href?: string; cells: Record<string, string>; tons?: Record<string, string>; brut?: Record<string, number | string>; liens?: Record<string, { href: string; label: string; titre?: string }> };
+
+/**
+ * Tableau dont les colonnes se choisissent par une petite icône en bout d'en-tête (GYL 12 déc.) ; le choix est gardé par utilisateur
+ * (préférence « colonnes_tableaux », une entrée par tableau). Réutilisable pour toute liste d'articles ou d'état de stock.
+ * La colonne « lienCle » porte le lien vers la fiche.
+ */
+export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre }: { titre?: string; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
+  const [vis, setVis] = useState<string[]>(initial);
+  const [ouvert, setOuvert] = useState(false);
+  const [glisse, setGlisse] = useState<string | null>(null);
+  const bascule = (cle: string) => enregistrer(vis.includes(cle) ? vis.filter((c) => c !== cle) : [...vis, cle]);
+  /** Glisser-déposer d'un en-tête : la colonne prend la place de celle sur laquelle elle est déposée. */
+  const deplacer = (de: string, vers: string) => {
+    if (de === vers) return;
+    const n = vis.filter((c) => c !== de);
+    n.splice(Math.max(0, n.indexOf(vers) + (vis.indexOf(de) < vis.indexOf(vers) ? 1 : 0)), 0, de);
+    enregistrer(n);
+  };
+  const enregistrer = (n: string[]) => {
+    setVis(n);
+    void (async () => {
+      try {
+        const r = await fetch("/app/colonnes?t=" + encodeURIComponent(tableId), { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+        await ecrirePreference("colonnes_tableaux", { ...(r as object), [tableId]: n });
+      } catch { /* non enregistré */ }
+    })();
+  };
+  /** Excel : colonnes visibles dans l'ordre choisi, nombres typés (valeur brute si fournie), filtres appliqués en 2e feuille. */
+  const excel = () => {
+    const nombre = (v: string) => { const t = v.replace(/[\s\u202f\u00a0]*€$/, ""); return t !== "" && /^-?[\d\s\u202f\u00a0]+(,\d+)?$/.test(t) ? Number(t.replace(/[\s\u202f\u00a0]/g, "").replace(",", ".")) : v; };
+    const euro = (c: ColDef) => lignes.some((l) => /€$/.test(l.cells[c.cle] ?? ""));
+    const feuilles = [{
+      nom: titre ?? "Stock",
+      colonnes: affichees.map((c) => ({ titre: c.label, type: c.num ? (euro(c) ? ("euro" as const) : ("decimal" as const)) : ("texte" as const) })),
+      lignes: lignes.map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
+    }, {
+      nom: "Filtres",
+      colonnes: [{ titre: "Filtre" }, { titre: "Valeur" }],
+      lignes: [...new URLSearchParams(window.location.search).entries()].map(([k, v]) => [k, v] as CelluleX[]).concat([["Édité le", new Date().toLocaleString("fr-FR")]]),
+    }];
+    const b = classeurXlsx(feuilles);
+    const url = URL.createObjectURL(new Blob([b as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `${tableId}-${new Date().toISOString().slice(0, 10)}.xlsx`; a.click();
+    URL.revokeObjectURL(url);
+  };
+  const affichees = vis.map((k) => colonnes.find((c) => c.cle === k)).filter((c): c is ColDef => Boolean(c));
+  const groupes = [...new Set(colonnes.map((c) => c.groupe))];
+  return (
+    <>
+    <div className="row" style={{ justifyContent: "flex-end", gap: ".4rem", marginBottom: ".3rem" }}>
+      <button type="button" className="btn" onClick={excel}>Excel</button>
+      <button type="button" className="btn" onClick={() => window.print()}>Imprimer</button>
+    </div>
+    <table className="list" id={tableId}>
+      <thead>
+        <tr>
+          {affichees.map((c) => <th key={c.cle} className={c.num ? "num" : undefined} draggable title="Glisser pour déplacer la colonne" style={{ cursor: "grab", opacity: glisse === c.cle ? 0.4 : 1 }}
+            onDragStart={(e) => { setGlisse(c.cle); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.cle); }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); const de = e.dataTransfer.getData("text/plain") || glisse; if (de) deplacer(de, c.cle); setGlisse(null); }}
+            onDragEnd={() => setGlisse(null)}>{c.label}</th>)}
+          <th style={{ width: 28, position: "relative", textAlign: "right" }}>
+            <button type="button" className="tc-btn" title="Colonnes à afficher" aria-label="Colonnes à afficher" onClick={() => setOuvert((o) => !o)}>⊞</button>
+            {ouvert && (
+              <div className="tc-pop" role="dialog" aria-label="Colonnes disponibles">
+                {groupes.map((g) => (
+                  <div key={g}>
+                    <h4>{g}</h4>
+                    <div className="tc-grille">
+                      {colonnes.filter((c) => c.groupe === g).map((c) => (
+                        <label key={c.cle}><input type="checkbox" checked={vis.includes(c.cle)} onChange={() => bascule(c.cle)} />{c.label}</label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {lignes.map((l) => (
+          <tr key={l.id}>
+            {affichees.map((c) => (
+              <td key={c.cle} className={c.num ? "num" : undefined} style={l.tons?.[c.cle] ? { color: l.tons[c.cle], fontWeight: 700 } : undefined}>
+                {c.cle === lienCle && l.href ? <Link href={l.href}>{l.cells[c.cle]}</Link> : l.cells[c.cle]}
+                {l.liens?.[c.cle] && <> <Link className="mini-lien" href={l.liens[c.cle].href} title={l.liens[c.cle].titre}>{l.liens[c.cle].label}</Link></>}
+              </td>
+            ))}
+            <td />
+          </tr>
+        ))}
+        {!lignes.length && <tr><td colSpan={affichees.length + 1} className="muted">{vide ?? "Aucun résultat."}</td></tr>}
+      </tbody>
+    </table>
+    </>
+  );
+}
