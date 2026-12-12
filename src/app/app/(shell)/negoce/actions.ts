@@ -12,7 +12,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { parseEuros } from "@/lib/money";
-import { MODES_REGLEMENT, TYPES, estType, modifiable, naturesActives, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
+import { MODES_REGLEMENT, TYPES, estType, ligneHt, modifiable, naturesActives, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
 import { creerDoc, lireLignes, type Doc } from "@/lib/negoce-serveur";
 import type { NegoceLine } from "@/db/schema";
 import { lireAffectation } from "@/lib/affectation";
@@ -37,7 +37,7 @@ async function docs(tenantId: string, ids: string[]) {
 }
 
 /** Avance une commande des quantités préparées ou livrées (livraison partielle possible). */
-async function avancerCommande(cde: Doc, lines: NegoceLine[]) {
+async function avancerCommande(cde: Doc, lines: NegoceLine[], preparation = false) {
   const reste = new Map<string, number>();
   for (const l of lines) reste.set(l.productId, (reste.get(l.productId) ?? 0) + l.qty);
   const nv = cde.lines.map((l) => {
@@ -45,7 +45,19 @@ async function avancerCommande(cde: Doc, lines: NegoceLine[]) {
     reste.set(l.productId, (reste.get(l.productId) ?? 0) - q);
     return { ...l, done: arrondi((l.done ?? 0) + q) };
   });
-  await maj(cde.id, { lines: nv, status: nv.every((l) => (l.done ?? 0) >= l.qty) ? "livree" : "partielle" });
+  const complet = nv.every((l) => (l.done ?? 0) >= l.qty);
+  await maj(cde.id, { lines: nv, status: preparation ? (complet ? "en_preparation" : cde.status) : complet ? "livree" : "partielle" });
+}
+
+/** Une commande « En préparation » passe « Livrée » quand tous ses bons de préparation sont livrés (V2 de l'audit : un bon de préparation ne livre rien). */
+async function livrerCommandesDePrep(tenantId: string, preps: Doc[]) {
+  const ids = [...new Set(preps.flatMap((p) => p.sourceIds))];
+  if (!ids.length) return;
+  const tout = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenantId) });
+  for (const c of tout.filter((x) => ids.includes(x.id) && x.type === "commande" && x.status === "en_preparation")) {
+    const siens = tout.filter((x) => x.type === "preparation" && x.sourceIds.includes(c.id));
+    if (siens.every((x) => x.status === "livree" || preps.some((p) => p.id === x.id && p.status === "livree"))) await maj(c.id, { status: "livree" });
+  }
 }
 
 /** Commandes d'origine de pièces (directement, ou via un bon de préparation). */
@@ -102,8 +114,8 @@ export async function enregistrerDoc(f: FormData) {
   if (src?.type === "preparation" && src.status === "livree") redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
   // Livraison, facture directe : sortie de stock ; retour : entrée en stock.
   const d = await creerDoc({ tenantId: tenant.id, user, type, ...champs, date: champs.date || undefined, lines, sourceIds: src ? [src.id] : [], stock: true, pied });
-  if (src?.type === "commande") await avancerCommande(src, lines);
-  if (src?.type === "preparation") await maj(src.id, { status: "livree" });
+  if (src?.type === "commande") await avancerCommande(src, lines, type === "preparation");
+  if (src?.type === "preparation") { await maj(src.id, { status: "livree" }); await livrerCommandesDePrep(tenant.id, [{ ...src, status: "livree" }]); }
   if (src?.type === "retour" && type === "avoir") await maj(src.id, { status: "credite" });
   await journal(tenant.id, user, `${TYPES[type].label} ${refDoc(type, d.number)} créé(e) pour ${client.name}${src ? ` depuis ${refDoc(src.type, src.number)}` : ""}`);
   fini(apercuNegoce(d.id, fermer ? "/app/negoce/consultation" : `/app/negoce/fiche?id=${d.id}&ok=1`));
@@ -120,9 +132,17 @@ export async function creerAcompte(f: FormData) {
   const pct = Number(str(f, "pct").replace(",", ".")) || 0;
   const ttc = str(f, "montant") ? parseEuros(str(f, "montant")) : Math.round((c.totalTtcCents * pct) / 100);
   if (ttc <= 0 || ttc > c.totalTtcCents) redirect(`${back}&err=acompte`);
-  const rate = c.lines[0]?.vatRate ?? 2000;
-  const ht = Math.round(ttc / (1 + rate / 10000));
-  const lines: NegoceLine[] = [{ productId: "", name: `Acompte sur commande ${refDoc("commande", c.number)}`, sku: null, qty: 1, priceCents: ht, vatRate: rate, remisePct: 0 }];
+  // V3 de l'audit : l'acompte est réparti au prorata des taux de TVA de la commande (et non au taux de la première ligne).
+  const ttcParTaux = new Map<number, number>();
+  for (const l of c.lines) ttcParTaux.set(l.vatRate, (ttcParTaux.get(l.vatRate) ?? 0) + Math.round(ligneHt(l) * (1 + l.vatRate / 10000)));
+  const totalTtcLignes = [...ttcParTaux.values()].reduce((x, y) => x + y, 0) || 1;
+  const taux = [...ttcParTaux.keys()].length ? [...ttcParTaux.keys()] : [2000];
+  let reste = ttc;
+  const lines: NegoceLine[] = taux.map((rate, i) => {
+    const part = i === taux.length - 1 ? reste : Math.round((ttc * (ttcParTaux.get(rate) ?? 0)) / totalTtcLignes);
+    reste -= part;
+    return { productId: "", name: `Acompte sur commande ${refDoc("commande", c.number)}${taux.length > 1 ? ` (TVA ${(rate / 100).toLocaleString("fr-FR")} %)` : ""}`, sku: null, qty: 1, priceCents: Math.round(part / (1 + rate / 10000)), vatRate: rate, remisePct: 0 };
+  }).filter((l) => l.priceCents !== 0);
   const d = await creerDoc({ tenantId: tenant.id, user, type: "acompte", customerId: c.customerId, customerName: c.customerName, customerRef: c.customerRef, lines, sourceIds: [c.id], stock: false });
   await journal(tenant.id, user, `Facture d'acompte ${refDoc("acompte", d.number)} sur ${refDoc("commande", c.number)}`);
   fini(`/app/negoce/fiche?id=${d.id}&ok=1`);
@@ -169,7 +189,9 @@ async function genererPieces(tenant: { id: string }, user: { id: string; name: s
       const p = prises(d, aff);
       if (!p.lines.length) continue;
       crees.push(await creerDoc({ ...base(d), type: CIBLE[op], lines: p.lines, sourceIds: [d.id], stock: true }));
-      await maj(d.id, { lines: p.nv, status: p.complet ? "livree" : "partielle" });
+      // Un bon de préparation ne livre rien : la commande reste à livrer (ou « En préparation » une fois tout préparé).
+      const statut = op === "commande_preparation" ? (p.complet ? "en_preparation" : d.status) : p.complet ? "livree" : "partielle";
+      await maj(d.id, { lines: p.nv, status: statut });
     }
   } else if (op === "preparations_livraison") {
     for (const d of ok) {
@@ -177,6 +199,7 @@ async function genererPieces(tenant: { id: string }, user: { id: string; name: s
       if (!p.lines.length) continue;
       crees.push(await creerDoc({ ...base(d), type: "livraison", lines: p.lines, sourceIds: [d.id], stock: true }));
       await maj(d.id, { lines: p.nv, status: p.complet ? "livree" : d.status });
+      if (p.complet) await livrerCommandesDePrep(tenant.id, [{ ...d, status: "livree" }]);
     }
   } else if (op === "livraisons_facture" || op === "retours_avoir") {
     // Une pièce par client, regroupant ses pièces d'origine ; acomptes déduits sur la facture.

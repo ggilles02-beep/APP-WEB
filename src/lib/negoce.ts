@@ -33,7 +33,7 @@ export const STATUTS: Record<TypeDoc, Record<string, St>> = {
     refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#5b21b6", "#ede9fe"),
   },
   commande: {
-    en_cours: s("À livrer", "#1d4ed8", "#dbeafe"), partielle: s("Livrée en partie", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5"),
+    en_cours: s("À livrer", "#1d4ed8", "#dbeafe"), en_preparation: s("En préparation", "#92400e", "#fef3c7"), partielle: s("Livrée en partie", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5"),
     facturee: s("Facturée", "#5b21b6", "#ede9fe"), soldee: s("Soldée", "#475467", "#f2f4f7"), annulee: s("Annulée", "#991b1b", "#fee2e2"),
   },
   livraison: { livree: s("À facturer", "#92400e", "#fef3c7"), facturee: s("Facturée", "#047857", "#d1fae5") },

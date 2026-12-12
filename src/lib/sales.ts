@@ -7,7 +7,7 @@ import { db, schema } from "@/db";
 import { vatPart } from "./money";
 import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
-import { ajusterDepot, principalDe } from "./transferts";
+import { ajusterDepot, principalDe, stockParDepot } from "./transferts";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { appliquerPromos, instantParis, reglagesPromo, type PromoAppliquee } from "./promotions";
 import { chargerPromos, estFidele, ligneP } from "./promotions-serveur";
@@ -66,13 +66,29 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     const lines = input.lines.map((l) => {
       const p = byId.get(l.productId);
       if (!p) throw new Error("Article introuvable");
-      const qty = p.type === "poids" ? Math.round(l.quantity * 1000) / 1000 : Math.round(l.quantity);
+      // V6 de l'audit : une quantité décimale est refusée (jamais arrondie sans prévenir), sauf pour un article au poids.
+      if (p.type !== "poids" && !Number.isInteger(l.quantity)) throw new Error(`« ${p.name} » se vend à l'unité : la quantité ${String(l.quantity).replace(".", ",")} n'est pas acceptée.`);
+      const qty = p.type === "poids" ? Math.round(l.quantity * 1000) / 1000 : l.quantity;
       if (qty <= 0) throw new Error("Quantité invalide");
       const gross = Math.round(p.priceCents * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
       return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, serie: l.serie?.trim().toUpperCase() || null };
     });
+
+    // V7 de l'audit : « Vente sans stock : bloquer » est aussi contrôlé ici, sur le stock du dépôt de la caisse.
+    if (OC.gestion.stockNegatif === "bloquer" && caisse) {
+      const depot = depotCaisse(settings, caisse);
+      const demandes = new Map<string, { qty: number; nom: string }>();
+      for (const l of lines) if (l.p.stock !== null) demandes.set(l.p.id, { qty: (demandes.get(l.p.id)?.qty ?? 0) + l.qty, nom: l.p.name });
+      if (demandes.size) {
+        const parDepot = await stockParDepot(tenantId, settings, [...demandes.keys()]);
+        for (const [id, d] of demandes) {
+          const dispo = parDepot.get(id)?.get(depot) ?? 0;
+          if (d.qty > dispo) throw new Error(`« ${d.nom} » : stock insuffisant dans le dépôt de la caisse (${String(dispo).replace(".", ",")} disponible), vente bloquée.`);
+        }
+      }
+    }
 
     // 1 bis. Promotions (GYL 10 déc.) : recalculées ici, le navigateur n'affiche qu'une estimation.
     //   Promotions de ligne sur le prix de base, puis remise manuelle de la ligne, puis promotions sur le total.
