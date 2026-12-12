@@ -2562,3 +2562,16 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .inv-cols .inv-bloc h2 { margin-bottom: .15rem; }
 .inv-cols .inv-grille { gap: .15rem 1rem; }
 .inv-cols .inv-grille .field { grid-template-columns: 5.5rem 1fr; }
+/* Statut et tri : deux lignes régulières, libellé au-dessus du champ, mêmes hauteurs (GYL 12 déc.). */
+.inv-cols .inv-statut { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem 1rem; }
+.inv-cols .inv-tris { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem 1rem; margin-top: .3rem; }
+.inv-cols .inv-statut .field, .inv-cols .inv-tris .field { display: flex; flex-direction: column; align-items: stretch; gap: .15rem; margin: 0; }
+.inv-cols .inv-statut .field > label, .inv-cols .inv-tris .field > label { margin: 0; font-weight: 500; color: #344054; font-size: .8rem; text-align: left; }
+.inv-cols .inv-statut select, .inv-cols .inv-tris select { width: 100%; height: 26px; min-height: 0; padding: .1rem .35rem; font-size: .84rem; }
+.inv-cols .inv-tri-paire { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; }
+/* Fenêtre de critères d'inventaire : les listes à cases ont la largeur des autres champs. */
+.inv-grille .choix-etab > summary { max-width: none; width: 100%; height: 26px; font-size: .86rem; }
+/* Barres de filtres des écrans de statistiques : toute la largeur, champs répartis (GYL 12 déc.). */
+.shell main form.card.row.filtres, .shell main form[data-filtres].card { width: 100%; box-sizing: border-box; }
+.shell main form.card.row.filtres > div:has(input[name=q]) { flex: 1 1 14rem; }
+.shell main form.card.row.no-print { width: 100%; box-sizing: border-box; }

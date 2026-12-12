@@ -53,6 +53,14 @@ export default async function ArticlesAchetes({ searchParams }: { searchParams: 
             ))}
             {!rows.length && <tr><td colSpan={5} className="muted">Aucun achat de client identifié sur cette période.</td></tr>}
           </tbody>
+          {rows.length > 0 && (
+            <tfoot className="tc-pied"><tr>
+              <td>Total</td><td />
+              <td className="num">{rows.reduce((a, r) => a + r.qty, 0).toLocaleString("fr-FR")}</td>
+              <td className="num">{euros(rows.reduce((a, r) => a + r.total, 0))}</td>
+              <td />
+            </tr></tfoot>
+          )}
         </table>
       </ZoneAjustee>
     </>

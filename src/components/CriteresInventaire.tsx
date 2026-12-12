@@ -47,18 +47,20 @@ export function CriteresInventaire({ rows, dimOpts, sp, edition = false }: { row
       {edition && (
         <section className="inv-bloc inv-span2">
           <h2>Statut des lignes et tri</h2>
-          <div className="inv-grille">
+          <div className="inv-statut">
             <div className="field"><label htmlFor="ed-statut">Statut de la ligne</label>
               <select id="ed-statut" name="statut" defaultValue={sp.statut ?? ""}>
                 <option value="">Toutes</option><option value="compte">Comptées</option><option value="noncompte">Non comptées</option><option value="ecart">Avec écart</option><option value="plus">Écart positif</option><option value="moins">Écart négatif</option>
               </select></div>
             <div className="field"><label htmlFor="ed-actif">Article actif</label>
               <select id="ed-actif" name="actif" defaultValue={sp.actif ?? ""}><option value="">Tous</option><option value="oui">Actifs</option><option value="non">Inactifs</option></select></div>
+          </div>
+          <div className="inv-tris">
             {[1, 2, 3].map((n) => (
               <div key={n} className="field"><label htmlFor={`ed-tri${n}`}>Tri {n}</label>
-                <div className="row" style={{ gap: ".3rem", flexWrap: "nowrap" }}>
+                <div className="inv-tri-paire">
                   <select id={`ed-tri${n}`} name={`tri${n}`} defaultValue={sp[`tri${n}`] ?? ""}>{TRIS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                  <select name={`sens${n}`} aria-label={`Sens du tri ${n}`} defaultValue={sp[`sens${n}`] ?? "asc"} style={{ width: "5rem" }}><option value="asc">↑ croissant</option><option value="desc">↓ décroissant</option></select>
+                  <select name={`sens${n}`} aria-label={`Sens du tri ${n}`} defaultValue={sp[`sens${n}`] ?? "asc"}><option value="asc">↑ croissant</option><option value="desc">↓ décroissant</option></select>
                 </div></div>
             ))}
           </div>
