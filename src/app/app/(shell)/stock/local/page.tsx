@@ -4,7 +4,7 @@ import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { etablissementsFor } from "@/lib/societe";
-import { stockLocal } from "@/lib/transferts";
+import { stockLocal, stockParDepot, depotsInfo } from "@/lib/transferts";
 import { articleRows } from "@/lib/recherche";
 import { dimensionsFor } from "@/lib/societe";
 import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
@@ -35,13 +35,19 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
   const prefsAff = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
   const { sel, aChange, valeurs } = lireSelAff(sp, prefsAff?.["aff:tbl-stock-local"]);
   if (aChange && JSON.stringify(valeurs) !== JSON.stringify(prefsAff?.["aff:tbl-stock-local"])) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock-local": valeurs });
+  const kidsDe = new Map<string, string[]>();
   const rows = composer(rowsBrutes, sel, (id) => art.get(id)?.parentId ?? undefined, (pid, kids) => ({
-          ...kids[0], id: pid, article: art.get(pid)?.designation ?? kids[0].article, code: art.get(pid)?.sku ?? kids[0].code, dimension: "",
+          ...(kidsDe.set(pid, kids.map((k) => k.id)), kids[0]), id: pid, article: art.get(pid)?.designation ?? kids[0].article, code: art.get(pid)?.sku ?? kids[0].code, dimension: "",
           parDepot: kids[0].parDepot.map((_, i) => kids.reduce((n, k) => n + k.parDepot[i], 0)), total: kids.reduce((n, k) => n + k.total, 0), valeurCents: kids.reduce((n, k) => n + k.valeurCents, 0),
         }));
+  // Stock de chaque établissement visible, par article (un générique cumule ses déclinaisons).
+  const parDepotTous = await stockParDepot(tenant.id, tenant.settings);
+  const depotEtab = new Map(depotsInfo(tenant.settings).map((x) => [x.code, x.etablissement]));
+  const stockEtab = (id: string, c: string) => (kidsDe.get(id) ?? [id]).reduce((n, i) => n + [...(parDepotTous.get(i) ?? [])].filter(([dep]) => depotEtab.get(dep) === c).reduce((a, [, q]) => a + q, 0), 0);
   const colonnes: ColDef[] = [
     ...colonnesArticle(tenant.settings, tenant.metier),
-    ...depots.map((x) => ({ cle: `dep:${x.code}`, label: x.name, groupe: "Stock par dépôt", num: true })),
+    ...depots.map((x) => ({ cle: `dep:${x.code}`, label: x.name, code: x.code, nom: x.name, groupe: "Stock par dépôt", num: true })),
+    ...(choix.length > 1 ? [...choix.map((x) => ({ cle: `etab:${x.code}`, label: `Étab. ${x.code} · ${x.name}`, code: x.code, nom: x.name, groupe: "Stock par établissement", num: true })), { cle: "totEtab", label: "Total des établissements", groupe: "Stock par établissement", num: true }] : []),
     { cle: "total", label: "Total", groupe: "Stock", num: true },
     { cle: "valeur", label: "Valeur PA", groupe: "Prix et valeurs", num: true },
   ];
@@ -50,6 +56,8 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
     const cells: Record<string, string> = { ...cellulesArticle(art.get(r.id), dims.nb, r.code), name: art.get(r.id)?.designation ?? r.article, famille: art.get(r.id)?.famille || r.famille, dimension: r.dimension, total: r.total.toLocaleString("fr-FR"), valeur: euros(r.valeurCents) };
     const tons: Record<string, string> = {};
     depots.forEach((x, i) => { const q = r.parDepot[i]; cells[`dep:${x.code}`] = q.toLocaleString("fr-FR"); tons[`dep:${x.code}`] = q < 0 ? "#dc2626" : q === 0 ? "#9ca3af" : ""; });
+    for (const x of choix) cells[`etab:${x.code}`] = stockEtab(r.id, x.code).toLocaleString("fr-FR");
+    cells.totEtab = choix.reduce((n, x) => n + stockEtab(r.id, x.code), 0).toLocaleString("fr-FR");
     return { id: r.id, href: `/app/stock/article?id=${r.id}`, cells, tons };
   });
   const e = etablissements.find((x) => x.code === etab);

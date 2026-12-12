@@ -19,7 +19,7 @@ import { ecrirePreference } from "@/app/app/preferences-actions";
 import { DimSelects } from "@/components/DimSelects";
 
 export default async function StockDisponible({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { tenant } = await requireRight("gestion");
+  const { tenant, d } = await requireRight("gestion");
   const LOW_STOCK = socNum(tenant.settings, "stock", "seuilAlerte");
   const sp = await searchParams;
   const { q = "", filtre = "" } = sp;
@@ -35,7 +35,11 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
 
   const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
   const art = new Map(arts.map((a) => [a.id, a]));
-  const depots = depotsInfo(tenant.settings);
+  // Visibilité : sans le droit « stockAutres », seulement son établissement ; sinon ceux dont le stock est visible (le gérant voit tout).
+  const tousDepots = depotsInfo(tenant.settings);
+  const prefEtab = (await lirePreference("etablissement")) as string | null;
+  const monEtab = tousDepots.find((x) => x.etablissement === prefEtab)?.etablissement ?? tousDepots.find((x) => x.principal)?.etablissement ?? tousDepots[0]?.etablissement;
+  const depots = tousDepots.filter((x) => d.gerant || x.etablissement === monEtab || (d.action("stockAutres") && x.visible));
   const parDepot = await stockParDepot(tenant.id, tenant.settings, rows.map((r) => r.id));
   const dm = await db.select({ id: schema.stockMovements.productId, le: max(schema.stockMovements.createdAt) }).from(schema.stockMovements).where(eq(schema.stockMovements.tenantId, tenant.id)).groupBy(schema.stockMovements.productId);
   const dernier = new Map(dm.map((d) => [d.id, d.le]));
@@ -82,8 +86,8 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     ...(dims.actif ? Array.from({ length: dims.nb }, (_, i) => ({ cle: `dimc${i + 1}`, label: `Code ${dims.noms[i].toLowerCase()}`, groupe: "Codes" })) : []),
     { cle: "stock", label: "Stock", groupe: "Stock", num: true },
     { cle: "seuil", label: "Seuil d'alerte", groupe: "Stock", num: true },
-    ...depots.map((d) => ({ cle: `dep:${d.code}`, label: `Dépôt ${d.name}`, groupe: "Stock par dépôt", num: true })),
-    ...(etabs.length > 1 ? etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: n, groupe: "Stock par établissement", num: true })) : []),
+    ...depots.map((d) => ({ cle: `dep:${d.code}`, label: `Dépôt ${d.name}`, code: d.code, nom: d.name, groupe: "Stock par dépôt", num: true })),
+    ...(etabs.length > 1 ? [...etabs.map(([c, n]) => ({ cle: `etab:${c}`, label: `Étab. ${c} · ${n}`, code: c, nom: n, groupe: "Stock par établissement", num: true })), { cle: "totEtab", label: "Total des établissements", groupe: "Stock par établissement", num: true }] : []),
     { cle: "transit", label: "En transit", groupe: "Stock", num: true },
     { cle: "attendu", label: "Attendu", groupe: "Stock", num: true },
     { cle: "dernierMvt", label: "Dernier mouvement", groupe: "Stock" },
@@ -117,6 +121,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     cells.codeCat = a?.codeCategorie ?? ""; cells.codeRayon = a?.codeRayon ?? ""; cells.codeFamille = a?.codeFamille ?? ""; cells.codeSousFamille = a?.codeSousFamille ?? "";
     for (let i = 1; i <= dims.nb; i++) { cells[`dim${i}`] = a?.dimVals[i] ?? ""; cells[`dimc${i}`] = a?.dimCodes[i] ?? ""; }
     for (const d of depots) cells[`dep:${d.code}`] = qte(dp.get(d.code) ?? 0);
+    cells.totEtab = qte(depots.reduce((n, x) => n + (dp.get(x.code) ?? 0), 0));
     for (const [c] of etabs) cells[`etab:${c}`] = qte(depots.filter((d) => d.etablissement === c).reduce((n, d) => n + (dp.get(d.code) ?? 0), 0));
     return { id: r.id, href: `/app/stock/article?id=${r.id}`, cells, tons: { stock: s <= 0 ? "#dc2626" : s <= LOW_STOCK ? "#d97706" : "" } };
   });

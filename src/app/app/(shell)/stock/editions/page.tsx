@@ -92,7 +92,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
     for (const a of sel) { const q = stockADate.get(a.id) ?? 0; tq += q; tv += Math.max(0, q) * cout(a); valeurs.set(a.id, { stock: qt(q), pa: a.costCents != null ? euros(a.costCents) : "—", val: euros(Math.round(Math.max(0, q) * cout(a))) }); }
     pied = { name: "Total", stock: qt(tq), val: euros(Math.round(tv)) };
   } else if (etat === "etab") {
-    colonnes.push(...depotsVoulus.map((d) => ({ cle: `dep:${d.code}`, label: `${d.name}`, groupe: "Stock par dépôt", num: true })), ...etabs.filter(([c]) => !sp.etab || c === sp.etab).map(([c, n]) => ({ cle: `etab:${c}`, label: `Établissement ${n}`, groupe: "Stock par établissement", num: true })), { cle: "transit", label: "En transit", groupe: "Stock", num: true }, { cle: "total", label: "Total", groupe: "Stock", num: true });
+    colonnes.push(...depotsVoulus.map((d) => ({ cle: `dep:${d.code}`, label: `${d.name}`, code: d.code, nom: d.name, groupe: "Stock par dépôt", num: true })), ...etabs.filter(([c]) => !sp.etab || c === sp.etab).map(([c, n]) => ({ cle: `etab:${c}`, label: `Établissement ${n}`, code: c, nom: n, groupe: "Stock par établissement", num: true })), { cle: "transit", label: "En transit", groupe: "Stock", num: true }, { cle: "total", label: "Total", groupe: "Stock", num: true });
     defaut = [...defaut, ...depotsVoulus.map((d) => `dep:${d.code}`), "total"];
     const tot: Record<string, number> = {};
     for (const a of sel) {

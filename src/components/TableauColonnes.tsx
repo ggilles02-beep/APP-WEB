@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { classeurXlsx, type CelluleX } from "@/lib/xlsx";
 import { ProfilsAffichage } from "@/components/ProfilsAffichage";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 
-export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string; dimUtile?: boolean };
+export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string; dimUtile?: boolean; code?: string; nom?: string };
+export type Entete = "les-deux" | "code" | "nom";
 /** Valeurs brutes (nombres) des cellules pour l'export Excel, sinon le texte affiché. */
 export type LigneT = { id: string; href?: string; cells: Record<string, string>; tons?: Record<string, string>; brut?: Record<string, number | string>; liens?: Record<string, { href: string; label: string; titre?: string }> };
 
@@ -14,10 +15,23 @@ export type LigneT = { id: string; href?: string; cells: Record<string, string>;
  * (préférence « colonnes_tableaux », une entrée par tableau). Réutilisable pour toute liste d'articles ou d'état de stock.
  * La colonne « lienCle » porte le lien vers la fiche.
  */
-export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre, pied }: { titre?: string; pied?: Record<string, string>; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
+export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre, pied, enteteInitial = "les-deux" }: { enteteInitial?: Entete; titre?: string; pied?: Record<string, string>; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
   const [vis, setVis] = useState<string[]>(initial);
   const [ouvert, setOuvert] = useState(false);
   const [glisse, setGlisse] = useState<string | null>(null);
+  // En-tête des colonnes d'établissement ou de dépôt : code, libellé ou les deux (choix mémorisé par utilisateur et dans les profils).
+  const [entete, setEntete] = useState<Entete>(enteteInitial);
+  useEffect(() => {
+    void fetch("/app/colonnes", { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).then((m: Record<string, string[]>) => { const v = m?.[`entete:${tableId}`]?.[0]; if (v === "code" || v === "nom" || v === "les-deux") setEntete(v); }).catch(() => {});
+  }, [tableId]);
+  const libelle = (c: ColDef) => (c.code && c.nom ? (entete === "code" ? c.code : entete === "nom" ? c.nom : `${c.code} · ${c.nom}`) : c.label);
+  const changerEntete = (e: Entete) => {
+    setEntete(e);
+    void (async () => {
+      const r = await fetch("/app/colonnes?t=" + encodeURIComponent(tableId), { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+      await ecrirePreference("colonnes_tableaux", { ...(r as object), [`entete:${tableId}`]: [e] });
+    })();
+  };
   // Tri par clic sur l'en-tête : croissant, décroissant, puis ordre d'origine. Nombres, montants et dates (jj/mm/aaaa) sont comparés comme tels.
   const [tri, setTri] = useState<{ cle: string; sens: 1 | -1 } | null>(null);
   const clic = (cle: string) => setTri((t) => (t?.cle !== cle ? { cle, sens: 1 } : t.sens === 1 ? { cle, sens: -1 } : null));
@@ -44,7 +58,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     const euro = (c: ColDef) => lignes.some((l) => /€$/.test(l.cells[c.cle] ?? ""));
     const feuilles = [{
       nom: titre ?? "Stock",
-      colonnes: affichees.map((c) => ({ titre: c.label, type: c.num ? (euro(c) ? ("euro" as const) : ("decimal" as const)) : ("texte" as const) })),
+      colonnes: affichees.map((c) => ({ titre: libelle(c), type: c.num ? (euro(c) ? ("euro" as const) : ("decimal" as const)) : ("texte" as const) })),
       lignes: [...triees.map((l) => ({ ...l })), ...(pied ? [{ id: "pied", cells: pied } as LigneT] : [])].map((l) => affichees.map((c): CelluleX => (l.brut?.[c.cle] ?? (c.num ? nombre(l.cells[c.cle] ?? "") : l.cells[c.cle]))) ),
     }, {
       nom: "Filtres",
@@ -74,7 +88,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
   return (
     <>
     <div className="row" style={{ justifyContent: "flex-end", gap: ".4rem", marginBottom: ".3rem" }}>
-      <ProfilsAffichage tableId={tableId} colonnes={vis} tri={tri} appliquer={(c) => { enregistrer(c.colonnes.filter((k) => colonnes.some((x) => x.cle === k))); setTri(c.tri); }} />
+      <ProfilsAffichage tableId={tableId} colonnes={vis} tri={tri} entete={entete} appliquer={(c) => { enregistrer(c.colonnes.filter((k) => colonnes.some((x) => x.cle === k))); setTri(c.tri); if (c.entete) changerEntete(c.entete as Entete); }} />
       <button type="button" className="btn" onClick={excel}>Excel</button>
       <button type="button" className="btn" onClick={() => window.print()}>Imprimer</button>
     </div>
@@ -85,17 +99,27 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
             onDragStart={(e) => { setGlisse(c.cle); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.cle); }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const de = e.dataTransfer.getData("text/plain") || glisse; if (de) deplacer(de, c.cle); setGlisse(null); }}
-            onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : <span onClick={() => clic(c.cle)} style={{ cursor: "pointer" }}>{c.label}{tri?.cle === c.cle ? (tri.sens === 1 ? " ▲" : " ▼") : ""}</span>}</th>)}
+            onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : <span onClick={() => clic(c.cle)} style={{ cursor: "pointer" }}>{libelle(c)}{tri?.cle === c.cle ? (tri.sens === 1 ? " ▲" : " ▼") : ""}</span>}</th>)}
           <th style={{ width: 28, position: "relative", textAlign: "right" }}>
             <button type="button" className="tc-btn" title="Colonnes à afficher" aria-label="Colonnes à afficher" onClick={() => setOuvert((o) => !o)}>⊞</button>
             {ouvert && (
               <div className="tc-pop" role="dialog" aria-label="Colonnes disponibles">
+                {colonnes.some((c) => c.code && c.nom) && (
+                  <div className="row" style={{ gap: ".5rem", alignItems: "center", marginBottom: ".3rem" }}>
+                    <span className="muted">En-tête des établissements et dépôts</span>
+                    <select aria-label="En-tête des colonnes d'établissement" value={entete} onChange={(e) => changerEntete(e.target.value as Entete)} style={{ width: "auto" }}>
+                      <option value="les-deux">Code et libellé</option><option value="code">Code seulement</option><option value="nom">Libellé seulement</option>
+                    </select>
+                  </div>
+                )}
                 {groupes.map((g) => (
                   <div key={g}>
-                    <h4>{g}</h4>
+                    <h4 style={{ display: "flex", gap: ".4rem", alignItems: "center" }}>{g}
+                      <label style={{ fontWeight: 400, textTransform: "none" }}><input type="checkbox" aria-label={`Tout le groupe ${g}`} checked={colonnes.filter((c) => c.groupe === g).every((c) => vis.includes(c.cle))}
+                        onChange={(e) => { const cles = colonnes.filter((c) => c.groupe === g).map((c) => c.cle); enregistrer(e.target.checked ? [...vis, ...cles.filter((k) => !vis.includes(k))] : vis.filter((k) => !cles.includes(k))); }} />tout</label></h4>
                     <div className="tc-grille">
                       {colonnes.filter((c) => c.groupe === g).map((c) => (
-                        <label key={c.cle}><input type="checkbox" checked={vis.includes(c.cle)} onChange={() => bascule(c.cle)} />{c.label}</label>
+                        <label key={c.cle}><input type="checkbox" checked={vis.includes(c.cle)} onChange={() => bascule(c.cle)} />{libelle(c)}</label>
                       ))}
                     </div>
                   </div>

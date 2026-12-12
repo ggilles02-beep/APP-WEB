@@ -10,7 +10,7 @@ import { currentUser } from "@/lib/auth";
  * Public = visible de tout le monde ; privé = visible de son créateur et du gérant. Modifier ou supprimer : le créateur, ou le gérant.
  * Un profil par défaut au choix de chaque utilisateur.
  */
-export type ConfigProfil = { colonnes: string[]; tri: { cle: string; sens: 1 | -1 } | null; query: string };
+export type ConfigProfil = { colonnes: string[]; tri: { cle: string; sens: 1 | -1 } | null; query: string; entete?: string };
 type ProfilStocke = { id: string; nom: string; public: boolean; auteur: string; auteurNom: string; config: ConfigProfil; maj: string };
 export type ProfilVu = { id: string; nom: string; public: boolean; auteurNom: string; mien: boolean; modifiable: boolean; config: ConfigProfil };
 
@@ -46,7 +46,7 @@ export async function enregistrerProfil(tableId: string, p: { id?: string; nom: 
   if (!idOk(tableId)) return { ok: false, erreur: "Écran inconnu" };
   const nom = p.nom.trim().slice(0, 60);
   if (!nom) return { ok: false, erreur: "Donne un nom au profil" };
-  const config: ConfigProfil = { colonnes: (p.config.colonnes ?? []).filter((c) => typeof c === "string").slice(0, 200), tri: p.config.tri ?? null, query: String(p.config.query ?? "").slice(0, 2000) };
+  const config: ConfigProfil = { colonnes: (p.config.colonnes ?? []).filter((c) => typeof c === "string").slice(0, 200), tri: p.config.tri ?? null, query: String(p.config.query ?? "").slice(0, 2000), entete: ["code", "nom", "les-deux"].includes(String(p.config.entete)) ? String(p.config.entete) : undefined };
   const { user, tenant } = await currentUser();
   const gerant = user.role === "gerant";
   const liste = await lire(tenant.id, tableId);

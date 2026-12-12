@@ -13,7 +13,7 @@ function queryActuelle() {
 }
 
 /** Profils d'affichage nommés : privé (créateur + administrateur) ou public (tout le monde), avec un profil par défaut par utilisateur. */
-export function ProfilsAffichage({ tableId, colonnes, tri, appliquer }: { tableId: string; colonnes: string[]; tri: ConfigProfil["tri"]; appliquer: (c: ConfigProfil) => void }) {
+export function ProfilsAffichage({ tableId, colonnes, tri, entete, appliquer }: { tableId: string; colonnes: string[]; tri: ConfigProfil["tri"]; entete: string; appliquer: (c: ConfigProfil) => void }) {
   const router = useRouter();
   const [profils, setProfils] = useState<ProfilVu[]>([]);
   const [defaut, setDefaut] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function ProfilsAffichage({ tableId, colonnes, tri, appliquer }: { tableI
   }, [tableId]);
 
   const courant = profils.find((p) => p.id === choisi);
-  const config = (): ConfigProfil => ({ colonnes, tri, query: queryActuelle() });
+  const config = (): ConfigProfil => ({ colonnes, tri, query: queryActuelle(), entete });
   const sauver = async (id?: string) => {
     setMsg("");
     const r = await enregistrerProfil(tableId, { id, nom: id ? courant!.nom : nom, public: id ? courant!.public : pub, config: config() });
