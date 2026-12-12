@@ -74,6 +74,7 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
       {sp.err === "client" && <p className="error">Choisis le client.</p>}
       {sp.err === "lignes" && <p className="error">Ajoute au moins un article avec une quantité.</p>}
       {sp.err === "statut" && <p className="error">Cette pièce ne peut plus être modifiée ni transformée ainsi.</p>}
+      {sp.err === "encours" && <p className="error">Encours maximum du client dépassé : la facture n&apos;est pas enregistrée (conditions générales du client).</p>}
       {sp.err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée (Vente négoce › Natures de pièces).</p>}
       {sp.err === "acompte" && <p className="error">Montant d&apos;acompte invalide (supérieur à zéro et au plus le total de la commande).</p>}
       {(origines.length > 0 || suites.length > 0) && (

@@ -7,11 +7,12 @@ import { lirePied } from "@/lib/pied";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { parseEuros } from "@/lib/money";
+import { lireGenerales } from "@/lib/conditions";
 import { MODES_REGLEMENT, TYPES, estType, ligneHt, modifiable, naturesActives, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
 import { creerDoc, lireLignes, type Doc } from "@/lib/negoce-serveur";
 import type { NegoceLine } from "@/db/schema";
@@ -112,6 +113,15 @@ export async function enregistrerDoc(f: FormData) {
   if (src && !(permis[type] ?? []).includes(src.type)) redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
   if (src?.type === "commande" && !["en_cours", "partielle"].includes(src.status)) redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
   if (src?.type === "preparation" && src.status === "livree") redirect(`/app/negoce/fiche?id=${src.id}&err=statut`);
+  // V5 de l'audit : l'encours maximum du client est contrôlé à l'enregistrement d'une facture (le navigateur ne fait que l'afficher).
+  if (type === "facture") {
+    const max = lireGenerales(tenant.settings)[client.id]?.encoursCents ?? 0;
+    if (max > 0) {
+      const dus = await db.select({ t: sql<number>`coalesce(sum(${schema.salesDocs.totalTtcCents}), 0)::int` }).from(schema.salesDocs).where(and(eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.customerId, client.id), eq(schema.salesDocs.type, "facture"), eq(schema.salesDocs.status, "a_regler")));
+      const nouveau = totaux(lines, pied).ttc;
+      if ((dus[0]?.t ?? 0) + nouveau > max) redirect(`${back}&err=encours`);
+    }
+  }
   // Livraison, facture directe : sortie de stock ; retour : entrée en stock.
   const d = await creerDoc({ tenantId: tenant.id, user, type, ...champs, date: champs.date || undefined, lines, sourceIds: src ? [src.id] : [], stock: true, pied });
   if (src?.type === "commande") await avancerCommande(src, lines, type === "preparation");
