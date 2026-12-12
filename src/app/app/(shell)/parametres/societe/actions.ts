@@ -123,7 +123,7 @@ export async function saveListesArticles(f: FormData) {
 
 
 export async function saveDimensions(f: FormData) {
-  await saveSettings("dimensions", "Dimensions et grilles", (s) => {
+  await saveSettings("dimensions", "Grilles et dimensions", (s) => {
     const nb = Math.min(MAX_DIMENSIONS, Math.max(1, Number(f.get("nb")) || MAX_DIMENSIONS));
     s.company!.dimensions = { actif: f.get("actif") === "on", nb, noms: Array.from({ length: MAX_DIMENSIONS }, (_, i) => str(f, `nom${i}`).slice(0, 30)) };
     const codes = f.getAll("g_code").map(String);
@@ -142,17 +142,21 @@ export async function saveDimensions(f: FormData) {
       })
       .filter((g) => g.code && g.items.length && !seen.has(g.code) && seen.add(g.code))
       .map((g) => ({ ...g, label: g.label || g.code }));
-    if (f.get("present_masques")) {
-      const valid = new Map((s.company!.grilles as { code: string; dim: number }[]).map((g) => [g.code, g.dim]));
-      const idx = f.getAll("m_idx").map(String);
-      const mseen = new Set<string>();
-      s.company!.masques = f.getAll("m_code").map((c, i) => {
-        const dims = new Set<number>();
-        const grilles = f.getAll(`m${idx[i]}_g`).map(String).filter((g) => valid.has(g) && !dims.has(valid.get(g)!) && dims.add(valid.get(g)!)).slice(0, MAX_DIMENSIONS);
-        const code = String(c).trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16);
-        return { code, label: String(f.getAll("m_label")[i] ?? "").trim().slice(0, 60) || code, grilles };
-      }).filter((m) => m.code && m.grilles.length && !mseen.has(m.code) && mseen.add(m.code));
-    }
+  });
+}
+
+/** Page « Masque de dimension » : n'enregistre que les masques ; les grilles valides sont celles de la page (champ vg = CODE:dimension). */
+export async function saveMasques(f: FormData) {
+  await saveSettings("masques", "Masques de dimensions", (s) => {
+    const valid = new Map(f.getAll("vg").map(String).map((v) => [v.split(":")[0], Number(v.split(":")[1]) || 1] as [string, number]));
+    const idx = f.getAll("m_idx").map(String);
+    const mseen = new Set<string>();
+    s.company!.masques = f.getAll("m_code").map((c, i) => {
+      const dims = new Set<number>();
+      const grilles = f.getAll(`m${idx[i]}_g`).map(String).filter((g) => valid.has(g) && !dims.has(valid.get(g)!) && dims.add(valid.get(g)!)).slice(0, MAX_DIMENSIONS);
+      const code = String(c).trim().toUpperCase().replace(/\s+/g, "_").slice(0, 16);
+      return { code, label: String(f.getAll("m_label")[i] ?? "").trim().slice(0, 60) || code, grilles };
+    }).filter((m) => m.code && m.grilles.length && !mseen.has(m.code) && mseen.add(m.code));
   });
 }
 

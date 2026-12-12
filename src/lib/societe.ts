@@ -116,7 +116,8 @@ export const SOCIETE_TREE: SocGroup[] = [
       },
       { slug: "listes-articles", label: "Listes de choix (articles)", icon: "liste", kind: "page" },
       { slug: "fournisseurs", label: "Fichier fournisseurs", icon: "clients", kind: "page" },
-      { slug: "dimensions", label: "Dimensions et grilles", icon: "liste", kind: "page" },
+      { slug: "dimensions", label: "Grille de dimension", icon: "liste", kind: "page" },
+      { slug: "masques", label: "Masque de dimension", icon: "liste", kind: "page" },
       soon("prestation", "Prestations", "vendeur"),
       {
         slug: "stock",

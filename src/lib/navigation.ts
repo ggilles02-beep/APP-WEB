@@ -19,7 +19,7 @@ export type NavModule = { key: string; label: string; icon: string; color: strin
 /** Rubriques de l'arbre société affichées dans Data plutôt que dans Paramètres (une seule place par rubrique). */
 const DANS_DATA = new Set(["import", "export", "fournisseurs", "listes-articles", "etablissements"]);
 /** Rubriques d'Administration affichées dans Paramètres › Articles (GYL 10 déc.). */
-const DANS_ARTICLES = new Set(["dimensions"]);
+const DANS_ARTICLES = new Set(["dimensions", "masques"]);
 
 /** Modules ouverts sur un poste de front office (caisse) : ouverture/fermeture de journée, fonds, ventes et réglages. */
 export const MODULES_FRONT_OFFICE = new Set(["encaissement", "parametres"]);
@@ -494,7 +494,15 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             { label: "Familles", href: "/app/parametres/articles/familles", icon: "liste" },
             { label: "Sous-familles", href: "/app/parametres/articles/sous-familles", icon: "liste" },
             { label: "Saisons", href: "/app/parametres/articles/saisons", icon: "liste" },
-            { label: "Dimensions et grilles", href: `${SOCIETE_BASE}/dimensions`, icon: "liste" },
+            {
+              label: "Dimension article",
+              href: "#dossier-dimension-article",
+              icon: "liste",
+              children: [
+                { label: "Grille de dimension", href: `${SOCIETE_BASE}/dimensions`, icon: "liste" },
+                { label: "Masque de dimension", href: `${SOCIETE_BASE}/masques`, icon: "liste" },
+              ],
+            },
           ],
         },
 

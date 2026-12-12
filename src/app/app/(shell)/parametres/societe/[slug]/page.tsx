@@ -14,7 +14,7 @@ import {
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
 import { MasquesTable } from "@/components/MasquesTable";
-import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveListes, saveListesArticles, saveRubrique } from "../actions";
+import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -50,6 +50,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
         )}
       </>
     );
+  else if (slug === "masques") body = await MasquesPage({ s, metier: tenant.metier, tenantId: tenant.id });
   else if (slug === "import") body = <Import sp={sp} />;
   else if (slug === "export") body = <Export s={s} />;
   else if (slug === "utilisateurs") body = await Utilisateurs({ s, tenantId: tenant.id, me: user.id });
@@ -355,7 +356,7 @@ async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: 
         ))}
         <button className="btn btn-primary">Enregistrer</button>
       </div>
-      <div className="dim-cols">
+      <div className="dim-cols dim-un">
         <section className="dim-panel">
           <h3>Grilles</h3>
       <div className="dim-grilles">
@@ -376,10 +377,21 @@ async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: 
         ))}
       </div>
         </section>
-        <section className="dim-panel">
-          <h3>Masques de dimensions</h3>
-      <MasquesTable initial={masquesFor(s, metier)} grilles={grillesFor(s, metier).map((g) => ({ code: g.code, label: g.label, dim: g.dim, n: g.values.length }))} noms={noms} max={nb} used={usedMasques} />
-        </section>
+      </div>
+    </form>
+  );
+}
+
+async function MasquesPage({ s, metier, tenantId }: { s: TenantSettings; metier: string; tenantId: string }) {
+  const { nb, noms } = dimensionsFor(s, metier);
+  const parents = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenantId), columns: { profile: true } });
+  const usedMasques = [...new Set(parents.map((p) => p.profile.masque).filter((v): v is string => typeof v === "string" && !!v))];
+  return (
+    <form action={saveMasques} className="card dim-page">
+      {grillesFor(s, metier).map((g) => <input key={g.code} type="hidden" name="vg" value={`${g.code}:${g.dim}`} />)}
+      <div className="dim-top"><h3 style={{ margin: 0 }}>Masques de dimensions</h3><button className="btn btn-primary">Enregistrer</button></div>
+      <div className="dim-panel dim-pleine">
+        <MasquesTable initial={masquesFor(s, metier)} grilles={grillesFor(s, metier).map((g) => ({ code: g.code, label: g.label, dim: g.dim, n: g.values.length }))} noms={noms} max={nb} used={usedMasques} />
       </div>
     </form>
   );
