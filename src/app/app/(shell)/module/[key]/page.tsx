@@ -32,9 +32,10 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
       </div>
       <nav className="mod-tiles mod-tiles-corner" aria-label="Modules">
         {modules.map((m) => (
-          <Link key={m.key} href={m.home} className={`mod-tile m-${m.key} ${m.key === mod.key ? "selected" : ""}`} title={m.description}>
+          <Link key={m.key} href={m.home} className={`mod-tile m-${m.key} ${m.key === mod.key ? "selected" : ""}`} title={m.description} style={{ "--mod": m.color } as React.CSSProperties}>
             <span className="sq"><Icon name={m.icon} size={40} /></span>
             <b>{m.label}</b>
+            <small>{m.description}</small>
           </Link>
         ))}
       </nav>

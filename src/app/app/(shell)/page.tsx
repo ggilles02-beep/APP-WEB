@@ -16,11 +16,9 @@ import { delaiAlerte, lotsEnAlerte } from "@/lib/dlc";
 
 const AFFICHER_RESUME = false;
 
-export default async function Accueil({ searchParams }: { searchParams: Promise<{ refus?: string; tuiles?: string }> }) {
+export default async function Accueil({ searchParams }: { searchParams: Promise<{ refus?: string }> }) {
   const { user, tenant, d } = await requireUser();
-  const { refus, tuiles } = await searchParams;
-  // Aperçu de variantes de tuiles (?tuiles=a|b|c) : sans paramètre, l'accueil ne change pas.
-  const variante = tuiles && /^[abc]$/.test(tuiles) ? ` v-${tuiles}` : "";
+  const { refus } = await searchParams;
   const isManager = d.page("/app/articles/fiche") !== "aucun" && d.page("/app/articles/fiche") !== "voir";
   const lang = await langueRequete(user.id, tenant.settings);
   const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: user.role === "gerant", frontOffice: await estFrontOffice(tenant.settings) }), lang);
@@ -56,12 +54,12 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
           {dlcAlerte.length > 0 && <p><Link className="badge" style={{ background: "#fef3c7", color: "#92400e", padding: ".25rem .7rem" }} href="/app/stock/dlc">⚠ {dlcAlerte.length} lot(s) périmé(s) ou à moins de {delaiAlerte(tenant.settings)} jour(s) de leur date de péremption</Link></p>}
           <p className="hint">{tr(lang, hour >= 18 ? "Bonsoir {n}, choisis un module." : "Bonjour {n}, choisis un module.", { n: firstName })}</p>
         </div>
-        <nav className={`mod-tiles mod-tiles-corner${variante}`} aria-label="Modules">
+        <nav className="mod-tiles mod-tiles-corner" aria-label="Modules">
           {modules.map((m) => (
             <Link key={m.key} href={m.home} className={`mod-tile m-${m.key}`} title={m.description} style={{ "--mod": m.color } as React.CSSProperties}>
               <span className="sq"><Icon name={m.icon} size={46} /></span>
               <b>{m.label}</b>
-              {variante === " v-a" && <small>{m.description}</small>}
+              <small>{m.description}</small>
             </Link>
           ))}
         </nav>

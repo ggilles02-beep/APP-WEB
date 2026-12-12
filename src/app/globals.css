@@ -2389,45 +2389,30 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .aide-saisie input { flex: 1; }
 .fond-fourmi { right: 100px !important; }
 
-/* ---- Variantes de tuiles d'accueil (aperçu ?tuiles=a|b|c, GYL 12 déc.) ---- */
-/* A : cartes sobres, médaillon à la couleur du module */
-.mod-tiles.v-a { display: grid; grid-template-columns: repeat(3, 236px); gap: .9rem; justify-content: center; }
-.mod-tiles.v-a .mod-tile { width: auto; display: grid; grid-template-columns: 52px 1fr; grid-template-areas: "i t" "i d"; column-gap: .8rem; row-gap: .1rem; align-items: center; text-align: left;
+/* ---- Tuiles des modules : cartes sobres, médaillon à la couleur du module (choix GYL 12 déc.) ---- */
+.mod-tiles-corner { display: grid; grid-template-columns: repeat(3, 236px); gap: .9rem; justify-content: center; }
+.mod-tiles-corner .mod-tile { width: auto; display: grid; grid-template-columns: 52px 1fr; grid-template-areas: "i t" "i d"; column-gap: .8rem; row-gap: .1rem; align-items: center; text-align: left;
   padding: .9rem 1rem; background: #fff; border: 1px solid #e3e8ef; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 4px 12px rgba(16, 24, 40, .04); transition: transform .12s, box-shadow .15s, border-color .15s; }
-.mod-tiles.v-a .mod-tile .sq { grid-area: i; width: 52px; height: 52px; border-radius: 14px; background: color-mix(in srgb, var(--mod) 12%, white); color: var(--mod); }
-.mod-tiles.v-a .mod-tile .sq svg { width: 28px; height: 28px; }
-.mod-tiles.v-a .mod-tile .sq svg > :last-child { stroke: currentColor; }
-.mod-tiles.v-a .mod-tile b { grid-area: t; text-align: left; font-size: 1rem; color: #0c3558; align-self: end; }
-.mod-tiles.v-a .mod-tile small { grid-area: d; color: var(--muted); font-size: .76rem; line-height: 1.25; align-self: start; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mod-tiles-corner .mod-tile .sq { grid-area: i; width: 52px; height: 52px; border-radius: 14px; background: color-mix(in srgb, var(--mod) 12%, white); color: var(--mod); }
+.mod-tiles-corner .mod-tile .sq svg { width: 28px; height: 28px; }
+.mod-tiles-corner .mod-tile .sq svg > :last-child { stroke: currentColor; }
+.mod-tiles-corner .mod-tile b { grid-area: t; text-align: left; font-size: 1rem; color: #0c3558; align-self: end; }
+.mod-tiles-corner .mod-tile small { grid-area: d; color: var(--muted); font-size: .76rem; line-height: 1.25; align-self: start; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (hover: hover) {
-  .mod-tiles.v-a .mod-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--mod) 45%, white); box-shadow: 0 8px 22px color-mix(in srgb, var(--mod) 18%, transparent); }
-  .mod-tiles.v-a .mod-tile:hover .sq { background: var(--mod); color: #fff; box-shadow: none; }
-  .mod-tiles.v-a .mod-tile:hover .sq svg > :last-child { stroke: currentColor; }
+  .mod-tiles-corner .mod-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--mod) 45%, white); box-shadow: 0 8px 22px color-mix(in srgb, var(--mod) 18%, transparent); }
+  .mod-tiles-corner .mod-tile:hover .sq { background: var(--mod); color: #fff; box-shadow: none; }
+  .mod-tiles-corner .mod-tile:hover .sq svg > :last-child { stroke: currentColor; }
 }
-/* B : tuiles pleines en dégradé de la couleur du module */
-.mod-tiles.v-b { gap: .8rem; flex-wrap: nowrap; }
-.mod-tiles.v-b .mod-tile { width: 134px; color: #fff; padding: 1rem .6rem .8rem; border-radius: 22px; gap: .7rem;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--mod) 88%, white), color-mix(in srgb, var(--mod) 78%, black));
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--mod) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); transition: transform .12s, box-shadow .15s, filter .15s; }
-.mod-tiles.v-b .mod-tile .sq { width: 64px; height: 64px; border-radius: 18px; background: rgba(255, 255, 255, .18); color: #fff; }
-.mod-tiles.v-b .mod-tile .sq svg { width: 34px; height: 34px; }
-.mod-tiles.v-b .mod-tile .sq svg > :last-child, .mod-tiles.v-b .mod-tile.m-statistiques .sq svg > circle { stroke: #fff; }
-.mod-tiles.v-b .mod-tile b { color: #fff; font-size: .98rem; }
-@media (hover: hover) {
-  .mod-tiles.v-b .mod-tile:hover { transform: translateY(-3px); filter: brightness(1.06); box-shadow: 0 12px 26px color-mix(in srgb, var(--mod) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .3); }
-  .mod-tiles.v-b .mod-tile:hover .sq { background: rgba(255, 255, 255, .28); color: #fff; box-shadow: none; }
-  .mod-tiles.v-b .mod-tile:hover .sq svg > :last-child { stroke: #fff; }
-}
-/* C : ardoise bleu nuit, trait de couleur, touche orange conservée */
-.mod-tiles.v-c { gap: .8rem; flex-wrap: nowrap; }
-.mod-tiles.v-c .mod-tile { width: 134px; color: #e8f1fb; padding: 1.1rem .6rem .85rem; border-radius: 20px; gap: .7rem; position: relative; overflow: hidden;
-  background: linear-gradient(160deg, #123b63, #0a2742); box-shadow: 0 6px 16px rgba(10, 39, 66, .25); transition: transform .12s, box-shadow .15s; }
-.mod-tiles.v-c .mod-tile::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--mod); }
-.mod-tiles.v-c .mod-tile .sq { width: 62px; height: 62px; border-radius: 16px; background: rgba(211, 234, 248, .1); color: #d3eaf8; }
-.mod-tiles.v-c .mod-tile .sq svg { width: 34px; height: 34px; }
-.mod-tiles.v-c .mod-tile b { color: #e8f1fb; font-size: .98rem; }
-@media (hover: hover) {
-  .mod-tiles.v-c .mod-tile:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(10, 39, 66, .35), 0 0 0 1px color-mix(in srgb, var(--mod) 60%, transparent); }
-  .mod-tiles.v-c .mod-tile:hover .sq { background: rgba(211, 234, 248, .2); color: #fff; box-shadow: none; }
-  .mod-tiles.v-c .mod-tile:hover .sq svg > :last-child { stroke: #f08a3c; }
+.mod-tiles-corner .mod-tile.selected { border-color: color-mix(in srgb, var(--mod) 55%, white); box-shadow: 0 6px 18px color-mix(in srgb, var(--mod) 16%, transparent); }
+.mod-tiles-corner .mod-tile.selected .sq { background: var(--mod); color: #fff; }
+.mod-tiles-corner .mod-tile.selected .sq svg > :last-child, .mod-tiles-corner .mod-tile.selected .sq svg > circle { stroke: currentColor; }
+.mod-tiles-corner .mod-tile.m-statistiques .sq svg > circle { stroke: currentColor; }
+@media (max-width: 1100px) { .mod-tiles-corner { grid-template-columns: repeat(2, 236px); } }
+@media (max-width: 760px) {
+  .mod-tiles-corner { grid-template-columns: 1fr 1fr; gap: .55rem; width: 100%; }
+  .mod-tiles-corner .mod-tile { width: auto; grid-template-columns: 40px 1fr; padding: .6rem .7rem; column-gap: .55rem; }
+  .mod-tiles-corner .mod-tile .sq { width: 40px; max-width: none; height: 40px; aspect-ratio: auto; border-radius: 12px; }
+  .mod-tiles-corner .mod-tile .sq svg { width: 22px; height: 22px; }
+  .mod-tiles-corner .mod-tile b { font-size: .92rem; grid-row: 1 / 3; align-self: center; }
+  .mod-tiles-corner .mod-tile small { display: none; }
 }
