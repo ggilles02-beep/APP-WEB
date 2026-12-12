@@ -5,6 +5,12 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { etablissementsFor } from "@/lib/societe";
 import { stockLocal } from "@/lib/transferts";
+import { articleRows } from "@/lib/recherche";
+import { dimensionsFor } from "@/lib/societe";
+import { colonnesArticle, cellulesArticle, colonnesInitiales } from "@/lib/stock-colonnes";
+import { AFFICHAGES, estAffichage, regrouperParGenerique } from "@/lib/stock-generiques";
+import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 
 /** Stock local : on choisit l'établissement, on voit le disponible de ses dépôts (et le total), par article et dimension. */
@@ -21,7 +27,34 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
   const etab = choix.find((e) => e.code === sp.etab)?.code ?? mien;
   if (sp.mien === "1" && sp.etab && etab === sp.etab && etab !== pref) await ecrirePreference("etablissement", etab);
   const familles = await db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), orderBy: asc(schema.categories.name) });
-  const { depots, rows } = await stockLocal(tenant.id, tenant.settings, etab, { q: sp.q, dispo: sp.dispo, famille: sp.famille });
+  const { depots, rows: rowsBrutes } = await stockLocal(tenant.id, tenant.settings, etab, { q: sp.q, dispo: sp.dispo, famille: sp.famille });
+  const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
+  const art = new Map(arts.map((a) => [a.id, a]));
+  const dims = dimensionsFor(tenant.settings, tenant.metier);
+  const prefsAff = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
+  const aff = estAffichage(sp.aff) ? sp.aff : estAffichage(prefsAff?.["aff:tbl-stock-local"]?.[0]) ? (prefsAff!["aff:tbl-stock-local"][0] as (typeof AFFICHAGES)[number]["v"]) : "tous";
+  if (estAffichage(sp.aff) && sp.aff !== prefsAff?.["aff:tbl-stock-local"]?.[0]) await ecrirePreference("colonnes_tableaux", { ...(prefsAff ?? {}), "aff:tbl-stock-local": [sp.aff] });
+  const rows = aff === "dimensionnes" ? rowsBrutes.filter((r) => art.get(r.id)?.parentId)
+    : aff === "generiques"
+      ? regrouperParGenerique(rowsBrutes, (id) => art.get(id)?.parentId ?? undefined, (pid, kids) => ({
+          ...kids[0], id: pid, article: art.get(pid)?.name ?? kids[0].article, code: art.get(pid)?.sku ?? kids[0].code, dimension: "",
+          parDepot: kids[0].parDepot.map((_, i) => kids.reduce((n, k) => n + k.parDepot[i], 0)), total: kids.reduce((n, k) => n + k.total, 0), valeurCents: kids.reduce((n, k) => n + k.valeurCents, 0),
+        }))
+      : rowsBrutes;
+  const colonnes: ColDef[] = [
+    ...colonnesArticle(tenant.settings, tenant.metier),
+    { cle: "dimension", label: "Dimension", groupe: "Dimensions" },
+    ...depots.map((x) => ({ cle: `dep:${x.code}`, label: x.name, groupe: "Stock par dépôt", num: true })),
+    { cle: "total", label: "Total", groupe: "Stock", num: true },
+    { cle: "valeur", label: "Valeur PA", groupe: "Prix et valeurs", num: true },
+  ];
+  const initial = await colonnesInitiales("tbl-stock-local", colonnes, ["code", "name", "dimension", "famille", ...depots.map((x) => `dep:${x.code}`), "total", "valeur"]);
+  const lignes: LigneT[] = rows.slice(0, 2000).map((r) => {
+    const cells: Record<string, string> = { ...cellulesArticle(art.get(r.id), dims.nb, r.code), name: r.article, famille: art.get(r.id)?.famille || r.famille, dimension: r.dimension, total: r.total.toLocaleString("fr-FR"), valeur: euros(r.valeurCents) };
+    const tons: Record<string, string> = {};
+    depots.forEach((x, i) => { const q = r.parDepot[i]; cells[`dep:${x.code}`] = q.toLocaleString("fr-FR"); tons[`dep:${x.code}`] = q < 0 ? "#dc2626" : q === 0 ? "#9ca3af" : ""; });
+    return { id: r.id, href: `/app/stock/article?id=${r.id}`, cells, tons };
+  });
   const e = etablissements.find((x) => x.code === etab);
   const qs = new URLSearchParams(Object.entries({ etab, q: sp.q, dispo: sp.dispo, famille: sp.famille }).filter(([, v]) => v) as [string, string][]).toString();
   const totalQ = rows.reduce((a, r) => a + Math.max(0, r.total), 0);
@@ -33,11 +66,11 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
         <a className="btn" href={`/app/stock-local-export?${qs}`}>⬇ Export CSV</a>
         {autres && <Link className="btn" href="/app/stock/etablissements">Tous les établissements</Link>}
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>Établissement de travail : <b>{etablissements.find((x) => x.code === mien)?.name}</b>.</p>
       <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: "1rem" }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="etab">Établissement</label><select id="etab" name="etab" defaultValue={etab} disabled={choix.length < 2}>{choix.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name}{x.profile?.type === "Dépôt central" ? " (dépôt central)" : ""}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="famille">Famille</label><select id="famille" name="famille" defaultValue={sp.famille ?? ""}><option value="">Toutes</option>{familles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="dispo">Disponible</label><select id="dispo" name="dispo" defaultValue={sp.dispo ?? ""}><option value="">Tous les articles</option><option value="positif">En stock</option><option value="rupture">En rupture</option><option value="negatif">Stock négatif</option></select></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor="aff">Affichage</label><select id="aff" name="aff" defaultValue={aff}>{AFFICHAGES.map((x) => <option key={x.v} value={x.v}>{x.label}</option>)}</select></div>
         <div className="field" style={{ margin: 0, minWidth: 200 }}><label htmlFor="q">Article</label><input id="q" name="q" defaultValue={sp.q} placeholder="Code, nom, dimension…" /></div>
         {choix.length > 1 && <label className="chk" style={{ margin: 0 }}><input type="checkbox" name="mien" value="1" /><span>En faire mon établissement</span></label>}
       </form>
@@ -47,21 +80,9 @@ export default async function StockLocal({ searchParams }: { searchParams: Promi
         <div className="card stat"><div className="muted">Valeur (prix d&apos;achat)</div><div className="value">{euros(rows.reduce((a, r) => a + r.valeurCents, 0))}</div></div>
       </div>
       {!depots.length ? <p className="muted">Aucun dépôt n&apos;est rattaché à cet établissement : ajoute-en dans sa fiche (Data › Établissements).</p> : (
-        <div className="grille-scroll">
-          <table className="list grille-saisie">
-            <thead><tr><th>Code</th><th>Article</th><th>Dimension</th><th>Famille</th>{depots.map((x) => <th key={x.code} className="num">{x.name}</th>)}<th className="num">Total</th><th className="num">Valeur PA</th></tr></thead>
-            <tbody>
-              {rows.slice(0, 2000).map((r) => (
-                <tr key={r.id}>
-                  <td>{r.code}</td><td><Link href={`/app/stock/article?id=${r.id}`}>{r.article}</Link></td><td>{r.dimension}</td><td>{r.famille}</td>
-                  {r.parDepot.map((q, i) => <td key={i} className="num" style={{ color: q < 0 ? "#dc2626" : q === 0 ? "#9ca3af" : undefined }}>{q.toLocaleString("fr-FR")}</td>)}
-                  <td className="num"><b>{r.total.toLocaleString("fr-FR")}</b></td><td className="num">{euros(r.valeurCents)}</td>
-                </tr>
-              ))}
-              {!rows.length && <tr><td colSpan={depots.length + 6} className="muted">Aucun article.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <ZoneAjustee>
+          <TableauColonnes tableId="tbl-stock-local" colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" titre="Stock local" vide="Aucun article." />
+        </ZoneAjustee>
       )}
     </>
   );

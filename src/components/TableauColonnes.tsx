@@ -4,7 +4,7 @@ import { useState } from "react";
 import { classeurXlsx, type CelluleX } from "@/lib/xlsx";
 import { ecrirePreference } from "@/app/app/preferences-actions";
 
-export type ColDef = { cle: string; label: string; groupe: string; num?: boolean };
+export type ColDef = { cle: string; label: string; groupe: string; num?: boolean; href?: string };
 /** Valeurs brutes (nombres) des cellules pour l'export Excel, sinon le texte affiché. */
 export type LigneT = { id: string; href?: string; cells: Record<string, string>; tons?: Record<string, string>; brut?: Record<string, number | string>; liens?: Record<string, { href: string; label: string; titre?: string }> };
 
@@ -68,7 +68,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
             onDragStart={(e) => { setGlisse(c.cle); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.cle); }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const de = e.dataTransfer.getData("text/plain") || glisse; if (de) deplacer(de, c.cle); setGlisse(null); }}
-            onDragEnd={() => setGlisse(null)}>{c.label}</th>)}
+            onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : c.label}</th>)}
           <th style={{ width: 28, position: "relative", textAlign: "right" }}>
             <button type="button" className="tc-btn" title="Colonnes à afficher" aria-label="Colonnes à afficher" onClick={() => setOuvert((o) => !o)}>⊞</button>
             {ouvert && (
