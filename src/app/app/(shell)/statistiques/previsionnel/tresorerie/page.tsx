@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireUser } from "@/lib/auth";
 import { PrevOnglets } from "@/components/PrevOnglets";
 import { PrevFiltres } from "@/components/PrevFiltres";
@@ -25,7 +26,7 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
       <PrevOnglets zone="statistiques" actif="tresorerie" qs={qs} />
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
       <div className="prev-kpis">
-        <div className="prev-kpi"><small>Trésorerie au 1er janvier</small><div className="v">{eur(T.debut[0])}</div><small>{etab ? "par établissement : départ à 0" : "réglage du Prévisionnel"}</small></div>
+        <div className="prev-kpi"><small>Trésorerie au 1er janvier</small><div className="v">{eur(T.debut[0])}</div></div>
         <div className="prev-kpi"><small>Trésorerie fin d&apos;année</small><div className={`v ${T.fin[11] >= 0 ? "prev-ok" : "prev-ko"}`}>{eur(T.fin[11])}</div><small>flux net {eur(somme(T.encaissements) - somme(T.decaissements))}</small></div>
         <div className="prev-kpi"><small>Point bas</small><div className={`v ${bas >= 0 ? "prev-ok" : "prev-ko"}`}>{eur(bas)}</div><small>en {MOIS[T.fin.indexOf(bas)].toLowerCase()}</small></div>
       </div>
@@ -45,8 +46,9 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
           </tbody>
         </table>
       </div>
-      <h2 id="pieces" style={{ marginTop: "1.2rem" }}>Pièces d&apos;achat engagées ({S.piecesAchat.pieces.length}) · {eur(S.piecesAchat.total)} TTC</h2>
+      <h2 id="pieces" style={{ margin: ".5rem 0 .2rem" }}>Pièces d&apos;achat engagées ({S.piecesAchat.pieces.length}) · {eur(S.piecesAchat.total)} TTC</h2>
       {S.piecesAchat.pieces.length ? (
+        <ZoneAjustee>
         <table className="list">
           <thead><tr><th>Pièce</th><th>Fournisseur</th><th>Livraison prévue</th><th>Échéance de paiement</th><th className="num">HT</th><th className="num">TTC</th></tr></thead>
           <tbody>{S.piecesAchat.pieces.map((x) => (
@@ -58,11 +60,8 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
             </tr>
           ))}</tbody>
         </table>
+        </ZoneAjustee>
       ) : <p className="card muted">Aucune pièce d&apos;achat en attente de paiement.</p>}
-      <p className="muted" style={{ fontSize: ".85rem", marginTop: ".6rem" }}>
-        Pièces d&apos;achat : factures fournisseurs à payer (à leur échéance), réceptions non facturées, annonces et commandes en cours (livraison prévue + délai fournisseurs) ; une échéance dépassée tombe sur le mois en cours. Pour les mois à venir, la ligne Fournisseurs retient le plus fort entre ces pièces et les achats objectifs.
-        Mois écoulés (en noir) : règlements de caisse et factures négoce réglées, factures fournisseurs payées et réceptions non facturées (délai {S.cfg.delaiFournisseurs} j), charges pointées. Mois à venir (·p, en gris) : CA objectif + TVA {S.cfg.tvaVentes / 100} %, achats objectifs + TVA {S.cfg.tvaAchats / 100} % décalés du délai fournisseurs, charges prévues TTC, TVA nette reversée le mois suivant.
-      </p>
     </>
   );
 }

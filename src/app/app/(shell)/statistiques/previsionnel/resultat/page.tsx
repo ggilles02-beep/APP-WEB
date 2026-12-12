@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireUser } from "@/lib/auth";
 import { PrevOnglets } from "@/components/PrevOnglets";
 import { PrevFiltres } from "@/components/PrevFiltres";
@@ -30,13 +31,13 @@ export default async function ResultatPrev({ searchParams }: { searchParams: Pro
         <div className="field" style={{ margin: 0 }}><label htmlFor="pr-vue">Vue</label><select id="pr-vue" name="vue" defaultValue={vue}><option value="atterrissage">Atterrissage (réel puis prévu)</option><option value="budget">Budget (objectifs)</option><option value="reel">Réel seul</option></select></div>
       } />
       <div className="prev-kpis">
-        <div className="prev-kpi"><small>Seuil de rentabilité</small><div className="v">{pm.seuil !== null ? eur(pm.seuil) : "—"}</div><small>CA HT à réaliser pour couvrir {eur(pm.fixes)} de charges fixes</small></div>
-        <div className="prev-kpi"><small>Taux de marge sur coûts variables</small><div className="v">{pm.taux.toFixed(1)} %</div><small>(marge brute − charges variables) / CA</small></div>
+        <div className="prev-kpi"><small>Seuil de rentabilité</small><div className="v">{pm.seuil !== null ? eur(pm.seuil) : "—"}</div></div>
+        <div className="prev-kpi"><small>Taux de marge sur coûts variables</small><div className="v">{pm.taux.toFixed(1)} %</div></div>
         <div className="prev-kpi"><small>Point mort atteint le</small><div className={`v ${pm.date ? "prev-ok" : "prev-ko"}`}>{pm.date ?? "non atteint"}</div><small>cumul du CA mensuel</small></div>
         <div className="prev-kpi"><small>Marge de sécurité</small><div className={`v ${(pm.margeSecurite ?? 0) >= 0 ? "prev-ok" : "prev-ko"}`}>{pm.margeSecurite !== null ? eur(pm.margeSecurite) : "—"}</div><small>CA au-dessus du seuil</small></div>
         <div className="prev-kpi"><small>Résultat {vue === "budget" ? "budgété" : vue === "reel" ? "réel à date" : "attendu"}</small><div className={`v ${somme(B.resultat) >= 0 ? "prev-ok" : "prev-ko"}`}>{eur(somme(B.resultat))}</div><small>avant impôt sur les bénéfices</small></div>
       </div>
-      <div className="grille-scroll">
+      <ZoneAjustee>
         <table className="list prev-table">
           <thead><tr><th>Compte de résultat (HT)</th>{MOIS.map((m) => <th key={m} className="num">{m}</th>)}<th className="num">Total</th><th className="num">% CA</th></tr></thead>
           <tbody>
@@ -50,7 +51,7 @@ export default async function ResultatPrev({ searchParams }: { searchParams: Pro
             {row("Résultat cumulé", B.resultat.map((_, m) => somme(B.resultat.slice(0, m + 1))), false, true)}
           </tbody>
         </table>
-      </div>
+      </ZoneAjustee>
       {vue !== "budget" && S.reel.nonPointees > 0 && <p className="muted">{S.reel.nonPointees} charge(s) des mois écoulés non pointée(s) : le prévu est repris.</p>}
     </>
   );

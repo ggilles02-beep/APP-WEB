@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireUser } from "@/lib/auth";
 import { PrevOnglets } from "@/components/PrevOnglets";
 import { PrevFiltres } from "@/components/PrevFiltres";
@@ -44,7 +45,7 @@ export default async function ScenariosPrev({ searchParams }: { searchParams: Pr
         </div>
       } />
       {ca > 0 && proche && <p className="card">À date, le CA réalisé ({eur(ca)}) est le plus proche du scénario <b>{choisis[proche.i].label}</b>.</p>}
-      <div className="grille-scroll">
+      <ZoneAjustee reserve={250}>
         <table className="list prev-table">
           <thead><tr><th>Budget annuel</th>{choisis.map((s, i) => <th key={s.key} className="num">{s.label}{all[i].derive ? " ·" : ""}</th>)}{choisis.length > 1 && <th className="num">Écart {choisis[choisis.length - 1].label} / {choisis[0].label}</th>}</tr></thead>
           <tbody>{lignes.map(([l, f, money]) => {
@@ -56,9 +57,9 @@ export default async function ScenariosPrev({ searchParams }: { searchParams: Pr
             );
           })}</tbody>
         </table>
-      </div>
-      <h2 style={{ marginTop: "1.2rem" }}>Résultat cumulé et trésorerie, mois par mois</h2>
-      <div className="grille-scroll">
+      </ZoneAjustee>
+      <h2 style={{ margin: ".4rem 0 .2rem" }}>Résultat cumulé et trésorerie, mois par mois</h2>
+      <ZoneAjustee>
         <table className="list prev-table">
           <thead><tr><th>Scénario</th>{MOIS.map((m) => <th key={m} className="num">{m}</th>)}</tr></thead>
           <tbody>
@@ -66,8 +67,7 @@ export default async function ScenariosPrev({ searchParams }: { searchParams: Pr
             {choisis.map((s, i) => <tr key={`t${s.key}`}><td>Trésorerie · {s.label}</td>{all[i].treso.fin.map((v, m) => <td key={m} className="num" style={v < 0 ? { color: "#b91c1c" } : undefined}>{eur(v)}</td>)}</tr>)}
           </tbody>
         </table>
-      </div>
-      <p className="muted" style={{ fontSize: ".85rem", marginTop: ".6rem" }}>« · » : scénario sans objectifs propres, calculé depuis son scénario de base et ses hypothèses (CA, achats, charges, charge en plus). Crée et modifie les scénarios dans <Link href="/app/parametres/previsionnel/reglages#scenarios">Paramètres › Prévisionnel › Réglages</Link>.</p>
+      </ZoneAjustee>
     </>
   );
 }

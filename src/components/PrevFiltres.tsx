@@ -13,7 +13,7 @@ export function PrevFiltres({ annee, scenario, etab, etabs, extra, scenarios }: 
 
 /** Barres mensuelles objectif (contour) / réalisé (plein), en SVG. */
 export function BarresPrev({ obj, reel, ecoules, titre }: { obj: number[]; reel: number[]; ecoules: number; titre: string }) {
-  const W = 720, H = 200, pad = 28, max = Math.max(1, ...obj, ...reel);
+  const W = 720, H = 130, pad = 28, max = Math.max(1, ...obj, ...reel);
   const bw = (W - pad) / 12;
   const y = (v: number) => H - 22 - (Math.max(0, v) / max) * (H - 40);
   const M = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];

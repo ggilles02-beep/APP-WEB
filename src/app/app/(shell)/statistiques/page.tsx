@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { DOMAINES, MES_MODELES, PERIODES, modelesPour, type Modele } from "@/lib/analyses-modeles";
 import { Icon } from "@/components/Icon";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 
 const ICONES: Record<string, string> = { Ventes: "ventes", "Palmarès": "stats", "Panier moyen": "ventes", Articles: "articles", Dimensions: "stats", Marges: "valorisation", Clients: "clients", "Caisse et règlements": "reglements", Personnel: "vendeur", Restauration: "salle", Stock: "stock" };
 
@@ -38,6 +39,7 @@ export default async function Statistiques({ searchParams }: { searchParams: Pro
     <>
       <h1>Analyses</h1>
       {sp.supprime && <p className="ok">Modèle supprimé.</p>}
+      <ZoneAjustee>
       <table className="list an-liste">
         <thead><tr><th>Analyse</th><th>Description</th><th>Période</th><th /></tr></thead>
         {!MES_MODELES ? null : mes.length ? <Liste id="mes-modeles" titre="Mes modèles" icone="stats" list={mes} /> : (
@@ -48,6 +50,7 @@ export default async function Statistiques({ searchParams }: { searchParams: Pro
           return list.length ? <Liste key={d} titre={d} icone={ICONES[d] ?? "stats"} list={list} /> : null;
         })}
       </table>
+      </ZoneAjustee>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireUser } from "@/lib/auth";
 import { PrevOnglets } from "@/components/PrevOnglets";
 import { BarresPrev, PrevFiltres } from "@/components/PrevFiltres";
@@ -36,12 +37,15 @@ export default async function TableauPrev({ searchParams }: { searchParams: Prom
         {kpi("Trésorerie fin d'année", eur(S.treso.fin[11]), `point bas ${eur(Math.min(...S.treso.fin))}`, S.treso.fin[11] >= 0 ? "prev-ok" : "prev-ko")}
       </div>
       {S.alertes.length > 0 && (
-        <>
-          <h2>Alertes ({S.alertes.length})</h2>
+        <details className="prev-alertes-pli">
+          <summary><b>Alertes ({S.alertes.length})</b></summary>
           <ul className="prev-alertes">{S.alertes.slice(0, 30).map((a, i) => <li key={i} className={a.niveau}>{a.texte}{a.lien && <> · <Link href={a.lien}>voir</Link></>}</li>)}</ul>
-        </>
+        </details>
       )}
+      <div className="prev-2col">
+      <div>
       <h2>Objectifs et réalisé à date</h2>
+      <ZoneAjustee>
       <table className="list">
         <thead><tr><th>Indicateur</th><th className="num">Objectif à date</th><th className="num">Réalisé</th><th className="num">Écart</th><th className="num">Atteinte</th><th className="num">Objectif annuel</th><th className="num">Atterrissage</th></tr></thead>
         <tbody>{S.lignes.map((l) => {
@@ -57,9 +61,12 @@ export default async function TableauPrev({ searchParams }: { searchParams: Prom
           );
         })}</tbody>
       </table>
-      <h2 style={{ marginTop: "1.2rem" }}>{li.label} mois par mois</h2>
+      </ZoneAjustee>
+      </div>
+      <div>
+      <h2>{li.label} mois par mois</h2>
       <BarresPrev obj={li.obj} reel={li.reel} ecoules={S.ecoules} titre={`${li.label} ${annee}`} />
-      <div className="grille-scroll" style={{ marginTop: ".6rem" }}>
+      <ZoneAjustee reserve={95}>
         <table className="list prev-table">
           <thead><tr><th /> {MOIS.map((m) => <th key={m} className="num">{m}</th>)}<th className="num">Total</th></tr></thead>
           <tbody>
@@ -69,8 +76,9 @@ export default async function TableauPrev({ searchParams }: { searchParams: Prom
             <tr><td>Atteinte</td>{li.reel.map((v, m) => <td key={m} className="num">{m < S.ecoules && li.obj[m] ? `${((v / li.obj[m]) * 100).toFixed(0)} %` : ""}</td>)}<td /></tr>
           </tbody>
         </table>
+      </ZoneAjustee>
       </div>
-      <p className="muted" style={{ fontSize: ".85rem", marginTop: ".6rem" }}>Atterrissage : réalisé à date + objectifs des mois restants corrigés du taux d&apos;atteinte constaté. Le mois en cours est comparé au prorata des jours écoulés. Les ventes négoce, les achats et le stock sont rattachés à l&apos;établissement du dépôt principal.</p>
+      </div>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -38,9 +39,10 @@ export default async function StockTableau() {
         <div className="card stat"><div className="muted">Stock faible (≤ {LOW_STOCK})</div><div className="value" style={{ color: faible.length ? "#d97706" : undefined }}>{faible.length}</div></div>
         <div className="card stat"><div className="muted">Valeur du stock (achat HT)</div><div className="value">{euros(value)}</div></div>
       </div>
-      <div className="grid2" style={{ gap: "1.5rem", alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "1rem", alignItems: "start" }}>
         <div>
           <h2>À réapprovisionner</h2>
+          <ZoneAjustee>
           <table className="list">
             <thead><tr><th>Article</th><th className="num">Stock</th></tr></thead>
             <tbody>
@@ -53,7 +55,11 @@ export default async function StockTableau() {
               {!rupture.length && !faible.length && <tr><td colSpan={2} className="muted">Rien à signaler 👍</td></tr>}
             </tbody>
           </table>
+          </ZoneAjustee>
+        </div>
+        <div>
           <h2>Mouvements sur 30 jours</h2>
+          <ZoneAjustee>
           <table className="list">
             <thead><tr><th>Type</th><th className="num">Nombre</th><th className="num">Quantité</th></tr></thead>
             <tbody>
@@ -63,9 +69,11 @@ export default async function StockTableau() {
               {!byType.length && <tr><td colSpan={3} className="muted">Aucun mouvement.</td></tr>}
             </tbody>
           </table>
+          </ZoneAjustee>
         </div>
         <div>
           <h2>Derniers mouvements</h2>
+          <ZoneAjustee>
           <table className="list">
             <thead><tr><th>Article</th><th>Type</th><th className="num">Qté</th></tr></thead>
             <tbody>
@@ -79,6 +87,7 @@ export default async function StockTableau() {
               {!recent.length && <tr><td colSpan={3} className="muted">Aucun mouvement.</td></tr>}
             </tbody>
           </table>
+          </ZoneAjustee>
           <p><Link href="/app/stock/mouvements">Voir tous les mouvements →</Link></p>
         </div>
       </div>

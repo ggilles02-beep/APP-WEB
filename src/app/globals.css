@@ -2575,3 +2575,14 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell main form.card.row.filtres, .shell main form[data-filtres].card { width: 100%; box-sizing: border-box; }
 .shell main form.card.row.filtres > div:has(input[name=q]) { flex: 1 1 14rem; }
 .shell main form.card.row.no-print { width: 100%; box-sizing: border-box; }
+/* Écrans du prévisionnel et du stock : tiennent sur une page, colonnes côte à côte (GYL 12 déc.). */
+.prev-kpis { gap: .4rem; margin-bottom: .4rem; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.prev-kpi { padding: .25rem .6rem; }
+.prev-kpi .v { font-size: 1.05rem; line-height: 1.25; }
+.prev-kpi small { font-size: .72rem; line-height: 1.2; }
+.prev-2col { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: .8rem; align-items: start; }
+.prev-2col h2 { margin: .2rem 0; font-size: .95rem; }
+.prev-table td, .prev-table th { padding-top: .2rem; padding-bottom: .2rem; }
+.prev-alertes-pli { margin-bottom: .3rem; }
+.prev-alertes-pli > summary { cursor: pointer; }
+.prev-alertes-pli .prev-alertes { max-height: 7rem; overflow: auto; }
