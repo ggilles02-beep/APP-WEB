@@ -2476,3 +2476,24 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .dim-page .dim-grille .vt-table input[type=checkbox] { width: 14px; height: 14px; }
 .dim-page .dim-grille .dim-grille-head { grid-template-columns: 1.1fr 1.1fr 1fr; gap: 0 .3rem; }
 .dim-page .dim-grille .field select { padding-right: 1.2rem; }
+/* Fenêtre « Nouvel inventaire » : critères en blocs intitulés, alignés en colonnes (GYL 12 déc.) */
+.fw.fw-criteres:not(.moved) { width: min(820px, 94vw); height: min(680px, 90vh); top: 6vh; }
+.inv-fen { display: flex; flex-direction: column; gap: .5rem; }
+.inv-bloc { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: .4rem .8rem .5rem; }
+.inv-bloc h2 { margin: 0 0 .3rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #0c3558; border-bottom: 1px solid var(--border); padding-bottom: .2rem; }
+.inv-grille { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem 1.2rem; }
+.inv-grille .field { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: .5rem; margin: 0; }
+.inv-grille .field > label { margin: 0; font-weight: 500; color: #344054; font-size: .84rem; }
+.inv-grille .field input:not([type=checkbox]), .inv-grille .field select { width: 100%; height: 28px; min-height: 0; padding: .1rem .45rem; font-size: .86rem; }
+.inv-grille .inv-large { grid-column: 1 / -1; }
+.inv-grille .inv-large.field { grid-template-columns: 6.5rem 1fr; }
+.inv-pied { display: flex; justify-content: flex-end; gap: .5rem; position: sticky; bottom: 0; padding: .4rem 0 .1rem; background: var(--bg); }
+.fw.fw-criteres:not(.moved) { height: min(700px, 94vh); top: 3vh; }
+.inv-bloc { padding: .25rem .7rem .4rem; }
+.inv-bloc h2 { margin: 0 0 .25rem; padding-bottom: .15rem; }
+.inv-grille { gap: .25rem 1.2rem; }
+.inv-grille.inv-trois { grid-template-columns: 1fr 1fr 1.6fr; gap: .25rem .8rem; }
+.inv-grille.inv-trois .field { grid-template-columns: 3rem 1fr; }
+.inv-fen { gap: .4rem; }
+.inv-grille .field input:not([type=checkbox]), .inv-grille .field select { height: 26px; }
+.inv-grille.inv-art { grid-template-columns: 2fr 1fr; align-items: center; }

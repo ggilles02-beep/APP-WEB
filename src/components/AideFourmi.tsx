@@ -9,6 +9,8 @@ type Msg = { role: "user" | "assistant"; content: string };
 export function AideFourmi({ userId }: { userId: string }) {
   const cle = `aide-historique:${userId}`;
   const [ouvert, setOuvert] = useState(false);
+  const [dansFenetre, setDansFenetre] = useState(false); // page affichée dans une fenêtre flottante : une seule fourmi, celle de l'écran du dessous
+  useEffect(() => { setDansFenetre(window.self !== window.top); }, []);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [texte, setTexte] = useState("");
   const [attente, setAttente] = useState(false);
@@ -33,7 +35,7 @@ export function AideFourmi({ userId }: { userId: string }) {
 
   return (
     <>
-      {!ouvert && <button type="button" className="aide-bouton" onClick={() => setOuvert(true)} aria-label="Ouvrir la fourmi qui répond" title="Besoin d'aide ?"><FourmiEuro className="aide-ico" /></button>}
+      {!ouvert && !dansFenetre && <button type="button" className="aide-bouton" onClick={() => setOuvert(true)} aria-label="Ouvrir la fourmi qui répond" title="Besoin d'aide ?"><FourmiEuro className="aide-ico" /></button>}
       {ouvert && (
         <section className="aide-panneau" aria-label="La fourmi qui répond">
           <header>

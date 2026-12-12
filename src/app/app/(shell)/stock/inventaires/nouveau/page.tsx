@@ -1,7 +1,8 @@
 import { requireManager } from "@/lib/auth";
 import { articleRows, type ArticleRow } from "@/lib/recherche";
 import { dimCritFrom } from "@/lib/dimfiltre";
-import { DimSelects } from "@/components/DimSelects";
+import Link from "next/link";
+import { InvDimensions } from "./InvDimensions";
 import { ChoixMulti } from "@/components/ChoixMulti";
 
 type SP = Record<string, string | undefined>;
@@ -29,25 +30,55 @@ export default async function NouvelInventaire({ searchParams }: { searchParams:
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhui();
   return (
     <>
-      <h1>Nouvel inventaire</h1>
       {sp.err === "vide" && <p className="error">Aucun article choisi.</p>}
-      <form method="get" action="/app/stock/inventaires/liste" target="_top" className="card row filtres inv-criteres">
-        <div className="field"><label htmlFor="inv-date">Date</label><input id="inv-date" type="date" name="date" defaultValue={date} /></div>
-        <div className="field"><label htmlFor="inv-type">Inventaire</label>
-          <select id="inv-type" name="type" defaultValue={total ? "total" : "tournant"}><option value="tournant">Tournant</option><option value="total">Total</option></select>
-        </div>
-        <div className="field"><label htmlFor="inv-label">Libellé</label><input id="inv-label" name="label" defaultValue={sp.label ?? ""} placeholder="Ex. Rayon chaussures" /></div>
+      <form method="get" action="/app/stock/inventaires/liste" target="_top" className="inv-fen">
+        <section className="inv-bloc">
+          <h2>Inventaire</h2>
+          <div className="inv-grille inv-trois">
+            <div className="field"><label htmlFor="inv-date">Date</label><input id="inv-date" type="date" name="date" defaultValue={date} /></div>
+            <div className="field"><label htmlFor="inv-type">Type</label>
+              <select id="inv-type" name="type" defaultValue={total ? "total" : "tournant"}><option value="tournant">Tournant</option><option value="total">Total</option></select>
+            </div>
+            <div className="field"><label htmlFor="inv-label">Libellé</label><input id="inv-label" name="label" defaultValue={sp.label ?? ""} placeholder="Ex. Rayon chaussures" /></div>
+          </div>
+        </section>
         {!total && (
           <>
-            {CRITERES.map(([k, l]) => (
-              <ChoixMulti key={k} label={l} name={k} value={choix[k]} options={k === "category" ? [...new Set(suivis.map((r) => val(r, "category")).filter(Boolean))].map((v) => ({ v })) : options(k)} />
-            ))}
-            <DimSelects opts={conf.dimOpts} values={dc} idPrefix="inv" />
-            <div className="field"><label htmlFor="inv-q">Article</label><input id="inv-q" name="q" defaultValue={sp.q ?? ""} placeholder="Réf., nom ou code-barres" /></div>
-            <label className="chk"><input type="checkbox" name="stock" value="1" defaultChecked={sp.stock === "1"} /><span>Stock non nul</span></label>
+            <section className="inv-bloc">
+              <h2>Classement</h2>
+              <div className="inv-grille">
+                {CRITERES.slice(0, 4).map(([k, l]) => (
+                  <ChoixMulti key={k} label={l} name={k} value={choix[k]} options={k === "category" ? [...new Set(suivis.map((r) => val(r, "category")).filter(Boolean))].map((v) => ({ v })) : options(k)} />
+                ))}
+              </div>
+            </section>
+            <section className="inv-bloc">
+              <h2>Origine</h2>
+              <div className="inv-grille">
+                {CRITERES.slice(4).map(([k, l]) => (
+                  <ChoixMulti key={k} label={l} name={k} value={choix[k]} options={options(k)} />
+                ))}
+              </div>
+            </section>
+            {conf.dimOpts.actif && (
+              <section className="inv-bloc">
+                <h2>Dimensions</h2>
+                <div className="inv-grille"><InvDimensions opts={conf.dimOpts} initial={dc} /></div>
+              </section>
+            )}
+            <section className="inv-bloc">
+              <h2>Article</h2>
+              <div className="inv-grille inv-art">
+                <div className="field"><label htmlFor="inv-q">Recherche</label><input id="inv-q" name="q" defaultValue={sp.q ?? ""} placeholder="Réf., nom ou code-barres" /></div>
+                <label className="chk"><input type="checkbox" name="stock" value="1" defaultChecked={sp.stock === "1"} /><span>Stock non nul</span></label>
+              </div>
+            </section>
           </>
         )}
-        <button className="btn btn-primary">Créer la liste</button>
+        <div className="inv-pied">
+          <Link className="btn" href="/app/stock/inventaires">Annuler</Link>
+          <button className="btn btn-primary">Créer la liste</button>
+        </div>
       </form>
     </>
   );

@@ -140,7 +140,7 @@ export function FicheWindow({ win, onClose: close }: { win: Win; onClose: (chang
 
   return (
     <div className="fw-bg" onMouseDown={(e) => e.target === e.currentTarget && fermer()}>
-      <div ref={boite} className={`fw ${pos ? "moved" : ""}${actif ? " drag" : ""}`} style={pos ? { left: pos.x, top: pos.y, width: pos.w, height: pos.h } : undefined} role="dialog" aria-label={title}>
+      <div ref={boite} className={`fw ${pos ? "moved" : ""}${actif ? " drag" : ""}${win.href.startsWith("/app/stock/inventaires/nouveau") ? " fw-criteres" : ""}`} style={pos ? { left: pos.x, top: pos.y, width: pos.w, height: pos.h } : undefined} role="dialog" aria-label={title}>
         <div className="fw-bar" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onDoubleClick={reinit} title="Glisser pour déplacer · double-clic : taille d'origine">
           <button className="fw-back" onClick={() => fermer()}><ArrowLeft size={20} /> Retour</button>
           <b>{title}</b>
