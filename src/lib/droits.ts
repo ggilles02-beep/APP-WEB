@@ -39,7 +39,7 @@ export type Profil = {
   systeme?: boolean;
 };
 
-const tous = (n: Niveau): Record<string, Niveau> => ({ encaissement: n, gestion: n, stock: n, clients: n, statistiques: n, data: n, parametres: n, administration: n });
+const tous = (n: Niveau): Record<string, Niveau> => ({ encaissement: n, gestion: n, stock: n, clients: n, statistiques: n, data: n, parametres: n, administration: n, crm: n });
 
 export const PROFILS_DEFAUT: Profil[] = [
   {
@@ -146,6 +146,8 @@ export function droitsDe(user: { id: string; role: string }, s: TenantSettings, 
     if (mk === "data" && estClient(h)) return profil.rubriques[`data:${h}`] ?? profil.rubriques[`clients:${h}`] ?? profil.modules.clients ?? "aucun";
     // Module Stock sorti de Gestion (GYL, 8 déc.) : sans réglage propre, il reprend le niveau Gestion du profil.
     if (mk === "stock") return profil.rubriques[`stock:${h}`] ?? profil.rubriques[`gestion:${h}`] ?? profil.modules.stock ?? profil.modules.gestion ?? "aucun";
+    // Module CRM sorti de Gestion (GYL 12 déc.) : sans réglage propre, il reprend le niveau Gestion du profil.
+    if (mk === "crm") return profil.rubriques[`crm:${h}`] ?? profil.rubriques[`gestion:${h}`] ?? profil.modules.crm ?? profil.modules.gestion ?? "aucun";
     // Module Administration sorti de Paramètres (GYL 11 déc.) : sans réglage propre, il reprend le niveau Paramètres du profil.
     if (mk === "administration") return profil.rubriques[`administration:${h}`] ?? profil.rubriques[`parametres:${h}`] ?? profil.modules.administration ?? profil.modules.parametres ?? "aucun";
     return profil.rubriques[`${mk}:${h}`] ?? profil.modules[mk] ?? "aucun";
@@ -173,7 +175,7 @@ export function droitsDe(user: { id: string; role: string }, s: TenantSettings, 
   };
   const module = (mk: string): Niveau => {
     if (gerant) return "tout";
-    const base = profil.modules[mk] ?? (mk === "stock" ? profil.modules.gestion : mk === "administration" ? profil.modules.parametres : undefined) ?? "aucun";
+    const base = profil.modules[mk] ?? (mk === "stock" ? profil.modules.gestion : mk === "administration" ? profil.modules.parametres : mk === "crm" ? profil.modules.gestion : undefined) ?? "aucun";
     const exc = Object.entries(profil.rubriques).filter(([k]) => k.startsWith(mk + ":") || (mk === "clients" && k.startsWith("data:/app/clients"))).map(([, v]) => v);
     return [base, ...exc].reduce((a, b) => (RANG[b] > RANG[a] ? b : a), "aucun" as Niveau);
   };
