@@ -23,6 +23,7 @@ import type { OrderLine } from "@/db/schema";
 import { lireTableur } from "@/lib/tableur";
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 import { codesArticle } from "@/lib/achats";
+import { METHODES_VALO, estMethodeValo, valorisationArticles, type MethodeValo } from "@/lib/valorisation";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (v: unknown) => {
@@ -323,13 +324,24 @@ export async function editerInventaire(f: FormData) {
   const etat = str(f, "etat");
   const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, inv.lines.map((l) => l.productId))), columns: { id: true, costCents: true, profile: true, parentId: true } });
   const par = new Map(prods.map((p) => [p.id, p]));
-  const cout = (id: string) => par.get(id)?.costCents ?? 0;
+  // Base de valorisation choisie (GYL 12 déc.) : sans valeur pour un article, repli sur le prix d'achat de la fiche, puis 0 ; le nombre d'articles concernés est rappelé dans l'en-tête.
+  const baseV: MethodeValo = estMethodeValo(str(f, "base")) ? (str(f, "base") as MethodeValo) : "pa";
+  const unitesV = etat === "comptage" ? new Map<string, Record<MethodeValo, number | null>>() : new Map((await valorisationArticles(tenant.id, { date: inv.dateInventaire ?? undefined })).map((a) => [a.id, a.unit]));
+  let replis = 0;
+  const repli = new Set<string>();
+  const cout = (id: string) => {
+    const v = unitesV.get(id)?.[baseV];
+    if (v != null) return v;
+    if (!repli.has(id)) { repli.add(id); replis++; }
+    return par.get(id)?.costCents ?? 0;
+  };
   const famille = (id: string) => { const p = par.get(id); const v = p && typeof p.profile.famille === "string" ? p.profile.famille.trim() : ""; return v || "Sans famille"; };
   const eur = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
   const qte = (n: number) => n.toLocaleString("fr-FR");
   const retenu = (l: LigneInv) => (l.counted === null ? l.expected + (l.mvt ?? 0) : Math.max(0, l.counted + (l.mvt ?? 0)));
   const jour = inv.dateInventaire ? inv.dateInventaire.split("-").reverse().join("/") : "";
   const infos: [string, string][] = [["Inventaire", `I${pad(inv.number)} · ${inv.type === "total" ? "total" : "tournant"}`], ["Date", jour], ["Libellé", inv.label], ["Statut", inv.status === "valide" ? "Validé" : inv.status === "abandonne" ? "Abandonné" : "En cours"]];
+  const infoBase = () => { if (etat !== "comptage") infos.push(["Base de valorisation", METHODES_VALO[baseV] + (inv.dateInventaire ? ` · prix au ${jour}` : "") + (replis ? ` (${replis} article${replis > 1 ? "s" : ""} sans cette valeur : prix d'achat de la fiche)` : "")]); };
   let rapport: Parameters<typeof enregistrerRapport>[1];
   if (etat === "comptage") {
     const lignes = [...inv.lines].sort((a, b) => (a.category ?? "").localeCompare(b.category ?? "", "fr") || a.name.localeCompare(b.name, "fr"));
@@ -348,6 +360,7 @@ export async function editerInventaire(f: FormData) {
     const tot = [...g.values()].reduce((a, x) => ({ n: a.n + x.n, avant: a.avant + x.avant, apres: a.apres + x.apres }), { n: 0, avant: 0, apres: 0 });
     rapport = { titre: `Valorisation de l'inventaire I${pad(inv.number)}`, par: user.name, infos, compteurs: [["Valeur avant", eur(tot.avant)], ["Valeur après", eur(tot.apres)], ["Écart de valeur", eur(tot.apres - tot.avant)]], sections: [{ titre: "Par famille", colonnes: ["Famille", "Articles", "Valeur avant", "Valeur après", "Écart"], num: [1, 2, 3, 4], lignes: [...g.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([k, x]) => [k, x.n, eur(x.avant), eur(x.apres), eur(x.apres - x.avant)]), total: ["Total", tot.n, eur(tot.avant), eur(tot.apres), eur(tot.apres - tot.avant)] }], notes: ["Valeur au prix de revient (prix d'achat de la fiche article). « Après » = quantité comptée (articles non comptés : quantité théorique)."] };
   } else redirect(`${retour}?err=choix`);
+  infoBase();
   const rid = await enregistrerRapport(tenant.id, rapport);
   redirect(lienRapport(rid, retour));
 }

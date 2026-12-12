@@ -8,6 +8,7 @@ import { logEvent } from "@/lib/events";
 import { prixCalcule } from "@/lib/articles";
 import type { ReceptionLine } from "@/db/schema";
 import { ajouterLotReception } from "@/lib/etiquettes-file";
+import { amorcerPrix, enregistrerPrix } from "@/lib/prix-historique";
 
 const pad = (n: number) => String(n).padStart(5, "0");
 
@@ -27,6 +28,7 @@ export async function enregistrerReception(p: {
       const prod = await tx.query.products.findFirst({ where: and(eq(schema.products.id, l.productId), eq(schema.products.tenantId, tenantId)) });
       await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "entree", quantity: l.qty, note: `Réception ${refTxt} — ${supplier}${deliveryNote ? ` — BL ${deliveryNote}` : ""}`, etabDepot: p.infos?.etablissement }, tx);
       if (prod && l.unitCostCents != null) {
+        await amorcerPrix(tenantId, [prod.id]);
         // Dernier prix d'achat et prix moyen pondéré (PMP) de la fiche article.
         const onHand = Math.max(0, prod.stock ?? 0);
         const oldPmp = typeof prod.profile.pmpCents === "number" ? prod.profile.pmpCents : prod.costCents ?? l.unitCostCents;
@@ -41,6 +43,7 @@ export async function enregistrerReception(p: {
           }
         }
         await tx.update(schema.products).set(set).where(eq(schema.products.id, prod.id));
+        await enregistrerPrix(tenantId, [prod.id], "reception", refTxt, tx);
       }
     }
     await tx.insert(schema.receptions).values({ tenantId, number, orderId: order?.id ?? null, annonceId: p.annonce?.id ?? null, supplier, deliveryNote, lines, createdBy: user.name, infos: p.infos ?? {}, pied: p.pied ?? {} });
@@ -78,13 +81,15 @@ export async function enregistrerReception(p: {
 }
 
 /** Dernier prix d'achat et prix moyen pondéré d'un article, avant l'entrée de `qty` pièces au coût `unitCostCents` (réception ou facture sans réception). */
-export async function majPrixEntree(tenantId: string, productId: string, qty: number, unitCostCents: number, majCout = false, tx: Pick<typeof db, "query" | "update"> = db) {
+export async function majPrixEntree(tenantId: string, productId: string, qty: number, unitCostCents: number, majCout = false, tx: Pick<typeof db, "query" | "update" | "insert" | "select"> = db) {
   const prod = await tx.query.products.findFirst({ where: and(eq(schema.products.id, productId), eq(schema.products.tenantId, tenantId)) });
   if (!prod || !(unitCostCents > 0)) return;
+  await amorcerPrix(tenantId, [prod.id]);
   const onHand = Math.max(0, prod.stock ?? 0);
   const oldPmp = typeof prod.profile.pmpCents === "number" ? prod.profile.pmpCents : prod.costCents ?? unitCostCents;
   const pmpCents = Math.round((onHand * oldPmp + qty * unitCostCents) / (onHand + qty || 1));
   const set: Partial<typeof schema.products.$inferInsert> = { profile: { ...prod.profile, dernierAchatCents: unitCostCents, pmpCents } };
   if (majCout) set.costCents = unitCostCents;
   await tx.update(schema.products).set(set).where(eq(schema.products.id, prod.id));
+  await enregistrerPrix(tenantId, [prod.id], "facture", "Facture sans réception", tx);
 }

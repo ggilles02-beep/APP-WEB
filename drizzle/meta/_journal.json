@@ -288,6 +288,13 @@
       "when": 1797608400000,
       "tag": "0040_retours_bons",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797694800000,
+      "tag": "0041_prix_historique",
+      "breakpoints": true
     }
   ]
 }

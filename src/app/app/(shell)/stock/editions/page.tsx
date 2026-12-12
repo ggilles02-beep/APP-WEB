@@ -14,6 +14,7 @@ import { DimSelects } from "@/components/DimSelects";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
+import { METHODES_VALO, estMethodeValo, valorisationArticles, type MethodeValo } from "@/lib/valorisation";
 
 const ETATS = [
   { v: "date", label: "Stock à date" },
@@ -78,7 +79,20 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
   const limite = Date.now() - jours * 86400000;
 
   type A = (typeof feuilles)[number];
-  const cout = (a: A) => a.costCents ?? 0;
+  // Base de prix choisie (revient, achat, derniers, pondérés) ; pour « Stock à date », prix tels qu'ils étaient à cette date (historique).
+  const BASES: MethodeValo[] = ["pr", "pa", "dernierPa", "dernierPr", "prmp", "dernierPrmp"];
+  const base: MethodeValo = estMethodeValo(sp.base) && BASES.includes(sp.base) ? sp.base : "pa";
+  const valoPrix = etat === "date" || etat === "valo" || etat === "sansmvt" ? new Map((await valorisationArticles(tenant.id, { date: etat === "date" ? date : undefined })).map((v) => [v.id, v])) : new Map<string, Awaited<ReturnType<typeof valorisationArticles>>[number]>();
+  const repli = new Set<string>(), reconst = new Set<string>();
+  const prix = (a: A) => {
+    const u = valoPrix.get(a.id);
+    if (u?.reconstitue) reconst.add(a.id);
+    const v = u?.unit[base];
+    if (v != null) return v;
+    repli.add(a.id);
+    return u?.fiche ?? a.costCents ?? 0;
+  };
+  const cout = prix;
   let colonnes: ColDef[] = [...colonnesArticle(s, tenant.metier)];
   let defaut: string[] = ["code", "ean", "name"];
   const cell = (a: A, extra: Record<string, string>) => ({ ...cellulesArticle(a, dims.nb), ...extra });
@@ -86,10 +100,10 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
   const valeurs = new Map<string, Record<string, string>>();
   let pied: Record<string, string> | undefined;
   if (etat === "date") {
-    colonnes.push({ cle: "stock", label: `Stock au ${date.split("-").reverse().join("/")}`, groupe: "Stock", num: true }, { cle: "pa", label: "Prix d'achat HT", groupe: "Prix et valeurs", num: true }, { cle: "val", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true });
+    colonnes.push({ cle: "stock", label: `Stock au ${date.split("-").reverse().join("/")}`, groupe: "Stock", num: true }, { cle: "pa", label: METHODES_VALO[base], groupe: "Prix et valeurs", num: true }, { cle: "val", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true });
     defaut = [...defaut, "stock", "pa", "val"];
     let tq = 0, tv = 0;
-    for (const a of sel) { const q = stockADate.get(a.id) ?? 0; tq += q; tv += Math.max(0, q) * cout(a); valeurs.set(a.id, { stock: qt(q), pa: a.costCents != null ? euros(a.costCents) : "—", val: euros(Math.round(Math.max(0, q) * cout(a))) }); }
+    for (const a of sel) { const q = stockADate.get(a.id) ?? 0; tq += q; tv += Math.max(0, q) * cout(a); valeurs.set(a.id, { stock: qt(q), pa: euros(prix(a)), val: euros(Math.round(Math.max(0, q) * cout(a))) }); }
     pied = { name: "Total", stock: qt(tq), val: euros(Math.round(tv)) };
   } else if (etat === "etab") {
     colonnes.push(...depotsVoulus.map((d) => ({ cle: `dep:${d.code}`, label: `${d.name}`, code: d.code, nom: d.name, groupe: "Stock par dépôt", num: true })), ...etabs.filter(([c]) => !sp.etab || c === sp.etab).map(([c, n]) => ({ cle: `etab:${c}`, label: `Établissement ${n}`, code: c, nom: n, groupe: "Stock par établissement", num: true })), { cle: "transit", label: "En transit", groupe: "Stock", num: true }, { cle: "total", label: "Total", groupe: "Stock", num: true });
@@ -105,11 +119,11 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
     }
     pied = { name: "Total", ...Object.fromEntries(Object.entries(tot).map(([k, v]) => [k, qt(v)])) };
   } else if (etat === "valo") {
-    colonnes.push({ cle: "stock", label: "Stock", groupe: "Stock", num: true }, { cle: "pa", label: "Prix d'achat HT", groupe: "Prix et valeurs", num: true }, { cle: "pr", label: "Prix de revient", groupe: "Prix et valeurs", num: true }, { cle: "pv", label: "Prix de vente TTC", groupe: "Prix et valeurs", num: true }, { cle: "val", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true }, { cle: "valv", label: "Valeur (vente TTC)", groupe: "Prix et valeurs", num: true });
+    colonnes.push({ cle: "stock", label: "Stock", groupe: "Stock", num: true }, { cle: "pa", label: METHODES_VALO[base], groupe: "Prix et valeurs", num: true }, { cle: "pr", label: "Prix de revient", groupe: "Prix et valeurs", num: true }, { cle: "pv", label: "Prix de vente TTC", groupe: "Prix et valeurs", num: true }, { cle: "val", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true }, { cle: "valv", label: "Valeur (vente TTC)", groupe: "Prix et valeurs", num: true });
     defaut = [...defaut, "famille", "stock", "pa", "pv", "val", "valv"];
     sel = sel.filter((a) => (a.stock ?? 0) > 0);
     let tq = 0, tv = 0, tw = 0;
-    for (const a of sel) { const q = a.stock ?? 0; tq += q; tv += q * cout(a); tw += q * a.priceCents; valeurs.set(a.id, { stock: qt(q), pa: a.costCents != null ? euros(a.costCents) : "—", pr: "", pv: euros(a.priceCents), val: euros(Math.round(q * cout(a))), valv: euros(Math.round(q * a.priceCents)) }); }
+    for (const a of sel) { const q = a.stock ?? 0; tq += q; tv += q * cout(a); tw += q * a.priceCents; valeurs.set(a.id, { stock: qt(q), pa: euros(prix(a)), pr: "", pv: euros(a.priceCents), val: euros(Math.round(q * cout(a))), valv: euros(Math.round(q * a.priceCents)) }); }
     pied = { name: "Total", stock: qt(tq), val: euros(Math.round(tv)), valv: euros(Math.round(tw)) };
   } else if (etat === "sansmvt") {
     colonnes.push({ cle: "stock", label: "Stock", groupe: "Stock", num: true }, { cle: "dernier", label: "Dernier mouvement", groupe: "Stock" }, { cle: "val", label: "Valeur (achat)", groupe: "Prix et valeurs", num: true });
@@ -155,6 +169,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
       <form data-filtres className="card ach-filtres" style={{ display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "flex-end", marginBottom: ".5rem" }}>
         <input type="hidden" name="etat" value={etat} />
         {etat === "date" && <div className="field" style={{ margin: 0 }}><label htmlFor="date">Date</label><input id="date" name="date" type="date" defaultValue={date} max={aujourdhui} /></div>}
+        {(etat === "date" || etat === "valo" || etat === "sansmvt") && <div className="field" style={{ margin: 0 }}><label htmlFor="base">Base de prix</label><select id="base" name="base" defaultValue={base}>{BASES.map((m) => <option key={m} value={m}>{METHODES_VALO[m]}</option>)}</select></div>}
         {etat === "sansmvt" && <div className="field" style={{ margin: 0 }}><label htmlFor="jours">Sans mouvement depuis (jours)</label><input id="jours" name="jours" type="number" min={1} defaultValue={jours} style={{ width: "6rem" }} /></div>}
         {etat === "etab" && <>
           <div className="field" style={{ margin: 0 }}><label htmlFor="etab">Établissement</label><select id="etab" name="etab" defaultValue={sp.etab ?? ""}><option value="">Tous</option>{etabs.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></div>
@@ -165,6 +180,13 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
         <ChoixAffichage sel={choix} />
         <DimSelects opts={dopts} values={dc} idPrefix="ed" />
       </form>
+      {(etat === "date" || etat === "valo" || etat === "sansmvt") && (
+        <div className="muted" style={{ fontSize: ".8rem", margin: "0 0 .25rem" }}>
+          Base : {METHODES_VALO[base]}{etat === "date" ? ` · prix au ${date.split("-").reverse().join("/")}` : ""}
+          {repli.size > 0 ? ` · ${repli.size} article${repli.size > 1 ? "s" : ""} sans cette valeur (prix d'achat de la fiche)` : ""}
+          {reconst.size > 0 ? ` · ${reconst.size} article${reconst.size > 1 ? "s" : ""} avec prix reconstitué (valeur la plus ancienne connue)` : ""}
+        </div>
+      )}
       <ZoneAjustee>
         <TableauColonnes tableId={cleTable} colonnes={colonnes} lignes={lignes} initial={initial} lienCle="name" titre={ETATS.find((e) => e.v === etat)!.label} pied={pied} vide="Aucun article pour ces critères." />
       </ZoneAjustee>

@@ -1,5 +1,6 @@
 "use server";
 
+import { amorcerPrix, enregistrerPrix } from "@/lib/prix-historique";
 import { decouperCodes, profilReferences, type Reference } from "@/lib/referencement";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
@@ -153,12 +154,14 @@ export async function saveProduct(form: FormData) {
     previous = before.stock;
     if (values.sku && values.sku !== before.sku) await checkSku(tenant.id, values.sku, id);
     const upd = { ...rest, updatedAt: new Date(), updatedBy: user.name };
+    await amorcerPrix(tenant.id, [id]);
     await db.update(schema.products).set(stock === null ? { ...upd, stock: null } : upd).where(eq(schema.products.id, id));
   } else {
     if (values.sku) await checkSku(tenant.id, values.sku, null);
     const [created] = await db.insert(schema.products).values({ ...rest, tenantId: tenant.id, createdBy: user.name }).returning();
     productId = created.id;
   }
+  await enregistrerPrix(tenant.id, [productId!], "fiche", "Fiche article");
   if (stock !== null && stock !== previous) {
     await addMovement({ tenantId: tenant.id, userId: user.id, productId, type: "ajustement", quantity: stock, note: "Saisie dans la fiche article" });
   }
@@ -221,10 +224,12 @@ async function saveVariantRows(form: FormData, tenantId: string, parent: typeof 
     const prix = g("v_prix", i);
     const pa = g("v_pa", i);
     const profile = { ...k.profile, codeBarre: ean || null, typeCodeBarre: /^\d{13}$/.test(ean) ? "EAN 13" : ean ? "Code interne" : null, autresCodes: autres.join(" ") || null, prixPropre: prix !== "", paPropre: pa !== "" };
+    await amorcerPrix(tenantId, [k.id]);
     await db
       .update(schema.products)
       .set({ profile, priceCents: prix !== "" ? parseEuros(prix) : parent.priceCents, costCents: pa !== "" ? parseEuros(pa) : parent.costCents, active: parent.active && actifs.has(k.id), updatedAt: new Date(), updatedBy: by })
       .where(eq(schema.products.id, k.id));
+    await enregistrerPrix(tenantId, [k.id], "fiche", "Fiche article (déclinaison)");
   }
 }
 

@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { INV_STATUS, ref } from "@/lib/achats";
 import { editerInventaire } from "../../achats-actions";
+import { METHODES_VALO } from "@/lib/valorisation";
 
 /** Éditions des inventaires (GYL 12 déc.) : feuille de comptage, état des écarts, valorisation. */
 export default async function EditionsInventaires({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
@@ -30,7 +31,13 @@ export default async function EditionsInventaires({ searchParams }: { searchPara
           <div className="inv-grille">
             <label className="chk inv-large"><input type="radio" name="etat" value="comptage" defaultChecked /><span>Feuille de comptage (articles, stock théorique, case à remplir)</span></label>
             <label className="chk inv-large"><input type="radio" name="etat" value="ecarts" /><span>État des écarts (théorique, compté, écart, valeur)</span></label>
-            <label className="chk inv-large"><input type="radio" name="etat" value="valorisation" /><span>Valorisation de l&apos;inventaire (avant / après, par famille, au prix de revient)</span></label>
+            <label className="chk inv-large"><input type="radio" name="etat" value="valorisation" /><span>Valorisation de l&apos;inventaire (avant / après, par famille)</span></label>
+          </div>
+          <div className="field" style={{ marginTop: ".4rem", maxWidth: "26rem" }}>
+            <label htmlFor="ed-base">Base de valorisation (écarts et valorisation)</label>
+            <select id="ed-base" name="base" defaultValue="pr">
+              {(["pr", "pa", "dernierPa", "dernierPr", "prmp", "dernierPrmp"] as const).map((m) => <option key={m} value={m}>{METHODES_VALO[m]}</option>)}
+            </select>
           </div>
         </section>
         <div className="inv-pied"><button className="btn btn-primary" disabled={!rows.length}>Aperçu</button></div>

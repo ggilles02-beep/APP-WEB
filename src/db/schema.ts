@@ -911,3 +911,24 @@ export const retoursClients = pgTable(
   },
   (t) => [uniqueIndex("retours_clients_tenant_number_idx").on(t.tenantId, t.number)],
 );
+
+/** Historique daté des prix d'achat et de revient d'un article (GYL 12 déc.) : valorisation d'un stock à une date passée. */
+export const prixHistorique = pgTable(
+  "prix_historique",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    dateEffet: timestamp("date_effet", { withTimezone: true }).notNull().defaultNow(),
+    paFiche: integer("pa_fiche"),
+    prFiche: integer("pr_fiche"),
+    dernierPa: integer("dernier_pa"),
+    dernierPr: integer("dernier_pr"),
+    pmpPa: integer("pmp_pa"),
+    source: text("source").notNull().default(""),
+    ref: text("ref").notNull().default(""),
+    reconstitue: boolean("reconstitue").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("prix_historique_produit_date_idx").on(t.tenantId, t.productId, t.dateEffet)],
+);

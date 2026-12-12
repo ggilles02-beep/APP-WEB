@@ -1,5 +1,6 @@
 "use server";
 
+import { amorcerPrix, enregistrerPrix } from "@/lib/prix-historique";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
@@ -65,7 +66,9 @@ export async function validerRevient(f: FormData) {
     const set: Partial<typeof schema.products.$inferInsert> = { profile };
     const coef = typeof p.profile.coef === "number" ? p.profile.coef : 0;
     if (majBase && p.profile.recalcAuto === true && p.profile.coefBase === "revient" && coef > 0) set.priceCents = prixCalcule(unit, coef, p.vatRate, String(p.profile.arrondi ?? ""));
+    await amorcerPrix(tenant.id, [p.id]);
     await db.update(schema.products).set(set).where(eq(schema.products.id, p.id));
+    await enregistrerPrix(tenant.id, [p.id], "revient", ref);
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Prix de revient calculé sur la réception ${ref} (${detail}, ${prods.length} article(s))` });
   revalidatePath("/app/achats", "layout");
@@ -100,7 +103,9 @@ export async function validerRevientSelection(f: FormData) {
     const set: Partial<typeof schema.products.$inferInsert> = { profile };
     const coef = typeof p.profile.coef === "number" ? p.profile.coef : 0;
     if (majBase && p.profile.recalcAuto === true && p.profile.coefBase === "revient" && coef > 0) set.priceCents = prixCalcule(unit, coef, p.vatRate, String(p.profile.arrondi ?? ""));
+    await amorcerPrix(tenant.id, [p.id]);
     await db.update(schema.products).set(set).where(eq(schema.products.id, p.id));
+    await enregistrerPrix(tenant.id, [p.id], "revient", "Sélection");
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Prix de revient calculé sur une sélection de ${prods.length} article(s) (${detail})` });
   revalidatePath("/app/achats", "layout");
