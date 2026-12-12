@@ -20,6 +20,7 @@ export async function saisirMouvement(form: FormData) {
     productId: String(form.get("productId")),
     type,
     quantity: qty,
+    etabDepot: String(form.get("etablissement") ?? "") || undefined,
     note: [type === "sortie" ? String(form.get("reason") ?? "") : "", String(form.get("note") ?? "").trim()].filter(Boolean).join(" — "),
   });
   revalidatePath("/app/stock", "layout");

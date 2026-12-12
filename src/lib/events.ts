@@ -9,6 +9,7 @@ export const EVENT_TYPES: Record<string, string> = {
   export: "Export",
   cloture: "Clôture",
   annulation: "Annulation",
+  correction: "Correction de ticket",
   tiroir: "Tiroir-caisse",
   article: "Articles",
   stock: "Stock",

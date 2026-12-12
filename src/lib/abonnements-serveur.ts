@@ -21,7 +21,7 @@ export async function genererEcheances(tenantId: string, user: { id: string; nam
       const [claim] = await db.insert(schema.abonnementEcheances).values({ tenantId, abonnementId: a.id, periode: prochaine }).onConflictDoNothing().returning({ id: schema.abonnementEcheances.id });
       if (claim && a.lines.length) {
         const d = await creerDoc({
-          tenantId, user, type: "facture", customerId: a.customerId, customerName: a.customerName, date: prochaine, dueDate: plusJours(prochaine, a.delaiJours),
+          tenantId, user, type: "facture", customerId: a.customerId, customerName: a.customerName, dueDate: plusJours(aujourdhui(), a.delaiJours),
           lines: a.lines, stock: true, note: `Abonnement ${a.label ? a.label + " · " : ""}échéance du ${frPeriode(prochaine)}`,
         });
         await db.update(schema.abonnementEcheances).set({ docId: d.id }).where(eq(schema.abonnementEcheances.id, claim.id));

@@ -39,23 +39,28 @@ export async function creerDoc(p: {
 }) {
   const number = await prochainNumero(p.tenantId, p.type);
   const t = totaux(p.lines, p.pied);
-  const date = p.date || aujourdhui();
+  let date = p.date || aujourdhui();
+  if (p.type === "facture" || p.type === "avoir" || p.type === "acompte") {
+    // Numérotation continue ET chronologique : jamais de date antérieure à la dernière pièce de la même nature.
+    const [der] = await db.select({ d: sql<string | null>`max(${schema.salesDocs.date})` }).from(schema.salesDocs).where(and(eq(schema.salesDocs.tenantId, p.tenantId), eq(schema.salesDocs.type, p.type)));
+    if (der?.d && date < der.d) date = der.d;
+  }
   const [d] = await db.insert(schema.salesDocs).values({
     tenantId: p.tenantId, type: p.type, number, status: statutInitial[p.type], customerId: p.customerId, customerName: p.customerName, customerRef: p.customerRef ?? null,
     date, dueDate: p.type === "facture" || p.type === "acompte" ? p.dueDate || plusJours(date, 30) : p.dueDate ?? null, lines: p.lines.map((l) => ({ ...l, done: 0 })),
     totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: p.sourceIds ?? [], note: p.note ?? null, createdBy: p.user.name, pied: p.pied ?? {}, infos: p.infos ?? {},
   }).returning();
   const sens = STOCK[p.type];
-  if (p.stock && sens) await mouvementStock(p.tenantId, p.user.id, p.lines, sens, `${TYPES[p.type].court} ${refDoc(p.type, number)} — ${p.customerName}`);
+  if (p.stock && sens) await mouvementStock(p.tenantId, p.user.id, p.lines, sens, `${TYPES[p.type].court} ${refDoc(p.type, number)} — ${p.customerName}`, p.infos?.etablissement);
   return d;
 }
 
-export async function mouvementStock(tenantId: string, userId: string, lines: NegoceLine[], sens: "sortie" | "entree", note: string) {
+export async function mouvementStock(tenantId: string, userId: string, lines: NegoceLine[], sens: "sortie" | "entree", note: string, etab?: string | null) {
   const ids = [...new Set(lines.map((l) => l.productId).filter(Boolean))];
   if (!ids.length) return;
   const suivis = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)), columns: { id: true, stock: true } });
   const ok = new Set(suivis.filter((x) => x.stock !== null).map((x) => x.id));
-  for (const l of lines) if (ok.has(l.productId) && l.qty > 0) await addMovement({ tenantId, userId, productId: l.productId, type: sens, quantity: l.qty, note });
+  for (const l of lines) if (ok.has(l.productId) && l.qty > 0) await addMovement({ tenantId, userId, productId: l.productId, type: sens, quantity: l.qty, note, etabDepot: etab });
 }
 
 /** Lignes envoyées par le formulaire, relues en base (nom, code, TVA de l'article). */

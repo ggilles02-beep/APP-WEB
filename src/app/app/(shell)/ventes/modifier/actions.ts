@@ -15,7 +15,7 @@ import { logEvent } from "@/lib/events";
 // Ces modifications ne touchent ni aux montants ni aux articles (données fiscales inaltérables) :
 // seuls le client, le vendeur, les champs libres et le moyen de paiement (avant clôture) sont modifiables.
 
-type Ctx = { user: { id: string; role: string }; tenant: { id: string; settings: TenantSettings; metier: string } };
+type Ctx = { user: { id: string; name: string; role: string }; tenant: { id: string; settings: TenantSettings; metier: string } };
 async function loadSale({ user, tenant }: Ctx, id: string, action: string) {
   const sale = await db.query.sales.findFirst({ where: and(eq(schema.sales.id, id), eq(schema.sales.tenantId, tenant.id)) });
   if (!sale) throw new Error("Ticket introuvable");
@@ -60,6 +60,7 @@ export async function rattacherClient(form: FormData) {
     if (!c) throw new Error("Client introuvable");
   }
   await db.update(schema.sales).set({ customerId }).where(eq(schema.sales.id, sale.id));
+  await logEvent({ tenantId: tenant.id, userId: ctx.user.id, userName: ctx.user.name, type: "correction", message: `Ticket N° ${sale.number} : client ${sale.customerId ? "changé" : "rattaché"}${customerId ? "" : " (retiré)"}` });
   back("client", sale.number, "Client enregistré");
 }
 
@@ -70,7 +71,9 @@ export async function changerVendeur(form: FormData) {
   const userId = String(form.get("userId"));
   const u = await db.query.users.findFirst({ where: and(eq(schema.users.id, userId), eq(schema.users.tenantId, tenant.id)) });
   if (!u) throw new Error("Vendeur introuvable");
+  const ancien = sale.userId ? await db.query.users.findFirst({ where: eq(schema.users.id, sale.userId) }) : null;
   await db.update(schema.sales).set({ userId }).where(eq(schema.sales.id, sale.id));
+  await logEvent({ tenantId: tenant.id, userId: ctx.user.id, userName: ctx.user.name, type: "correction", message: `Ticket N° ${sale.number} : vendeur ${ancien?.name ?? "?"} → ${u.name}` });
   back("vendeur", sale.number, `Vendeur changé : ${u.name}`);
 }
 
@@ -85,21 +88,24 @@ export async function modifierLibres(form: FormData) {
     else delete extra[f.key];
   }
   await db.update(schema.sales).set({ extra }).where(eq(schema.sales.id, sale.id));
+  await logEvent({ tenantId: tenant.id, userId: ctx.user.id, userName: ctx.user.name, type: "correction", message: `Ticket N° ${sale.number} : informations libres modifiées` });
   back("libres", sale.number, "Informations enregistrées");
 }
 
 export async function modifierReglement(form: FormData) {
   const ctx = await requireManager();
-  const { tenant } = ctx;
+  const { tenant, user } = ctx;
   const sale = await loadSale(ctx, String(form.get("saleId")), "reglement");
-  if (sale.closureId) {
-    redirect(`/app/ventes/modifier?action=reglement&ticket=${sale.number}&err=${encodeURIComponent("Journée déjà clôturée : règlement non modifiable")}`);
+  const jour = sale.dayId ? await db.query.days.findFirst({ where: eq(schema.days.id, sale.dayId) }) : undefined;
+  if (sale.closureId || (jour && jour.status !== "open")) {
+    redirect(`/app/ventes/modifier?action=reglement&ticket=${sale.number}&err=${encodeURIComponent("Journée déjà fermée : règlement non modifiable")}`);
   }
   const method = String(form.get("method"));
   if (!tenant.settings.paymentMethods.includes(method)) throw new Error("Moyen de paiement non autorisé");
-  await db
-    .update(schema.payments)
-    .set({ method })
-    .where(and(eq(schema.payments.id, String(form.get("paymentId"))), eq(schema.payments.saleId, sale.id)));
+  const paymentId = String(form.get("paymentId"));
+  const avant = await db.query.payments.findFirst({ where: and(eq(schema.payments.id, paymentId), eq(schema.payments.saleId, sale.id)) });
+  if (!avant) throw new Error("Règlement introuvable");
+  await db.update(schema.payments).set({ method }).where(and(eq(schema.payments.id, paymentId), eq(schema.payments.saleId, sale.id)));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "correction", message: `Ticket N° ${sale.number} : règlement ${avant.method} → ${method} (${(avant.amountCents / 100).toFixed(2)} €)` });
   back("reglement", sale.number, "Règlement modifié");
 }

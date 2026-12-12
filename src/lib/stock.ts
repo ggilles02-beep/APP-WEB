@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { ajusterDepot, depotDePiece, principalDe } from "@/lib/transferts";
 
 export const MOVEMENT_LABELS: Record<string, string> = {
   vente: "Vente",
@@ -27,6 +28,10 @@ export async function addMovement(input: {
   piece?: string;
   motif?: string;
   etablissement?: string;
+  /** Dépôt qui reçoit ou perd la quantité (vide = dépôt principal). Le stock total, lui, change toujours. */
+  depot?: string;
+  /** Établissement de la pièce : le mouvement va dans son dépôt (l'établissement du mouvement exceptionnel sert aussi). */
+  etabDepot?: string | null;
 }) {
   return db.transaction(async (tx) => {
     const [p] = await tx
@@ -42,6 +47,11 @@ export async function addMovement(input: {
     else delta = Math.abs(input.quantity);
     const after = Math.round((current + delta) * 1000) / 1000;
     await tx.update(schema.products).set({ stock: after }).where(eq(schema.products.id, p.id));
+    const etabPiece = input.etabDepot ?? input.etablissement;
+    if ((input.depot || etabPiece) && delta !== 0) {
+      const [t] = await tx.select({ settings: schema.tenants.settings }).from(schema.tenants).where(eq(schema.tenants.id, input.tenantId));
+      if (t) await ajusterDepot(tx, input.tenantId, principalDe(t.settings), p.id, input.depot || depotDePiece(t.settings, etabPiece), delta);
+    }
     if (delta !== 0 || input.type === "inventaire") {
       await tx.insert(schema.stockMovements).values({
         tenantId: input.tenantId,

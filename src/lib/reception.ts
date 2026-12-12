@@ -23,7 +23,7 @@ export async function enregistrerReception(p: {
   const refTxt = `R${pad(number)}${order ? ` (commande C${pad(order.number)})` : ""}`;
   for (const l of lines) {
     const prod = await db.query.products.findFirst({ where: and(eq(schema.products.id, l.productId), eq(schema.products.tenantId, tenantId)) });
-    await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "entree", quantity: l.qty, note: `Réception ${refTxt} — ${supplier}${deliveryNote ? ` — BL ${deliveryNote}` : ""}` });
+    await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "entree", quantity: l.qty, note: `Réception ${refTxt} — ${supplier}${deliveryNote ? ` — BL ${deliveryNote}` : ""}`, etabDepot: p.infos?.etablissement });
     if (prod && l.unitCostCents != null) {
       // Dernier prix d'achat et prix moyen pondéré (PMP) de la fiche article.
       const onHand = Math.max(0, prod.stock ?? 0);
@@ -53,7 +53,16 @@ export async function enregistrerReception(p: {
   if (order) {
     const got = new Map<string, number>();
     for (const l of lines) got.set(l.productId, (got.get(l.productId) ?? 0) + l.qty);
-    const updated = order.lines.map((l) => ({ ...l, received: Math.round((l.received + (got.get(l.productId) ?? 0)) * 1000) / 1000 }));
+    // Répartition ligne par ligne : chaque ligne reçoit au plus son reste ; l'éventuel surplus va sur la dernière ligne de l'article.
+    const dernier = new Map<string, number>();
+    order.lines.forEach((l, i) => dernier.set(l.productId, i));
+    const updated = order.lines.map((l, i) => {
+      const dispo = got.get(l.productId) ?? 0;
+      const reste = Math.max(0, l.qty - l.received);
+      const g = dernier.get(l.productId) === i ? dispo : Math.min(dispo, reste);
+      got.set(l.productId, dispo - g);
+      return { ...l, received: Math.round((l.received + g) * 1000) / 1000 };
+    });
     const done = updated.every((l) => l.received >= l.qty);
     await db.update(schema.purchaseOrders).set({ lines: updated, status: done ? "recue" : "partielle", updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, order.id));
   }

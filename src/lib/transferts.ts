@@ -28,6 +28,14 @@ export function depotsInfo(s: TenantSettings): DepotInfo[] {
     };
   });
 }
+/** Dépôt qui porte les mouvements d'une pièce : le premier dépôt de l'établissement indiqué en en-tête, sinon le dépôt principal. */
+export function depotDePiece(s: TenantSettings, etab?: string | null): string {
+  const ds = depotsInfo(s);
+  const prin = ds.find((d) => d.principal)?.code ?? ds[0]?.code ?? "D01";
+  if (!etab) return prin;
+  const siens = ds.filter((d) => d.etablissement === etab);
+  return (siens.find((d) => d.principal) ?? siens[0])?.code ?? prin;
+}
 export const principalDe = (s: TenantSettings) => depotsInfo(s).find((d) => d.principal)?.code ?? "D01";
 
 /** Quantités en transit (transferts émis non reçus), par article. */

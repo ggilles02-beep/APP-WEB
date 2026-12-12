@@ -307,6 +307,16 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
     });
     if (already) throw new Error(`Ce ticket a déjà été annulé (ticket N° ${already.number})`);
 
+    // Le ticket d'annulation entre dans la journée OUVERTE de la caisse du ticket d'origine (le tiroir est
+    // compté dans cette journée) ; sans journée ouverte, l'annulation est refusée.
+    const jourOrigine = original.dayId ? await tx.query.days.findFirst({ where: eq(schema.days.id, original.dayId) }) : undefined;
+    const jourOuvert = jourOrigine
+      ? jourOrigine.status === "open"
+        ? jourOrigine
+        : await tx.query.days.findFirst({ where: and(eq(schema.days.tenantId, tenantId), eq(schema.days.caisseCode, jourOrigine.caisseCode), eq(schema.days.status, "open")) })
+      : undefined;
+    if (!jourOuvert) throw new Error("Aucune journée ouverte sur la caisse de ce ticket : ouvre la journée (Encaissement > Journée) avant d'annuler.");
+
     const lines = await tx.query.saleLines.findMany({ where: eq(schema.saleLines.saleId, saleId) });
     const points = Number(original.extra.points ?? 0);
     if (points > 0 && original.customerId) {
@@ -356,6 +366,7 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
         vatCents: vat,
         extra: { ...Object.fromEntries(Object.entries(original.extra).filter(([k]) => k !== "points")), annulation: `Ticket N° ${original.number}`, ...(reason ? { motif: reason } : {}) },
         hash,
+        dayId: jourOuvert.id,
         createdAt,
       })
       .returning();
