@@ -46,7 +46,7 @@ export function ValuesTable({ name, title, initial, used = [], withCode = true, 
                 </td>
                 {withCode && <td><input name={`${name}__code`} value={r.code} onChange={(e) => set(r.key, { code: e.target.value })} aria-label="Code" /></td>}
                 <td>
-                  {!withCode && <input type="hidden" name={`${name}__code`} value="" />}
+                  {!withCode && <input type="hidden" name={`${name}__code`} value={r.code} />}
                   <input name={`${name}__label`} value={r.label} onChange={(e) => set(r.key, { label: e.target.value })} aria-label="Libellé" readOnly={r.used} title={r.used ? "Valeur utilisée : son libellé ne peut pas changer" : undefined} />
                 </td>
                 <td className="num">
