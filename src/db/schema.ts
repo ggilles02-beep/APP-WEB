@@ -704,3 +704,56 @@ export const promotions = pgTable(
   },
   (t) => [uniqueIndex("promotions_tenant_number_idx").on(t.tenantId, t.number)],
 );
+
+// ---- CRM (GYL 12 déc.) : interactions, opportunités, tâches ----
+export const crmInteractions = pgTable(
+  "crm_interactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("note"), // appel | mail | visite | note
+    subject: text("subject").notNull().default(""),
+    body: text("body").notNull().default(""),
+    userName: text("user_name").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("crm_interactions_cust_idx").on(t.tenantId, t.customerId, t.createdAt)],
+);
+export const crmOpportunites = pgTable(
+  "crm_opportunites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    etape: text("etape").notNull().default("Nouveau"),
+    montantCents: integer("montant_cents").notNull().default(0),
+    probabilite: integer("probabilite").notNull().default(10),
+    closeDate: text("close_date"),
+    owner: text("owner").notNull().default(""),
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("crm_opportunites_tenant_idx").on(t.tenantId, t.etape)],
+);
+export const crmTaches = pgTable(
+  "crm_taches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "cascade" }),
+    opportuniteId: uuid("opportunite_id").references(() => crmOpportunites.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    dueDate: text("due_date").notNull(),
+    assigned: text("assigned").notNull().default(""),
+    done: boolean("done").notNull().default(false),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    autoKey: text("auto_key"),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("crm_taches_tenant_idx").on(t.tenantId, t.done, t.dueDate)],
+);

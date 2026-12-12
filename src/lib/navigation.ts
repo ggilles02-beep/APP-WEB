@@ -1,6 +1,6 @@
 // Organisation des menus du back-office : 5 modules, chacun avec des sections repliables.
 import type { TenantSettings } from "./metiers";
-import { SOCIETE_BASE, SOCIETE_TREE } from "./societe";
+import { SOCIETE_BASE, SOCIETE_TREE, socBool } from "./societe";
 import type { Droits } from "./droits";
 
 /** Une rubrique du menu ; avec children, c'est un dossier repliable (arbre des paramètres société). */
@@ -210,6 +210,22 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
             { label: "Analyses", href: "/app/negoce/analyses", icon: "dashboard" },
           ],
         },
+        // GYL 12 déc. : CRM (fiche 360, pipeline, tâches, relances), réglages dans Administration › Gestion commerciale › CRM.
+        ...(socBool(settings, "crm", "actif")
+          ? [
+        {
+          title: "CRM",
+          icon: "prospects",
+          items: [
+            { label: "Tableau de bord", href: "/app/crm", icon: "dashboard" },
+            { label: "Contacts", href: "/app/crm/contacts", icon: "clients" },
+            { label: "Pipeline", href: "/app/crm/pipeline", icon: "ventes" },
+            { label: "Tâches et rappels", href: "/app/crm/taches", icon: "journee" },
+            { label: "Relances", href: "/app/crm/relances", icon: "fidelite" },
+          ],
+        }
+            ]
+          : []),
       ],
     },
     // Module Stock (GYL, 8 déc.) : tout ce qui concerne le stock, sorti de Gestion et de Statistics.
@@ -563,7 +579,7 @@ export function moduleForPath(path: string): string {
   if (["/app/stock/tableau", "/app/stock/par-article", "/app/stock/valorisation", "/app/stock/age"].some((x) => path.startsWith(x))) return "statistiques";
   if (path.startsWith("/app/stock")) return "stock";
   if (path.startsWith("/app/ventes/promotions")) return "gestion";
-  if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/achats") || path.startsWith("/app/negoce")) return "gestion";
+  if (path.startsWith("/app/tableau-de-bord") || path.startsWith("/app/articles") || path.startsWith("/app/achats") || path.startsWith("/app/negoce") || path.startsWith("/app/crm")) return "gestion";
   if (path.startsWith("/app/clients")) return "data";
   if (path.startsWith("/app/data")) return "data";
   if (path.startsWith("/app/statistiques")) return "statistiques";
