@@ -42,10 +42,9 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
         {sp.exemple && <p className="ok">✅ Jeu d&apos;exemple : {sp.exemple === "0" ? "déjà présent" : `${sp.exemple} articles dimensionnés créés`}. Va dans Gestion &gt; Catalogue &gt; Articles et prix.</p>}
         {await Dimensions({ s, metier: tenant.metier, tenantId: tenant.id })}
         {tenant.metier === "detail" && (
-          <form action={creerExemplePAP} className="card soc-card" style={{ marginTop: "1rem" }}>
-            <h3 style={{ marginTop: 0 }}>Jeu d&apos;exemple prêt-à-porter</h3>
-            <p className="muted">Crée 3 articles génériques pour essayer tout de suite : un t-shirt (6 tailles × 3 coloris), un jean (4 tailles × 2 coloris) et des baskets (7 pointures × 2 coloris), chacun avec ses codes-barres et un peu de stock.</p>
-            <button className="btn">Créer le jeu d&apos;exemple</button>
+          <form action={creerExemplePAP} className="dim-exemple">
+            <span>Jeu d&apos;exemple prêt-à-porter</span>
+            <button className="btn btn-sm">Créer le jeu d&apos;exemple</button>
           </form>
         )}
       </>
@@ -332,24 +331,24 @@ async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: 
   const parents = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenantId), columns: { profile: true } });
   const usedMasques = [...new Set(parents.map((p) => p.profile.masque).filter((v): v is string => typeof v === "string" && !!v))];
   return (
-    <form action={saveDimensions} className="card soc-card">
-      <p className="muted">Un article générique se décline selon plusieurs dimensions (taille, couleur…). Chaque combinaison devient un article dimensionné avec son code, son code-barres, son stock et éventuellement son prix. Les grilles regroupent les valeurs possibles d&apos;une dimension ; un masque croise plusieurs grilles.</p>
-      <label className="chk" style={{ margin: ".4rem 0 1rem" }}>
-        <input type="checkbox" name="actif" defaultChecked={actif} />
-        <span>Utiliser les dimensions (articles génériques et dimensionnés)<small>{metier === "detail" ? "Activé par défaut en commerce de détail (tailles, couleurs…)." : metier === "restauration" ? "En restauration : options d'un plat (cuisson, format…)." : "En services : durées ou niveaux d'une prestation."} Désactivé, rien n&apos;apparaît dans la fiche article ni en caisse.</small></span>
-      </label>
-      <h3>Dimensions</h3>
-      <div className="field" style={{ maxWidth: 260 }}>
-        <label htmlFor="nb">Nombre de dimensions utilisables</label>
-        <select id="nb" name="nb" defaultValue={nb}>{Array.from({ length: MAX_DIMENSIONS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
-      </div>
-      <div className="grid3">
+    <form action={saveDimensions} className="card dim-page">
+      <div className="dim-top">
+        <label className="chk">
+          <input type="checkbox" name="actif" defaultChecked={actif} />
+          <span>Utiliser les dimensions</span>
+        </label>
+        <div className="field">
+          <label htmlFor="nb">Nombre de dimensions</label>
+          <select id="nb" name="nb" defaultValue={nb}>{Array.from({ length: MAX_DIMENSIONS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
+        </div>
         {noms.map((n, i) => (
           <div key={i} className="field"><label htmlFor={`nom${i}`}>Dimension {i + 1}</label><input id={`nom${i}`} name={`nom${i}`} defaultValue={n} /></div>
         ))}
+        <button className="btn btn-primary">Enregistrer</button>
       </div>
-      <h3>Grilles</h3>
-      <p className="muted">Une grille par tableau. « Ajouter une valeur » ajoute une ligne ; « Coller une liste » en ajoute plusieurs d&apos;un coup. Une valeur déjà utilisée par des articles ne peut pas être supprimée : décoche « Actif » pour ne plus la proposer. Pour supprimer une grille, efface son code.</p>
+      <div className="dim-cols">
+        <section className="dim-panel">
+          <h3>Grilles</h3>
       <div className="dim-grilles">
         {grilles.map((g, i) => (
           <div key={i} className={`dim-grille ${g.code ? "" : "new"}`}>
@@ -367,10 +366,12 @@ async function Dimensions({ s, metier, tenantId }: { s: TenantSettings; metier: 
           </div>
         ))}
       </div>
-      <h3>Masques de dimensions</h3>
-      <p className="muted">Un masque est le croisement de plusieurs grilles (ex. « Vêtement » = Tailles × Coloris). À la création d&apos;un article avec dimensions, on choisit un masque : les grilles sont préremplies. Une grille créée ci-dessus est disponible dans les masques après « Enregistrer ».</p>
+        </section>
+        <section className="dim-panel">
+          <h3>Masques de dimensions</h3>
       <MasquesTable initial={masquesFor(s, metier)} grilles={grillesFor(s, metier).map((g) => ({ code: g.code, label: g.label, dim: g.dim, n: g.values.length }))} noms={noms} max={nb} used={usedMasques} />
-      <button className="btn btn-primary">Enregistrer</button>
+        </section>
+      </div>
     </form>
   );
 }
