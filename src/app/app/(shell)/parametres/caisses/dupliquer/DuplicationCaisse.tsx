@@ -25,7 +25,7 @@ export function DuplicationCaisse({ caisses, source: source0 }: { caisses: C[]; 
       <div className="dup-cols">
         <fieldset className="card">
           <legend>Caisse modèle</legend>
-          <select aria-label="Caisse modèle" value={source} onChange={(e) => { setSource(e.target.value); setCibles((l) => l.filter((x) => x !== e.target.value)); setConfirmer(false); }}>
+          <select aria-label="Caisse modèle" style={{ minWidth: "max-content" }} value={source} onChange={(e) => { setSource(e.target.value); setCibles((l) => l.filter((x) => x !== e.target.value)); setConfirmer(false); }}>
             {caisses.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.label}{c.etab ? ` (${c.etab})` : ""}</option>)}
           </select>
           <div className="dup-parties">

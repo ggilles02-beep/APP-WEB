@@ -25,7 +25,7 @@ export default async function DemandeTransfert({ searchParams }: { searchParams:
       <form action={creerDemandeTransfert} className="card">
         <div className="entete">
           {d.gerant ? (
-            <div className="field"><label htmlFor="etab">Établissement demandeur</label><select id="etab" name="etab" defaultValue={mien}>{etablissements.filter((e) => !e.closed).map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="etab">Établissement demandeur</label><select id="etab" name="etab" defaultValue={mien} style={{ minWidth: "max-content" }}>{etablissements.filter((e) => !e.closed).map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
           ) : (
             <div className="field"><label>Établissement demandeur</label><input value={`${mien} · ${nomMien}`} readOnly aria-label="Établissement demandeur" /></div>
           )}

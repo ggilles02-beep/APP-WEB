@@ -296,7 +296,7 @@ export function EtiquettesForm({ rows, commerce, modelesEntreprise, lots, pieces
 
         <section className="card etq-droite">
           <div className="etq-barre etq-modele">
-            <select value={choix.modele} onChange={(e) => choisir(e.target.value)} aria-label="Modèle d'étiquette">
+            <select style={{ minWidth: "max-content" }} value={choix.modele} onChange={(e) => choisir(e.target.value)} aria-label="Modèle d'étiquette">
               <optgroup label="Modèles proposés">{MODELES_DEFAUT.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>
               {persos.length > 0 && <optgroup label="Modèles de l'entreprise">{persos.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>}
             </select>
