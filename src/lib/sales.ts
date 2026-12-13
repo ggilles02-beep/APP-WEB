@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { vatPart } from "./money";
 import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
+import { prochainNumeroCaisse, enregistrerEmpreinteCaisse } from "./numerotation-caisse";
 import { ajusterDepot, principalDe, stockParDepot } from "./transferts";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { debiterBon } from "./retours";
@@ -203,13 +204,16 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       .set({ lastSaleNumber: sql`${schema.tenants.lastSaleNumber} + 1` })
       .where(eq(schema.tenants.id, tenantId))
       .returning({ number: schema.tenants.lastSaleNumber, prevHash: schema.tenants.lastSaleHash });
+    const codeCaisse = caisse?.code ?? "";
+    const sc = await prochainNumeroCaisse(tx, tenantId, codeCaisse);
     const createdAt = new Date();
     const hash = createHash("sha256")
       .update(
         JSON.stringify({
-          prev: counter.prevHash,
+          prev: sc.prev,
           tenantId,
-          number: counter.number,
+          caisse: codeCaisse,
+          number: sc.n,
           total,
           vat,
           at: createdAt.toISOString(),
@@ -223,6 +227,9 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       .values({
         tenantId,
         number: counter.number,
+        caisse: codeCaisse,
+        caisseNumber: sc.n,
+        prevHash: sc.prev,
         userId,
         customerId,
         totalCents: total,
@@ -235,7 +242,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         createdAt,
       })
       .returning();
-    await tx.update(schema.tenants).set({ lastSaleHash: hash }).where(eq(schema.tenants.id, tenantId));
+    await enregistrerEmpreinteCaisse(tx, tenantId, codeCaisse, hash);
 
     await tx.insert(schema.saleLines).values(
       lines.map((l) => ({
@@ -362,15 +369,18 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
       .set({ lastSaleNumber: sql`${schema.tenants.lastSaleNumber} + 1` })
       .where(eq(schema.tenants.id, tenantId))
       .returning({ number: schema.tenants.lastSaleNumber, prevHash: schema.tenants.lastSaleHash });
+    const codeCaisse = jourOuvert.caisseCode ?? "";
+    const sc = await prochainNumeroCaisse(tx, tenantId, codeCaisse);
     const createdAt = new Date();
     const total = -original.totalCents;
     const vat = -original.vatCents;
     const hash = createHash("sha256")
       .update(
         JSON.stringify({
-          prev: counter.prevHash,
+          prev: sc.prev,
           tenantId,
-          number: counter.number,
+          caisse: codeCaisse,
+          number: sc.n,
           total,
           vat,
           at: createdAt.toISOString(),
@@ -385,6 +395,9 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
       .values({
         tenantId,
         number: counter.number,
+        caisse: codeCaisse,
+        caisseNumber: sc.n,
+        prevHash: sc.prev,
         userId,
         customerId: original.customerId,
         cancelsSaleId: original.id,
@@ -397,7 +410,7 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
         createdAt,
       })
       .returning();
-    await tx.update(schema.tenants).set({ lastSaleHash: hash }).where(eq(schema.tenants.id, tenantId));
+    await enregistrerEmpreinteCaisse(tx, tenantId, codeCaisse, hash);
     if (lines.length) {
       await tx.insert(schema.saleLines).values(
         lines.map((l) => ({

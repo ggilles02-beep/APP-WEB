@@ -10,6 +10,7 @@ import {
   jsonb,
   doublePrecision,
   uniqueIndex,
+  primaryKey,
   index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
@@ -164,12 +165,29 @@ export const sales = pgTable(
     hash: text("hash").notNull(),
     // Journée de caisse pendant laquelle la vente a été faite
     dayId: uuid("day_id"),
+    // Numérotation et chaîne propres à chaque caisse (vide / null = série historique d'avant).
+    caisse: text("caisse").notNull().default(""),
+    caisseNumber: integer("caisse_number"),
+    prevHash: text("prev_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("sales_tenant_number_idx").on(t.tenantId, t.number),
+    uniqueIndex("sales_tenant_caisse_number_idx").on(t.tenantId, t.caisse, t.caisseNumber),
     index("sales_tenant_closure_idx").on(t.tenantId, t.closureId),
   ],
+);
+
+// Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
+export const caisseCompteurs = pgTable(
+  "caisse_compteurs",
+  {
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    caisse: text("caisse").notNull(),
+    lastNumber: integer("last_number").notNull().default(0),
+    lastHash: text("last_hash").notNull().default(""),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.caisse] })],
 );
 
 export const saleLines = pgTable("sale_lines", {

@@ -1,5 +1,6 @@
 // Critères de sélection des tickets communs aux écrans de Vente détail (GYL 11 déc.) :
 // période (jour par défaut), établissements, caisse, vendeur, client, n° de ticket.
+import { refTicket } from "@/lib/numerotation-caisse";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { betweenDays } from "./periode";
@@ -48,6 +49,8 @@ export async function ticketsSelonCriteres(tenantId: string, s: TenantSettings, 
     .select({
       id: schema.sales.id,
       number: schema.sales.number,
+      caisseS: schema.sales.caisse,
+      caisseNumber: schema.sales.caisseNumber,
       createdAt: schema.sales.createdAt,
       total: schema.sales.totalCents,
       cancels: schema.sales.cancelsSaleId,
@@ -78,7 +81,7 @@ export async function ticketsSelonCriteres(tenantId: string, s: TenantSettings, 
     .filter((r) => !c.caisse || r.caisse === c.caisse)
     .filter((r) => !c.vendeur || r.sellerId === c.vendeur)
     .filter((r) => !clientQ || (clientQ === "-" ? !r.customerId : norm(`${r.customerCode ?? ""} ${r.customer ?? ""}`).includes(clientQ)))
-    .filter((r) => !q || norm(`${r.number} ${r.customer ?? ""} ${r.seller ?? ""}`).includes(q));
+    .filter((r) => !q || norm(`${r.number} ${refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })} ${r.customer ?? ""} ${r.seller ?? ""}`).includes(q));
 }
 
 /** Vrai quand un critère autre que la période et les établissements restreint la liste. */

@@ -1,3 +1,4 @@
+import { refTicket } from "./numerotation-caisse";
 import { libellePaiement } from "./modes-paiement";
 import "server-only";
 import { and, eq } from "drizzle-orm";
@@ -49,7 +50,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   const out: string[] = [];
   out.push(`^=**${model.header || tenant.name}`);
   for (const l of shopLines(tenant.settings)) out.push(`^${l}`);
-  out.push(sep, `Ticket N° ${sale.number}`, sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }));
+  out.push(sep, `Ticket N° ${refTicket(sale)}`, sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }));
   if (model.showSeller && t.user) out.push(`Vendeur : ${t.user.name}`);
   if (model.showCustomer && t.customer) out.push(`Client : ${t.customer.name}`);
   out.push(...extraLines(sale.extra), sep);

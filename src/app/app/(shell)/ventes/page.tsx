@@ -1,3 +1,4 @@
+import { refTicket } from "@/lib/numerotation-caisse";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -47,6 +48,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
     .select({
       id: schema.sales.id,
       number: schema.sales.number,
+      caisseS: schema.sales.caisse,
+      caisseNumber: schema.sales.caisseNumber,
       createdAt: schema.sales.createdAt,
       total: schema.sales.totalCents,
       remise: schema.sales.discountCents,
@@ -75,7 +78,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
     .filter((r) => !caisse || r.caisse === caisse)
     .filter((r) => !vendeur || r.sellerId === vendeur)
     .filter((r) => !clientQ || (clientQ === "-" ? !r.customerId : norm(`${r.customerCode ?? ""} ${r.customer ?? ""}`).includes(clientQ)))
-    .filter((r) => !q || norm(`${r.number} ${r.customer ?? ""} ${r.seller ?? ""}`).includes(q));
+    .filter((r) => !q || norm(`${r.number} ${refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })} ${r.customer ?? ""} ${r.seller ?? ""}`).includes(q));
   const cancelled = new Set(rows.map((r) => r.cancels).filter(Boolean));
   const nomEtab = (c: string) => etablissements.find((e) => e.code === c)?.name ?? c;
   const nomCaisse = (c: string) => caisses.find((x) => x.code === c)?.label ?? c;
@@ -136,7 +139,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
             <tbody>
               {lignes.slice(0, 2000).map((r) => (
                 <tr key={r.id}>
-                  <td><Link href={`/app/ventes/${r.id}`}>N° {r.number}</Link></td>
+                  <td><Link href={`/app/ventes/${r.id}`}>N° {refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })}</Link></td>
                   <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
                   {plusieurs && <td>{nomEtab(r.etab)}</td>}
                   <td>{r.caisse ? nomCaisse(r.caisse) : r.extra.caisse ?? "—"}</td>
