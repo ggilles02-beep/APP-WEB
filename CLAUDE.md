@@ -1,14 +1,26 @@
 # CLAUDE.md — règles de travail du projet Caisse Pro
 
 Ce fichier est lu au début de chaque session. Les règles ci-dessous viennent de GYL (porteur du projet).
-En cas de doute, une demande écrite de GYL dans la conversation l'emporte sur ce fichier.
+En cas de conflit entre ces règles et une demande, **demander à GYL** avant d'agir.
+GYL ajoute des règles au fil du travail : les reporter ici et dans la mémoire du projet.
 
 ## 1. Communication
 
 - Écrire en **français** et **tutoyer** GYL.
 - Réponses courtes : le résultat d'abord, puis ce qu'il faut décider. Pas de jargon inutile.
-- Ne jamais dire « terminé » sans les vérifications de la section 3 (captures jointes).
 - Proposer un plan par étapes avant un gros chantier (hors connexion, NF525, licences…).
+
+## 1 bis. Méthode de travail (obligatoire)
+
+1. **Avant toute modification** : faire un audit des fonctions liées (qui appelle quoi, écrans,
+   tables, tests touchés) et le résumer en quelques lignes.
+2. **Avant de dire « terminé »** :
+   - lancer les tests concernés (et le contrôle de types `npm run lint`) ;
+   - faire les vérifications d'écran de la section 3 (captures jointes) ;
+   - **sauvegarder** : commit et push sur la branche de travail ;
+   - **écrire dans la mémoire du projet** ce qui a été fait et décidé.
+3. **À chaque arrêt de conversation** : faire un récapitulatif (fait, en cours, reste à faire,
+   décisions attendues) et l'enregistrer dans la mémoire du projet.
 
 ## 2. Ce qu'on ne fait jamais sans accord écrit de GYL
 
