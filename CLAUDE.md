@@ -1,0 +1,89 @@
+# CLAUDE.md — règles de travail du projet Caisse Pro
+
+Ce fichier est lu au début de chaque session. Les règles ci-dessous viennent de GYL (porteur du projet).
+En cas de doute, une demande écrite de GYL dans la conversation l'emporte sur ce fichier.
+
+## 1. Communication
+
+- Écrire en **français** et **tutoyer** GYL.
+- Réponses courtes : le résultat d'abord, puis ce qu'il faut décider. Pas de jargon inutile.
+- Ne jamais dire « terminé » sans les vérifications de la section 3 (captures jointes).
+- Proposer un plan par étapes avant un gros chantier (hors connexion, NF525, licences…).
+
+## 2. Ce qu'on ne fait jamais sans accord écrit de GYL
+
+- **Fusionner dans `main`** : interdit. On travaille sur des branches `claude/…`, PR en brouillon.
+- **NF525** : ne rien modifier à la chaîne d'empreintes, à la numérotation des tickets, aux clôtures,
+  aux annulations ni aux clés internes des modes de paiement. Une vente validée n'est jamais modifiée
+  (correction = annulation + nouveau ticket).
+- Toucher à la production, supprimer en masse, envoyer un message hors du projet.
+- **Modifier ce qui fonctionne déjà correctement** : tout changement global de CSS se fait avec
+  captures avant/après, et on annule ce qui dégrade un écran déjà bon.
+
+## 3. Écrans : vérifications obligatoires avant de rendre le travail
+
+Pour tout écran, filtre, liste, fenêtre ou fiche créé ou modifié :
+
+1. **Alignement** : libellés, champs, cases et boutons sur la même ligne, mêmes hauteurs, bas alignés,
+   rien qui déborde.
+2. **Aucun texte coupé ou tronqué** : champs, listes déroulantes, boutons, onglets, en-têtes de colonnes.
+3. Vérifié en **1366 × 768 et 1920 × 1080**, avec une **capture jointe** à la réponse.
+4. **Une seule page, sans défiler** pour les écrans de gestion et de paramétrage : colonnes côte à côte,
+   défilement interne des listes (`ZoneAjustee`).
+
+## 4. Densité serrée (dès la première version, sans qu'on le redemande)
+
+- Barres de filtres : **une seule ligne**, libellé **à gauche** du champ, champs à leur taille
+  (selects ≤ 12rem, dates 8,5rem), barre à la largeur de son contenu. Utiliser `form.row` / `.filtres`.
+  Pas de bouton « Filtrer » : filtrage automatique.
+- Tailles : champs 28 px (24 px dans les grilles de saisie), libellés .82rem, onglets 28 px, cases 16 px,
+  rubriques du menu gauche 30 px.
+- Listes : tableau sur **toute la largeur**, hauteur ajustée à l'écran, en-tête collant, lignes basses
+  sans retour à la ligne, pas de vide à droite.
+- **Pas de phrase d'aide** sous les titres ni de texte explicatif.
+- Numéros de ligne : à l'écran seulement, jamais à l'impression, en PDF, en Excel ni sur les documents.
+
+## 5. Ergonomie
+
+- **Un clic = taper** (saisie avec suggestions) ; **double-clic = ouvrir le fichier** en fenêtre de
+  sélection (article, client, fournisseur).
+- Fiches et formulaires s'ouvrent **dans une fenêtre** au-dessus de la page (`FicheWindow`) ;
+  listes et pages de réglages en pleine page.
+- Clic droit sur une ligne de saisie : menu de ligne (`MenuLigne`).
+- Rubriques « à venir » masquées dans les menus.
+- Navigation : rubriques d'un module dans la colonne de gauche (accordéon, une section ouverte à la fois).
+
+## 6. Règles métier
+
+- **Réglages** : tous les réglages d'un module métier vont dans **Administration**, jamais dans le module.
+  Catégories d'articles créées et modifiées seulement dans Paramètres.
+- **Articles** : un article n'est **jamais créé sans code** (automatique = généré, manuel = obligatoire et
+  unique). La **caisse (front office) ne crée ni ne modifie jamais d'article**, connectée ou non.
+- **Stock** : seules la réception et la facture fournisseur sans réception font entrer ; le retour
+  fournisseur sort ; commande et annonce jamais. Facture issue d'une réception = pas de stock.
+- Négoce : se comporte comme l'achat (consultation, modification, génération).
+- Front office = poste lié à **une seule caisse** ; sans caisse liée, le poste est un back office.
+- Base de test : seulement dans les espaces de démonstration (`demo-*@caisse.test`), données fictives.
+
+## 7. Captures et modèles fournis par GYL
+
+Les captures de GYL viennent d'un logiciel existant : **reprendre l'organisation**, jamais les noms,
+logos, marques ni données réelles visibles.
+
+## 8. Technique
+
+- Next.js 16 (App Router, server actions), PostgreSQL, Drizzle. Migrations dans `drizzle/`,
+  appliquées au build (`scripts/migrate.mjs`).
+- Une seule base de code ; SQL Server viendra plus tard comme second pilote, pas comme second logiciel.
+- Local : `service postgresql start` **avant** `npm run build` ou `npm run dev`.
+  Comptes démo : `demo-detail@`, `demo-resto@`, `demo-services@caisse.test` (mot de passe `demo1234`).
+- Tests e2e Playwright (scripts `node x.js`, serveur sur localhost:3000) : dossier partagé du projet
+  `caisse-web/e2e/`. Les scripts qui ouvrent un client pg doivent finir par `process.exit(0)`.
+- Ne jamais lancer `git stash`.
+- Styles : règles globales en fin de `src/app/globals.css` (blocs datés « GYL … »).
+
+## 9. Décisions produit
+
+Les décisions détaillées (métiers, stock multi-dépôts, achats/négoce, étiquettes, licences,
+hors connexion, NF525…) sont dans la mémoire du projet. Les relire avant de toucher à un domaine,
+et y noter toute nouvelle décision de GYL.
