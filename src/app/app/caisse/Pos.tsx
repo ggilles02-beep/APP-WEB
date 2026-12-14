@@ -4,6 +4,7 @@ import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions"
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
+import { enregistrerHorsLigne, envoyerFile, rafraichirEtat, refLocale, toutesLesFiles } from "@/lib/hors-ligne-client";
 import { enregistrerOperationCaisse, ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
 import { saveTableTicket } from "./salle-actions";
 import { useRouter } from "next/navigation";
@@ -33,6 +34,7 @@ type Product = {
   name: string;
   type: string;
   priceCents: number;
+  vat?: number;
   categoryId: string | null;
   stock: number | null;
   sku: string | null;
@@ -120,6 +122,10 @@ export default function Pos(props: {
   const IMP = { prefs: caisse.prefs, per: caisse.per };
   const [apercu, setApercu] = useState<{ id: string; number?: number } | null>(null);
   const [flash, setFlash] = useState("");
+  // Hors connexion : tickets en file, état du réseau, blocage éventuel à l'envoi.
+  const [enAttente, setEnAttente] = useState(0);
+  const [enLigne, setEnLigne] = useState(true);
+  const [blocage, setBlocage] = useState("");
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [picker, setPicker] = useState<Product | null>(null);
@@ -168,7 +174,7 @@ export default function Pos(props: {
   /** Montant mis automatiquement (reste à payer) : la première touche du pavé le remplace. */
   const [remplace, setRemplace] = useState("");
   const [error, setError] = useState("");
-  const [done, setDone] = useState<{ id: string; number: number; change: number } | null>(null);
+  const [done, setDone] = useState<{ id: string; number: number; change: number; ref?: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState("");
   const catsRef = useRef<HTMLDivElement>(null);
@@ -445,6 +451,43 @@ export default function Pos(props: {
     setShowParked(false);
   }
 
+  /** Ticket fait sans réseau : totaux de la copie locale (promotions comprises), chaîne de la caisse, mise en file. */
+  async function venteHorsLigne(pays: Payment[]) {
+    if (pays.some((p) => p.method === "avoir")) { setError("Le règlement par bon d'avoir demande le serveur : indisponible hors connexion."); return; }
+    if (lines.some((l) => l.product.serie)) { setError("Article à numéro de série : vente impossible hors connexion."); return; }
+    // Remise sur le total répartie au prorata des lignes qui l'acceptent, comme au serveur.
+    const elig = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length));
+    const remise = Math.min(globalDiscount, eligibleSub);
+    let reste = remise;
+    const totaux = new Map<number, number>();
+    lines.forEach((l) => totaux.set(l.key, lineNet(l)));
+    elig.forEach((l, i) => {
+      const part = i === elig.length - 1 ? reste : Math.round((remise * lineNet(l)) / (eligibleSub || 1));
+      const ap = Math.min(part, totaux.get(l.key)!, reste);
+      totaux.set(l.key, totaux.get(l.key)! - ap);
+      reste -= ap;
+    });
+    const lignes = lines.map((l) => {
+      const t = totaux.get(l.key)!;
+      return { productId: l.product.id, label: l.product.name, quantity: l.quantity, unitPriceCents: l.product.priceCents, vatRate: l.product.vat ?? 0, discountCents: lineGross(l) - t, totalCents: t, ...(l.note ? { note: l.note } : {}) };
+    });
+    const vat = lignes.reduce((s, l) => s + Math.round(l.totalCents - l.totalCents / (1 + l.vatRate / 10000)), 0);
+    // Seules les espèces peuvent dépasser le total (rendu) : le règlement espèces est ramené au net.
+    let rendu = pays.reduce((s, p) => s + p.amountCents, 0) - total;
+    const reglements = pays.map((p) => { if (p.method === "especes" && rendu > 0) { const garde = Math.max(0, p.amountCents - rendu); rendu -= p.amountCents - garde; return { method: p.method, amountCents: garde }; } return { method: p.method, amountCents: p.amountCents }; }).filter((p) => p.amountCents > 0);
+    const r = await enregistrerHorsLigne(caisse.code, {
+      lines: lignes, payments: reglements, totalCents: total, vatCents: vat, customerId: customerId || null,
+      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+    });
+    if (!r.ok) { setError(r.error); return; }
+    const monnaie = pays.reduce((s, p) => s + p.amountCents, 0) - total;
+    reset();
+    setFlash(`Ticket ${refLocale(r.ticket)} enregistré hors connexion (envoi au retour du réseau).`);
+    setDone({ id: "", number: r.ticket.number, ref: refLocale(r.ticket), change: Math.max(0, monnaie) });
+    setEnAttente((n) => n + 1);
+    if (!SALE.pauseBeforeNext && monnaie <= 0) window.setTimeout(() => setDone(null), 1800);
+  }
+
   function validate(direct?: Payment[]) {
     setError("");
     const pays = direct ?? payments;
@@ -454,18 +497,22 @@ export default function Pos(props: {
     }
     startTransition(async () => {
       const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined };
-      const r = await createSale({
+      // Hors connexion : le ticket est fait avec les prix de la copie locale et envoyé au retour du réseau.
+      if (typeof navigator !== "undefined" && !navigator.onLine) { await venteHorsLigne(pays); return; }
+      let r;
+      try { r = await createSale({
         lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}) })),
         discountCents: globalDiscount,
         payments: pays,
         customerId: customerId || null,
         caisseCode: caisse.code,
         extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
-      }, links);
+      }, links); } catch { await venteHorsLigne(pays); return; }
       if (!r.ok) {
         setError(r.error);
         return;
       }
+      rafraichirEtat(caisse.code);
       reset();
       window.localStorage.setItem("caisse_dernier", r.id);
       setLastTicket(r.id);
@@ -511,6 +558,33 @@ export default function Pos(props: {
   useEffect(() => {
     if (majReglages && !lines.length && !done && !paying) { setMajReglages(false); router.refresh(); }
   }, [majReglages, lines.length, done, paying, router]);
+  // Hors connexion : service worker (page de la caisse disponible sans réseau), état de la chaîne, envoi de la file.
+  useEffect(() => {
+    if (props.apercu) return;
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    setEnLigne(navigator.onLine);
+    let fini = false;
+    const compter = () => toutesLesFiles().then((f) => { if (!fini) setEnAttente(f.length); }).catch(() => {});
+    const envoyer = async () => {
+      if (!navigator.onLine) return;
+      const b = await envoyerFile().catch(() => null);
+      if (!b || fini) return;
+      setBlocage(b.bloque ?? "");
+      if (b.envoyes) router.refresh();
+      compter();
+      if (!b.restants) rafraichirEtat(caisse.code);
+    };
+    rafraichirEtat(caisse.code);
+    compter();
+    envoyer();
+    const haut = () => { setEnLigne(true); envoyer(); };
+    const bas = () => setEnLigne(false);
+    window.addEventListener("online", haut);
+    window.addEventListener("offline", bas);
+    const t = window.setInterval(envoyer, 15000);
+    return () => { fini = true; window.clearInterval(t); window.removeEventListener("online", haut); window.removeEventListener("offline", bas); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caisse.code]);
   // Ouverture automatique de la journée (fiche caisse › Journées).
   const autoTente = useRef<string>("");
   const journeeOuverte = !!props.apercu || props.openCaisses.includes(caisse.code);
@@ -610,6 +684,7 @@ export default function Pos(props: {
       <header className="pos-bar">
         <Link href="/app/module/encaissement" className="pos-bar-btn" title="Menu Encaissement (rubriques)"><LayoutGrid size={20} /><span>Menu</span></Link>
         <div className="pos-bar-shop"><b>{props.shopName} <span className="badge-beta">{MENTION_VERSION}</span></b><small>{now}</small></div>
+        {(!enLigne || enAttente > 0) && <span className="hl-etat" role="status" data-alerte={!enLigne || !!blocage}>{!enLigne ? "Hors connexion" : blocage ? "Envoi bloqué" : "Envoi en cours"}{enAttente > 0 ? ` · ${enAttente} ticket${enAttente > 1 ? "s" : ""} à envoyer` : ""}</span>}
         <span className="spacer" />
         {isResto && (
           <div className="pos-bar-service">
@@ -1103,11 +1178,11 @@ export default function Pos(props: {
         <div className="modal-bg">
           <div className="modal" style={{ textAlign: "center" }}>
             <div className="done-ico"><CheckCircle2 size={40} /></div>
-            <h2 style={{ marginTop: 0 }}>Vente N° {done.number} enregistrée</h2>
+            <h2 style={{ marginTop: 0 }}>Vente N° {done.ref ?? done.number} enregistrée</h2>
             {done.change > 0 && <p className="ok" style={{ fontSize: "1.3rem" }}>Rendu monnaie : <b>{euros(done.change)}</b></p>}
             <div className="row" style={{ justifyContent: "center", marginTop: "1rem" }}>
-              <button className="btn" onClick={() => setApercu({ id: done.id, number: done.number })}><Eye size={18} /> Aperçu</button>
-              {PREFS.printEnabled && <button className="btn" onClick={() => (PREFS.apercu === "auto" ? setApercu({ id: done.id, number: done.number }) : imprimerTicket(done.id, IMP).then((m) => m && setFlash(m)))}><Printer size={18} /> Imprimer</button>}
+              {done.id && <button className="btn" onClick={() => setApercu({ id: done.id, number: done.number })}><Eye size={18} /> Aperçu</button>}
+              {done.id && PREFS.printEnabled && <button className="btn" onClick={() => (PREFS.apercu === "auto" ? setApercu({ id: done.id, number: done.number }) : imprimerTicket(done.id, IMP).then((m) => m && setFlash(m)))}><Printer size={18} /> Imprimer</button>}
               <button className="btn btn-primary" onClick={() => setDone(null)}>Nouvelle vente</button>
             </div>
           </div>

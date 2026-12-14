@@ -2637,3 +2637,7 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell main form[data-filtres] > :is(.field, div) > :is(input, select, .recherche-assistee, .choix-etab) { margin: 0 !important; }
 .shell main form[data-filtres] > :is(.field, div) { margin: 0 !important; }
 .shell main form[data-filtres] > :is(.field, div):has(> label) { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; }
+
+/* Caisse : état hors connexion / envoi des tickets en attente (GYL 14 déc.) */
+.pos-bar .hl-etat { align-self: center; padding: 0 .6rem; height: 28px; display: inline-flex; align-items: center; border-radius: 6px; background: rgba(255,255,255,.14); color: #fff; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.pos-bar .hl-etat[data-alerte="true"] { background: #fde68a; color: #78350f; }

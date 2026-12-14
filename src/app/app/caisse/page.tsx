@@ -93,6 +93,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
         name: p.name,
         type: p.type,
         priceCents: p.priceCents,
+        vat: p.vatRate,
         categoryId: p.categoryId,
         stock: p.stock,
         sku: p.sku,
