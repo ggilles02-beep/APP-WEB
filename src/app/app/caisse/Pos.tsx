@@ -4,7 +4,8 @@ import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions"
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale } from "./actions";
-import { enregistrerHorsLigne, envoyerFile, rafraichirEtat, refLocale, toutesLesFiles } from "@/lib/hors-ligne-client";
+import { donneesTicketLocal, enregistrerHorsLigne, envoyerFile, lignesTicketLocal, lireGabarit, rafraichirEtat, rafraichirGabarit, refLocale, toutesLesFiles } from "@/lib/hors-ligne-client";
+import type { TicketLocal } from "@/components/TicketPreview";
 import { enregistrerOperationCaisse, ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
 import { saveTableTicket } from "./salle-actions";
 import { useRouter } from "next/navigation";
@@ -124,6 +125,7 @@ export default function Pos(props: {
   const [flash, setFlash] = useState("");
   // Hors connexion : tickets en file, état du réseau, blocage éventuel à l'envoi.
   const [enAttente, setEnAttente] = useState(0);
+  const [apercuLocal, setApercuLocal] = useState<TicketLocal | null>(null);
   const [enLigne, setEnLigne] = useState(true);
   const [blocage, setBlocage] = useState("");
   const [cat, setCat] = useState<string | null>(null);
@@ -174,7 +176,7 @@ export default function Pos(props: {
   /** Montant mis automatiquement (reste à payer) : la première touche du pavé le remplace. */
   const [remplace, setRemplace] = useState("");
   const [error, setError] = useState("");
-  const [done, setDone] = useState<{ id: string; number: number; change: number; ref?: string } | null>(null);
+  const [done, setDone] = useState<{ id: string; number: number; change: number; ref?: string; local?: TicketLocal } | null>(null);
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState("");
   const catsRef = useRef<HTMLDivElement>(null);
@@ -476,14 +478,24 @@ export default function Pos(props: {
     let rendu = pays.reduce((s, p) => s + p.amountCents, 0) - total;
     const reglements = pays.map((p) => { if (p.method === "especes" && rendu > 0) { const garde = Math.max(0, p.amountCents - rendu); rendu -= p.amountCents - garde; return { method: p.method, amountCents: garde }; } return { method: p.method, amountCents: p.amountCents }; }).filter((p) => p.amountCents > 0);
     const r = await enregistrerHorsLigne(caisse.code, {
-      lines: lignes, payments: reglements, totalCents: total, vatCents: vat, customerId: customerId || null,
+      lines: lignes, payments: reglements, totalCents: total, vatCents: vat, customerId: customerId || null, clientNom: props.customers.find((c) => c.id === customerId)?.name,
       extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
     });
     if (!r.ok) { setError(r.error); return; }
     const monnaie = pays.reduce((s, p) => s + p.amountCents, 0) - total;
     reset();
     setFlash(`Ticket ${refLocale(r.ticket)} enregistré hors connexion (envoi au retour du réseau).`);
-    setDone({ id: "", number: r.ticket.number, ref: refLocale(r.ticket), change: Math.max(0, monnaie) });
+    // Aperçu et impression : le ticket est refait sur le poste avec le gabarit gardé (en-tête, mise en page, libellés).
+    const g = await lireGabarit(caisse.code);
+    const local: TicketLocal | undefined = g ? { data: donneesTicketLocal(r.ticket, g), mise: g.mise, lignes: lignesTicketLocal(r.ticket, g), copies: g.copies, etroit: g.largeur === 58 } : undefined;
+    setDone({ id: "", number: r.ticket.number, ref: refLocale(r.ticket), change: Math.max(0, monnaie), local });
+    if (local) {
+      const tiroir = tiroirAOuvrir(PREFS, caisse.per, pays.map((p) => p.method));
+      const auto = PREFS.printEnabled && PREFS.autoPrint;
+      if (auto && PREFS.apercu === "auto") { setApercuLocal(local); if (tiroir) ouvrirTiroir(IMP, true).then((m) => m && setFlash(m)); }
+      else if (auto) imprimerTicket("", IMP, { tiroir, local: { lignes: local.lignes, navigateur: () => window.print() } }).then((m) => m && setFlash(m));
+      else if (tiroir) ouvrirTiroir(IMP, true).then((m) => m && setFlash(m));
+    }
     setEnAttente((n) => n + 1);
     if (!SALE.pauseBeforeNext && monnaie <= 0) window.setTimeout(() => setDone(null), 1800);
   }
@@ -575,6 +587,7 @@ export default function Pos(props: {
       if (!b.restants) rafraichirEtat(caisse.code);
     };
     rafraichirEtat(caisse.code);
+    rafraichirGabarit(caisse.code);
     compter();
     envoyer();
     const haut = () => { setEnLigne(true); envoyer(); };
@@ -1181,14 +1194,15 @@ export default function Pos(props: {
             <h2 style={{ marginTop: 0 }}>Vente N° {done.ref ?? done.number} enregistrée</h2>
             {done.change > 0 && <p className="ok" style={{ fontSize: "1.3rem" }}>Rendu monnaie : <b>{euros(done.change)}</b></p>}
             <div className="row" style={{ justifyContent: "center", marginTop: "1rem" }}>
-              {done.id && <button className="btn" onClick={() => setApercu({ id: done.id, number: done.number })}><Eye size={18} /> Aperçu</button>}
-              {done.id && PREFS.printEnabled && <button className="btn" onClick={() => (PREFS.apercu === "auto" ? setApercu({ id: done.id, number: done.number }) : imprimerTicket(done.id, IMP).then((m) => m && setFlash(m)))}><Printer size={18} /> Imprimer</button>}
+              {(done.id || done.local) && <button className="btn" onClick={() => (done.local ? setApercuLocal(done.local) : setApercu({ id: done.id, number: done.number }))}><Eye size={18} /> Aperçu</button>}
+              {(done.id || done.local) && PREFS.printEnabled && <button className="btn" onClick={() => (done.local ? imprimerTicket("", IMP, { local: { lignes: done.local.lignes, navigateur: () => (setApercuLocal(done.local!), undefined) } }).then((m) => m && setFlash(m)) : PREFS.apercu === "auto" ? setApercu({ id: done.id, number: done.number }) : imprimerTicket(done.id, IMP).then((m) => m && setFlash(m)))}><Printer size={18} /> Imprimer</button>}
               <button className="btn btn-primary" onClick={() => setDone(null)}>Nouvelle vente</button>
             </div>
           </div>
         </div>
       )}
       {apercu && <TicketPreview id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
+      {apercuLocal && <TicketPreview id="" number={apercuLocal.data.numero} local={apercuLocal} imp={IMP} onClose={() => setApercuLocal(null)} />}
     </div>
   );
 }

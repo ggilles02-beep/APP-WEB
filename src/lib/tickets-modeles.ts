@@ -88,7 +88,7 @@ export function lireMise(x: unknown): MiseTicket | null {
 
 /** Données d'un ticket, prêtes à mettre en page (vente réelle ou exemple). */
 export type TicketData = {
-  header: string; shopLines: string[]; logoUrl: string | null; numero: number | string; date: string;
+  header: string; shopLines: string[]; logoUrl: string | null; numero: number | string; /** n° global du ticket (code-barres) : absent pour un ticket fait hors connexion. */ numeroCode?: number; date: string;
   vendeur?: string; client?: string; infos: string[];
   /** remiseCents : remise manuelle ; promos : promotions appliquées (en plus de remiseCents). */
   lignes: { label: string; qte: number; puCents: number; remiseCents: number; totalCents: number; note?: string | null; promos?: { nom: string; cents: number }[] }[];

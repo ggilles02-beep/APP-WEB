@@ -2641,3 +2641,4 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 /* Caisse : état hors connexion / envoi des tickets en attente (GYL 14 déc.) */
 .pos-bar .hl-etat { align-self: center; padding: 0 .6rem; height: 28px; display: inline-flex; align-items: center; border-radius: 6px; background: rgba(255,255,255,.14); color: #fff; font-size: .8rem; font-weight: 600; white-space: nowrap; }
 .pos-bar .hl-etat[data-alerte="true"] { background: #fde68a; color: #78350f; }
+.apercu-local { overflow: auto; }

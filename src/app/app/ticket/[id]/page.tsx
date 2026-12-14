@@ -8,6 +8,7 @@ import Link from "next/link";
 import { TicketRendu, styleTicket } from "@/components/TicketRendu";
 import { miseChoisie, misesDe, type TicketData } from "@/lib/tickets-modeles";
 import { reglagesPromo } from "@/lib/promotions";
+import { refTicket } from "@/lib/numerotation-caisse";
 
 // Ticket au format 80 mm (ou 58 mm), compatible avec les imprimantes thermiques (impression via le navigateur).
 // ?apercu=1 : affiché dans la fenêtre d'aperçu (sans bouton) ; ?print=1 : impression lancée à l'ouverture.
@@ -22,7 +23,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
 
   const mise = miseChoisie(tenant.settings.company, sp.mise ?? model.mise);
   const data: TicketData = {
-    header: model.header || tenant.name, shopLines: shopLines(tenant.settings), logoUrl: t.logoUrl, numero: sale.number,
+    header: model.header || tenant.name, shopLines: shopLines(tenant.settings), logoUrl: t.logoUrl, numero: refTicket(sale), numeroCode: sale.number,
     date: sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }),
     vendeur: model.showSeller && t.user ? t.user.name : undefined, client: model.showCustomer && t.customer ? t.customer.name : undefined,
     infos: extraLines(sale.extra),

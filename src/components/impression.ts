@@ -13,16 +13,17 @@ export function tiroirAOuvrir(prefs: CaissePrefs, per: Peripheriques, methods: s
 }
 
 /** Envoie le ticket (et l'impulsion du tiroir si demandé). Renvoie un message à afficher, ou "" si tout va bien. */
-export async function imprimerTicket(id: string, { prefs, per }: Impression, opts: { tiroir?: boolean; frame?: HTMLIFrameElement | null } = {}): Promise<string> {
+export async function imprimerTicket(id: string, { prefs, per }: Impression, opts: { tiroir?: boolean; frame?: HTMLIFrameElement | null; local?: { lignes: string[]; navigateur: () => void } } = {}): Promise<string> {
   if (!prefs.printEnabled) return opts.tiroir ? ouvrirTiroir({ prefs, per }, true) : "L'impression est désactivée sur cette caisse.";
   try {
     if (liaisonDirecte(per.imprimante)) {
-      const r = await ticketTexte(id);
+      const r = opts.local ? { ok: true as const, lines: opts.local.lignes } : await ticketTexte(id);
       if (!r.ok) return r.error;
       await envoyer(per.imprimante, ticketBytes(r.lines, per.imprimante, { copies: prefs.copies, tiroir: opts.tiroir && per.tiroir.branchement === "imprimante" ? per.tiroir : null }));
       return "";
     }
-    if (opts.frame?.contentWindow) opts.frame.contentWindow.print();
+    if (opts.local) opts.local.navigateur();
+    else if (opts.frame?.contentWindow) opts.frame.contentWindow.print();
     else window.open(`/app/ticket/${id}?print=1`, "_blank");
     return ""; // le pilote de l'imprimante peut ouvrir le tiroir à l'impression
   } catch (e) {

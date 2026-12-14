@@ -1,4 +1,8 @@
 "use client";
+import type { MiseTicket, TicketData } from "./tickets-modeles";
+import { formatVat } from "./metiers";
+import { vatPart } from "./money";
+import { ticketLignes } from "./ticket-lignes";
 // Caisse coupée du serveur (GYL 14 déc.) : file locale des tickets, état de la chaîne par caisse (IndexedDB),
 // envoi dans l'ordre au retour du réseau. Le ticket de la caisse fait foi (jamais recalculé par le serveur).
 
@@ -7,6 +11,13 @@ export type TicketHL = {
   lines: { productId: string; label: string; quantity: number; unitPriceCents: number; vatRate: number; discountCents: number; totalCents: number; note?: string }[];
   payments: { method: string; amountCents: number }[];
   totalCents: number; vatCents: number; customerId: string | null; extra: Record<string, string>;
+  /** Nom du client, gardé pour le ticket imprimé (non envoyé au serveur). */
+  clientNom?: string;
+};
+export type Gabarit = {
+  caisse: string; vendeur: string; mise: MiseTicket; largeur: number; header: string; shopLines: string[]; logoUrl: string | null;
+  labels: Record<string, string>; promoDetail?: boolean; promoEconomie?: boolean; pied: string; copies: number;
+  options: TicketData["options"];
 };
 export type EtatChaine = { caisse: string; number: number; hash: string; tenantId: string };
 
@@ -88,3 +99,36 @@ export async function envoyerFile(): Promise<BilanEnvoi> {
   }
   return { envoyes, restants: 0 };
 }
+
+/** Gabarit du ticket (en-tête, coordonnées, mise en page, libellés) gardé sur le poste pour imprimer sans réseau. */
+export async function rafraichirGabarit(caisse: string): Promise<void> {
+  try {
+    const r = await fetch(`/api/caisse/gabarit?caisse=${encodeURIComponent(caisse)}`, { cache: "no-store" });
+    if (r.ok) { const g = await r.json(); await tx("etat", "readwrite", (s) => s.put({ ...g, caisse: `gabarit:${caisse}` })); }
+  } catch { /* hors connexion : on garde le dernier gabarit */ }
+}
+export const lireGabarit = (caisse: string) => tx<Gabarit | undefined>("etat", "readonly", (s) => s.get(`gabarit:${caisse}`) as IDBRequest<Gabarit | undefined>);
+
+const MASQUES = new Set(["points", "etablissement", "clientId", "horsLigne", "ecartPrix"]);
+
+/** Données du ticket telles que l'écran du ticket les attend, à partir du ticket de la file et du gabarit gardé. */
+export function donneesTicketLocal(t: TicketHL, g: Gabarit): TicketData {
+  const tva: Record<number, { ht: number; tva: number }> = {};
+  for (const l of t.lines) {
+    const v = (tva[l.vatRate] ??= { ht: 0, tva: 0 });
+    const p = vatPart(l.totalCents, l.vatRate);
+    v.tva += p; v.ht += l.totalCents - p;
+  }
+  return {
+    header: g.header, shopLines: g.shopLines, logoUrl: g.logoUrl, numero: refLocale(t),
+    date: new Date(t.createdAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }),
+    vendeur: g.options.showSeller ? g.vendeur : undefined, client: g.options.showCustomer && t.clientNom ? t.clientNom : undefined,
+    infos: Object.entries(t.extra).filter(([k]) => !MASQUES.has(k)).map(([k, v]) => `${k.charAt(0).toUpperCase() + k.slice(1)} : ${v}`),
+    lignes: t.lines.map((l) => ({ label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents, totalCents: l.totalCents, note: l.note })),
+    promoDetail: g.promoDetail, promoEconomie: g.promoEconomie,
+    totalCents: t.totalCents, reglements: t.payments.map((p) => ({ label: g.labels[p.method] ?? p.method, montantCents: p.amountCents })),
+    tva: Object.entries(tva).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
+    pied: g.pied, empreinte: t.hash.slice(0, 16), options: g.options,
+  };
+}
+export const lignesTicketLocal = (t: TicketHL, g: Gabarit) => ticketLignes(donneesTicketLocal(t, g), g.largeur === 58 ? 32 : 48);

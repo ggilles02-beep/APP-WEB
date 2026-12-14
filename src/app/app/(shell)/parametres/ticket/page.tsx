@@ -15,7 +15,7 @@ export default async function ModeleTicket({ searchParams }: { searchParams: Pro
   // Ticket d'exemple pour les aperçus des mises en page.
   const exemple: TicketData = {
     header: s.ticketHeader || tenant.name, shopLines: shopLines(s), logoUrl: o.showLogo && s.posLogo ? `/app/fichier/logo?v=${s.posLogo.version}` : null,
-    numero: 123, date: "10/12/2026 19:30:00", vendeur: "Marie", client: "M. Dupont", infos: ["Table : 12", "Couverts : 2"],
+    numero: 123, numeroCode: 123, date: "10/12/2026 19:30:00", vendeur: "Marie", client: "M. Dupont", infos: ["Table : 12", "Couverts : 2"],
     lignes: [
       { label: "Article exemple", qte: 1, puCents: 1200, remiseCents: 0, totalCents: 1200 },
       { label: "Article en promo", qte: 2, puCents: 1000, remiseCents: 400, totalCents: 1600 },

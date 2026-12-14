@@ -3,9 +3,14 @@ import { useRef, useState } from "react";
 import { Mail, Printer, X } from "lucide-react";
 import { ticketTexte } from "@/app/app/ticket/actions";
 import { imprimerTicket, type Impression } from "./impression";
+import { TicketRendu, styleTicket } from "./TicketRendu";
+import type { TicketData, MiseTicket } from "@/lib/tickets-modeles";
+
+/** Ticket fait hors connexion : données et texte gardés sur le poste (pas de page serveur). */
+export type TicketLocal = { data: TicketData; mise: MiseTicket; lignes: string[]; copies: number; etroit: boolean };
 
 /** Fenêtre d'aperçu du ticket, tel qu'il sera imprimé. */
-export function TicketPreview({ id, number, imp, onClose, email }: { id: string; number?: number; imp: Impression | null; onClose: () => void; email?: string }) {
+export function TicketPreview({ id, number, imp, onClose, email, local }: { id: string; number?: number | string; imp: Impression | null; onClose: () => void; email?: string; local?: TicketLocal }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -14,7 +19,10 @@ export function TicketPreview({ id, number, imp, onClose, email }: { id: string;
   async function print() {
     setBusy(true);
     setMsg("");
-    if (imp) setMsg(await imprimerTicket(id, imp, { frame: frame.current }));
+    if (local) {
+      if (imp) setMsg(await imprimerTicket(id, imp, { local: { lignes: local.lignes, navigateur: () => window.print() } }));
+      else window.print();
+    } else if (imp) setMsg(await imprimerTicket(id, imp, { frame: frame.current }));
     else frame.current?.contentWindow?.print();
     setBusy(false);
   }
@@ -33,13 +41,15 @@ export function TicketPreview({ id, number, imp, onClose, email }: { id: string;
           <h2>Aperçu du ticket{number ? ` N° ${number}` : ""}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Fermer"><X size={22} /></button>
         </div>
-        <iframe ref={frame} className="apercu-frame" src={`/app/ticket/${id}?apercu=1`} title="Aperçu du ticket" />
+        {local
+          ? <div className="apercu-frame apercu-local"><div className={`ticket apercu note-print${local.etroit ? " t58" : ""}`} style={styleTicket(local.mise)}><TicketRendu m={local.mise} d={local.data} /></div></div>
+          : <iframe ref={frame} className="apercu-frame" src={`/app/ticket/${id}?apercu=1`} title="Aperçu du ticket" />}
         {msg && <p className="apercu-msg error">{msg}</p>}
         <div className="apercu-foot">
           <button className="btn btn-primary" onClick={print} disabled={busy || printOff} title={printOff ? "Impression désactivée sur cette caisse" : undefined}>
             <Printer size={18} /> Imprimer{imp && imp.prefs.copies > 1 ? ` (${imp.prefs.copies} ex.)` : ""}
           </button>
-          <button className="btn" onClick={mail}><Mail size={18} /> Envoyer par e-mail</button>
+          {!local && <button className="btn" onClick={mail}><Mail size={18} /> Envoyer par e-mail</button>}
           <span className="spacer" />
           <button className="btn" onClick={onClose}>Fermer</button>
         </div>
