@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { Suspense, useActionState } from "react";
+import { useSearchParams } from "next/navigation";
 import { login } from "../actions";
 
-export default function LoginPage() {
+function Formulaire() {
+  const suite = useSearchParams().get("suite") ?? "";
   const [state, action, pending] = useActionState(login, undefined);
   return (
     <div className="center-page">
       <form action={action} className="card auth-card" style={{ maxWidth: 400 }}>
         <h1>Connexion</h1>
+        <input type="hidden" name="suite" value={suite} />
         {state?.error && <p className="error">{state.error}</p>}
         <div className="field">
           <label htmlFor="email">E-mail</label>
@@ -29,4 +32,8 @@ export default function LoginPage() {
       </form>
     </div>
   );
+}
+
+export default function LoginPage() {
+  return <Suspense><Formulaire /></Suspense>;
 }

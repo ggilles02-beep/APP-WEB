@@ -39,21 +39,21 @@ export async function destroySession() {
 }
 
 /** Utilisateur connecté et son commerce, sans contrôle de la page (préférences personnelles). */
-export async function currentUser() {
+export async function currentUser(suite?: string) {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) redirect("/connexion");
+  if (!token) redirect(suite ? `/connexion?suite=${encodeURIComponent(suite)}` : "/connexion");
   let uid: string, tid: string;
   try {
     const { payload } = await jwtVerify(token, secret());
     uid = payload.uid as string;
     tid = payload.tid as string;
   } catch {
-    redirect("/connexion");
+    redirect(suite ? `/connexion?suite=${encodeURIComponent(suite)}` : "/connexion");
   }
   const user = await db.query.users.findFirst({ where: eq(schema.users.id, uid) });
-  if (!user || !user.active || user.tenantId !== tid) redirect("/connexion");
+  if (!user || !user.active || user.tenantId !== tid) redirect(suite ? `/connexion?suite=${encodeURIComponent(suite)}` : "/connexion");
   const tenant = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tid) });
-  if (!tenant) redirect("/connexion");
+  if (!tenant) redirect(suite ? `/connexion?suite=${encodeURIComponent(suite)}` : "/connexion");
   tenant.settings = withModuleDefaults(tenant.settings, tenant.metier);
   const d = droitsDe(user, tenant.settings, tenant.metier);
   return { user, tenant, d };

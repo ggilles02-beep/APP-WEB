@@ -10,6 +10,9 @@ import { createTenant } from "@/lib/onboarding";
 import { METIERS } from "@/lib/metiers";
 import { logEvent } from "@/lib/events";
 
+/** Adresse de retour après connexion : seulement /caisse (lien direct du front office), sinon l'accueil. */
+const suiteSure = (v: FormDataEntryValue | null) => (/^\/caisse(\/[a-z0-9-]*)?$/.test(String(v ?? "")) ? String(v) : "/app");
+
 export type FormState = { error?: string } | undefined;
 
 const signupSchema = z.object({
@@ -43,7 +46,7 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   }
   await createSession(user.id, user.tenantId);
   await logEvent({ tenantId: user.tenantId, userId: user.id, userName: user.name, type: "connexion", message: "Connexion" });
-  redirect("/app");
+  redirect(suiteSure(form.get("suite")));
 }
 
 export async function logout() {
@@ -78,5 +81,5 @@ export async function changerEspace(form: FormData) {
   if (!u) redirect("/app");
   await createSession(u.id, u.tenantId);
   await logEvent({ tenantId: u.tenantId, userId: u.id, userName: u.name, type: "connexion", message: "Changement d'espace" });
-  redirect("/app");
+  redirect(suiteSure(form.get("suite")));
 }
