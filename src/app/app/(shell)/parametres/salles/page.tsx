@@ -1,5 +1,5 @@
 import { requireManager } from "@/lib/auth";
-import { planningFor, sallesFor } from "@/lib/salle";
+import { dureeReservation, planningFor, sallesFor } from "@/lib/salle";
 import { savePlanningConf, saveSalles } from "@/app/app/caisse/salle-actions";
 import { SallesEditor } from "./SallesEditor";
 
@@ -17,6 +17,7 @@ export default async function Salles({ searchParams }: { searchParams: Promise<{
       {m.salle && (
         <form action={saveSalles} className="card soc-card">
           <h2 style={{ marginTop: 0 }}>Plan de salle</h2>
+          <div className="field" style={{ maxWidth: 260 }}><label htmlFor="duree">Durée d&apos;une réservation (minutes)</label><input id="duree" name="duree" type="number" min={30} max={360} step={15} defaultValue={dureeReservation(tenant.settings)} /></div>
           <SallesEditor initial={sallesFor(tenant.settings)} />
           <button className="btn btn-primary" style={{ marginTop: "1rem" }}>Enregistrer le plan de salle</button>
         </form>

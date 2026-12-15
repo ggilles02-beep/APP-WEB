@@ -498,6 +498,29 @@ export const tableTickets = pgTable(
   (t) => [uniqueIndex("table_tickets_tenant_table_idx").on(t.tenantId, t.tableCode)],
 );
 
+// ---- Réservations de tables (restauration) : table, date, heure d'arrivée ----
+export const reservationsTables = pgTable(
+  "reservations_tables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    tableCode: text("table_code").notNull(),
+    day: text("day").notNull(), // AAAA-MM-JJ
+    heure: text("heure").notNull(), // HH:MM
+    covers: integer("covers").notNull().default(2),
+    nom: text("nom").notNull().default(""),
+    telephone: text("telephone").notNull().default(""),
+    customerId: uuid("customer_id"),
+    note: text("note").notNull().default(""),
+    status: text("status").notNull().default("prevue"), // prevue | arrivee | annulee
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("reservations_tables_tenant_day_idx").on(t.tenantId, t.day)],
+);
+
 // ---- Planning (services) : rendez-vous par prestataire ----
 export const appointments = pgTable(
   "appointments",

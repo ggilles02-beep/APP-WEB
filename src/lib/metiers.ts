@@ -35,6 +35,8 @@ export type TenantSettings = {
   salles?: { code: string; nom: string; tables: { code: string; places: number }[] }[];
   /** Planning : heures d'ouverture et pas des créneaux. */
   planning?: { debut: string; fin: string; pas: number };
+  /** Durée d'occupation d'une table réservée, en minutes (défaut 90). */
+  reservationDuree?: number;
   caisses?: Caisse[];
   dailyMessage?: { text: string; active: boolean };
   postes?: Poste[];

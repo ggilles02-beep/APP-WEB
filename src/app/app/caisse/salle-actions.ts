@@ -87,6 +87,7 @@ export async function saveSalles(f: FormData) {
   }
   const s = structuredClone(tenant.settings);
   s.salles = salles;
+  s.reservationDuree = Math.max(30, Math.min(360, Math.round(Number(f.get("duree")) || 90)));
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Plan de salle : ${salles.length} salle(s), ${salles.reduce((n, x) => n + x.tables.length, 0)} table(s)` });
   revalidatePath("/app", "layout");

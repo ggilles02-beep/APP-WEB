@@ -2717,3 +2717,29 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell main .dup-table form.dup-ligne select { max-width: 5.2rem; }
 .shell main .dup-table form.dup-ligne select { width: 6.3rem !important; max-width: 6.3rem; field-sizing: fixed; }
 .shell main .ach-groupe summary .btn { height: 24px; min-height: 0; padding: 0 .7rem; }
+
+/* Réservation de tables : pastille sur le plan, carte dans la fenêtre d'ouverture, liste du jour (GYL 15 déc.). */
+.salle-table .st-resa { display: inline-flex; align-items: center; gap: .25rem; max-width: 92%; padding: .05rem .4rem; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-resa.prevue { background: #dbeafe; color: #1e3a8a; }
+.st-resa.proche { background: #fde68a; color: #78350f; }
+.st-resa.retard { background: #fecaca; color: #991b1b; }
+.salle-resas { margin: .8rem 1rem; padding: .5rem .7rem; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+.salle-resas h2 { font-size: .95rem; }
+.salle-resas input[type=date] { height: 26px; width: 9rem; }
+.salle-resas .resa-ligne.proche td { background: #fffbeb; }
+.salle-resas .resa-ligne.retard td { background: #fef2f2; }
+.resa-carte { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; padding: .35rem .5rem; margin-bottom: .4rem; border-radius: 8px; background: #dbeafe; color: #1e3a8a; font-size: .85rem; }
+.resa-carte.proche { background: #fef3c7; color: #78350f; }
+.resa-carte.retard { background: #fee2e2; color: #991b1b; }
+.salle-resa { width: min(640px, 96vw); }
+.salle-resa .resa-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 .6rem; }
+.salle-resa .resa-grid .field { margin-bottom: .35rem; }
+@media (max-width: 700px) { .salle-resa .resa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.sidebar .sb-espace { margin-top: auto; padding: .5rem .5rem 0; }
+.sidebar .sb-espace select { width: 100%; height: 28px; field-sizing: fixed; font-size: .82rem; }
+.sidebar .sb-espace + .sb-user { margin-top: .5rem; }
+
+.modal.salle-resa { width: min(760px, 96vw); max-width: none; }
+.salle-resa .resa-grid .field label { white-space: nowrap; }
+.salle-resa .resa-grid :is(input, select) { width: 100% !important; min-width: 0; field-sizing: fixed; }

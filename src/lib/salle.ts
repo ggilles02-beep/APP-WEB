@@ -38,3 +38,8 @@ export function dureeOf(p: { attributes: Record<string, unknown>; profile: Recor
   const d = Number(p.attributes.duree ?? p.profile.duree);
   return Number.isFinite(d) && d > 0 ? Math.round(d) : 0;
 }
+
+/** Durée d'occupation d'une table réservée (minutes), réglable dans Paramètres > Tables et planning. */
+export const dureeReservation = (s: TenantSettings) => { const d = Number(s.reservationDuree); return Number.isFinite(d) && d >= 30 && d <= 360 ? Math.round(d) : 90; };
+
+export type Reservation = { id: string; table: string; day: string; heure: string; covers: number; nom: string; tel: string; customerId: string | null; note: string };
