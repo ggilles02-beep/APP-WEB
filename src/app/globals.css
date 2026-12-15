@@ -2858,3 +2858,21 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .vit-auth .metier-option input:checked + span .vit-ico { background: #0c3558; color: #d3eaf8; }
 .vit-auth .metier-option input:checked + span .vit-ico svg > :last-child { stroke: #d3eaf8; }
 @media (max-width: 560px) { .vit-auth .metier-grid { grid-template-columns: 1fr; } }
+
+/* Fiches (article, client…) en écran bas (1366×768) : marges resserrées pour que la fiche tienne sans défiler. */
+@media (max-height: 820px) {
+  .shell main:has(.card.cf) { padding-top: .35rem; padding-bottom: .35rem; }
+  .shell main:has(.card.cf) > h1, .shell main:has(.card.cf) > .row > h1 { margin-bottom: .25rem; }
+  .shell main .card.cf { padding-top: .5rem; padding-bottom: .5rem; }
+  .shell main .card.cf > .row:last-child { padding-top: .1rem; padding-bottom: .1rem; }
+}
+
+/* Accueil public : un seul jeu de boutons (bandeau de fin) ; la fourmi est entière, sous la maquette de caisse. */
+.vit-head { justify-content: flex-start; }
+.vit-fourmi { display: block; width: min(300px, 62%); height: auto; margin: 1.2rem 0 0 auto; opacity: .6; pointer-events: none; animation: vit-flotte 9s ease-in-out infinite; }
+.vit-cta-centre { justify-content: center; }
+.vit-btn-contour { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .7); }
+.vit-btn-contour:hover { background: rgba(255, 255, 255, .14); }
+.vit-visuel { padding-bottom: 0; }
+.vit-f2 { right: 28px; bottom: auto; top: -6px; }
+.vit-hero h1 { font-size: clamp(1.9rem, 3.6vw, 3rem); }

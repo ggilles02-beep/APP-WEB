@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Caisse Pro — gestion et encaissement",
-  description: "Logiciel de caisse et de gestion en ligne, configurable par métier.",
+  description: "Logiciel de gestion et d'encaissement en ligne, configurable par métier.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

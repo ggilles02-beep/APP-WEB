@@ -8,7 +8,7 @@ import { MarqueCaisse } from "@/components/MarqueCaisse";
 import { Reveal } from "@/components/Reveal";
 
 const ATOUTS = [
-  { icon: "caisse", titre: "Une caisse rapide et tactile", texte: "Encaissement en quelques touches, tickets, journées et clôtures." },
+  { icon: "caisse", titre: "Un encaissement rapide et tactile", texte: "Encaissement en quelques touches, tickets, journées et clôtures." },
   { icon: "horsligne", titre: "Elle continue sans réseau", texte: "Les ventes se poursuivent hors connexion et se synchronisent ensuite." },
   { icon: "stock", titre: "Stock et achats maîtrisés", texte: "Réceptions, inventaires, transferts et réassort au même endroit." },
   { icon: "multi", titre: "Plusieurs établissements", texte: "Magasins, dépôt central et caisses suivis dans un seul espace." },
@@ -21,25 +21,16 @@ const TUILES = [
 export default function Home() {
   return (
     <div className="vit">
-      <FourmiEuro className="vit-fond" />
       <header className="vit-head">
         <MarqueCaisse />
-        <nav className="vit-nav" aria-label="Accès">
-          <Link className="btn" href="/connexion">Se connecter</Link>
-          <Link className="btn btn-primary" href="/inscription">Créer mon espace</Link>
-        </nav>
       </header>
 
       <main>
         <section className="vit-hero">
           <div className="vit-hero-txt">
-            <span className="vit-pastille">Caisse et gestion en ligne</span>
-            <h1>La caisse qui s&apos;adapte à <em>votre métier</em></h1>
-            <p>Encaissez, gérez votre stock et suivez vos établissements depuis un seul espace, au comptoir comme en salle.</p>
-            <div className="vit-cta">
-              <Link className="btn btn-primary btn-lg" href="/inscription">Créer mon espace <ArrowRight size={18} aria-hidden /></Link>
-              <Link className="btn btn-lg" href="/connexion">Se connecter</Link>
-            </div>
+            <span className="vit-pastille">Gestion et encaissement en ligne</span>
+            <h1>Le logiciel de gestion et d&apos;encaissement qui s&apos;adapte à <em>votre métier</em></h1>
+            <p>Encaissez, achetez, gérez votre stock et suivez vos établissements depuis un seul espace, au comptoir comme au bureau.</p>
             <ul className="vit-puces"><li>Hors connexion</li><li>Multi-établissements</li><li>Tactile</li></ul>
           </div>
           <div className="vit-visuel" aria-hidden>
@@ -59,6 +50,7 @@ export default function Home() {
                 </div>
               </div>
             </div>
+            <FourmiEuro className="vit-fourmi" />
             <span className="vit-flotte vit-f1"><Icon name="horsligne" size={16} /> Hors connexion</span>
             <span className="vit-flotte vit-f2"><Icon name="multi" size={16} /> 3 établissements</span>
           </div>
@@ -94,16 +86,18 @@ export default function Home() {
         </section>
 
         <Reveal className="vit-bandeau" as="section">
-          <h2>Prêt à ouvrir votre caisse ?</h2>
+          <h2>Prêt à lancer votre espace ?</h2>
           <p>Créez votre espace en une minute et essayez avec des articles d&apos;exemple.</p>
-          <Link className="btn btn-lg vit-btn-clair" href="/inscription">Créer mon espace <ArrowRight size={18} aria-hidden /></Link>
+          <div className="vit-cta vit-cta-centre">
+            <Link className="btn btn-lg vit-btn-clair" href="/inscription">Créer mon espace <ArrowRight size={18} aria-hidden /></Link>
+            <Link className="btn btn-lg vit-btn-contour" href="/connexion">Se connecter</Link>
+          </div>
         </Reveal>
       </main>
 
       <footer className="vit-pied">
         <MarqueCaisse />
         <span className="vit-pied-liens">
-          <Link href="/connexion">Se connecter</Link>
           <Link href="/caisse">Ouvrir la caisse</Link>
           <small>{MENTION_VERSION}</small>
         </span>
