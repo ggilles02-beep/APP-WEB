@@ -6,7 +6,8 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { TYPES, refDoc, type TypeDoc } from "@/lib/negoce";
 import { aujourdhui, etapesCrm, frDate, TYPES_INTERACTION } from "@/lib/crm";
-import { ajouterInteraction, creerOpportunite, creerTache, terminerTache } from "../actions";
+import { etablissementsFor } from "@/lib/societe";
+import { ajouterInteraction, creerOpportunite, rattacherContact, creerTache, terminerTache } from "../actions";
 
 type Evt = { quand: Date; type: string; texte: string; detail: string; montant?: number; href?: string };
 
@@ -36,6 +37,8 @@ export default async function Contact360({ searchParams }: { searchParams: Promi
   ].sort((a, b) => +b.quand - +a.quand);
   const ouvertes = taches.filter((t) => !t.done).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const champ = "field";
+  const etabs = etablissementsFor(tenant.settings).etablissements;
+  const etabC = String((c.profile as Record<string, unknown> | null)?.etablissement ?? "");
   return (
     <>
       <div className="row">
@@ -72,11 +75,19 @@ export default async function Contact360({ searchParams }: { searchParams: Promi
           </form>
         </div>
       )}
+      {ecrire && etabs.length > 1 && (
+        <form action={rattacherContact} className="card row filtres-1l" style={{ alignItems: "flex-end", marginTop: ".4rem" }}>
+          <input type="hidden" name="customerId" value={c.id} /><input type="hidden" name="retour" value={ici} />
+          <div className={champ}><label htmlFor="r-e">Établissement</label><select id="r-e" name="etablissement" defaultValue={etabC} style={{ minWidth: "max-content" }}><option value="">Tous (aucun rattachement)</option>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code} · {e.name}</option>)}</select></div>
+          <button className="btn">Enregistrer</button>
+        </form>
+      )}
       {ecrire && (
         <form action={creerOpportunite} className="card row filtres-1l" style={{ alignItems: "flex-end", marginTop: ".4rem" }}>
           <input type="hidden" name="customerId" value={c.id} /><input type="hidden" name="retour" value={ici} />
           <div className={champ} style={{ flex: 1 }}><label htmlFor="o-t">Opportunité</label><input id="o-t" name="title" maxLength={120} required /></div>
           <div className={champ}><label htmlFor="o-e">Étape</label><select id="o-e" name="etape">{etapes.map((e) => <option key={e}>{e}</option>)}</select></div>
+          {etabs.length > 1 && <div className={champ}><label htmlFor="o-e2">Établissement</label><select id="o-e2" name="etablissement" defaultValue={etabC}><option value="">Tous</option>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code}</option>)}</select></div>}
           <div className={champ}><label htmlFor="o-m">Montant (€)</label><input id="o-m" name="montant" inputMode="decimal" style={{ width: "6rem" }} /></div>
           <div className={champ}><label htmlFor="o-c">Clôture prévue</label><input id="o-c" type="date" name="closeDate" /></div>
           <button className="btn btn-primary">Créer</button>

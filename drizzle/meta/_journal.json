@@ -309,6 +309,13 @@
       "when": 1797867600000,
       "tag": "0043_numerotation_caisse",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797954000000,
+      "tag": "0044_crm_etablissement",
+      "breakpoints": true
     }
   ]
 }

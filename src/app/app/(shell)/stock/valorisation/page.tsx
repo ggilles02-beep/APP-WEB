@@ -68,7 +68,7 @@ export default async function Valorisation({ searchParams }: { searchParams: Pro
           <thead><tr>
             <th>{REGROUPEMENTS[par]}</th><th className="num">Articles</th><th className="num">Unités</th>
             <th className="num">Valeur ({METHODES_VALO[methode].toLowerCase()})</th><th className="num">Valeur vente HT</th><th className="num">Marge</th>
-            <th className="num" title="Articles sans valeur pour cette méthode : prix d'achat de la fiche repris">Repli PA</th>
+            <th className="num" title="Articles sans valeur pour cette méthode : leur prix d'achat de la fiche est repris">Valorisés au PA</th>
             <th className="num" title="Articles sans aucun prix">Sans prix</th>
           </tr></thead>
           <tbody>

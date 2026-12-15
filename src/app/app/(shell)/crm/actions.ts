@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
+import { codesEtab } from "@/lib/stock-etab";
 import { aujourdhui, delaiInactif, delaiProspect, etapesCrm, probaEtape, TYPES_INTERACTION } from "@/lib/crm";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -42,7 +43,8 @@ export async function creerOpportunite(f: FormData) {
   const etapes = etapesCrm(tenant.settings);
   const etape = etapes.includes(str(f, "etape")) ? str(f, "etape") : etapes[0];
   const montant = Math.round((parseFloat(str(f, "montant").replace(",", ".")) || 0) * 100);
-  await db.insert(schema.crmOpportunites).values({ tenantId: tenant.id, customerId, title, etape, montantCents: montant, probabilite: probaEtape(etapes, etape), closeDate: str(f, "closeDate") || null, owner: str(f, "owner") || user.name, createdBy: user.name });
+  const etablissement = codesEtab(str(f, "etablissement"), tenant.settings)[0] ?? "";
+  await db.insert(schema.crmOpportunites).values({ tenantId: tenant.id, customerId, title, etape, etablissement, montantCents: montant, probabilite: probaEtape(etapes, etape), closeDate: str(f, "closeDate") || null, owner: str(f, "owner") || user.name, createdBy: user.name });
   revalidatePath("/app/crm", "layout");
   redirect(back);
 }
@@ -125,4 +127,19 @@ export async function genererRelances(f: FormData) {
   }
   revalidatePath("/app/crm", "layout");
   redirect(`${retour(f, "/app/crm/relances")}${(retour(f, "/app/crm/relances")).includes("?") ? "&" : "?"}ok=${lst.length}`);
+}
+
+/** Rattache (ou détache) un contact à un établissement : facultatif, le contact reste visible de tous. */
+export async function rattacherContact(f: FormData) {
+  const { tenant } = await ecrivain();
+  const id = await contactDe(tenant.id, uuid(str(f, "customerId")));
+  const back = retour(f, "/app/crm/contacts");
+  if (!id) redirect(back);
+  const code = codesEtab(str(f, "etablissement"), tenant.settings)[0] ?? "";
+  await pool.query(
+    code ? `update tiers set profile = coalesce(profile,'{}'::jsonb) || jsonb_build_object('etablissement', $3::text) where id = $1 and tenant_id = $2`
+         : `update tiers set profile = coalesce(profile,'{}'::jsonb) - 'etablissement' where id = $1 and tenant_id = $2 and $3::text is not null`,
+    [id, tenant.id, code]);
+  revalidatePath("/app/crm", "layout");
+  redirect(back);
 }

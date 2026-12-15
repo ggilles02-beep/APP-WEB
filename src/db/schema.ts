@@ -753,6 +753,8 @@ export const crmOpportunites = pgTable(
     closeDate: text("close_date"),
     owner: text("owner").notNull().default(""),
     note: text("note").notNull().default(""),
+    /** Établissement de rattachement (facultatif, vide = visible partout). */
+    etablissement: text("etablissement").notNull().default(""),
     createdBy: text("created_by").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
