@@ -140,6 +140,12 @@ export async function saveCaisseFiche(f: FormData) {
         obligatoire: on(f, "vend_obligatoire"),
         parDefaut: /^[0-9a-f-]{36}$/.test(str(f, "vend_defaut")) ? str(f, "vend_defaut") : "",
       } : c.prefs.vendeur,
+      paiement: f.has("pai_present") ? {
+        rendu: s.paymentMethods.includes(str(f, "pai_rendu")) ? str(f, "pai_rendu") : "especes",
+        ecartChange: s.paymentMethods.includes(str(f, "pai_ecart")) ? str(f, "pai_ecart") : "",
+        retour: "avoir",
+        liaison: on(f, "pai_liaison"),
+      } : c.prefs.paiement,
       ticket: {
         header: str(f, "t_header").slice(0, 60),
         footer: str(f, "t_footer").slice(0, 300),
@@ -151,6 +157,12 @@ export async function saveCaisseFiche(f: FormData) {
         showHash: on(f, "t_showHash"),
       },
     };
+    if (f.has("pai_present")) {
+      const o = optionsCaisse(c);
+      const liste = f.getAll("paiements").map(String).filter((m) => s.paymentMethods.includes(m));
+      o.complements = { ...o.complements, paiements: liste.length === s.paymentMethods.length ? [] : liste };
+      c.options = o;
+    }
   } else if (tab === "peripheriques") {
     const pick = <T extends string>(v: string, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
     const n = (k: string, min: number, max: number, d: number) => Math.max(min, Math.min(max, Number(str(f, k)) || d));
@@ -180,7 +192,7 @@ export async function saveCaisseFiche(f: FormData) {
   } else if (["complements", "gestion", "remise", "journees", "fin", "retours"].includes(tab)) {
     const pct = (k: string) => Math.max(0, Math.min(100, Number(str(f, k).replace(",", ".")) || 0));
     const o = optionsCaisse(c);
-    if (tab === "complements") o.complements = { paiements: f.getAll("paiements").map(String).filter((m) => s.paymentMethods.includes(m)), afficherStock: on(f, "afficherStock") };
+    if (tab === "complements") o.complements = { paiements: o.complements.paiements, afficherStock: on(f, "afficherStock") };
     if (tab === "gestion") {
       const sn = str(f, "stockNegatif");
       o.gestion = { stockNegatif: sn === "avertir" || sn === "bloquer" ? sn : "autoriser", verrouillageMin: Math.max(0, Math.min(240, Math.round(Number(str(f, "verrouillageMin")) || 0))), parametrageCaisse: on(f, "parametrageCaisse") };

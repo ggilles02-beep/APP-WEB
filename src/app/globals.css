@@ -2976,3 +2976,16 @@ form.filtres-1l > .field { flex: 0 0 auto; }
 .tk-vendeur span { color: #344054; font-weight: 500; white-space: nowrap; }
 .tk-vendeur select { flex: 1; min-width: 0; height: 32px; }
 .line-vendeur { max-width: 9rem; height: 30px; font-size: .8rem; }
+.pf-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0 .6rem; margin: 0 0 .3rem; }
+.pos-bar-user-choix { position: relative; }
+.pos-vendeur-btn { background: none; border: 0; color: inherit; font: inherit; text-align: right; line-height: 1.15; cursor: pointer; padding: .1rem .3rem; border-radius: 6px; }
+.pos-vendeur-btn:hover { background: rgba(255,255,255,.12); }
+.pos-vendeur-btn small { display: block; color: #b9d3ea; font-size: .78rem; }
+.pos-vendeur-liste { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; list-style: none; margin: 0; padding: .25rem; min-width: 12rem; max-height: 60vh; overflow: auto; background: #fff; color: #1d2939; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.pos-vendeur-liste button { width: 100%; text-align: left; background: none; border: 0; padding: .45rem .6rem; border-radius: 6px; cursor: pointer; font: inherit; min-height: 40px; }
+.pos-vendeur-liste button:hover, .pos-vendeur-liste button.on { background: #eef4fa; }
+.pos-vendeur-liste button.on { font-weight: 700; }
+.pos-bar .pos-vendeur-btn, .pos-bar .pos-vendeur-btn:active { background: transparent; border: 0; box-shadow: none; padding: 0 .2rem; min-height: 0; height: auto; }
+.pos-bar .pos-vendeur-btn:hover { background: rgba(255,255,255,.12); }
+.pos-bar .pos-vendeur-btn small { display: block; }
+.pos-bar .pos-vendeur-btn b { display: block; }

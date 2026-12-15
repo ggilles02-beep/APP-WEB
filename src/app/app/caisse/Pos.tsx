@@ -75,6 +75,8 @@ export default function Pos(props: {
   /** Droit d'ouvrir le tiroir sans vente. */
   canDrawer?: boolean;
   canFlash?: boolean;
+  /** Droit « changerVendeur » : le nom du vendeur en haut de l'écran ouvre la liste des vendeurs. */
+  peutChangerVendeur?: boolean;
   message: string;
   poste: { name: string; caisseCode: string | null } | null;
   /** Codes des caisses dont la journée est ouverte (pas de vente sinon). */
@@ -126,8 +128,19 @@ export default function Pos(props: {
   const SALE = caisse.sale;
   const PREFS = caisse.prefs;
   const PV = PREFS.vendeur;
+  const RENDU = PREFS.paiement.rendu;
   const vendeurPropose = PV.parDefaut && props.vendeurs.some((u) => u.id === PV.parDefaut) ? PV.parDefaut : props.meId;
   const [vendeur, setVendeur] = useState(vendeurPropose);
+  const [vendeurMenu, setVendeurMenu] = useState(false);
+  const vendeurRef = useRef<HTMLDivElement>(null);
+  const nomVendeur = props.vendeurs.find((u) => u.id === vendeur)?.name ?? props.cashier;
+  useEffect(() => {
+    if (!vendeurMenu) return;
+    const dehors = (e: MouseEvent) => { if (!vendeurRef.current?.contains(e.target as Node)) setVendeurMenu(false); };
+    const clavier = (e: KeyboardEvent) => { if (e.key === "Escape") setVendeurMenu(false); };
+    document.addEventListener("mousedown", dehors); document.addEventListener("keydown", clavier);
+    return () => { document.removeEventListener("mousedown", dehors); document.removeEventListener("keydown", clavier); };
+  }, [vendeurMenu]);
   // Vendeur d'une nouvelle ligne : 1re ligne du poste ou de l'en-tête, suivantes de l'en-tête ou de la ligne précédente.
   const vendeurLigne = (ls: Line[]) => (!PV.ligne ? undefined : ls.length ? (PV.repriseSuivant === "precedente" ? ls[ls.length - 1].vendeur ?? vendeur : vendeur) : PV.repriseLigne1 === "entete" ? vendeur : vendeurPropose);
   const IMP = { prefs: caisse.prefs, per: caisse.per };
@@ -432,11 +445,11 @@ export default function Pos(props: {
     // Un bon d'avoir se règle avec son numéro : la fenêtre de paiement le demande.
     if (method === "avoir") { ouvrirPaiement({ [method]: enEuros(Math.min(amount, total)) }, method); return; }
     if (amount < total) {
-      const reste = MODES.find((m) => m !== method && m === "especes") ?? MODES.find((m) => m !== method);
+      const reste = MODES.find((m) => m !== method && m === RENDU) ?? MODES.find((m) => m !== method);
       ouvrirPaiement({ [method]: enEuros(amount) }, reste ?? method);
       return;
     }
-    if (amount > total && method !== "especes") { setError("Seules les espèces peuvent dépasser le total."); return; }
+    if (amount > total && method !== RENDU) { setError(`Seul le mode « ${libellePaiement(settings, RENDU)} » peut dépasser le total.`); return; }
     validate([{ method, amountCents: amount }]);
   }
 
@@ -496,10 +509,10 @@ export default function Pos(props: {
     const vat = lignes.reduce((s, l) => s + Math.round(l.totalCents - l.totalCents / (1 + l.vatRate / 10000)), 0);
     // Seules les espèces peuvent dépasser le total (rendu) : le règlement espèces est ramené au net.
     let rendu = pays.reduce((s, p) => s + p.amountCents, 0) - total;
-    const reglements = pays.map((p) => { if (p.method === "especes" && rendu > 0) { const garde = Math.max(0, p.amountCents - rendu); rendu -= p.amountCents - garde; return { method: p.method, amountCents: garde }; } return { method: p.method, amountCents: p.amountCents }; }).filter((p) => p.amountCents > 0);
+    const reglements = pays.map((p) => { if (p.method === RENDU && rendu > 0) { const garde = Math.max(0, p.amountCents - rendu); rendu -= p.amountCents - garde; return { method: p.method, amountCents: garde }; } return { method: p.method, amountCents: p.amountCents }; }).filter((p) => p.amountCents > 0);
     const r = await enregistrerHorsLigne(caisse.code, {
       lines: lignes, payments: reglements, totalCents: total, vatCents: vat, customerId: customerId || null, clientNom: props.customers.find((c) => c.id === customerId)?.name,
-      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(PV.entete && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
     });
     if (!r.ok) { setError(r.error); return; }
     const monnaie = pays.reduce((s, p) => s + p.amountCents, 0) - total;
@@ -540,7 +553,7 @@ export default function Pos(props: {
         payments: pays,
         customerId: customerId || null,
         caisseCode: caisse.code,
-        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(PV.entete && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
       }, links); } catch { await venteHorsLigne(pays); return; }
       if (!r.ok) {
         setError(r.error);
@@ -759,7 +772,20 @@ export default function Pos(props: {
             {caisse.label}{props.poste ? ` · ${props.poste.name}` : ""}
           </span>
         )}
-        <div className="pos-bar-user"><small>Vendeur</small><b>{props.cashier}</b></div>
+        {props.peutChangerVendeur && props.vendeurs.length > 1 ? (
+          <div className="pos-bar-user pos-bar-user-choix" ref={vendeurRef}>
+            <button type="button" className="pos-vendeur-btn" aria-haspopup="listbox" aria-expanded={vendeurMenu} title="Choisir un autre vendeur" onClick={() => setVendeurMenu((o) => !o)}>
+              <small>Vendeur</small><b>{nomVendeur}</b>
+            </button>
+            {vendeurMenu && (
+              <ul className="pos-vendeur-liste" role="listbox" aria-label="Vendeurs">
+                {props.vendeurs.map((u) => (
+                  <li key={u.id}><button type="button" role="option" aria-selected={u.id === vendeur} className={u.id === vendeur ? "on" : ""} onClick={() => { setVendeur(u.id); setVendeurMenu(false); }}>{u.name}</button></li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : <div className="pos-bar-user"><small>Vendeur</small><b>{nomVendeur}</b></div>}
         <Link href="/app" className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>
         {props.fenetre && !props.apercu && <CommandesFenetre arret={props.fenetre.arret} />}
       </header>
@@ -983,15 +1009,6 @@ export default function Pos(props: {
             ))}
           </div>}
           <div className="tk-side">
-            {PV.entete && props.vendeurs.length > 0 && (
-              <label className="tk-vendeur">
-                <span>Vendeur</span>
-                <select value={vendeur} onChange={(e) => setVendeur(e.target.value)} aria-label="Vendeur du ticket">
-                  {!PV.obligatoire && <option value="">—</option>}
-                  {props.vendeurs.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                </select>
-              </label>
-            )}
             {B.client && SALE.customerEntry && settings.modules.clients && (
               <div className={`tk-client ${customerId ? "on" : ""}`}>
                 <UserRound size={17} />
@@ -1168,9 +1185,9 @@ export default function Pos(props: {
                 <button type="button" className="btn pm-c" onClick={() => touche("C")}>C</button>
               </div>
             </div>
-            {change > 0 && !payments.some((p) => p.method === "especes") && <p className="error">Seules les espèces peuvent dépasser le total.</p>}
+            {change > 0 && !payments.some((p) => p.method === RENDU) && <p className="error">Seul le mode « {libellePaiement(settings, RENDU)} » peut dépasser le total.</p>}
             {error && <p className="error">{error}</p>}
-            <button className="btn btn-primary btn-lg pm-valider" disabled={due > 0 || pending || (change > 0 && (payments.find((p) => p.method === "especes")?.amountCents ?? 0) < change)} onClick={() => validate()}>
+            <button className="btn btn-primary btn-lg pm-valider" disabled={due > 0 || pending || (change > 0 && (payments.find((p) => p.method === RENDU)?.amountCents ?? 0) < change)} onClick={() => validate()}>
               {pending ? "Enregistrement…" : "Valider la vente"}
             </button>
           </div>

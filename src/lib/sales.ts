@@ -12,6 +12,7 @@ import { ajusterDepot, principalDe, stockParDepot } from "./transferts";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { debiterBon } from "./retours";
 import { appliquerPromos, instantParis, reglagesPromo, type PromoAppliquee } from "./promotions";
+import { libellePaiement } from "./modes-paiement";
 import { chargerPromos, estFidele, ligneP } from "./promotions-serveur";
 
 export const saleInput = z.object({
@@ -172,10 +173,12 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     const paid = input.payments.reduce((s, p) => s + p.amountCents, 0);
     if (paid < total) throw new Error("Le montant payé est insuffisant");
     let change = paid - total;
-    const nonCash = input.payments.filter((p) => p.method !== "especes").reduce((s, p) => s + p.amountCents, 0);
-    if (nonCash > total) throw new Error("Seul un paiement en espèces peut dépasser le total");
+    // Mode de règlement qui peut dépasser le total (rendu de monnaie) : espèces par défaut, réglable dans la fiche caisse (Préférences).
+    const modeRendu = caisse && settings.paymentMethods.includes(caisse.prefs.paiement.rendu) ? caisse.prefs.paiement.rendu : "especes";
+    const nonCash = input.payments.filter((p) => p.method !== modeRendu).reduce((s, p) => s + p.amountCents, 0);
+    if (nonCash > total) throw new Error(`Seul un paiement « ${libellePaiement(settings, modeRendu)} » peut dépasser le total`);
     const payments = input.payments.map((p) => {
-      if (p.method === "especes" && change > 0) {
+      if (p.method === modeRendu && change > 0) {
         const keep = Math.max(0, p.amountCents - change);
         change -= p.amountCents - keep;
         return { ...p, amountCents: keep };

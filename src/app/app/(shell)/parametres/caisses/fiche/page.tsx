@@ -14,6 +14,7 @@ import { etablissementsFor } from "@/lib/societe";
 import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { DepotsCaisse } from "./DepotsCaisse";
 import { PrefsVendeurs } from "./PrefsVendeurs";
+import { PrefsPaiement } from "./PrefsPaiement";
 import { modelesPerso } from "@/lib/catalogue-peripheriques";
 import { removeLogo, saveCaisseFiche, saveLogo } from "../../actions";
 
@@ -217,6 +218,9 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
               <div className="pf-col">
                 <PrefsVendeurs v={P.vendeur} users={utilisateurs} />
               </div>
+              <div className="pf-col">
+                <PrefsPaiement p={P.paiement} modes={modes.map((m) => ({ code: m, label: libellePaiement(tenant.settings, m) }))} actifs={O.complements.paiements} />
+              </div>
             </div>
 
             <h2>Modèle de ticket</h2>
@@ -245,10 +249,6 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
 
         {tab.key === "complements" && (
           <div className="form-cols">
-            <fieldset>
-              <legend>Modes de paiement acceptés</legend>
-              {modes.map((m) => <Check key={m} name="paiements" value={m} label={PAYMENT_LABELS[m] ?? m} checked={!O.complements.paiements.length || O.complements.paiements.includes(m)} />)}
-            </fieldset>
             <div>
               <Check name="afficherStock" label="Afficher le stock sur les touches articles" checked={O.complements.afficherStock} />
             </div>

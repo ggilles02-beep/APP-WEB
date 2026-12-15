@@ -412,6 +412,13 @@ export type CaissePrefs = {
     obligatoire: boolean; // un vendeur est exigé pour valider
     parDefaut: string; // identifiant de l'utilisateur proposé d'office (vide = le vendeur connecté)
   };
+  /** Modes de paiement (GYL 15 déc.). Les modes autorisés sont dans options.complements.paiements. */
+  paiement: {
+    rendu: string; // mode de règlement qui peut dépasser le total et dans lequel la monnaie est rendue
+    ecartChange: string; // mode utilisé pour l'écart de change (enregistré seulement)
+    retour: "avoir"; // mode de remboursement d'un retour de ticket
+    liaison: boolean; // liaison des règlements aux pièces (enregistré seulement)
+  };
 };
 /** Modèle de ticket (général dans Paramètres > Modèle de ticket, ou propre à une caisse). */
 export type TicketModel = { header: string; footer: string; showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean; mise?: string };
@@ -513,6 +520,7 @@ export const DEFAULT_CAISSE_SALE: CaisseSale = {
 export const DEFAULT_CAISSE_PREFS: CaissePrefs = { autoPrint: false, confirmEmpty: true, defaultService: "Sur place", ownLayout: false,
   printEnabled: true, apercu: "demande", copies: 1, printAddition: true, printKitchen: false, drawer: "especes", ownTicket: false,
   vendeur: { entete: false, reprise: "aucune", ligne: false, repriseLigne1: "caisse", repriseSuivant: "entete", obligatoire: false, parDefaut: "" },
+  paiement: { rendu: "especes", ecartChange: "", retour: "avoir", liaison: false },
 };
 export const DEFAULT_CAISSE_FUND: CaisseFund = { amountCents: 15000, countAtOpening: false, keepAtClosure: true };
 
