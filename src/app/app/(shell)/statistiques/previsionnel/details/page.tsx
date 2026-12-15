@@ -80,10 +80,12 @@ export default async function DetailsPrev({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>Prévisionnel détaillé {annee} · {nomEtab}</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="statistiques" actif="details" qs={qs} />
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={<input type="hidden" name="axe" value={axe} />} />
       {onglets}
       {corps}
+      </div>
     </>
   );
 }

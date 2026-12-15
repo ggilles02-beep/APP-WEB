@@ -45,6 +45,7 @@ export default async function ObjectifsPrev({ searchParams }: { searchParams: Pr
   return (
     <>
       <h1>Prévisionnel : objectifs {annee}</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="parametres" actif="objectifs" />
       {sp.ok && <p className="ok">✅ {sp.ok === "1" ? "Objectifs enregistrés." : sp.ok}</p>}
       <form data-filtres className="row card" style={{ gap: ".8rem", alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".8rem" }}>
@@ -91,6 +92,7 @@ export default async function ObjectifsPrev({ searchParams }: { searchParams: Pr
             <button className="btn btn-danger">Effacer cette grille</button>
           </form>
         </div>
+      </div>
       </div>
     </>
   );

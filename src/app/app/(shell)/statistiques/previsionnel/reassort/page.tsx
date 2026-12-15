@@ -27,6 +27,7 @@ export default async function ReassortPrev({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>Besoins de réassort prévisionnels</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="statistiques" actif="reassort" qs={qs} />
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
@@ -47,6 +48,7 @@ export default async function ReassortPrev({ searchParams }: { searchParams: Pro
           {ecrire && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Créer les commandes brouillon des fournisseurs cochés</button></div>}
         </form>
       ) : <p className="card muted">Aucun besoin : le stock et les commandes en cours couvrent les ventes prévues. Le réassort au seuil d&apos;alerte reste dans <Link href="/app/achats/generation#reassort">Achat › Génération</Link>.</p>}
+      </div>
     </>
   );
 }

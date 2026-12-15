@@ -19,6 +19,7 @@ export default async function ChargesPrev({ searchParams }: { searchParams: Prom
   return (
     <>
       <h1>Prévisionnel : charges</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="parametres" actif="charges" />
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       {sp.err === "libelle" && <p className="error">Indique le libellé de la charge.</p>}
@@ -68,6 +69,7 @@ export default async function ChargesPrev({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       ) : <p className="card muted">Aucune charge : ajoute les charges types puis complète les montants, ou crée tes charges une par une.</p>}
+      </div>
     </>
   );
 }

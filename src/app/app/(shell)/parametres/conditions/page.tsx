@@ -42,6 +42,7 @@ export default async function Conditions({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Conditions commerciales</h1>
+      <div className="onglets-bloc">
       <nav className="tabs">
         {(Object.keys(VUES) as (keyof typeof VUES)[]).map((k) => <Link key={k} href={`?vue=${k}`} className={`tab ${k === vue ? "on" : ""}`}>{VUES[k]}</Link>)}
       </nav>
@@ -152,6 +153,7 @@ export default async function Conditions({ searchParams }: { searchParams: Promi
           </table>
         </>
       )}
+      </div>
     </>
   );
 }

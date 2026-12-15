@@ -37,6 +37,7 @@ export default async function ScenariosPrev({ searchParams }: { searchParams: Pr
   return (
     <>
       <h1>Comparaison des scénarios {annee} · {nomEtab}</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="statistiques" actif="scenarios" qs={qs} />
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={
         <div className="field" style={{ margin: 0 }}>
@@ -68,6 +69,7 @@ export default async function ScenariosPrev({ searchParams }: { searchParams: Pr
           </tbody>
         </table>
       </ZoneAjustee>
+      </div>
     </>
   );
 }

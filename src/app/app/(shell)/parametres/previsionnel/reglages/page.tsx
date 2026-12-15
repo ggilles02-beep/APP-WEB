@@ -20,6 +20,7 @@ export default async function ReglagesPrev({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>Prévisionnel : réglages</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="parametres" actif="reglages" />
       {ok && <p className="ok">✅ {ok === "1" ? "Réglages enregistrés." : ok}</p>}
       {err === "nom" && <p className="error">Donne un nom au scénario.</p>}
@@ -91,6 +92,7 @@ export default async function ReglagesPrev({ searchParams }: { searchParams: Pro
           <div className="row" style={{ gap: ".5rem" }}><button className="btn btn-primary">Enregistrer le scénario</button><Link className="btn" href="/app/parametres/previsionnel/reglages#scenarios">Fermer</Link></div>
         </form>
       )}
+      </div>
     </>
   );
 }

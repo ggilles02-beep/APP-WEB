@@ -23,6 +23,7 @@ export default async function TableauPrev({ searchParams }: { searchParams: Prom
   return (
     <>
       <div className="row"><h1>Prévisionnel {annee} · {nomEtab}</h1><span className="spacer" /><a className="btn no-print" href={`/app/statistiques/previsionnel/export?${qs}`}>Export CSV</a></div>
+      <div className="onglets-bloc">
       <PrevOnglets zone="statistiques" actif="bord" qs={qs} />
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
       {S.derive && <p className="muted">Scénario « {libScenario(tenant.settings, scenario)} » calculé à partir des objectifs du scénario « {libScenario(tenant.settings, S.base ?? "realiste")} » et de ses hypothèses.</p>}
@@ -77,6 +78,7 @@ export default async function TableauPrev({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       </ZoneAjustee>
+      </div>
       </div>
       </div>
     </>

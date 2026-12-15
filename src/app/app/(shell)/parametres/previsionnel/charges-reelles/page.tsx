@@ -16,6 +16,7 @@ export default async function ChargesReelles({ searchParams }: { searchParams: P
   return (
     <>
       <h1>Prévisionnel : charges réelles {annee}</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="parametres" actif="reelles" />
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
       <p className="muted">Saisis le montant HT réellement payé (en euros). En gris : le prévu (les charges variables sont calculées sur le CA réel). Un mois écoulé sans montant reprend le prévu dans les calculs, et une alerte le signale. Laisse vide pour « non pointé ».
@@ -44,6 +45,7 @@ export default async function ChargesReelles({ searchParams }: { searchParams: P
           <p className="muted" style={{ fontSize: ".85rem" }}>Total pointé sur l&apos;année : {eur([...reel.values()].reduce((a, b) => a + b, 0))} HT.</p>
         </form>
       ) : <p className="card muted">Crée d&apos;abord les charges dans l&apos;onglet <Link href="/app/parametres/previsionnel/charges">Charges prévues</Link>.</p>}
+      </div>
     </>
   );
 }

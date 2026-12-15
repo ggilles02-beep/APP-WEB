@@ -23,6 +23,7 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Trésorerie prévisionnelle {annee} · {nomEtab}</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="statistiques" actif="tresorerie" qs={qs} />
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} />
       <div className="prev-kpis">
@@ -62,6 +63,7 @@ export default async function TresoPrev({ searchParams }: { searchParams: Promis
         </table>
         </ZoneAjustee>
       ) : <p className="card muted">Aucune pièce d&apos;achat en attente de paiement.</p>}
+      </div>
     </>
   );
 }

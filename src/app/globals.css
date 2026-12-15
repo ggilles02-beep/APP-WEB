@@ -2699,3 +2699,4 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell main .onglets-bloc > .tabs { margin: -1px 0 .5rem calc(-.6rem - 1px) !important; border-bottom: 0; }
 .shell main .tabs + .tab-body { background: #eef4fb; border: 1px solid #9db8d6; border-radius: 0 8px 8px 8px; margin-top: 0; }
 .shell main .tabs + .tab-body .card { background: #fff; }
+.shell main .tabs { flex-wrap: wrap; overflow: visible; row-gap: 3px; }

@@ -26,6 +26,7 @@ export default async function ResultatPrev({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1>Résultat prévisionnel {annee} · {nomEtab}</h1>
+      <div className="onglets-bloc">
       <PrevOnglets zone="statistiques" actif="resultat" qs={qs} />
       <PrevFiltres scenarios={scenarios} annee={annee} scenario={scenario} etab={etab} etabs={etabs} extra={
         <div className="field" style={{ margin: 0 }}><label htmlFor="pr-vue">Vue</label><select id="pr-vue" name="vue" defaultValue={vue}><option value="atterrissage">Atterrissage (réel puis prévu)</option><option value="budget">Budget (objectifs)</option><option value="reel">Réel seul</option></select></div>
@@ -53,6 +54,7 @@ export default async function ResultatPrev({ searchParams }: { searchParams: Pro
         </table>
       </ZoneAjustee>
       {vue !== "budget" && S.reel.nonPointees > 0 && <p className="muted">{S.reel.nonPointees} charge(s) des mois écoulés non pointée(s) : le prévu est repris.</p>}
+      </div>
     </>
   );
 }

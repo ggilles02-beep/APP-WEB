@@ -35,6 +35,7 @@ export default async function Doublons({ searchParams }: { searchParams: Promise
   return (
     <>
       <h1>Doublons</h1>
+      <div className="onglets-bloc">
       <nav className="tabs">
         {(Object.keys(TYPES) as (keyof typeof TYPES)[]).map((k) => <Link key={k} href={`?type=${k}`} className={`tab ${k === type ? "on" : ""}`}>{TYPES[k]}</Link>)}
       </nav>
@@ -54,6 +55,7 @@ export default async function Doublons({ searchParams }: { searchParams: Promise
           </tbody>
         </table>
       </ZoneAjustee>
+      </div>
     </>
   );
 }
