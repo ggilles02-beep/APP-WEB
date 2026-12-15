@@ -37,8 +37,15 @@ export default async function Expeditions({ searchParams }: { searchParams: Prom
       <h1>Expéditions</h1>
       {sp.ok && <p className="ok">Enregistré.</p>}
       {sp.err && <p className="error">Choisis une livraison ou un client.</p>}
-      {ecrire && (
-        <form action={creerExpedition} className="card row filtres-1l" style={{ alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".4rem" }}>
+      {/* Une seule ligne : filtres d'affichage puis préparation d'une expédition. */}
+      <div className="card row filtres-1l barre-unique" style={{ alignItems: "flex-end", marginBottom: ".4rem", width: "fit-content", maxWidth: "100%" }}>
+        <form data-filtres style={{ display: "contents" }}>
+          <div className="field"><label htmlFor="v-v">Vue</label><select id="v-v" name="vue" defaultValue={vue}>{Object.entries(VUES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          <div className="field"><label htmlFor="v-q">Client ou suivi</label><input id="v-q" name="q" defaultValue={sp.q ?? ""} /></div>
+        </form>
+        {ecrire && (
+          <form action={creerExpedition} style={{ display: "contents" }}>
+            <span className="crm-sep" aria-hidden="true" />
           <div className="field"><label htmlFor="x-d">Livraison</label><select id="x-d" name="docId"><option value="">—</option>{livraisons.map((d) => <option key={d.id} value={d.id}>{refDoc("livraison", d.number)} · {d.customerName}</option>)}</select></div>
           <div className="field"><label htmlFor="x-c">ou client</label><select id="x-c" name="customerId"><option value="">—</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div className="field"><label htmlFor="x-t">Transporteur</label><select id="x-t" name="transporteur">{transporteurs.map((t) => <option key={t}>{t}</option>)}</select></div>
@@ -46,12 +53,9 @@ export default async function Expeditions({ searchParams }: { searchParams: Prom
           <div className="field"><label htmlFor="x-p">Poids (kg)</label><input id="x-p" name="poids" style={{ width: "5rem" }} /></div>
           <div className="field"><label htmlFor="x-dt">Départ prévu</label><input id="x-dt" name="datePrevue" type="date" /></div>
           <button className="btn btn-primary">Préparer</button>
-        </form>
-      )}
-      <form data-filtres className="card row filtres-1l" style={{ alignItems: "flex-end", marginBottom: ".4rem" }}>
-        <div className="field"><label htmlFor="v-v">Vue</label><select id="v-v" name="vue" defaultValue={vue}>{Object.entries(VUES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-        <div className="field"><label htmlFor="v-q">Client ou suivi</label><input id="v-q" name="q" defaultValue={sp.q ?? ""} /></div>
-      </form>
+          </form>
+        )}
+      </div>
       <table className="list an-liste">
         <thead><tr><th>N°</th><th>Client</th><th>Pièce</th><th>Transporteur</th><th className="num">Colis</th><th>Départ</th><th>Suivi</th><th>Statut</th>{ecrire && <th />}</tr></thead>
         <tbody>
