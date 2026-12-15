@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
+import { GrilleDimensions } from "@/components/GrilleDimensions";
 import { ArticleCell } from "@/components/ArticleCell";
 import { DimSelects } from "@/components/DimSelects";
 import { navTableur } from "@/components/tableur";
@@ -26,12 +27,23 @@ export function GrilleEtiquettes({ rows, liste, setListe, qteDe, dimOpts, enProm
   const { ouvrir, menu } = useMenuLigne(true, {
     supprimer: (i) => { if (i < liste.length) setListe(liste.filter((_, j) => j !== i)); },
   });
+  // Grille d'un article générique (code générique saisi ou choisi dans le fichier) : une ligne par case remplie.
+  const [grille, setGrille] = useState<{ id: string; sku: string; name: string } | null>(null);
+  const insererGrille = (qtys: Record<string, string>) => {
+    let l2 = [...liste];
+    for (const [id, v] of Object.entries(qtys)) {
+      const q = Math.round(Number(v.replace(",", ".")) || 0); if (q <= 0) continue;
+      const k = l2.findIndex((x) => x.id === id);
+      l2 = k >= 0 ? l2.map((x, j) => (j === k ? { ...x, qte: x.qte + q } : x)) : [...l2, { id, qte: q }];
+    }
+    setListe(l2); setGrille(null);
+  };
   const [vides, setVides] = useState(liste.length ? 10 : 30);
   const [dc, setDc] = useState<DimCrit>({});
   // Génération des lignes vides : changée à chaque saisie pour que la cellule article reparte vide.
   const [gen, setGen] = useState(0);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const choix = rows.map((r) => ({ id: r.id, name: r.dims ? `${r.name} ${r.dims}` : r.name, sku: r.sku, ean: r.code || null, codes: r.codes, stock: r.stock }));
+  const choix = rows.map((r) => ({ id: r.id, name: r.dims ? `${r.name} ${r.dims}` : r.name, sku: r.sku, ean: r.code || null, codes: r.codes, stock: r.stock, ...(r.gen ? { gen: r.gen, dim: r.dim } : {}) }));
   const dimOn = hasDimCrit(dc);
   const offre = dimOn ? rows.filter((r) => matchDims(r.dim, dc)) : [];
   const poser = (i: number, id: string) => {
@@ -58,6 +70,11 @@ export function GrilleEtiquettes({ rows, liste, setListe, qteDe, dimOpts, enProm
   return (
     <div className="lines-ed etq-grille">
       {menu}
+      {grille && dimOpts && (
+        <GrilleDimensions titre={`${grille.sku} · ${grille.name}`} noms={dimOpts.noms} ordre={dimOpts.vals}
+          enfants={rows.filter((r) => r.gen?.id === grille.id && r.dim).map((r) => ({ id: r.id, dimVals: r.dim!.dimVals, stock: r.stock, pa: "" }))}
+          onValider={insererGrille} onFermer={() => setGrille(null)} />
+      )}
       {dimOpts?.actif && (
         <details className="lines-dim-pli" open={dimOn || undefined}>
           <summary>Ajouter par dimension</summary>
@@ -78,7 +95,7 @@ export function GrilleEtiquettes({ rows, liste, setListe, qteDe, dimOpts, enProm
               return (
                 <tr key={l ? `l${l.id}` : `v${gen}-${i}`} data-ligne={i} onContextMenu={(e) => { if (l) ouvrir(e, i); }}>
                   <td className="tb-ind">{i + 1}</td>
-                  <td className="tb-code"><ArticleCell code autoFocus={i === 0 && !liste.length} products={choix} value={l?.id ?? ""} onChange={(id) => poser(i, id)} /></td>
+                  <td className="tb-code"><ArticleCell code autoFocus={i === 0 && !liste.length} products={choix} value={l?.id ?? ""} onChange={(id) => poser(i, id)} onGenerique={dimOpts?.actif ? (g) => setGrille(g) : undefined} dimOpts={dimOpts} /></td>
                   <td className="tb-desc">{r ? <>{r.name}{r.dims ? <small className="muted"> {r.dims}</small> : null}</> : ""}</td>
                   <td>{r ? (r.code || <span className="err-txt">aucun</span>) : ""}</td>
                   <td className="num">{r ? (enPromo(r) ? <><s className="muted">{euros(r.priceCents)}</s> <b>{euros(r.promoCents!)}</b></> : euros(r.priceCents)) : ""}</td>

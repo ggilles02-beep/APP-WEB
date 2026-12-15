@@ -52,6 +52,7 @@ export default async function EtiquettesPage({ searchParams }: { searchParams: P
         dims: (p.variant?.values ?? []).join(" / "),
         codes: codesArticle(p.profile, p.attributes).codes,
         dim: di.get(p.id),
+        ...(p.parentId && byId.get(p.parentId) ? { gen: { id: p.parentId, sku: byId.get(p.parentId)!.sku ?? "", name: byId.get(p.parentId)!.name } } : {}),
         code: str(p.profile.codeBarre) || str(p.attributes.code_barre),
         priceCents: p.priceCents,
         poids: p.type === "poids",

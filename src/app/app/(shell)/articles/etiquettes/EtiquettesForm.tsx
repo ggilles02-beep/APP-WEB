@@ -15,6 +15,8 @@ export type EtqRow = {
   promoCents?: number | null; dlc?: string | null; contenance?: number | null;
   /** Autres codes (référencement) et dimensions : recherche et ajout par dimension dans la grille « À la demande ». */
   codes?: string[]; dim?: DimInfo;
+  /** Article générique dont celui-ci est une déclinaison : un code générique saisi ouvre la grille de ses déclinaisons. */
+  gen?: { id: string; sku: string; name: string };
 };
 
 const s = (n: number) => (n > 1 ? "s" : "");

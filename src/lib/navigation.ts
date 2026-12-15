@@ -45,7 +45,7 @@ export function freeFieldsLabel(metier: string) {
 
 /** Modules et rubriques ; avec des droits (utilisateur non gérant), seules les rubriques autorisées restent. null = tout. */
 /** Menus sans les rubriques « à venir » (audit : un client croirait le logiciel inachevé). Le catalogue des droits (d = null) les garde. */
-export function buildModules(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean } = {}): NavModule[] {
+export function buildModules(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean; proprietaire?: boolean } = {}): NavModule[] {
   const mods = buildModulesComplet(metier, settings, d, opts);
   if (!d) return mods;
   const sans = (items: NavItem[]): NavItem[] => items.flatMap((i) => (i.soon ? [] : i.children ? (() => { const c = sans(i.children); return c.length ? [{ ...i, children: c }] : []; })() : [i]));
@@ -54,7 +54,7 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
     .filter((mod) => mod.sections.length > 0);
 }
 
-function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean } = {}): NavModule[] {
+function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean; proprietaire?: boolean } = {}): NavModule[] {
   const m = settings.modules;
   const modules: NavModule[] = [
     {
@@ -561,7 +561,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             { label: "Sauvegardes", href: "/app/parametres/sauvegardes", icon: "export" },
             { label: "Restauration", href: "/app/parametres/restauration", icon: "nouveau" },
             { label: "Tables de la base", href: "/app/parametres/tables", icon: "liste" },
-            { label: "Maintenance de la base", href: "/app/parametres/maintenance", icon: "valorisation" },
+            ...(d === null || opts.proprietaire ? [{ label: "Maintenance de la base", href: "/app/parametres/maintenance", icon: "valorisation" }] : []),
           ],
         },
       ],

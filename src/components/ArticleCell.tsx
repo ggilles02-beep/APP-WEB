@@ -65,6 +65,10 @@ export function ArticleCell({ products, value, onChange, label = "Article", code
     if (!v) { tape.current = false; onChange(""); setErr(false); return false; }
     // Le code article est partagé par les articles dimensionnés d'un générique : plusieurs résultats → on montre la liste.
     const exacts = products.filter((p) => [p.sku ?? "", p.ean ?? "", ...(p.codes ?? [])].some((c) => norm(c) === v));
+    // Les déclinaisons portent parfois le code du générique lui-même : toutes les réponses sont de la même famille → grille.
+    if (exacts.length > 1 && onGenerique && exacts[0].gen && exacts.every((p) => p.gen?.id === exacts[0].gen!.id) && norm(exacts[0].gen!.sku) === v) {
+      tape.current = false; setTxt(""); setOuvert(false); setErr(false); onGenerique(exacts[0].gen!); return true;
+    }
     if (exacts.length === 1) { choisir(exacts[0], true); return true; }
     // Code d'un article générique : la grille de ses articles dimensionnés s'ouvre.
     if (!exacts.length && onGenerique) {

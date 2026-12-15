@@ -1,3 +1,4 @@
+import { proprietaireId } from "@/lib/maintenance";
 import Link from "next/link";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -21,7 +22,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   const { refus } = await searchParams;
   const isManager = d.page("/app/articles/fiche") !== "aucun" && d.page("/app/articles/fiche") !== "voir";
   const lang = await langueRequete(user.id, tenant.settings);
-  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: user.role === "gerant", frontOffice: await estFrontOffice(tenant.settings) }), lang);
+  const modules = traduireModules(buildModules(tenant.metier, tenant.settings, d, { requetesSql: user.role === "gerant", proprietaire: (await proprietaireId(tenant.id)) === user.id, frontOffice: await estFrontOffice(tenant.settings) }), lang);
   const s = schema.sales;
   const [today] = await db
     .select({ count: sql<number>`count(*)::int`, total: sql<number>`coalesce(sum(${s.totalCents}),0)::int` })
