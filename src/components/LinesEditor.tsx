@@ -22,8 +22,10 @@ const money = (c: number | null) => (c == null ? "" : (c / 100).toFixed(2).repla
 
 /** Lignes d'articles d'une commande ou d'une réception : article, quantité, prix d'achat HT. */
 export function LinesEditor({
-  products, initial, readOnly = false, qtyLabel = "Quantité", infoLabel, dimOpts, pied, conditions,
+  products, initial, readOnly = false, qtyLabel = "Quantité", infoLabel, dimOpts, pied, conditions, sansPrix = false,
 }: {
+  /** Aucun prix d'achat : colonnes et totaux masqués (front office). Les prix ne doivent pas non plus figurer dans les articles transmis. */
+  sansPrix?: boolean;
   pied?: PiedOptions;
   /** Conditions d'achat du fournisseur de la pièce (champ « supplier », par nom) : PA net proposé, modifiable à la ligne. */
   conditions?: ConditionsSaisie;
@@ -142,7 +144,7 @@ export function LinesEditor({
       <div className="grille-scroll" ref={zone}>
       <table className="list grille-saisie tableur" ref={col.ref} onKeyDown={navTableur}>
         <thead>
-          <tr><th className="tb-ind">{col.perso && <button type="button" className="col-reset" onClick={col.retablir} title="Ordre des colonnes par défaut" aria-label="Ordre des colonnes par défaut">↺</button>}</th><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th><th className="num">PA HT</th>{ecoCol && <><th className="num" title="Éco-participation unitaire HT">Éco unit.</th><th className="num">Éco total</th></>}<th className="num">Montant HT</th>{!readOnly && <th className="tb-del" />}</tr>
+          <tr><th className="tb-ind">{col.perso && <button type="button" className="col-reset" onClick={col.retablir} title="Ordre des colonnes par défaut" aria-label="Ordre des colonnes par défaut">↺</button>}</th><th className="tb-code">Code article</th><th>Description</th>{infoLabel && <th className="num">{infoLabel}</th>}<th className="num">{qtyLabel}</th>{!sansPrix && <th className="num">PA HT</th>}{ecoCol && <><th className="num" title="Éco-participation unitaire HT">Éco unit.</th><th className="num">Éco total</th></>}{!sansPrix && <th className="num">Montant HT</th>}{!readOnly && <th className="tb-del" />}</tr>
         </thead>
         <tbody>
           {lines.map((l, idx) => {
@@ -163,14 +165,14 @@ export function LinesEditor({
                 <td className="tb-desc">{l.productId ? p?.name ?? "Article supprimé" : ""}{p?.four?.[fournPiece()]?.ref ? <small className="muted"> · Réf. {p.four[fournPiece()].ref}</small> : null}</td>
                 {infoLabel && <td className="num muted">{l.info}</td>}
                 <td className="num"><input name="line_qty" inputMode="decimal" value={l.qty} onChange={(e) => set(l.key, l.auto ? avecCondition({ ...l, qty: e.target.value }) : { qty: e.target.value })} className="qty-in" /></td>
-                <td className={`num${l.cond ? " cond-auto" : ""}`} title={l.cond ? `Condition : ${l.cond}` : undefined}><input name="line_cost" inputMode="decimal" value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value, auto: false, cond: undefined })} className="qty-in" /></td>
+                {sansPrix ? null : <td className={`num${l.cond ? " cond-auto" : ""}`} title={l.cond ? `Condition : ${l.cond}` : undefined}><input name="line_cost" inputMode="decimal" value={l.cost} onChange={(e) => set(l.key, { cost: e.target.value, auto: false, cond: undefined })} className="qty-in" /></td>}
                 {ecoCol && (
                   <>
                     <td className="num"><input name="line_eco" inputMode="decimal" value={l.eco ?? ""} onChange={(e) => set(l.key, { eco: e.target.value })} className="qty-in" aria-label="Éco-participation unitaire" /></td>
                     <td className="num muted">{ecoLigne(l) ? (ecoLigne(l) / 100).toFixed(2).replace(".", ",") : ""}</td>
                   </>
                 )}
-                <td className="num">{amount ? amount.toFixed(2).replace(".", ",") + " €" : ""}</td>
+                {!sansPrix && <td className="num">{amount ? amount.toFixed(2).replace(".", ",") + " €" : ""}</td>}
                 {!readOnly && (
                   <td className="num tb-del">
                     {l.productId && <button type="button" className="icon-btn" aria-label="Retirer la ligne" tabIndex={-1} onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Trash2 size={14} /></button>}
@@ -180,10 +182,10 @@ export function LinesEditor({
             );
           })}
         </tbody>
-        {!pied && <tfoot><tr><td colSpan={(infoLabel ? 6 : 5) + (ecoCol ? 2 : 0)} className="num"><b>Total HT</b></td><td className="num"><b>{total.toFixed(2).replace(".", ",")} €</b></td>{!readOnly && <td />}</tr></tfoot>}
+        {!pied && !sansPrix && <tfoot><tr><td colSpan={(infoLabel ? 6 : 5) + (ecoCol ? 2 : 0)} className="num"><b>Total HT</b></td><td className="num"><b>{total.toFixed(2).replace(".", ",")} €</b></td>{!readOnly && <td />}</tr></tfoot>}
       </table>
       </div>
-      {pied && <PiedPiece bases={[...bases.entries()]} opts={pied} readOnly={readOnly} ecoLignes={ecoTotal} />}
+      {pied && !sansPrix && <PiedPiece bases={[...bases.entries()]} opts={pied} readOnly={readOnly} ecoLignes={ecoTotal} />}
       {!readOnly && !pied && (
         <div className="grille-actions">
           <button type="button" className="btn btn-sm" onClick={() => plus(10)}>+ 10 lignes</button>

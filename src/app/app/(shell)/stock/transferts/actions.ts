@@ -12,6 +12,7 @@ import { lirePreference } from "@/app/app/preferences-actions";
 import { etabTravail, fournisseursDemande, peutTraiter } from "@/lib/transferts-demande";
 import { addMovement } from "@/lib/stock";
 import { logEvent } from "@/lib/events";
+import { estFrontOffice } from "@/lib/poste";
 import { deplacerNumeros, evt } from "@/lib/series";
 import { ajusterDepot, calculerFacturation, depotsInfo, lireMode, prixCession, principalDe, reglagesTransferts, refFt, refTr } from "@/lib/transferts";
 
@@ -262,7 +263,9 @@ export async function creerDemandeTransfert(f: FormData) {
   }).returning();
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Demande de transfert ${refTr(number)} : ${vers} demande ${lines.length} ligne(s) à ${de}` });
   revalidatePath("/app/stock", "layout");
-  redirect(fiche(t.id, "ok=" + encodeURIComponent(`Demande ${refTr(number)} envoyée à ${de} : elle attend son accord.`)));
+  const message = `Demande ${refTr(number)} envoyée à ${de} : elle attend son accord.`;
+  if (await estFrontOffice(tenant.settings)) redirect("/app/stock/magasin/demandes?ok=" + encodeURIComponent(message));
+  redirect(fiche(t.id, "ok=" + encodeURIComponent(message)));
 }
 
 /** Le dépôt qui expédie répond à une demande : accord (quantités éventuellement revues, 0 = ligne retirée) qui émet le transfert, ou refus motivé. */

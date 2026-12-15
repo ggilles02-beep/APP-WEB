@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { DroitKey } from "./societe";
 import { RANG, droitsDe, type ActionKey, type Niveau } from "./droits";
+import { socBool } from "./societe";
 import { withModuleDefaults } from "./metiers";
 import { estFrontOffice } from "./poste";
 import { MODULES_FRONT_OFFICE, buildModules, moduleDuChemin } from "./navigation";
@@ -65,12 +66,15 @@ export async function requireUser() {
   const path = h.get("x-path") ?? "";
   const ecriture = h.has("next-action");
   // Niveau de la page demandée (null si ce n'est pas une rubrique du menu : contrôles propres à la page).
-  const niveau: Niveau | null = path ? d.page(path) : null;
+  const fo = path && path !== "/app" ? await estFrontOffice(tenant.settings) : false;
+  // Module Stock des caisses : ses pages sont gérées par les droits d'action (demandeTransfert, stockAutres), pas par le niveau de rubrique.
+  const pageFoStock = /^\/app\/(stock\/magasin|stock\/transferts\/demande|module\/stock)(\/|$|\?)/.test(path) && socBool(tenant.settings, "stock", "frontOffice");
+  const niveau: Niveau | null = path && !(fo && pageFoStock) && !path.startsWith("/app/stock/magasin") ? d.page(path) : null;
   if (niveau === "aucun") redirect("/app?refus=1");
-  // Poste de front office : rien hors des modules Encaissement et Paramètres (GYL 11 déc.).
-  if (path && path !== "/app" && (await estFrontOffice(tenant.settings))) {
+  // Poste de front office : rien hors des modules Encaissement et Paramètres (GYL 11 déc.), plus le Stock des caisses.
+  if (fo) {
     const mk = moduleDuChemin(buildModules(tenant.metier, tenant.settings, null), path);
-    if (mk && !MODULES_FRONT_OFFICE.has(mk)) redirect("/app?refus=fo");
+    if (mk && !MODULES_FRONT_OFFICE.has(mk) && !pageFoStock) redirect("/app?refus=fo");
   }
   if (niveau === "voir" && ecriture) redirect(`${path}?lecture=1`);
   return { user, tenant, d, niveau, path, ecrire: d.gerant || niveau === null || RANG[niveau] >= 2, supprimer: d.gerant || niveau === null || niveau === "tout" };

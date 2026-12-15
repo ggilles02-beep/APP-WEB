@@ -570,10 +570,19 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
   // Le back office n'affiche pas l'Encaissement (vente = front office sur les caisses), sauf option de test.
   // Le catalogue des droits (d = null) le garde : ses droits servent au front office.
   // Front office (poste lié à une caisse, GYL 11 déc.) : Encaissement et Paramètres seulement.
+  let foStock: NavModule | null = null;
   if (opts.frontOffice) {
     for (let i = modules.length - 1; i >= 0; i--) if (!MODULES_FRONT_OFFICE.has(modules[i].key)) modules.splice(i, 1);
+    // Module Stock des caisses (GYL 15 déc.) : demande de transfert, suivi, disponible du magasin et du magasin central, sans aucun prix d'achat. Droits par action, pas par rubrique.
+    const peutDemander = !d || d.gerant || d.action("demandeTransfert");
+    if (socBool(settings, "stock", "frontOffice")) {
+      const items: NavItem[] = [{ label: "Disponible magasin et central", href: "/app/stock/magasin", icon: "stock" }];
+      if (peutDemander) items.push({ label: "Demande de transfert", href: "/app/stock/transferts/demande", icon: "nouveau" }, { label: "Mes demandes", href: "/app/stock/magasin/demandes", icon: "liste" });
+      foStock = { key: "stock", label: "Stock", icon: "stock", color: "#d97706", description: "Disponible magasin et central, demandes de transfert", home: "/app/module/stock", sections: [{ title: "Stock", icon: "stock", items }] } as NavModule;
+    }
   } else if (d && settings.company?.encaissementBackOffice !== true) modules.splice(modules.findIndex((x) => x.key === "encaissement"), 1);
-  if (!d || d.gerant) return modules;
+  const avecFo = (l: NavModule[]) => { if (!foStock) return l; const k = l.findIndex((x) => x.key === "parametres"); const r = [...l]; r.splice(k < 0 ? r.length : k, 0, foStock); return r; };
+  if (!d || d.gerant) return avecFo(modules);
   const garde = (mk: string, items: NavItem[]): NavItem[] =>
     items.flatMap((i) => {
       if (i.children) { const c = garde(mk, i.children); return c.some((x) => !x.soon) ? [{ ...i, children: c }] : []; }
@@ -582,7 +591,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       if (i.href.startsWith("/app/ventes/modifier") && !(i.href.endsWith("=annulation") ? d.action("annulation") : d.action("corrections"))) return [];
       return d.rubrique(mk, i.href) === "aucun" ? [] : [i];
     });
-  return modules
+  return avecFo(modules
     .map((mod) => ({
       ...mod,
       sections: mod.sections
@@ -590,7 +599,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
         .map((sec) => ({ ...sec, items: garde(mod.key, sec.items) }))
         .filter((sec) => flatItems(sec.items).some((i) => !i.soon)),
     }))
-    .filter((mod) => mod.sections.length > 0);
+    .filter((mod) => mod.sections.length > 0));
 }
 
 /** Retrouve le module d'une page à partir de son adresse. */

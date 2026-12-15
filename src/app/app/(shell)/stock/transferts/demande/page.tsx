@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireAction } from "@/lib/auth";
+import { estFrontOffice } from "@/lib/poste";
 import { productsForLines } from "@/lib/achats";
 import { dimOptions } from "@/lib/dimfiltre";
 import { LinesEditor } from "@/components/LinesEditor";
@@ -15,8 +16,12 @@ export default async function DemandeTransfert({ searchParams }: { searchParams:
   const mien = etabTravail(tenant.settings, (await lirePreference("etablissement")) as string | null);
   const { etablissements } = etablissementsFor(tenant.settings);
   const fournis = fournisseursDemande(tenant.settings, mien, d.gerant);
-  const products = await productsForLines(tenant.id);
-  const initial = sp.article && products.some((p) => p.id === sp.article) ? [{ productId: sp.article, qty: Number(sp.qte) || 1, costCents: products.find((p) => p.id === sp.article)!.costCents }] : [];
+  // Front office, ou profil sans le droit « voir les prix d'achat » : aucun prix d'achat n'est envoyé à l'écran (ni coût, ni tarif fournisseur).
+  const fo = await estFrontOffice(tenant.settings);
+  const sansPrix = fo || (!d.gerant && !d.action("voirPrixAchat"));
+  const retour = fo ? "/app/stock/magasin/demandes" : "/app/stock/transferts";
+  const products = (await productsForLines(tenant.id)).map((p) => (sansPrix ? { ...p, costCents: null, four: undefined } : p));
+  const initial = sp.article && products.some((p) => p.id === sp.article) ? [{ productId: sp.article, qty: Number(sp.qte) || 1, costCents: null }] : [];
   const nomMien = etablissements.find((e) => e.code === mien)?.name ?? mien;
   return (
     <>
@@ -37,10 +42,10 @@ export default async function DemandeTransfert({ searchParams }: { searchParams:
           <div className="field large"><label htmlFor="note">Remarque</label><input id="note" name="note" placeholder="Ex. : réassort urgent de la vitrine" /></div>
         </div>
         <h3 className="titre-lignes">Articles demandés</h3>
-        <LinesEditor dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={initial} qtyLabel="Quantité" pied={{ tva: false, enregistrer: false, fermer: "/app/stock/transferts" }} />
+        <LinesEditor sansPrix={sansPrix} dimOpts={dimOptions(tenant.settings, tenant.metier)} products={products} initial={initial} qtyLabel="Quantité" pied={{ tva: false, enregistrer: false, fermer: retour }} />
         <div className="row" style={{ gap: ".5rem" }}>
           <button className="btn btn-primary">Envoyer la demande</button>
-          <Link className="btn" href="/app/stock/transferts">Annuler</Link>
+          <Link className="btn" href={retour}>Annuler</Link>
         </div>
       </form>
     </>

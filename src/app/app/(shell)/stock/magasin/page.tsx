@@ -1,0 +1,61 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireUser } from "@/lib/auth";
+import { depotsInfo, stockParDepot } from "@/lib/transferts";
+import { etabTravail } from "@/lib/transferts-demande";
+import { lirePreference } from "@/app/app/preferences-actions";
+
+/** Disponible article du magasin et du magasin central, pour les caisses : jamais de prix d'achat (aucune colonne de prix n'est lue ici). */
+export default async function DisponibleMagasin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { tenant, d } = await requireUser();
+  if (!d.gerant && !d.action("demandeTransfert") && !d.action("stockAutres") && d.module("stock") === "aucun") redirect("/app?refus=1");
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().slice(0, 60);
+  const depots = depotsInfo(tenant.settings).filter((x) => !x.ferme);
+  const mienEtab = etabTravail(tenant.settings, (await lirePreference("etablissement")) as string | null);
+  const mien = depots.find((x) => x.etablissement === mienEtab && x.principal) ?? depots.find((x) => x.etablissement === mienEtab);
+  const central = depots.find((x) => x.central) ?? depots.find((x) => x.principal);
+  const colonnes = [mien, central && central.code !== mien?.code ? central : null].filter(Boolean) as typeof depots;
+  // Autres magasins : seulement avec le droit « stock des autres établissements » et si leur stock est visible.
+  if (d.gerant || d.action("stockAutres")) for (const x of depots) if (x.visible && !colonnes.some((c) => c.code === x.code)) colonnes.push(x);
+  const motif = `%${q.replace(/[%_\\]/g, "")}%`;
+  const prods = q
+    ? await db.query.products.findMany({
+        where: and(eq(schema.products.tenantId, tenant.id), eq(schema.products.active, true), sql`${schema.products.stock} is not null`, or(ilike(schema.products.name, motif), ilike(schema.products.sku, motif))),
+        columns: { id: true, name: true, sku: true, variant: true, parentId: true },
+        orderBy: asc(schema.products.name),
+        limit: 40,
+      })
+    : [];
+  const stocks = prods.length ? await stockParDepot(tenant.id, tenant.settings, prods.map((p) => p.id)) : new Map<string, Map<string, number>>();
+  const peutDemander = d.gerant || d.action("demandeTransfert");
+  const libelle = (x: (typeof depots)[number]) => (x.code === mien?.code ? "Mon magasin" : x.code === central?.code ? "Magasin central" : x.etabName);
+  return (
+    <>
+      <h1>Disponible magasin et central</h1>
+      <form style={{ display: "flex", gap: ".5rem", alignItems: "flex-end", marginBottom: ".5rem" }}>
+        <div className="field" style={{ margin: 0, flex: "1 1 24rem" }}><label htmlFor="q">Article (code ou désignation)</label><input id="q" name="q" defaultValue={q} autoFocus autoComplete="off" /></div>
+        <button className="btn btn-primary">Chercher</button>
+      </form>
+      {!q ? <p className="muted">Tape un code ou une désignation.</p> : !prods.length ? <p className="muted">Aucun article trouvé.</p> : (
+        <table className="list an-liste">
+          <thead><tr><th>Code</th><th>Désignation</th>{colonnes.map((c) => <th key={c.code} className="num">{libelle(c)}</th>)}{peutDemander && <th />}</tr></thead>
+          <tbody>
+            {prods.map((p) => {
+              const s = stocks.get(p.id);
+              return (
+                <tr key={p.id}>
+                  <td>{p.sku}</td><td>{p.name}{p.variant?.values?.length ? <small className="muted"> · {p.variant.values.join(" / ")}</small> : null}</td>
+                  {colonnes.map((c) => { const v = s?.get(c.code) ?? 0; return <td key={c.code} className="num" style={v <= 0 ? { color: "#b91c1c" } : undefined}>{v}</td>; })}
+                  {peutDemander && <td className="num"><Link className="btn btn-sm" href={`/app/stock/transferts/demande?article=${p.id}${central && central.code !== mien?.code ? `&de=${central.code}` : ""}`}>Demander</Link></td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
