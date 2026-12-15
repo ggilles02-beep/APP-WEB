@@ -1,3 +1,6 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { codesEtab } from "@/lib/stock-etab";
+import { etablissementsFor } from "@/lib/societe";
 import { RechercheAssistee } from "@/components/RechercheAssistee";
 import { contient } from "@/lib/recherche-texte";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
@@ -9,23 +12,25 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { STATUTS, TYPES, estType, modifiable, naturesActives, refDoc, signe, statut, type TypeDoc } from "@/lib/negoce";
 
-type SP = { type?: string; client?: string; statut?: string; du?: string; au?: string; q?: string; ok?: string };
+type SP = { etab?: string; type?: string; client?: string; statut?: string; du?: string; au?: string; q?: string; ok?: string };
 
 /** Liste des pièces de vente négoce (consultation, ou seulement les pièces modifiables). */
 export async function DocsListe({ mode, searchParams }: { mode: "consultation" | "modification"; searchParams: Promise<SP> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   const base = `/app/negoce/${mode}`;
+  const etabs = etablissementsFor(tenant.settings).etablissements;
+  const etab = codesEtab(sp.etab, tenant.settings);
   const all = await db.query.salesDocs.findMany({ where: eq(schema.salesDocs.tenantId, tenant.id), orderBy: [desc(schema.salesDocs.date), desc(schema.salesDocs.createdAt)] });
   const clients = [...new Set(all.map((d) => d.customerName))].sort((a, b) => a.localeCompare(b, "fr"));
-  const ici = `${base}?${new URLSearchParams(Object.entries({ type: sp.type, client: sp.client, statut: sp.statut, du: sp.du, au: sp.au, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
+  const ici = `${base}?${new URLSearchParams(Object.entries({ type: sp.type, etab: etab.join(",") || undefined, client: sp.client, statut: sp.statut, du: sp.du, au: sp.au, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
   const q = (sp.q ?? "").trim().toLowerCase();
   // GYL 10 déc. : par défaut, les dates du filtre sont celles du jour ; « Tout afficher » les vide.
   const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const rows = all.filter((d) =>
     (!sp.type || d.type === sp.type) && (!sp.client || contient(d.customerName, sp.client)) &&
-    (!sp.statut || d.status === sp.statut) && (!du || d.date >= du) && (!au || d.date <= au) &&
+    (!sp.statut || d.status === sp.statut) && (!etab.length || etab.includes(d.infos?.etablissement ?? "")) && (!du || d.date >= du) && (!au || d.date <= au) &&
     (!q || refDoc(d.type, d.number).toLowerCase().includes(q) || (d.customerRef ?? "").toLowerCase().includes(q) || d.lines.some((l) => l.name.toLowerCase().includes(q))));
   const qte = (d: (typeof all)[number]) => d.lines.reduce((t, l) => t + (Number(l.qty) || 0), 0);
   // Statuts proposés : ceux de la nature choisie, sinon tous (libellé unique).
@@ -36,11 +41,12 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
     <>
       <h1>{mode === "consultation" ? "Consultation des ventes négoce" : "Modification des ventes négoce"}</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
-      <form data-filtres key={`${sp.type}|${sp.client}|${sp.statut}|${du}|${au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
+      <form data-filtres key={`${sp.type}|${sp.etab}|${sp.client}|${sp.statut}|${du}|${au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         <div className="field"><label htmlFor="f-type">Pièce</label>
           <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{(Object.keys(TYPES) as TypeDoc[]).filter((t) => naturesActives(tenant.settings.company).includes(t) || all.some((d) => d.type === t)).map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}</select></div>
         <div className="field"><label htmlFor="f-cl">Client</label>
           <RechercheAssistee type="client" id="f-cl" name="client" defaultValue={sp.client ?? ""} placeholder="Tous" ariaLabel="Client" /></div>
+        {etabs.length > 1 && <ChoixEtablissements options={etabs} value={etab} />}
         {mode === "consultation" && (
           <div className="field"><label htmlFor="f-statut">Statut</label>
             <select id="f-statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{statuts.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>

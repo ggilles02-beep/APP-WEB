@@ -1,3 +1,4 @@
+import { quantitesEtab } from "./stock-etab";
 import { libellePaiement } from "./modes-paiement";
 import "server-only";
 // Moteur d'analyse du module STATISTICS : lit les ventes, règlements ou le stock, regroupe et calcule les mesures.
@@ -117,6 +118,7 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
   const cName = new Map(custs.map((u) => [u.id, u.name]));
   const caisses = caissesFor(t.settings);
   const f = m.filtres ?? {};
+  const etabsAn = (f.etab ?? "").split(",").filter(Boolean);
   const groups = new Map<string, { cles: string[]; ordre: string[]; v: Record<string, number>; tickets: Set<string> }>();
   const totalTickets = new Set<string>();
   const ticketTotal = new Map<string, number>();
@@ -134,6 +136,7 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     // Achats = lignes des réceptions fournisseurs de la période (le fournisseur est celui de la réception).
     const recs = await db.query.receptions.findMany({ where: and(eq(schema.receptions.tenantId, t.id), betweenDays(schema.receptions.createdAt, from, to)) });
     for (const r of recs) {
+      if (etabsAn.length && !etabsAn.includes(r.infos?.etablissement ?? "")) continue;
       for (const l of r.lines) {
         const p = c.prods.get(l.productId);
         if (!filtreProduit(m, p, c)) continue;
@@ -151,6 +154,7 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
     // Les avoirs comptent en négatif ; les acomptes et leurs déductions sont neutres (seules les lignes d'articles comptent).
     const facts = (await db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, t.id), inArray(schema.salesDocs.type, ["facture", "avoir", "avoir_stock"])) })).filter((d) => d.date >= from && d.date <= to);
     for (const d of facts) {
+      if (etabsAn.length && !etabsAn.includes(d.infos?.etablissement ?? "")) continue;
       const dt = new Date(d.date + "T12:00:00Z");
       const sg = d.type === "avoir" || d.type === "avoir_stock" ? -1 : 1;
       for (const l of d.lines) {
@@ -171,12 +175,13 @@ export async function executer(t: Tenant, m: Modele, du?: string, au?: string): 
       }
     }
   } else if (m.source === "stock") {
+    const parEtab = etabsAn.length ? await quantitesEtab(t.id, t.settings, etabsAn) : null;
     for (const p of prods) {
       if (!p.active || p.stock === null) continue;
       if (prods.some((k) => k.parentId === p.id)) continue; // le stock est suivi sur les articles dimensionnés
       if (!filtreProduit(m, p, c)) continue;
       const cles = m.axes.map((a) => { const v = axeProduit(a, p, p.name, c); return [v, v] as [string, string]; });
-      const q = p.stock ?? 0;
+      const q = parEtab ? parEtab.get(p.id) ?? 0 : p.stock ?? 0;
       add(cles, { stock_qte: q, valeur_achat: Math.max(0, q) * (p.costCents ?? 0), valeur_vente: Math.max(0, q) * p.priceCents, nb_articles: 1, ruptures: q <= 0 ? 1 : 0 });
     }
   } else {

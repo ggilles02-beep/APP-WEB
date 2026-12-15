@@ -1,3 +1,6 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { codesEtab } from "@/lib/stock-etab";
+import { etablissementsFor } from "@/lib/societe";
 import { RechercheAssistee } from "@/components/RechercheAssistee";
 import { contient } from "@/lib/recherche-texte";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
@@ -11,7 +14,7 @@ import { LigneClic } from "@/components/LigneClic";
 
 const Row = ({ href, children }: { href?: string; children: React.ReactNode }) => (href ? <LigneClic href={href} double titre="Double-clic pour ouvrir la pièce en lecture">{children}</LigneClic> : <tr>{children}</tr>);
 
-type SP = { type?: string; fournisseur?: string; statut?: string; du?: string; au?: string; ok?: string };
+type SP = { etab?: string; type?: string; fournisseur?: string; statut?: string; du?: string; au?: string; ok?: string };
 const MODES = {
   consultation: { titre: "Consultation des achats", base: "/app/achats/consultation", aide: "Commandes, annonces et réceptions fournisseurs, toutes ensemble. Clique sur une pièce pour l'ouvrir." },
   modification: { titre: "Modification des achats", base: "/app/achats/modification", aide: "" },
@@ -34,11 +37,13 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
   // GYL 10 déc. : par défaut, les dates du filtre sont celles du jour ; « Tout afficher » les vide.
   const auj = jour(new Date());
   const du = sp.du ?? auj, au = sp.au ?? auj;
+  const etabs = etablissementsFor(tenant.settings).etablissements;
+  const etab = codesEtab(sp.etab, tenant.settings);
   const rows = all.filter((p) =>
-    (!sp.type || p.type === sp.type) && (!sp.fournisseur || contient(p.supplier, sp.fournisseur)) && (!sp.statut || p.status === sp.statut) &&
+    (!sp.type || p.type === sp.type) && (!sp.fournisseur || contient(p.supplier, sp.fournisseur)) && (!sp.statut || p.status === sp.statut) && (!etab.length || etab.includes(p.etab)) &&
     (!du || jour(p.date) >= du) && (!au || jour(p.date) <= au));
   // Consultation (GYL 11 déc.) : toutes les pièces s'ouvrent de la même façon, en aperçu, et « Fermer » revient à cette liste.
-  const ici = `${M.base}?${new URLSearchParams(Object.entries({ type: sp.type, fournisseur: sp.fournisseur, statut: sp.statut, du, au }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
+  const ici = `${M.base}?${new URLSearchParams(Object.entries({ type: sp.type, etab: etab.join(",") || undefined, fournisseur: sp.fournisseur, statut: sp.statut, du, au }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
   const apercu = (p: (typeof rows)[number]) => apercuAchat(docImpression(p.type) as "commande", p.id, ici);
   // Consultation : la pièce s'ouvre dans sa grille de saisie, en lecture seule (GYL 11 déc.).
   const lecture = (p: (typeof rows)[number]) => `/app/achats/consultation/piece?type=${p.type}&id=${p.id}&retour=${encodeURIComponent(ici)}`;
@@ -57,11 +62,12 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
     <>
       <h1>{M.titre}</h1>
       {sp.ok && <p className="ok">✅ {sp.ok}</p>}
-      <form data-filtres key={`${sp.type}|${sp.fournisseur}|${sp.statut}|${du}|${au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
+      <form data-filtres key={`${sp.type}|${sp.etab}|${sp.fournisseur}|${sp.statut}|${du}|${au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         <div className="field"><label htmlFor="f-type">Pièce</label>
           <select id="f-type" name="type" defaultValue={sp.type ?? ""}><option value="">Toutes</option>{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <div className="field"><label htmlFor="f-four">Fournisseur</label>
           <RechercheAssistee type="fournisseur" id="f-four" name="fournisseur" defaultValue={sp.fournisseur ?? ""} placeholder="Tous" ariaLabel="Fournisseur" /></div>
+        {etabs.length > 1 && <ChoixEtablissements options={etabs} value={etab} />}
         {mode === "consultation" && (
           <div className="field"><label htmlFor="f-statut">Statut</label>
             <select id="f-statut" name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option>{Object.entries(ORDER_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
