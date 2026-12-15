@@ -34,6 +34,7 @@ export async function listEncaissements(tenantId: string, f: EncFilters) {
       method: p.method,
       amount: p.amountCents,
       saleTotal: s.totalCents,
+      caisse: s.caisse,
       closed: sql<boolean>`${s.closureId} is not null`,
       seller: schema.users.name,
       customer: schema.customers.name,

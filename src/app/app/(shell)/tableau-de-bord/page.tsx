@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
+import { ChoixCaisse } from "@/components/ChoixCaisse";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { todayParis } from "@/lib/encaissements";
@@ -14,7 +15,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   startOfDay.setHours(0, 0, 0, 0);
 
   const s = schema.sales;
-  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
   const jour = todayParis();
   const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, jour, jour);
   const dansEtab = ids ? (ids.length ? inArray(s.id, ids) : sql`false`) : undefined;
@@ -52,6 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {per.autres && (
         <form data-filtres className="card row filtres" style={{ marginBottom: ".5rem", alignItems: "flex-end" }}>
           <ChoixEtablissements options={per.visibles} value={per.choix} />
+          <ChoixCaisse caisses={per.caisses} value={per.caisse} />
         </form>
       )}
       <div className="stats">

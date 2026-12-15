@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
+import { ChoixCaisse } from "@/components/ChoixCaisse";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { perimetreVentes } from "@/lib/ventes-perimetre";
 import { caissesFor } from "@/lib/metiers";
@@ -10,10 +11,10 @@ import { etablissementDeCaisse } from "@/lib/depots-caisse";
 
 const fmt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 
-export default async function Historique({ searchParams }: { searchParams: Promise<{ ferme?: string; z?: string; etab?: string }> }) {
+export default async function Historique({ searchParams }: { searchParams: Promise<{ ferme?: string; z?: string; etab?: string; caisse?: string }> }) {
   const { tenant, d: droits } = await requireUser();
   const sp = await searchParams;
-  const per = await perimetreVentes(tenant.settings, droits, sp.etab);
+  const per = await perimetreVentes(tenant.settings, droits, sp.etab, sp.caisse);
   const caisses = caissesFor(tenant.settings);
   const etabDe = (code: string | null) => { const c = caisses.find((x) => x.code === code); return c ? etablissementDeCaisse(tenant.settings, c) : per.etablissements[0]?.code ?? ""; };
   const tous = await db
@@ -23,13 +24,14 @@ export default async function Historique({ searchParams }: { searchParams: Promi
     .where(eq(schema.days.tenantId, tenant.id))
     .orderBy(desc(schema.days.openedAt))
     .limit(200);
-  const rows = tous.filter(({ d }) => per.garde(etabDe(d.caisseCode)));
+  const rows = tous.filter(({ d }) => per.garde(etabDe(d.caisseCode)) && (!per.caisse || d.caisseCode === per.caisse));
   return (
     <>
       <h1>Historique des journées</h1>
-      {per.autres && (
+      {(per.autres || per.caisses.length > 1) && (
         <form data-filtres className="card row filtres" style={{ marginBottom: ".5rem", alignItems: "flex-end" }}>
-          <ChoixEtablissements options={per.visibles} value={per.choix} />
+          {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+          <ChoixCaisse caisses={per.caisses} value={per.caisse} />
         </form>
       )}
       {sp.ferme && <p className="ok">✅ Journée fermée{sp.z ? ` et clôture Z N° ${sp.z} faite` : ""}.</p>}

@@ -6,6 +6,7 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { readFilters } from "@/lib/encaissements";
 import { betweenDays } from "@/lib/periode";
+import { ChoixCaisse } from "@/components/ChoixCaisse";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { PeriodFilter } from "@/components/PeriodFilter";
@@ -19,7 +20,7 @@ export default async function ArticlesAchetes({ searchParams }: { searchParams: 
   const s = schema.sales;
   const l = schema.saleLines;
   const conds = [eq(s.tenantId, tenant.id), isNotNull(s.customerId), betweenDays(s.createdAt, f.from, f.to)];
-  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
   const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
   if (ids) conds.push(ids.length ? inArray(s.id, ids) : sql`false`);
   if (q) conds.push(ilike(schema.customers.name, `%${q}%`));
@@ -44,6 +45,7 @@ export default async function ArticlesAchetes({ searchParams }: { searchParams: 
       <h1>Articles achetés par les clients</h1>
       <PeriodFilter base="/app/clients/articles" from={f.from} to={f.to} search={q} searchLabel="Client" assist="client">
         {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+        <ChoixCaisse caisses={per.caisses} value={per.caisse} />
       </PeriodFilter>
       <ZoneAjustee>
         <table className="list">

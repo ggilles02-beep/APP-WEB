@@ -1,4 +1,5 @@
 import { libellePaiement } from "@/lib/modes-paiement";
+import { ChoixCaisse } from "@/components/ChoixCaisse";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
@@ -19,7 +20,7 @@ export default async function EncaissementsPage({
   const sp = await searchParams;
   const f = readFilters(sp);
   // Établissements choisis (GYL 10 déc. : un, plusieurs ou tous).
-  const per = await perimetreVentes(tenant.settings, d, typeof sp.etab === "string" ? sp.etab : undefined);
+  const per = await perimetreVentes(tenant.settings, d, typeof sp.etab === "string" ? sp.etab : undefined, typeof sp.caisse === "string" ? sp.caisse : undefined);
   const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
   const garde = ids ? new Set(ids) : null;
   const rows = (await listEncaissements(tenant.id, f)).filter((r) => !garde || garde.has(r.saleId));
@@ -33,7 +34,7 @@ export default async function EncaissementsPage({
   }
   const total = rows.reduce((s, r) => s + r.amount, 0);
   const tickets = new Set(rows.map((r) => r.saleId)).size;
-  const qs = new URLSearchParams({ du: f.from, au: f.to, ...(f.method ? { moyen: f.method } : {}), ...(per.param ? { etab: per.param } : {}) });
+  const qs = new URLSearchParams({ du: f.from, au: f.to, ...(f.method ? { moyen: f.method } : {}), ...(per.param ? { etab: per.param } : {}), ...(per.caisse ? { caisse: per.caisse } : {}) });
   const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR");
 
   return (
@@ -69,6 +70,7 @@ export default async function EncaissementsPage({
           </select>
         </div>
         {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+        <ChoixCaisse caisses={per.caisses} value={per.caisse} />
         <Link className="btn" href="/app/encaissements">Aujourd&apos;hui</Link>
       </form>
 
@@ -96,6 +98,7 @@ export default async function EncaissementsPage({
               <th>Ticket</th>
               <th>Moyen</th>
               <th>Vendeur</th>
+              {per.caisses.length > 1 && <th>Caisse</th>}
               {tenant.settings.modules.clients && <th>Client</th>}
               {tenant.settings.modules.tables && <th>Table</th>}
               <th>Statut</th>
@@ -115,6 +118,7 @@ export default async function EncaissementsPage({
                 <td><Link href={`/app/ventes/${r.saleId}`}>N° {r.number}</Link></td>
                 <td>{ICONS[r.method] ?? ""} {libellePaiement(tenant.settings, r.method)}</td>
                 <td>{r.seller}</td>
+                {per.caisses.length > 1 && <td>{r.caisse ?? ""}</td>}
                 {tenant.settings.modules.clients && <td>{r.customer ?? "—"}</td>}
                 {tenant.settings.modules.tables && <td>{r.extra.table ?? "—"}</td>}
                 <td>
@@ -131,7 +135,7 @@ export default async function EncaissementsPage({
               </tr>
             ))}
             {!rows.length && (
-              <tr><td colSpan={9} className="muted">Aucun encaissement sur cette période.</td></tr>
+              <tr><td colSpan={10} className="muted">Aucun encaissement sur cette période.</td></tr>
             )}
           </tbody>
         </table>

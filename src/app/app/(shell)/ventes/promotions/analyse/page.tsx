@@ -5,6 +5,7 @@ import { requireManager } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { instantParis } from "@/lib/promotions";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
+import { ChoixCaisse } from "@/components/ChoixCaisse";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 
@@ -13,7 +14,7 @@ type Ligne = { id: string; n: number; nom: string; tickets: number; qte: number;
 type Art = { article: string; qte: number; ca: number; remise: number; tickets: number };
 
 /** Ventes en promotion (GYL 10 déc.) : par promotion, tickets, quantités, chiffre d'affaires et remise accordée ; détail par article. */
-export default async function AnalysePromos({ searchParams }: { searchParams: Promise<{ du?: string; au?: string; promo?: string; etab?: string }> }) {
+export default async function AnalysePromos({ searchParams }: { searchParams: Promise<{ du?: string; au?: string; promo?: string; etab?: string; caisse?: string }> }) {
   const { tenant, d } = await requireManager();
   const sp = await searchParams;
   const jour = instantParis().jour;
@@ -21,7 +22,7 @@ export default async function AnalysePromos({ searchParams }: { searchParams: Pr
   const au0 = valide(sp.au) ?? jour;
   const au = au0 < du ? du : au0;
   // Établissements choisis (un, plusieurs ou tous).
-  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
   const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, du, au);
   const dansEtab = ids ? (ids.length ? sql`and s.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})` : sql`and false`) : sql``;
   const periode = sql`s.created_at >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris' AND s.created_at < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris' ${dansEtab}`;
@@ -45,7 +46,7 @@ export default async function AnalysePromos({ searchParams }: { searchParams: Pr
     : [];
   const tot = lignes.reduce((a, l) => ({ tickets: a.tickets + l.tickets, qte: a.qte + l.qte, ca: a.ca + l.ca, remise: a.remise + l.remise }), { tickets: 0, qte: 0, ca: 0, remise: 0 });
   const pct = (remise: number, ca: number) => (ca + remise > 0 ? `${((remise * 100) / (ca + remise)).toFixed(1).replace(".", ",")} %` : "");
-  const q = (x: Record<string, string>) => `?${new URLSearchParams({ du, au, ...(per.param ? { etab: per.param } : {}), ...x }).toString()}`;
+  const q = (x: Record<string, string>) => `?${new URLSearchParams({ du, au, ...(per.param ? { etab: per.param } : {}), ...(per.caisse ? { caisse: per.caisse } : {}), ...x }).toString()}`;
   return (
     <>
       <div className="row">
@@ -57,6 +58,7 @@ export default async function AnalysePromos({ searchParams }: { searchParams: Pr
         <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={du} /></div>
         <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={au} /></div>
         {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+        <ChoixCaisse caisses={per.caisses} value={per.caisse} />
         {promo && <input type="hidden" name="promo" value={promo.id} />}
       </form>
       <ZoneAjustee>

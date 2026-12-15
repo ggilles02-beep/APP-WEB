@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const { tenant, d } = await requireUser();
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const f = readFilters(sp);
-  const per = await perimetreVentes(tenant.settings, d, sp.etab);
+  const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
   const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, f.from, f.to);
   const garde = ids ? new Set(ids) : null;
   const rows = (await listEncaissements(tenant.id, f)).filter((r) => !garde || garde.has(r.saleId));

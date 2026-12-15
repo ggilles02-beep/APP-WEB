@@ -13,9 +13,9 @@ export async function GET(req: Request) {
   const n = (c: number) => (c / 100).toFixed(2).replace(".", ",");
   const esc = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const lines = [
-    "Article;Catégorie;Quantité;Tickets;TVA;Remises;Total HT;Total TTC",
+    "Code article;Article;Dimensions;Catégorie;Vendeur;Caisse;Quantité;Tickets;TVA;Remises;Total HT;Total TTC",
     ...rows.map((r) =>
-      [r.label, r.category ?? "", String(r.qty).replace(".", ","), String(r.tickets), formatVat(r.vatRate), n(r.discount), n(r.ht), n(r.total)]
+      [r.code ?? "", r.label, (r.variant?.values ?? []).join(" / "), r.category ?? "", r.vendeurs, r.caisses, String(r.qty).replace(".", ","), String(r.tickets), formatVat(r.vatRate), n(r.discount), n(r.ht), n(r.total)]
         .map(esc)
         .join(";"),
     ),

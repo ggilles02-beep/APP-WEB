@@ -19,9 +19,12 @@ export type Perimetre = {
   /** Valeur du paramètre etab à reprendre dans les liens. */
   param: string;
   garde: (etab: string) => boolean;
+  /** Caisses proposées et caisse choisie (code ; vide = toutes) : un magasin peut en avoir plusieurs (GYL 15 déc.). */
+  caisses: { code: string; label: string }[];
+  caisse: string;
 };
 
-export async function perimetreVentes(s: TenantSettings, d: Droits, etabParam?: string): Promise<Perimetre> {
+export async function perimetreVentes(s: TenantSettings, d: Droits, etabParam?: string, caisseParam?: string): Promise<Perimetre> {
   const { etablissements } = etablissementsFor(s);
   const autres = d.gerant || d.action("ventesAutres");
   const pref = (await lirePreference("etablissement")) as string | null;
@@ -31,12 +34,14 @@ export async function perimetreVentes(s: TenantSettings, d: Droits, etabParam?: 
   const choix = autres ? (demande.length === visibles.length ? [] : demande) : [mien];
   const connu = (c: string) => etablissements.some((e) => e.code === c);
   const garde = (etab: string) => (choix.length ? choix.includes(etab) : visibles.some((e) => e.code === etab) || (autres && !connu(etab)));
-  return { etablissements, visibles, choix, autres, param: autres ? choix.join(",") : "", garde };
+  const caisses = caissesFor(s).map((c) => ({ code: c.code, label: c.label }));
+  const caisse = caisses.some((c) => c.code === caisseParam) ? caisseParam! : "";
+  return { etablissements, visibles, choix, autres, param: autres ? choix.join(",") : "", garde, caisses, caisse };
 }
 
 /** Tickets de la période dans le périmètre (null = pas de restriction : tous les établissements). */
 export async function ticketsDuPerimetre(tenantId: string, s: TenantSettings, p: Perimetre, du: string, au: string): Promise<string[] | null> {
-  if (p.autres && !p.choix.length) return null;
+  if (p.autres && !p.choix.length && !p.caisse) return null;
   const caisses = caissesFor(s);
   const rows = await db
     .select({ id: schema.sales.id, extra: schema.sales.extra, caisseCode: schema.days.caisseCode })
@@ -44,6 +49,9 @@ export async function ticketsDuPerimetre(tenantId: string, s: TenantSettings, p:
     .leftJoin(schema.days, eq(schema.days.id, schema.sales.dayId))
     .where(and(eq(schema.sales.tenantId, tenantId), betweenDays(schema.sales.createdAt, du, au)));
   return rows
-    .filter((r) => p.garde(etabVente(s, r.extra, r.caisseCode ?? caisses.find((c) => c.label === r.extra.caisse)?.code ?? "")))
+    .filter((r) => {
+      const caisse = r.caisseCode ?? caisses.find((c) => c.label === r.extra.caisse)?.code ?? "";
+      return p.garde(etabVente(s, r.extra, caisse)) && (!p.caisse || caisse === p.caisse);
+    })
     .map((r) => r.id);
 }

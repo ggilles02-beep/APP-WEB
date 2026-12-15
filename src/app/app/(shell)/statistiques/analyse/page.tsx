@@ -8,6 +8,7 @@ import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { AXES, GRAPHIQUES, MES_MODELES, MESURES, MODELES, PERIODES, formatMesure, lireConfig, modeleDepuis } from "@/lib/analyses-modeles";
 import { perimetreVentes } from "@/lib/ventes-perimetre";
+import { ChoixCaisse } from "@/components/ChoixCaisse";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { executer } from "@/lib/analyses";
 import { enregistrerModele, supprimerModele } from "../actions";
@@ -62,10 +63,11 @@ export default async function Analyse({ searchParams }: { searchParams: Promise<
         <span className="spacer" />
         <a className="btn" href={`/app/statistiques-export?${qs}`}>⬇ Exporter (Excel)</a>
       </div>
-      {(m.source === "ventes" || m.source === "reglements") && per.autres && (
+      {(m.source === "ventes" || m.source === "reglements") && (per.autres || per.caisses.length > 1) && (
         <form data-filtres className="card row filtres" style={{ marginBottom: ".4rem" }}>
-          {Object.entries(sp).filter(([k]) => k !== "etab" && k !== "ok").map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-          <ChoixEtablissements options={per.visibles} value={per.choix} />
+          {Object.entries(sp).filter(([k]) => k !== "etab" && k !== "caisse" && k !== "ok").map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+          {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
+          <ChoixCaisse caisses={per.caisses.map((c) => ({ code: c.label, label: c.label }))} value={m.filtres?.caisse ?? ""} />
         </form>
       )}
       <p className="muted" style={{ marginTop: 0 }}>{m.description} · du {r.from.split("-").reverse().join("/")} au {r.to.split("-").reverse().join("/")}{m.source === "stock" ? " (stock actuel)" : ""}</p>

@@ -1,3 +1,5 @@
+import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
+import { colonnesInitiales } from "@/lib/stock-colonnes";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
@@ -17,7 +19,31 @@ export default async function ArticlesVendusPage({ searchParams }: { searchParam
   const total = rows.reduce((a, r) => a + r.total, 0);
   const ht = rows.reduce((a, r) => a + r.ht, 0);
   const qte = rows.reduce((a, r) => a + r.qty, 0);
-  const exp = new URLSearchParams(c.params).toString();
+  const colonnes: ColDef[] = [
+    { cle: "code", label: "Code article", groupe: "Article" },
+    { cle: "article", label: "Article", groupe: "Article" },
+    { cle: "dims", label: "Dimensions", groupe: "Article" },
+    { cle: "cat", label: "Catégorie", groupe: "Article" },
+    { cle: "vendeur", label: "Vendeur", groupe: "Ventes" },
+    { cle: "caisse", label: "Caisse", groupe: "Ventes" },
+    { cle: "qty", label: "Quantité", groupe: "Ventes", num: true },
+    { cle: "tickets", label: "Tickets", groupe: "Ventes", num: true },
+    { cle: "tva", label: "TVA", groupe: "Ventes", num: true },
+    { cle: "remises", label: "Remises", groupe: "Ventes", num: true },
+    { cle: "ht", label: "Total HT", groupe: "Ventes", num: true },
+    { cle: "ttc", label: "Total TTC", groupe: "Ventes", num: true, accent: true },
+    { cle: "part", label: "Part", groupe: "Ventes", num: true },
+  ];
+  const initial = await colonnesInitiales("tbl-articles-vendus", colonnes, ["code", "article", "dims", "vendeur", "qty", "ht", "ttc"]);
+  const lignes: LigneT[] = rows.map((r, i) => ({
+    id: `${i}-${r.label}-${r.vatRate}`,
+    cells: {
+      code: r.code ?? "", article: r.label, dims: (r.variant?.values ?? []).join(" / "), cat: r.category ?? "—", vendeur: r.vendeurs, caisse: r.caisses,
+      qty: r.qty.toLocaleString("fr-FR"), tickets: String(r.tickets), tva: formatVat(r.vatRate), remises: r.discount ? euros(r.discount) : "",
+      ht: euros(r.ht), ttc: euros(r.total), part: `${total ? Math.round((r.total / total) * 100) : 0} %`,
+    },
+  }));
+  const pied: Record<string, string> = { code: "Total", qty: qte.toLocaleString("fr-FR"), tickets: "", tva: "", part: "", remises: euros(rows.reduce((a, r) => a + (r.discount || 0), 0)), ht: euros(ht), ttc: euros(total) };
 
   return (
     <>
@@ -30,44 +56,10 @@ export default async function ArticlesVendusPage({ searchParams }: { searchParam
           <span>Quantité <b>{qte.toLocaleString("fr-FR")}</b></span>
           <span>Articles <b>{rows.length}</b></span>
         </span>
-        <a className="btn" href={`/app/ventes/articles-export?${exp}`}>⬇ Exporter (Excel)</a>
       </div>
       <FiltresTickets c={c} clients={tenant.settings.modules.clients} />
       <ZoneAjustee>
-        <table className="list">
-          <thead>
-            <tr><th>Article</th><th>Catégorie</th><th className="num">Quantité</th><th className="num">Tickets</th><th className="num">TVA</th><th className="num">Remises</th><th className="num">Total HT</th><th className="num">Total TTC</th><th className="num">Part</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.label + r.vatRate + (r.category ?? "")}>
-                <td>{r.label}</td>
-                <td>{r.category ?? "—"}</td>
-                <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
-                <td className="num">{r.tickets}</td>
-                <td className="num">{formatVat(r.vatRate)}</td>
-                <td className="num">{r.discount ? euros(r.discount) : ""}</td>
-                <td className="num">{euros(r.ht)}</td>
-                <td className="num"><b>{euros(r.total)}</b></td>
-                <td className="num">{total ? Math.round((r.total / total) * 100) : 0} %</td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td colSpan={9} className="muted">Aucune vente sur cette période.</td></tr>}
-          </tbody>
-          {rows.length > 0 && (
-            <tfoot>
-              <tr style={{ fontWeight: 700 }}>
-                <td colSpan={2}>Total</td>
-                <td className="num">{rows.reduce((a, r) => a + r.qty, 0).toLocaleString("fr-FR")}</td>
-                <td /><td />
-                <td className="num">{euros(rows.reduce((a, r) => a + (r.discount || 0), 0))}</td>
-                <td className="num">{euros(rows.reduce((a, r) => a + r.ht, 0))}</td>
-                <td className="num">{euros(rows.reduce((a, r) => a + r.total, 0))}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
-        </table>
+        <TableauColonnes tableId="tbl-articles-vendus" colonnes={colonnes} lignes={lignes} initial={initial} pied={pied} vide="Aucune vente sur cette période." />
       </ZoneAjustee>
     </>
   );

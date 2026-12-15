@@ -11,6 +11,10 @@ export async function articlesVendus(tenantId: string, f: EncFilters, saleIds: s
   const rows = await db
     .select({
       label: l.label,
+      code: schema.products.sku,
+      variant: schema.products.variant,
+      caisses: sql<string>`coalesce(string_agg(distinct coalesce(${schema.days.caisseCode}, ${s.caisse}), ', '), '')`,
+      vendeurs: sql<string>`coalesce(string_agg(distinct ${schema.users.name}, ', '), '')`,
       category: schema.categories.name,
       qty: sql<number>`sum(${l.quantity})::float`,
       total: sql<number>`sum(${l.totalCents})::int`,
@@ -20,10 +24,12 @@ export async function articlesVendus(tenantId: string, f: EncFilters, saleIds: s
     })
     .from(l)
     .innerJoin(s, eq(s.id, l.saleId))
+    .leftJoin(schema.days, eq(schema.days.id, s.dayId))
+    .leftJoin(schema.users, eq(schema.users.id, s.userId))
     .leftJoin(schema.products, eq(schema.products.id, l.productId))
     .leftJoin(schema.categories, eq(schema.categories.id, schema.products.categoryId))
     .where(and(eq(s.tenantId, tenantId), betweenDays(s.createdAt, f.from, f.to), ...(saleIds ? [saleIds.length ? inArray(s.id, saleIds) : sql`false`] : [])))
-    .groupBy(l.label, schema.categories.name, l.vatRate)
+    .groupBy(l.label, schema.products.sku, schema.products.variant, schema.categories.name, l.vatRate)
     .orderBy(desc(sql`sum(${l.totalCents})`));
   return rows.map((r) => ({ ...r, ht: Math.round(r.total / (1 + r.vatRate / 10000)) }));
 }
