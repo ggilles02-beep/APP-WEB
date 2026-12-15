@@ -104,10 +104,13 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       ) : <p className="card muted">Aucun retour fournisseur à créditer.</p>}
       </>}
       {voir("reassort") && <>
-      <h2 id="reassort">Réassort → commandes fournisseurs</h2>
+      <div className="row" style={{ alignItems: "center", justifyContent: "space-between", gap: ".6rem" }}>
+        <h2 id="reassort" style={{ margin: ".5rem 0 .25rem" }}>Réassort → commandes fournisseurs</h2>
+        {groupes.length > 0 && ecrire && <button form="form-reassort" className="btn btn-primary btn-sm">Générer les commandes cochées</button>}
+      </div>
       {err === "vide" && <p className="error">Coche au moins un fournisseur.</p>}
       {ok && <p className="ok">{ok}</p>}
-      <form action={genererCommandes}>
+      <form action={genererCommandes} id="form-reassort">
         <input type="hidden" name="bloc" value={bloc ?? ""} />
         {groupes.map((g) => (
           <details key={g.fournisseur} className="card ach-groupe" open={groupes.length <= 3}>
@@ -136,7 +139,6 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           </details>
         ))}
         {!groupes.length && <p className="card muted">Rien à commander : tous les articles sont au-dessus du seuil d&apos;alerte.</p>}
-        {groupes.length > 0 && ecrire && <div className="soc-actions" style={{ marginTop: ".5rem" }}><button className="btn btn-primary">Générer les commandes cochées</button></div>}
       </form>
       </>}
     </>
