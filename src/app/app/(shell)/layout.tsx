@@ -17,7 +17,7 @@ import { FiltresAuto } from "@/components/FiltresAuto";
 import { socBool } from "@/lib/societe";
 import { AideFourmi } from "@/components/AideFourmi";
 import { controleLocal } from "@/app/app/fenetre-actions";
-import { logout } from "@/app/(auth)/actions";
+import { logout, espacesLies, changerEspace } from "@/app/(auth)/actions";
 
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const { user, tenant, d, niveau } = await requireUser();
@@ -29,6 +29,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const pref = (await cookies()).get("affichage")?.value;
   const compact = pref ? pref === "compact" : tenant.settings.company?.affichageCompact !== false;
   const today = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
+  const espaces = await espacesLies(user);
   const sv = user.role === "gerant" ? confSauvegarde(tenant.settings.company) : null;
   return (
     <Suspense>
@@ -47,6 +48,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
         lecture={niveau === "voir"}
         today={today}
         logout={logout}
+        espaces={espaces.length ? { liste: espaces, actif: user.id, changer: changerEspace } : undefined}
         compact={compact}
         setAffichage={setAffichage}
         fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}

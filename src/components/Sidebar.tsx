@@ -24,6 +24,7 @@ type Props = {
   setLangue?: (f: FormData) => Promise<void>;
   today: string;
   logout: () => Promise<void>;
+  espaces?: { liste: { id: string; name: string }[]; actif: string; changer: (f: FormData) => Promise<void> };
   compact?: boolean;
   /** Commandes de fenêtre (installation locale) ; absent en ligne. */
   fenetre?: { arret: boolean } | null;
@@ -32,7 +33,7 @@ type Props = {
 };
 
 /** Habillage de l'application : menu latéral (ordinateur, tablette), tiroir + barre d'onglets (téléphone). */
-export default function AppChrome({ modules, shopName, metierLabel, userName, role, lecture = false, lang = "fr", dir = "ltr", tr = {}, langues = [], choixLangue = "", setLangue, today, logout, compact = false, setAffichage, fenetre = null, children }: Props) {
+export default function AppChrome({ modules, shopName, metierLabel, userName, role, lecture = false, lang = "fr", dir = "ltr", tr = {}, langues = [], choixLangue = "", setLangue, today, logout, espaces, compact = false, setAffichage, fenetre = null, children }: Props) {
   const t = (s: string) => tr[s] ?? s;
   // Langue et sens d'écriture de la page (l'arabe s'écrit de droite à gauche).
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = dir; }, [lang, dir]);
@@ -161,6 +162,13 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
         })}
       </div>
 
+      {espaces && (
+        <form action={espaces.changer} className="sb-espace">
+          <select name="espace" defaultValue={espaces.actif} aria-label={t("Espace")} title={t("Changer d'espace")} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+            {espaces.liste.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
+        </form>
+      )}
       <div className="sb-user">
         <div className="avatar">{initials}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
