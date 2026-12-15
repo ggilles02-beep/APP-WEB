@@ -13,21 +13,21 @@ export default async function FicheUtilisateur({ searchParams }: { searchParams:
   return (
     <>
       <h1>{m ? m.name : "Nouvel utilisateur"}</h1>
-      <form action={m ? updateUser : addUser} className="card" style={{ maxWidth: 680 }}>
+      <form action={m ? updateUser : addUser} className="card" style={{ maxWidth: 760 }}>
         {m && <input type="hidden" name="id" value={m.id} />}
         <div className="grid2">
           <div className="field"><label>Nom</label><input name="name" defaultValue={m?.name} required autoFocus /></div>
-          <div className="field"><label>E-mail (identifiant de connexion)</label>{m ? <input value={m.email} disabled /> : <input name="email" type="email" required />}</div>
+          <div className="field"><label>E-mail (identifiant)</label>{m ? <input value={m.email} disabled /> : <input name="email" type="email" required />}</div>
           <div className="field">
             <label>Rôle</label>
             <select name="role" defaultValue={m?.role ?? "vendeur"} disabled={self}>
-              <option value="vendeur">Utilisateur (droits selon son profil, dans Droits et autorisations)</option>
+              <option value="vendeur">Utilisateur</option>
               <option value="gerant">Gérant (tous les droits)</option>
             </select>
           </div>
           <div className="field">
-            <label>{m ? "Nouveau mot de passe" : "Mot de passe (8 caractères min.)"}</label>
-            <input name="password" type="password" minLength={8} required={!m} placeholder={m ? "Inchangé" : ""} autoComplete="new-password" />
+            <label>{m ? "Nouveau mot de passe" : "Mot de passe"}</label>
+            <input name="password" type="password" minLength={8} required={!m} placeholder={m ? "Inchangé" : "8 caractères min."} autoComplete="new-password" />
           </div>
         </div>
         {m && <label className="chk"><input type="checkbox" name="active" defaultChecked={m.active} disabled={self} /><span>Compte actif{self && <small>Tu ne peux pas désactiver ton propre compte.</small>}</span></label>}

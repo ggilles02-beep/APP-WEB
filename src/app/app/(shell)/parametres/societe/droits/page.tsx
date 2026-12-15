@@ -50,7 +50,7 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
         </div>
       </section>
 
-      <div className="dim-cols">
+      <div className="dim-cols dr-deux">
       <div>
       <form action={enregistrerProfil} className="card" key={p.code}>
         <input type="hidden" name="code" value={p.code} />
