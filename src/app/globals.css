@@ -2876,3 +2876,41 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .vit-visuel { padding-bottom: 0; }
 .vit-f2 { right: 28px; bottom: auto; top: -6px; }
 .vit-hero h1 { font-size: clamp(1.9rem, 3.6vw, 3rem); }
+
+/* Accueil public tenant sur un seul écran (proposition) */
+.vu { height: 100vh; min-height: 560px; display: flex; flex-direction: column; overflow: hidden; }
+.vu-head { padding: .6rem clamp(1rem, 4vw, 3rem); max-width: 1240px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.vu-main { flex: 1; min-height: 0; max-width: 1240px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 0 clamp(1rem, 4vw, 3rem); display: grid; grid-template-columns: 1.1fr 1fr; gap: 2.5rem; align-items: center; }
+.vu-gauche { display: grid; gap: .8rem; justify-items: start; }
+.vu-gauche h1 { font-size: clamp(1.8rem, 3.4vw, 3rem); line-height: 1.08; letter-spacing: -.02em; margin: 0; color: #0c3558; font-weight: 800; display: block; }
+.vu-gauche h1 em { font-style: normal; background: linear-gradient(100deg, #4f46e5, #0ea5e9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vu-gauche p { margin: 0; color: #475467; font-size: 1.05rem; max-width: 34rem; }
+.vu-metiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; width: 100%; margin: .3rem 0; }
+.vu-metier { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .9rem .7rem; text-align: center; background: #fff; border: 1px solid #e3e8ef; border-radius: 16px; color: #0c3558; text-decoration: none; box-shadow: 0 6px 18px rgba(16, 24, 40, .06); transition: transform .18s, border-color .18s, box-shadow .18s; }
+.vu-metier:hover { text-decoration: none; transform: translateY(-4px); border-color: #7fb3dc; box-shadow: 0 14px 30px rgba(12, 53, 88, .15); }
+.vu-metier small { color: #475467; font-size: .78rem; line-height: 1.3; }
+.vu-metier:hover .vit-ico { background: #0c3558; color: #d3eaf8; }
+.vu-droite { display: grid; justify-items: center; align-content: center; min-width: 0; }
+.vu-visuel { width: 100%; padding: .5rem 0 0; }
+.vu-visuel .vit-ecran-corps { padding: .8rem; }
+.vu-fourmi { width: min(190px, 40%); margin: .6rem 0 0 auto; }
+.vu-f1 { left: 10px; bottom: 30px; }
+.vu-atouts { list-style: none; margin: 0 auto; padding: .7rem clamp(1rem, 4vw, 3rem); max-width: 1240px; width: 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; border-top: 1px solid #e3e8ef; }
+.vu-atouts li { display: flex; align-items: center; gap: .6rem; }
+.vu-atouts b { font-size: .92rem; }
+.vu-pied { display: flex; justify-content: space-between; align-items: center; max-width: 1240px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: .3rem clamp(1rem, 4vw, 3rem) .6rem; font-size: .85rem; }
+.vu-pied small { color: #667085; }
+.vu-pied a { color: #475467; }
+@media (max-width: 900px) { .vu { height: auto; overflow: visible; } .vu-main { grid-template-columns: 1fr; } .vu-metiers { grid-template-columns: 1fr; } .vu-atouts { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1600px) and (min-height: 900px) {
+  .vu-head, .vu-main, .vu-atouts, .vu-pied { max-width: 1600px; }
+  .vu-gauche { gap: 1.1rem; }
+  .vu-gauche h1 { font-size: 3.8rem; }
+  .vu-gauche p { font-size: 1.2rem; }
+  .vu-metier { padding: 1.2rem .9rem; }
+  .vu-fourmi { width: min(250px, 40%); }
+}
+.vu-puces { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem .9rem; padding: 0; margin: 0; color: #475467; font-size: .88rem; }
+.vu-puces li { white-space: nowrap; }
+.vu-puces li::before { content: "✓ "; color: #f08a3c; font-weight: 800; }
+@media (max-width: 900px) { .vu-puces { font-size: .85rem; } }
