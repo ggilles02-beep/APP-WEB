@@ -78,6 +78,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       poste={poste ? { name: poste.name, caisseCode: fixed } : null}
       canChooseCaisse={d.action("choixCaisse")}
       canDrawer={d.action("tiroir")}
+      canFlash={d.gerant || d.action("flashStock")}
       canSetup={user.role === "gerant"}
       maxDiscountPct={remiseMaxDe(d)}
       openCaisses={(await openDays(tenant.id)).map((d) => d.caisseCode)}

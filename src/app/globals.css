@@ -2924,3 +2924,20 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .cc-cell input[type="number"]::-webkit-outer-spin-button, .cc-cell input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 /* Critères de tickets : aucune liste de choix coupée ; la barre passe à la ligne seulement si l'écran est trop étroit */
 form.filtres-1l > .field { flex: 0 0 auto; }
+
+/* Flash stock à la caisse */
+.modal.flash-stock { width: min(960px, 96vw); max-width: none; max-height: 88vh; display: flex; flex-direction: column; gap: .4rem; }
+.flash-saisie { display: flex; gap: .5rem; align-items: stretch; }
+.flash-saisie input { flex: 1; min-width: 0; height: 3rem; font-size: 1.1rem; }
+.flash-saisie .btn { height: 3rem; white-space: nowrap; }
+.flash-liste { overflow: auto; display: grid; gap: .6rem; margin-top: .4rem; }
+.flash-groupe { display: grid; gap: .3rem; }
+.flash-tete { display: flex; flex-wrap: wrap; gap: .4rem .7rem; align-items: baseline; }
+.flash-grille { overflow: auto; border: 1px solid var(--border, #e3e8ef); border-radius: 12px; max-height: 46vh; }
+.flash-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.flash-table th, .flash-table td { white-space: nowrap; padding: .45rem .7rem; }
+.flash-table thead th { position: sticky; top: 0; background: #f5f8fc; z-index: 2; }
+.flash-table .flash-col1 { position: sticky; left: 0; background: #fff; z-index: 1; border-right: 1px solid var(--border, #e3e8ef); }
+.flash-table thead .flash-col1 { background: #f5f8fc; z-index: 3; }
+.flash-table .flash-mis td { background: #fff7e6; }
+.flash-table .flash-mis .flash-col1 { background: #fff7e6; font-weight: 700; }

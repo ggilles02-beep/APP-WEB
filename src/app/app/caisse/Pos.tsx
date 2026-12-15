@@ -17,6 +17,7 @@ import { TicketPreview } from "@/components/TicketPreview";
 import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impression";
 import { ouvertureTiroir } from "../ticket/actions";
 import { touchesDe } from "@/lib/touches";
+import FlashStock from "./FlashStock";
 import { libellePaiement, operationsCaisse } from "@/lib/modes-paiement";
 import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
 import { PAYMENT_LABELS, type CaisseOptions, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
@@ -73,6 +74,7 @@ export default function Pos(props: {
   reglagesPromo?: ReglagesPromo;
   /** Droit d'ouvrir le tiroir sans vente. */
   canDrawer?: boolean;
+  canFlash?: boolean;
   message: string;
   poste: { name: string; caisseCode: string | null } | null;
   /** Codes des caisses dont la journée est ouverte (pas de vente sinon). */
@@ -167,6 +169,7 @@ export default function Pos(props: {
   const [padOpen, setPadOpen] = useState(false); // pavé numérique sur téléphone
   const [showNote, setShowNote] = useState(false);
   const [showParked, setShowParked] = useState(false);
+  const [flashOpen, setFlashOpen] = useState(false);
   const [parked, setParked] = useState<Parked[]>([]);
   const [lastTicket, setLastTicket] = useState<string | null>(null);
   /** Montant saisi par mode de paiement (fenêtre Paiement : plusieurs modes sur un ticket, GYL 11 déc.). */
@@ -851,6 +854,7 @@ export default function Pos(props: {
                       setFlash(m || "Tiroir ouvert (noté dans le journal des évènements).");
                     }}>{icon}{f.label}</button>
                 );
+              if (key === "flash") return <button key={i} style={style} onClick={() => setFlashOpen(true)} disabled={!props.canFlash} title={props.canFlash ? undefined : "Droit « Flash stock » non accordé"}>{icon}{f.label}</button>;
               if (key === "operations") return <button key={i} style={style} onClick={ouvrirOps} disabled={!OPS.length}>{icon}{f.label}</button>;
               if (key === "offrir") return <button key={i} style={style} onClick={() => offer(selected)} disabled={!sel}>{icon}{f.label}</button>;
               return <button key={i} style={style} onClick={() => setShowParked(true)} disabled={!parked.length}>{icon}{f.label}{parked.length ? ` (${parked.length})` : ""}</button>;
@@ -858,6 +862,8 @@ export default function Pos(props: {
           </div>
         )}
       </section>
+
+      {flashOpen && <FlashStock onClose={() => setFlashOpen(false)} />}
 
       <button className="pos-cartbar" onClick={() => setCartOpen(true)} aria-label="Voir le ticket">
         <ShoppingCart size={22} />

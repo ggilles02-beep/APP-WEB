@@ -58,7 +58,7 @@ export type PosLogo = {
 };
 
 // ---- Écran de vente paramétrable (réservé au gérant) ----
-export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "journal" | "tableau" | "annuler" | "attente" | "tiroir" | "operations";
+export type PosFunctionKey = "reglements" | "cloture" | "dernier" | "offrir" | "journal" | "tableau" | "annuler" | "attente" | "tiroir" | "operations" | "flash";
 export type PosFunction = { key: PosFunctionKey; label: string; color: string; visible: boolean };
 export type PosBlockKey = "keypad" | "client" | "quickPay" | "note" | "park" | "discounts";
 /** Bouton du bas de l'écran de caisse (GYL 10 déc.) : une fonction, un article ou un emplacement vide ; désactivé = masqué. */
@@ -96,6 +96,7 @@ export const POS_FUNCTIONS: Record<PosFunctionKey, string> = {
   attente: "Tickets en attente",
   tiroir: "Ouvrir le tiroir",
   operations: "Opérations de caisse",
+  flash: "Flash stock",
 };
 export const POS_BLOCKS: Record<PosBlockKey, string> = {
   keypad: "Pavé numérique",
@@ -112,11 +113,11 @@ export const ORDRE_BOUTONS: PosFunctionKey[] = ["reglements", "cloture", "dernie
 export const COLONNES_BOUTONS = 3;
 const boutonDe = (f: PosFunction): PosBouton => ({ type: "fonction", key: f.key, label: f.label, color: f.color, actif: f.visible });
 export function defaultPosLayout(metier: string): PosLayout {
-  const functions = [...ORDRE_BOUTONS, "operations" as const].map((key) => ({
+  const functions = [...ORDRE_BOUTONS, "operations" as const, "flash" as const].map((key) => ({
     key,
     label: POS_FUNCTIONS[key],
     color: DEFAULT_FUNC_COLOR,
-    visible: key === "operations" ? false : metier === "restauration" ? true : key !== "offrir" || metier === "detail",
+    visible: key === "operations" || key === "flash" ? false : metier === "restauration" ? true : key !== "offrir" || metier === "detail",
   }));
   return {
     functions,
