@@ -2644,3 +2644,11 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .apercu-local { overflow: auto; }
 /* Choix d'établissements : le libellé choisi n'est plus coupé (largeur au contenu, GYL 12 déc.) */
 .shell main form[data-filtres] .choix-etab > summary { max-width: none; width: max-content; overflow: visible; text-overflow: clip; }
+.af-plus:disabled { opacity: .45; cursor: not-allowed; }
+.af-plus:disabled:hover { background: #d3eaf8; color: #0c3558; }
+/* Fiche article : les listes d'une même colonne gardent la même largeur quelle que soit la valeur choisie (le bouton « + » reste aligné). */
+.shell .af-inline select { field-sizing: fixed; width: 0; flex: 1; min-width: 0; }
+/* Fiche article, onglet Général : libellés entiers (colonne de libellés à la largeur du texte), le champ prend le reste. */
+.compact main .af-g3 .cf-grid > .field { grid-template-columns: 5rem minmax(0, 1fr); }
+.compact main .af-g3 .cf-grid > .field > label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+.af-g3 { grid-template-columns: 1.08fr 1.37fr 1.15fr; }

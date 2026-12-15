@@ -66,7 +66,7 @@ function S({ p, n, l, opts, v, none = "<< Aucun >>" }: { p: ArticleProfile; n: s
   );
 }
 /** Liste de choix avec bouton « + » de création rapide. */
-function LS({ n, l, opts, value, onChange, onAdd, canAdd }: { n: string; l: string; opts: string[]; value: string; onChange: (v: string) => void; onAdd: () => void; canAdd: boolean }) {
+function LS({ n, l, opts, value, onChange, onAdd, canAdd, addOff = false, addTitle }: { n: string; l: string; opts: string[]; value: string; onChange: (v: string) => void; onAdd: () => void; canAdd: boolean; addOff?: boolean; addTitle?: string }) {
   const all = value && !opts.includes(value) ? [value, ...opts] : opts;
   return (
     <div className="field">
@@ -76,7 +76,7 @@ function LS({ n, l, opts, value, onChange, onAdd, canAdd }: { n: string; l: stri
           <option value="">{"<< Aucun >>"}</option>
           {all.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
-        {canAdd && <button type="button" className="af-plus" onClick={onAdd} aria-label={`Créer : ${l.toLowerCase()}`} title={`Créer : ${l.toLowerCase()}`}><Plus size={18} /></button>}
+        {canAdd && <button type="button" className="af-plus" onClick={onAdd} disabled={addOff} aria-label={`Créer : ${l.toLowerCase()}`} title={addTitle ?? `Créer : ${l.toLowerCase()}`}><Plus size={18} /></button>}
       </div>
     </div>
   );
@@ -667,7 +667,7 @@ export function ArticleForm({
               <div className="cf-grid">
                 {liste("rayon", "rayons", "Rayon")}
                 {liste("famille", "familles", "Famille")}
-                <LS n="sousFamille" l="Sous-famille" opts={sfOpts} value={cls.sousFamille} canAdd={canCreate && !!cls.famille}
+                <LS n="sousFamille" l="Sous-famille" opts={sfOpts} value={cls.sousFamille} canAdd={canCreate} addOff={!cls.famille} addTitle={cls.famille ? `Créer une sous-famille de ${cls.famille}` : "Choisis d'abord une famille"}
                   onChange={(v) => setCls((c) => ({ ...c, sousFamille: v }))}
                   onAdd={() => setQuick({ kind: "sousFamille", famille: cls.famille })} />
                 {liste("marque", "marques", "Marque")}
