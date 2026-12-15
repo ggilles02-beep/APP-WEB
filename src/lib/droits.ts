@@ -13,7 +13,7 @@ export const NIVEAUX: { key: Niveau; label: string; aide: string }[] = [
 ];
 export const RANG: Record<Niveau, number> = { aucun: 0, voir: 1, modifier: 2, tout: 3 };
 
-export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres" | "voirPrixAchat" | "retourSansControle" | "demandeTransfert";
+export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres" | "voirPrixAchat" | "retourSansControle" | "demandeTransfert" | "inventaireCaisse";
 export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "remises", label: "Faire des remises à la caisse" },
   { key: "corrections", label: "Corriger un ticket (client, vendeur, informations)" },
@@ -26,6 +26,7 @@ export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "voirPrixAchat", label: "Voir les prix d'achat et de revient (promotions)" },
   { key: "retourSansControle", label: "Faire un retour client sans ticket d'origine" },
   { key: "demandeTransfert", label: "Créer une demande de transfert (stock d'un autre établissement)" },
+  { key: "inventaireCaisse", label: "Faire l'inventaire de son dépôt depuis la caisse (front office)" },
 ];
 /** Actions autorisées tant que le profil n'a rien décidé (ajoutées après la création des profils). */
 export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true, ventesAutres: true, voirPrixAchat: true, demandeTransfert: true };

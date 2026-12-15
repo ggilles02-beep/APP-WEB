@@ -578,6 +578,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
     if (socBool(settings, "stock", "frontOffice")) {
       const items: NavItem[] = [{ label: "Disponible magasin et central", href: "/app/stock/magasin", icon: "stock" }];
       if (peutDemander) items.push({ label: "Demande de transfert", href: "/app/stock/transferts/demande", icon: "nouveau" }, { label: "Mes demandes", href: "/app/stock/magasin/demandes", icon: "liste" });
+      if (!d || d.gerant || d.action("inventaireCaisse")) items.push({ label: "Inventaires", href: "/app/stock/magasin/inventaires", icon: "liste" });
       foStock = { key: "stock", label: "Stock", icon: "stock", color: "#d97706", description: "Disponible magasin et central, demandes de transfert", home: "/app/module/stock", sections: [{ title: "Stock", icon: "stock", items }] } as NavModule;
     }
   } else if (d && settings.company?.encaissementBackOffice !== true) modules.splice(modules.findIndex((x) => x.key === "encaissement"), 1);
