@@ -16,15 +16,43 @@ export type LigneT = { id: string; href?: string; cells: Record<string, string>;
  * (préférence « colonnes_tableaux », une entrée par tableau). Réutilisable pour toute liste d'articles ou d'état de stock.
  * La colonne « lienCle » porte le lien vers la fiche.
  */
-export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre, pied, enteteInitial = "les-deux" }: { enteteInitial?: Entete; titre?: string; pied?: Record<string, string>; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
+export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre, pied, enteteInitial = "les-deux", enfants }: { enfants?: Record<string, LigneT[]>; enteteInitial?: Entete; titre?: string; pied?: Record<string, string>; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
   const [vis, setVis] = useState<string[]>(initial);
   const [ouvert, setOuvert] = useState(false);
   const [glisse, setGlisse] = useState<string | null>(null);
   // En-tête des colonnes d'établissement ou de dépôt : code, libellé ou les deux (choix mémorisé par utilisateur et dans les profils).
   const [entete, setEntete] = useState<Entete>(enteteInitial);
+  // Largeurs de colonnes ajustées à la souris (mémorisées par utilisateur, « cle=px »), lignes dépliées (articles génériques).
+  const [larg, setLarg] = useState<Record<string, number>>({});
+  const [ouverts, setOuverts] = useState<Set<string>>(new Set());
   useEffect(() => {
-    void fetch("/app/colonnes", { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).then((m: Record<string, string[]>) => { const v = m?.[`entete:${tableId}`]?.[0]; if (v === "code" || v === "nom" || v === "les-deux") setEntete(v); }).catch(() => {});
+    void fetch("/app/colonnes", { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).then((m: Record<string, string[]>) => {
+      const v = m?.[`entete:${tableId}`]?.[0]; if (v === "code" || v === "nom" || v === "les-deux") setEntete(v);
+      const l: Record<string, number> = {};
+      for (const e of m?.[`larg:${tableId}`] ?? []) { const [k, w] = e.split("="); if (k && Number(w) > 20) l[k] = Number(w); }
+      setLarg(l);
+    }).catch(() => {});
   }, [tableId]);
+  const memoriserLarg = (l: Record<string, number>) => {
+    void (async () => {
+      const r = await fetch("/app/colonnes?t=" + encodeURIComponent(tableId), { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+      await ecrirePreference("colonnes_tableaux", { ...(r as object), [`larg:${tableId}`]: Object.entries(l).map(([k, w]) => `${k}=${Math.round(w)}`) });
+    })();
+  };
+  /** Poignée au bord droit d'un en-tête : tirer pour ajuster la largeur, double-clic pour revenir à la largeur automatique. */
+  const poignee = (cle: string) => (
+    <span className="tc-poignee" title="Tirer pour ajuster la largeur (double-clic : automatique)" draggable={false}
+      onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
+      onDoubleClick={(e) => { e.stopPropagation(); setLarg((l) => { const n = { ...l }; delete n[cle]; memoriserLarg(n); return n; }); }}
+      onMouseDown={(e) => {
+        e.preventDefault(); e.stopPropagation();
+        const th = (e.currentTarget.parentElement as HTMLElement); const x0 = e.clientX; const w0 = th.getBoundingClientRect().width; let dernier = w0;
+        const bouge = (ev: MouseEvent) => { dernier = Math.max(40, w0 + ev.clientX - x0); setLarg((l) => ({ ...l, [cle]: dernier })); };
+        const fin = () => { document.removeEventListener("mousemove", bouge); document.removeEventListener("mouseup", fin); setLarg((l) => { const n = { ...l, [cle]: dernier }; memoriserLarg(n); return n; }); };
+        document.addEventListener("mousemove", bouge); document.addEventListener("mouseup", fin);
+      }} onClick={(e) => e.stopPropagation()} />
+  );
+  const styleLarg = (cle: string): React.CSSProperties | undefined => (larg[cle] ? { width: larg[cle], minWidth: larg[cle], maxWidth: larg[cle], overflow: "hidden", textOverflow: "ellipsis" } : undefined);
   const libelle = (c: ColDef) => (c.code && c.nom ? (entete === "code" ? c.code : entete === "nom" ? c.nom : `${c.code} · ${c.nom}`) : c.label);
   const changerEntete = (e: Entete) => {
     setEntete(e);
@@ -130,11 +158,11 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
     <table className="list" id={tableId}>
       <thead>
         <tr>
-          {affichees.map((c) => <th key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} draggable title="Glisser pour déplacer la colonne" style={{ cursor: "grab", opacity: glisse === c.cle ? 0.4 : 1 }}
+          {affichees.map((c) => <th key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} draggable title="Glisser pour déplacer la colonne" style={{ cursor: "grab", opacity: glisse === c.cle ? 0.4 : 1, position: "relative", ...styleLarg(c.cle) }}
             onDragStart={(e) => { setGlisse(c.cle); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.cle); }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); const de = e.dataTransfer.getData("text/plain") || glisse; if (de) deplacer(de, c.cle); setGlisse(null); }}
-            onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : <span onClick={() => clic(c.cle)} style={{ cursor: "pointer" }}>{libelle(c)}{tri?.cle === c.cle ? (tri.sens === 1 ? " ▲" : " ▼") : ""}</span>}</th>)}
+            onDragEnd={() => setGlisse(null)}>{c.href ? <Link href={c.href}>{c.label}</Link> : <span onClick={() => clic(c.cle)} style={{ cursor: "pointer" }}>{libelle(c)}{tri?.cle === c.cle ? (tri.sens === 1 ? " ▲" : " ▼") : ""}</span>}{poignee(c.cle)}</th>)}
           <th style={{ width: 28, position: "relative", textAlign: "right" }}>
             <button type="button" className="tc-btn" title="Colonnes à afficher" aria-label="Colonnes à afficher" onClick={() => setOuvert((o) => !o)}>⊞</button>
             {ouvert && createPortal(
@@ -148,6 +176,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
                     </select>
                   </div>
                 )}
+                {Object.keys(larg).length > 0 && <button type="button" className="btn btn-sm" style={{ marginBottom: ".3rem" }} onClick={() => { setLarg({}); memoriserLarg({}); }}>Largeurs automatiques</button>}
                 <div className="tc-groupes">
                 {groupes.map((g) => (
                   <div key={g} className="tc-groupe">
@@ -168,17 +197,23 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
         </tr>
       </thead>
       <tbody>
-        {triees.map((l) => (
-          <tr key={l.id}>
-            {affichees.map((c) => (
-              <td key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} style={l.tons?.[c.cle] ? { color: l.tons[c.cle], fontWeight: 700 } : undefined}>
-                {c.cle === lienCle && l.href ? <Link href={l.href}>{l.cells[c.cle]}</Link> : l.cells[c.cle]}
-                {l.liens?.[c.cle] && <> <Link className="mini-lien" href={l.liens[c.cle].href} title={l.liens[c.cle].titre}>{l.liens[c.cle].label}</Link></>}
-              </td>
-            ))}
-            <td />
-          </tr>
-        ))}
+        {triees.map((l) => {
+          const rendre = (x: LigneT, fils = false) => (
+            <tr key={x.id} className={fils ? "rs-fils" : undefined}>
+              {affichees.map((c, i) => (
+                <td key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} style={{ ...(x.tons?.[c.cle] ? { color: x.tons[c.cle], fontWeight: 700 } : {}), ...styleLarg(c.cle) }}>
+                  {i === 0 && enfants && ((enfants[x.id]?.length ?? 0) > 0 && !fils ? (
+                    <button type="button" className="rs-tree" aria-expanded={ouverts.has(x.id)} aria-label={`${ouverts.has(x.id) ? "Masquer" : "Voir"} les articles dimensionnés`} onClick={() => setOuverts((o) => { const n = new Set(o); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })}>{ouverts.has(x.id) ? "▾" : "▸"}</button>
+                  ) : <span className="rs-tree-sp">{fils ? "└" : ""}</span>)}
+                  {c.cle === lienCle && x.href ? <Link href={x.href}>{x.cells[c.cle]}</Link> : x.cells[c.cle]}
+                  {x.liens?.[c.cle] && <> <Link className="mini-lien" href={x.liens[c.cle].href} title={x.liens[c.cle].titre}>{x.liens[c.cle].label}</Link></>}
+                </td>
+              ))}
+              <td />
+            </tr>
+          );
+          return [rendre(l), ...(ouverts.has(l.id) ? (enfants?.[l.id] ?? []).map((k) => rendre(k, true)) : [])];
+        })}
         {!lignes.length && <tr><td colSpan={affichees.length + 1} className="muted">{vide ?? "Aucun résultat."}</td></tr>}
       </tbody>
       {pieds && <tfoot className="tc-pied"><tr className="total">{affichees.map((c) => <td key={c.cle} className={[c.num ? "num" : "", c.accent ? "tc-accent" : ""].filter(Boolean).join(" ") || undefined} title={c.num && pieds[c.cle] && /prix|pmp|cump|co[uû]t/i.test(c.label) ? "Somme des prix de la sélection" : undefined}><b>{pieds[c.cle] ?? ""}</b></td>)}<td /></tr></tfoot>}

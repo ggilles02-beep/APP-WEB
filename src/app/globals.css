@@ -2652,3 +2652,14 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .compact main .af-g3 .cf-grid > .field { grid-template-columns: 5rem minmax(0, 1fr); }
 .compact main .af-g3 .cf-grid > .field > label { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
 .af-g3 { grid-template-columns: 1.08fr 1.37fr 1.15fr; }
+
+/* Tableaux à colonnes choisies : poignée d'ajustement de la largeur au bord droit de l'en-tête. */
+.tc-poignee { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; user-select: none; }
+.tc-poignee:hover { background: rgba(79, 70, 229, .35); }
+/* Recherche multicritère des articles (liste de gestion, GYL 15 déc.) : critères sur 2 lignes, 6 colonnes réparties sur la largeur, mêmes largeurs et hauteurs. */
+@media (min-width: 761px) {
+  .shell main .rs-gestion .rs-crit .rs-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; }
+  .shell main .rs-gestion .rs-crit .rs-grid .field :is(input, select) { width: 100%; max-width: none; min-width: 0; field-sizing: fixed; }
+  .shell main .rs-gestion .rs-crit .rs-grid .field label { white-space: normal; overflow: visible; text-overflow: clip; }
+}
+.shell main .rs-quick { flex: 0 1 28rem; min-width: 18rem; }

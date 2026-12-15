@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Download, Save, Search, Trash2, X } from "lucide-re
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { hasDimCrit, matchDims } from "@/lib/dimcrit";
 import { DimSelects } from "@/components/DimSelects";
+import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 
 type C = Record<string, string>;
 const VIDE: C = {};
@@ -78,8 +79,11 @@ function Sel({ id, label, value, onChange, opts, all = "<< Tous >>" }: { id: str
 }
 
 export function ArticleSearch({
-  rows, conf, mode, onPick, showStock = true, autoFocus = false,
+  rows, conf, mode, onPick, showStock = true, autoFocus = false, colonnes, initialCols,
 }: {
+  /** Liste de gestion : colonnes à choisir, déplacer et ajuster (comme le Stock). */
+  colonnes?: ColDef[];
+  initialCols?: string[];
   rows: ArticleRow[];
   conf: SearchConf;
   mode: "gestion" | "caisse";
@@ -125,6 +129,30 @@ export function ArticleSearch({
     </th>
   );
 
+  /** Cellules d'un article pour le tableau à colonnes choisies (mêmes clés que colonnesArticle + prix et stock). */
+  const cellules = (a: ArticleRow): LigneT => {
+    const c2: Record<string, string> = {
+      code: a.sku || "—", ean: a.nbDecl > 0 ? "" : a.codes[0] ?? "", autres: a.codes.slice(1).join(" "),
+      name: `${a.designation || a.name}${a.nbDecl > 0 ? ` (${a.nbMatch != null ? `${a.nbMatch}/${a.nbDecl}` : a.nbDecl} art. dim.)` : ""}${a.enVente ? "" : " · hors vente"}`,
+      type: a.typeLabel, cat: a.category, rayon: a.rayon, famille: a.famille, sousFamille: a.sousFamille, marque: a.marque, saison: a.saison, collection: a.collection,
+      fournisseur: a.fournisseur, unite: a.unite, codeCat: a.codeCategorie, codeRayon: a.codeRayon, codeFamille: a.codeFamille, codeSousFamille: a.codeSousFamille,
+      pv: eur(a.priceCents), cout: a.costCents == null ? "" : eur(a.costCents), revient: a.revientCents == null ? "" : eur(a.revientCents), tva: `${(a.vatRate / 100).toFixed(2).replace(".", ",")} %`,
+      stock: a.stock == null ? "—" : String(a.stock), seuil: a.seuil ? String(a.seuil) : "", nature: a.nature, division: a.division, origine: a.origine, tarif: a.tarif, motsCles: a.motsCles,
+      cree: a.created, modifie: a.updated,
+    };
+    for (let i = 1; i <= conf.dims.nb; i++) { c2[`dim${i}`] = a.dimVals[i] ?? ""; c2[`dimc${i}`] = a.dimCodes[i] ?? ""; }
+    return { id: a.id, href: `/app/articles/fiche?id=${a.parentId ?? a.id}${a.parentId ? "&tab=declinaisons" : ""}`, cells: c2, tons: a.stock !== null && a.stock <= 0 ? { stock: "#dc2626" } : undefined };
+  };
+  const tableau = useMemo(() => {
+    if (!colonnes) return null;
+    const parents = res.slice(0, 300);
+    const lignes = parents.map(cellules);
+    const fils: Record<string, LigneT[]> = {};
+    for (const r of parents) if (r.nbDecl > 0) fils[r.id] = (enfants.get(r.id) ?? []).filter((k) => k.active && (!hasDimCrit(c) || matchDims(k, c))).map(cellules);
+    return { lignes, fils };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colonnes, res, enfants, c]);
+
   const exporter = () => {
     const cols: [string, (r: ArticleRow) => string | number][] = [
       ["Code", (r) => r.sku], ["Libellé", (r) => r.name], ["Codes-barres", (r) => r.codes.join(" ")], ["Rayon", (r) => r.rayon], ["Famille", (r) => r.famille],
@@ -165,7 +193,7 @@ export function ArticleSearch({
       <div className="rs-bar">
         <div className="rs-quick">
           <Search size={18} />
-          <input placeholder="Recherche : code, libellé, code-barres, mot-clé…" aria-label="Recherche article" value={c.texte ?? ""} autoFocus={autoFocus}
+          <input placeholder="Code, libellé, code-barres…" aria-label="Recherche article" value={c.texte ?? ""} autoFocus={autoFocus}
             onChange={(e) => { const v = e.target.value; const r = rows.find((x) => x.codes.includes(v.trim())); setC((x) => (r ? { ...x, texte: "", ean: v.trim() } : { ...x, texte: v })); }} />
         </div>
         <button type="button" className="btn btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>Critères{nbCrit ? ` (${nbCrit})` : ""}</button>
@@ -234,13 +262,13 @@ export function ArticleSearch({
                 if (k === "masque" && m) for (const d of [1, 2, 3, 4, 5, 6]) if (!m.dims.includes(d)) delete n[`dim${d}`];
                 return n;
               })} />
-              <Sel id="rc-grouper" label="Résultat" value={c.grouper ?? ""} onChange={set("grouper")} all="Un article dimensionné par ligne" opts={[{ v: "1", l: "Regroupé par article générique" }]} />
+              <Sel id="rc-grouper" label="Résultat" value={c.grouper ?? ""} onChange={set("grouper")} all="Un article par ligne" opts={[{ v: "1", l: "Regroupé par article générique" }]} />
               <label className="chk"><input type="checkbox" checked={c.voirDecl === "1"} onChange={(e) => set("voirDecl")(e.target.checked ? "1" : "")} /><span>Toujours afficher les articles dimensionnés<small>Une ligne par taille, couleur… même sans critère de dimension</small></span></label>
             </div>
           )}
           {tab === "adv" && (
             <div className="rs-grid">
-              {conf.dims.actif && <Sel id="rc-decl" label="Article générique (avec dimensions)" value={c.decl ?? ""} onChange={set("decl")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />}
+              {conf.dims.actif && <Sel id="rc-decl" label="Article générique" value={c.decl ?? ""} onChange={set("decl")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />}
               <Sel id="rc-suspendu" label="Vente suspendue" value={c.suspendu ?? ""} onChange={set("suspendu")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />
               <Sel id="rc-ferme" label="Fermé" value={c.ferme ?? ""} onChange={set("ferme")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />
               <Sel id="rc-temporaire" label="Article temporaire" value={c.temporaire ?? ""} onChange={set("temporaire")} opts={[{ v: "oui", l: "Oui" }, { v: "non", l: "Non" }]} />
@@ -251,6 +279,9 @@ export function ArticleSearch({
       )}
 
       <div className="rs-count">{res.length} article{res.length > 1 ? "s" : ""}{res.length > 300 ? " (300 premiers affichés)" : ""}</div>
+      {tableau && colonnes && initialCols ? (
+        <div className="rs-table"><TableauColonnes tableId="tbl-articles" colonnes={colonnes} lignes={tableau.lignes} enfants={tableau.fils} initial={initialCols} lienCle="name" titre="Articles" vide="Aucun article ne correspond à ces critères." /></div>
+      ) : (
       <div className="rs-table">
         <table className="list">
           <thead>
@@ -288,6 +319,7 @@ export function ArticleSearch({
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 }
