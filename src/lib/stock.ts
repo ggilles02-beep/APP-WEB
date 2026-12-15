@@ -1,3 +1,5 @@
+import type { TenantSettings } from "./metiers";
+import { quantitesEtab } from "./stock-etab";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ajusterDepot, depotDePiece, principalDe } from "@/lib/transferts";
@@ -73,7 +75,7 @@ export async function addMovement(input: {
 }
 
 /** Articles suivis en stock, avec leur valeur. */
-export async function stockList(tenantId: string) {
+export async function stockList(tenantId: string, opts: { etab?: string[]; settings?: TenantSettings } = {}) {
   const rows = await db
     .select({
       id: schema.products.id,
@@ -93,6 +95,11 @@ export async function stockList(tenantId: string) {
     .leftJoin(schema.categories, eq(schema.categories.id, schema.products.categoryId))
     .where(and(eq(schema.products.tenantId, tenantId), sql`${schema.products.stock} is not null`))
     .orderBy(schema.products.name);
+  // Un ou plusieurs établissements choisis : le stock est celui de leurs dépôts.
+  if (opts.etab?.length && opts.settings) {
+    const parEtab = await quantitesEtab(tenantId, opts.settings, opts.etab);
+    for (const r of rows) r.stock = parEtab.get(r.id) ?? 0;
+  }
   return rows.map((r) => {
     const qty = Math.max(0, r.stock ?? 0);
     const priceHt = Math.round(r.price / (1 + r.vatRate / 10000));

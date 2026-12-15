@@ -1,6 +1,9 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { codesEtab } from "@/lib/stock-etab";
+import { etablissementsFor } from "@/lib/societe";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
@@ -19,16 +22,17 @@ import { PeriodFilter } from "@/components/PeriodFilter";
 export default async function ParArticle({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
+  const etab = codesEtab(sp.etab, tenant.settings);
   const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }).slice(0, 8) + "01", au: sp.au });
   const m = schema.stockMovements;
   const sums = await db
     .select({ id: m.productId, type: m.type, q: sql<number>`sum(${m.quantity})::float` })
     .from(m)
-    .where(and(eq(m.tenantId, tenant.id), betweenDays(m.createdAt, f.from, f.to)))
+    .where(and(eq(m.tenantId, tenant.id), betweenDays(m.createdAt, f.from, f.to), etab.length ? inArray(m.etablissement, etab) : undefined))
     .groupBy(m.productId, m.type);
   const by = new Map<string, Record<string, number>>();
   for (const s of sums) by.set(s.id, { ...(by.get(s.id) ?? {}), [s.type]: s.q });
-  const rows = await stockList(tenant.id);
+  const rows = await stockList(tenant.id, { etab, settings: tenant.settings });
   const n = (v?: number) => (v ? `${v > 0 ? "+" : ""}${v.toLocaleString("fr-FR")}` : "—");
   const prefs = (await lirePreference("colonnes_tableaux")) as Record<string, string[]> | null;
   const { sel, aChange, valeurs } = lireSelAff(sp, prefs?.["aff:tbl-par-article"]);
@@ -62,6 +66,7 @@ export default async function ParArticle({ searchParams }: { searchParams: Promi
     <>
       <h1>Tableau de bord par article</h1>
       <PeriodFilter base="/app/stock/par-article" from={f.from} to={f.to}>
+        {etablissementsFor(tenant.settings).etablissements.length > 1 && <ChoixEtablissements options={etablissementsFor(tenant.settings).etablissements} value={etab} />}
         <ChoixAffichage sel={sel} />
       </PeriodFilter>
       <ZoneAjustee>

@@ -1,3 +1,6 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { codesEtab } from "@/lib/stock-etab";
+import { etablissementsFor } from "@/lib/societe";
 import { ExportTableau } from "@/components/ExportTableau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireRight } from "@/lib/auth";
@@ -13,7 +16,8 @@ export default async function AgeStock({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const par: Regroupement = sp.par && sp.par in REGROUPEMENTS ? (sp.par as Regroupement) : "categorie";
   const enValeur = sp.vue === "valeur";
-  const articles = await ageStock(tenant.id);
+  const etab = codesEtab(sp.etab, tenant.settings);
+  const articles = await ageStock(tenant.id, new Date(), { etab, settings: tenant.settings });
 
   type G = { refs: number; qty: number; valeur: number; t: Partial<Record<CleTranche, number>>; sommeAge: number; qteDatee: number; derniere: Date | null };
   const groupes = new Map<string, G>();
@@ -42,6 +46,7 @@ export default async function AgeStock({ searchParams }: { searchParams: Promise
     <>
       <h1>Âge du stock</h1>
       <form data-filtres className="card row filtres" method="get">
+        {etablissementsFor(tenant.settings).etablissements.length > 1 && <ChoixEtablissements options={etablissementsFor(tenant.settings).etablissements} value={etab} />}
         <select name="par" defaultValue={par} aria-label="Regroupement">
           {(Object.keys(REGROUPEMENTS) as Regroupement[]).map((r) => <option key={r} value={r}>Par {REGROUPEMENTS[r].toLowerCase()}</option>)}
         </select>

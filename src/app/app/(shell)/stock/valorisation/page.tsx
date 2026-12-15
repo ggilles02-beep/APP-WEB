@@ -1,3 +1,6 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { codesEtab } from "@/lib/stock-etab";
+import { etablissementsFor } from "@/lib/societe";
 import { ExportTableau } from "@/components/ExportTableau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireRight } from "@/lib/auth";
@@ -12,7 +15,8 @@ export default async function Valorisation({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const methode: MethodeValo = estMethodeValo(sp.methode) ? sp.methode : "pr";
   const par: Regroupement = sp.par && sp.par in REGROUPEMENTS ? (sp.par as Regroupement) : "categorie";
-  const articles = (await valorisationArticles(tenant.id)).filter((a) => a.qty > 0);
+  const etab = codesEtab(sp.etab, tenant.settings);
+  const articles = (await valorisationArticles(tenant.id, { etab, settings: tenant.settings })).filter((a) => a.qty > 0);
 
   /** Prix unitaire retenu : la méthode, sinon le PA de la fiche (repli), sinon rien. */
   const prix = (a: (typeof articles)[number], m: MethodeValo) => {
@@ -46,6 +50,7 @@ export default async function Valorisation({ searchParams }: { searchParams: Pro
     <>
       <h1>Valorisation du stock</h1>
       <form data-filtres className="card row filtres" method="get">
+        {etablissementsFor(tenant.settings).etablissements.length > 1 && <ChoixEtablissements options={etablissementsFor(tenant.settings).etablissements} value={etab} />}
         <select name="methode" defaultValue={methode} aria-label="Méthode">
           {(Object.keys(METHODES_VALO) as MethodeValo[]).map((m) => <option key={m} value={m}>{METHODES_VALO[m]}</option>)}
         </select>

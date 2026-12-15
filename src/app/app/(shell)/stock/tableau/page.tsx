@@ -1,3 +1,6 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { codesEtab } from "@/lib/stock-etab";
+import { etablissementsFor } from "@/lib/societe";
 import Link from "next/link";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
@@ -7,10 +10,12 @@ import { socNum } from "@/lib/societe";
 import { euros } from "@/lib/money";
 import { MOVEMENT_LABELS, stockList } from "@/lib/stock";
 
-export default async function StockTableau() {
+export default async function StockTableau({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant } = await requireRight("gestion");
+  const sp = await searchParams;
+  const etab = codesEtab(sp.etab, tenant.settings);
   const LOW_STOCK = socNum(tenant.settings, "stock", "seuilAlerte");
-  const rows = await stockList(tenant.id);
+  const rows = await stockList(tenant.id, { etab, settings: tenant.settings });
   const rupture = rows.filter((r) => (r.stock ?? 0) <= 0);
   const faible = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= LOW_STOCK);
   const value = rows.reduce((a, r) => a + (r.valueCost ?? 0), 0);
@@ -33,6 +38,7 @@ export default async function StockTableau() {
   return (
     <>
       <h1>Tableau de bord du stock</h1>
+      {etablissementsFor(tenant.settings).etablissements.length > 1 && <form data-filtres className="card row filtres" method="get"><ChoixEtablissements options={etablissementsFor(tenant.settings).etablissements} value={etab} /></form>}
       <div className="stats">
         <div className="card stat"><div className="muted">Articles suivis</div><div className="value">{rows.length}</div></div>
         <div className="card stat"><div className="muted">En rupture</div><div className="value" style={{ color: rupture.length ? "#dc2626" : undefined }}>{rupture.length}</div></div>

@@ -1,3 +1,4 @@
+import type { TenantSettings } from "./metiers";
 import "server-only";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -19,8 +20,8 @@ export const trancheDe = (jours: number): CleTranche => TRANCHES_AGE.find((t) =>
  * (réceptions, entrées exceptionnelles, ajustements et inventaires positifs). La part que les entrées ne couvrent pas est
  * « date inconnue ». Valeur au prix de revient (sinon PA de la fiche).
  */
-export async function ageStock(tenantId: string, maintenant = new Date()) {
-  const articles = (await valorisationArticles(tenantId)).filter((a) => a.qty > 0);
+export async function ageStock(tenantId: string, maintenant = new Date(), opts: { etab?: string[]; settings?: TenantSettings } = {}) {
+  const articles = (await valorisationArticles(tenantId, opts)).filter((a) => a.qty > 0);
   const entrees = articles.length
     ? await db
         .select({ productId: schema.stockMovements.productId, q: schema.stockMovements.quantity, le: schema.stockMovements.createdAt })

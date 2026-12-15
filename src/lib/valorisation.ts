@@ -1,3 +1,4 @@
+import type { TenantSettings } from "./metiers";
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -28,9 +29,9 @@ const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typ
  * réceptions (dernier PA, moyennes pondérées par les quantités reçues ; revient calculé par réception). Sans valeur, la méthode
  * reprend le prix d'achat de la fiche (signalé « repli »).
  */
-export async function valorisationArticles(tenantId: string, opts: { date?: string } = {}) {
+export async function valorisationArticles(tenantId: string, opts: { date?: string; etab?: string[]; settings?: TenantSettings } = {}) {
   const [rows, recs0, hist] = await Promise.all([
-    stockList(tenantId),
+    stockList(tenantId, opts),
     db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, tenantId), columns: { createdAt: true, lines: true, revient: true } }),
     opts.date ? prixADate(tenantId, opts.date) : Promise.resolve(null),
   ]);

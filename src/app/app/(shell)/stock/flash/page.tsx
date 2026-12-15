@@ -1,3 +1,6 @@
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
+import { codesEtab } from "@/lib/stock-etab";
+import { etablissementsFor } from "@/lib/societe";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
@@ -21,7 +24,8 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
   const seuil = socNum(tenant.settings, "stock", "seuilAlerte");
-  const all = await stockList(tenant.id);
+  const etab = codesEtab(typeof sp.etab === "string" ? sp.etab : undefined, tenant.settings);
+  const all = await stockList(tenant.id, { etab, settings: tenant.settings });
   const rows = q ? all.filter((r) => `${r.name} ${r.sku ?? ""} ${r.category ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
   const ordered = await onOrder(tenant.id);
   const since = new Date(Date.now() - 30 * 86400000);
@@ -74,6 +78,7 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
       <h1>Flash article (stock)</h1>
       <form data-filtres className="card row" style={{ marginBottom: "1.2rem", alignItems: "flex-end" }}>
         <div style={{ flex: 1, minWidth: 220 }}><label htmlFor="q">Article, référence ou catégorie</label><input id="q" name="q" defaultValue={q} placeholder="Rechercher ou scanner…" autoFocus /></div>
+        {etablissementsFor(tenant.settings).etablissements.length > 1 && <ChoixEtablissements options={etablissementsFor(tenant.settings).etablissements} value={etab} />}
         <ChoixAffichage sel={sel} />
       </form>
       <ZoneAjustee>
