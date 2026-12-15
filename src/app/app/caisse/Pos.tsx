@@ -3,7 +3,8 @@
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { createSale } from "./actions";
+import { createSale, verifierAccordRemise } from "./actions";
+import { exigence, paliers } from "@/lib/accord-remise";
 import { donneesTicketLocal, enregistrerHorsLigne, envoyerFile, lignesTicketLocal, lireGabarit, rafraichirEtat, rafraichirGabarit, refLocale, toutesLesFiles } from "@/lib/hors-ligne-client";
 import type { TicketLocal } from "@/components/TicketPreview";
 import { enregistrerOperationCaisse, ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
@@ -123,8 +124,38 @@ export default function Pos(props: {
   // Remise maxi : la plus petite entre le profil du vendeur et la fiche caisse (onglet Remise).
   const maxPct = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ligneMaxPct);
   const maxPctT = reglage<boolean>(caisse.prefs, "remisePied") ? Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct) : 0;
-  const B = { ...layout.blocks, discounts: layout.blocks.discounts && reglage<boolean>(caisse.prefs, "saisieRemises") && (maxPct > 0 || maxPctT > 0), park: layout.blocks.park && reglage<boolean>(caisse.prefs, "attenteActive") };
+  const B = { ...layout.blocks, discounts: layout.blocks.discounts && reglage<boolean>(caisse.prefs, "saisieRemises") && (maxPct > 0 || maxPctT > 0 || paliers(caisse.prefs).actif), park: layout.blocks.park && reglage<boolean>(caisse.prefs, "attenteActive") };
   const tooMuch = (d: number, base: number, m = maxPct) => m < 100 && d * 100 > base * m + 1;
+  // Seuils de remise de la fiche caisse : au-delà de la limite du vendeur, accord d'un responsable ou d'un gérant (relu au serveur).
+  const [accord, setAccord] = useState<{ email: string; password: string; pct: number; niveau: "responsable" | "gerant" } | null>(null);
+  const [accordDem, setAccordDem] = useState<{ niveau: "responsable" | "gerant"; pct: number; appliquer: () => void } | null>(null);
+  const [accordForm, setAccordForm] = useState({ email: "", password: "" });
+  const [accordErr, setAccordErr] = useState("");
+  /** "ok" : la remise passe ; "refus" : message affiché ; "attente" : la fenêtre d'accord est ouverte, `appliquer` sera rejouée. */
+  function exiger(d: number, base: number, m: number, appliquer: () => void): "ok" | "refus" | "attente" {
+    if (base <= 0 || d <= 0) return "ok";
+    const ex = exigence(caisse.prefs, m, d, base);
+    if (ex.niveau === "libre") return "ok";
+    if (ex.niveau === "refus") { setFlash(m <= 0 ? "Tu n'as pas le droit de faire des remises." : `Remise limitée à ${ex.max} %.`); return "refus"; }
+    const pct = (d * 100) / base;
+    if (accord && accord.pct + 0.0001 >= pct && (accord.niveau === "gerant" || ex.niveau === "responsable")) return "ok";
+    if (typeof navigator !== "undefined" && !navigator.onLine) { setFlash("Cette remise demande un accord : impossible hors connexion."); return "refus"; }
+    setAccordForm({ email: "", password: "" }); setAccordErr("");
+    setAccordDem({ niveau: ex.niveau, pct, appliquer });
+    return "attente";
+  }
+  function validerAccord() {
+    const dem = accordDem;
+    if (!dem) return;
+    startTransition(async () => {
+      const r = await verifierAccordRemise(accordForm.email, accordForm.password, dem.pct, dem.niveau);
+      if (!r.ok) { setAccordErr(r.error); return; }
+      setAccord({ email: accordForm.email, password: accordForm.password, pct: dem.pct, niveau: dem.niveau });
+      setAccordDem(null);
+      dem.appliquer();
+      setFlash(`Remise accordée par ${r.nom}.`);
+    });
+  }
   const MODES = OPT.complements.paiements.length ? settings.paymentMethods.filter((m) => OPT.complements.paiements.includes(m)) : settings.paymentMethods;
   const SALE = caisse.sale;
   const PREFS = caisse.prefs;
@@ -387,17 +418,14 @@ export default function Pos(props: {
     if (key === null || promoBloque(key)) return;
     const v = window.prompt("Remise sur la ligne (en € ou en %, ex. 2 ou 10%)", "");
     if (v === null) return;
-    setLines((ls) =>
-      ls.map((l) => {
-        if (l.key !== key) return l;
-        const gross = lineGross(l);
-        const d = v.trim().endsWith("%")
-          ? Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100)
-          : parseEuros(v);
-        if (tooMuch(d, gross)) { setFlash(`Remise limitée à ${maxPct} %.`); return l; }
-        return { ...l, discountCents: Math.max(0, Math.min(d, gross)) };
-      }),
-    );
+    const l0 = lines.find((l) => l.key === key);
+    if (!l0) return;
+    const gross = lineGross(l0);
+    const d = v.trim().endsWith("%")
+      ? Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100)
+      : parseEuros(v);
+    const appliquer = () => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: Math.max(0, Math.min(d, gross)) } : l)));
+    if (exiger(d, gross, maxPct, appliquer) === "ok") appliquer();
   }
   const offer = (key: number | null) => { if (key === null || promoBloque(key)) return; if (maxPct < 100 || !OPT.remise.offrir) { setFlash("Offrir un article n'est pas autorisé ici."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
 
@@ -415,8 +443,8 @@ export default function Pos(props: {
     const d = v.trim().endsWith("%")
       ? Math.round((eligibleSub * Number(v.replace("%", "").replace(",", "."))) / 100)
       : parseEuros(v);
-    if (tooMuch(d, eligibleSub, maxPctT)) { setFlash(`Remise sur le ticket limitée à ${maxPctT} %.`); return; }
-    setGlobalDiscount(Math.max(0, Math.min(d, eligibleSub)));
+    const appliquer = () => setGlobalDiscount(Math.max(0, Math.min(d, eligibleSub)));
+    if (exiger(d, eligibleSub, maxPctT, appliquer) === "ok") appliquer();
   }
 
   const enEuros = (c: number) => (c / 100).toFixed(2).replace(".", ",");
@@ -466,6 +494,7 @@ export default function Pos(props: {
     setSelected(null);
     setBuffer("");
     setGlobalDiscount(0);
+    setAccord(null);
     setCustomerId(SALE.defaultCustomerId);
     if (PV.reprise !== "dernier") setVendeur(vendeurPropose);
     if (SALE.gridPreposition) { setCat(null); setSearch(""); }
@@ -562,6 +591,7 @@ export default function Pos(props: {
         payments: pays,
         customerId: customerId || null,
         caisseCode: caisse.code,
+        ...(accord ? { accord: { email: accord.email, password: accord.password } } : {}),
         extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
       }, links); } catch { await venteHorsLigne(pays); return; }
       if (!r.ok) {
@@ -1224,6 +1254,23 @@ export default function Pos(props: {
               <div className="c">Note provisoire — ce document n&apos;est pas un ticket de caisse</div>
             </div>
             <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".8rem" }} onClick={() => window.print()}><Printer size={18} /> Imprimer</button>
+          </div>
+        </div>
+      )}
+
+      {accordDem && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setAccordDem(null)}>
+          <div className="modal" style={{ maxWidth: 380 }}>
+            <div className="row">
+              <h2>Accord de remise</h2>
+              <span className="spacer" />
+              <button className="icon-btn" onClick={() => setAccordDem(null)} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            <p className="muted">{Math.round(accordDem.pct * 10) / 10} % : accord {accordDem.niveau === "gerant" ? "d'un gérant" : "d'un responsable"}</p>
+            <div className="field"><label htmlFor="acc-email">E-mail</label><input id="acc-email" autoFocus value={accordForm.email} onChange={(e) => setAccordForm((f) => ({ ...f, email: e.target.value }))} /></div>
+            <div className="field"><label htmlFor="acc-pw">Mot de passe</label><input id="acc-pw" type="password" value={accordForm.password} onChange={(e) => setAccordForm((f) => ({ ...f, password: e.target.value }))} onKeyDown={(e) => e.key === "Enter" && validerAccord()} /></div>
+            {accordErr && <p className="error">{accordErr}</p>}
+            <div className="row"><button className="btn btn-primary" onClick={validerAccord} disabled={pending}>Valider</button><button className="btn" onClick={() => setAccordDem(null)}>Annuler</button></div>
           </div>
         </div>
       )}
