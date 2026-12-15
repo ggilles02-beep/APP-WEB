@@ -4,12 +4,16 @@ import Link from "next/link";
 import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { login } from "../actions";
+import { FourmiEuro } from "@/components/FourmiEuro";
+import { MarqueCaisse } from "@/components/MarqueCaisse";
 
 function Formulaire() {
   const suite = useSearchParams().get("suite") ?? "";
   const [state, action, pending] = useActionState(login, undefined);
   return (
-    <div className="center-page">
+    <div className="vit vit-auth">
+      <FourmiEuro className="vit-fond" />
+      <MarqueCaisse />
       <form action={action} className="card auth-card" style={{ maxWidth: 400 }}>
         <h1>Connexion</h1>
         <input type="hidden" name="suite" value={suite} />

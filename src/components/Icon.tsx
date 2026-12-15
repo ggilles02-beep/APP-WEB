@@ -3,7 +3,7 @@ import {
   ArrowLeftRight, BadgeEuro, BarChart3, Boxes, CalendarDays, ChartLine, ClipboardList, Coins, CreditCard, FileDown,
   FileText, Gift, Home, LayoutDashboard, ListOrdered, type LucideIcon, Monitor, Package, PackageSearch, Pencil,
   Percent, Plus, Printer, Receipt, RotateCcw, ScrollText, Search, Settings, ShoppingBag, Store, Tag, Target, TrendingDown,
-  UserCog, UserRound, Users, Wallet, Lock, SlidersHorizontal, Contact, Banknote, Truck,
+  UserCog, UserRound, Users, Wallet, Lock, SlidersHorizontal, Contact, Banknote, Truck, UtensilsCrossed, Scissors, WifiOff, Building2, Sparkles,
 } from "lucide-react";
 
 // Jeu d'icônes unique pour toute l'application (traits fins, même style partout).
@@ -16,6 +16,7 @@ const ICONS: Record<string, LucideIcon> = {
   collaborateurs: Contact, parametres: Settings, etablissement: Store, postes: Monitor, especes: Coins,
   demarque: TrendingDown, modele: ScrollText, general: SlidersHorizontal, liste: ClipboardList, document: FileText,
   remise: Percent, billet: Banknote, salle: Armchair, planning: CalendarClock, data: Database, import: Upload, sauvegarde: HardDriveDownload, stats: PieChart,
+  "m-detail": Store, "m-restauration": UtensilsCrossed, "m-services": Scissors, horsligne: WifiOff, multi: Building2, magie: Sparkles,
 };
 
 export function Icon({ name, size = 18, className }: { name: string; size?: number; className?: string }) {

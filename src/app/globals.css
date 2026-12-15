@@ -2750,3 +2750,111 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
   .af-g3 .chk span { white-space: nowrap; }
   .af-g3 .chk { font-size: .8rem; }
 }
+
+/* ============ Pages publiques (accueil, connexion, création d'espace) : même identité que l'accueil du logiciel ============ */
+.vit { min-height: 100vh; background: radial-gradient(circle at 15% 0%, #dbeafe 0, transparent 42%), radial-gradient(circle at 90% 10%, #e0f2fe 0, transparent 35%), var(--bg); color: #0c3558; position: relative; overflow-x: hidden; }
+.vit-fond { position: absolute; z-index: 0; right: 24px; top: 90px; width: min(34vw, 420px); height: auto; opacity: .12; pointer-events: none; animation: vit-flotte 9s ease-in-out infinite; }
+.vit > * { position: relative; z-index: 1; }
+.vit .vit-fond { position: absolute; z-index: 0; }
+.vit-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1rem, 4vw, 3rem); max-width: 1240px; margin: 0 auto; }
+.vit-marque { display: inline-flex; align-items: center; gap: .6rem; color: #0c3558; text-decoration: none; }
+.vit-marque:hover { text-decoration: none; }
+.vit-marque b { font-size: 1.25rem; letter-spacing: -.01em; }
+.vit-logo { width: 38px; height: 38px; border-radius: 12px; background: #0c3558; color: #d3eaf8; display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 12px rgba(12, 53, 88, .25); }
+.vit-nav { display: flex; gap: .6rem; }
+.vit-hero { max-width: 1240px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem) 3rem; display: grid; grid-template-columns: 1.05fr 1fr; gap: 3rem; align-items: center; }
+.vit-pastille { display: inline-block; padding: .25rem .8rem; border-radius: 999px; background: #d3eaf8; color: #0c3558; font-weight: 600; font-size: .85rem; }
+.vit-hero h1 { font-size: clamp(2.1rem, 4.6vw, 3.6rem); line-height: 1.08; letter-spacing: -.02em; margin: .9rem 0 1rem; color: #0c3558; font-weight: 800; }
+.vit-hero h1 em { font-style: normal; background: linear-gradient(100deg, #4f46e5, #0ea5e9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vit-hero p { font-size: 1.15rem; color: #475467; max-width: 34rem; margin: 0 0 1.6rem; }
+.vit-cta { display: flex; flex-wrap: wrap; gap: .8rem; }
+.vit-cta .btn { gap: .5rem; }
+.vit-puces { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; padding: 0; margin: 1.4rem 0 0; color: #475467; font-size: .92rem; }
+.vit-puces li::before { content: "✓ "; color: #f08a3c; font-weight: 800; }
+.vit-visuel { position: relative; padding: 1rem 0 1.6rem; }
+.vit-ecran { background: #fff; border: 1px solid #d6dfeb; border-radius: 20px; box-shadow: 0 24px 60px rgba(12, 53, 88, .18); overflow: hidden; animation: vit-flotte 7s ease-in-out infinite; }
+.vit-ecran-bar { display: flex; align-items: center; gap: .35rem; padding: .6rem .9rem; background: #0c3558; color: #d3eaf8; font-size: .8rem; }
+.vit-ecran-bar > span { width: 9px; height: 9px; border-radius: 50%; background: #5d86a8; }
+.vit-ecran-bar b { margin-left: .5rem; font-weight: 600; }
+.vit-ecran-corps { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1rem; padding: 1rem; }
+.vit-tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; align-content: start; }
+.vit-t { display: grid; justify-items: center; gap: .3rem; padding: .7rem .2rem; border: 1px solid #e3e8ef; border-radius: 14px; background: #fff; opacity: 0; animation: vit-apparait .5s ease forwards; }
+.vit-t .sq { width: 42px; height: 42px; border-radius: 13px; background: #d3eaf8; color: #0c3558; display: grid; place-items: center; }
+.vit-t .sq svg > :last-child { stroke: #f08a3c; }
+.vit-t i { font-style: normal; font-size: .74rem; font-weight: 600; }
+.vit-ticket { background: #f5f8fc; border-radius: 14px; padding: .8rem; display: grid; gap: .35rem; align-content: start; font-size: .82rem; }
+.vit-ticket p { display: flex; justify-content: space-between; margin: 0; color: #475467; font-size: .82rem; }
+.vit-ticket p.tot { color: #0c3558; font-weight: 800; border-top: 1px dashed #b8c7d9; padding-top: .4rem; margin-top: .2rem; }
+.vit-encaisser { margin-top: .4rem; text-align: center; padding: .5rem; border-radius: 10px; background: #4f46e5; color: #fff; font-weight: 700; }
+.vit-flotte { position: absolute; display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .8rem; border-radius: 999px; background: #fff; border: 1px solid #d6dfeb; box-shadow: 0 8px 20px rgba(12, 53, 88, .15); font-size: .82rem; font-weight: 600; white-space: nowrap; }
+.vit-flotte svg { color: #f08a3c; }
+.vit-f1 { left: 18px; bottom: -4px; animation: vit-flotte 6s ease-in-out infinite; }
+.vit-f2 { right: -10px; bottom: 0; animation: vit-flotte 8s ease-in-out -2s infinite; }
+.vit-sect { max-width: 1240px; margin: 0 auto; padding: 3rem clamp(1rem, 4vw, 3rem); text-align: center; }
+.vit-sect h2, .vit-bandeau h2 { display: block; text-align: center; }
+.vit-sect h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.01em; margin: 0 0 .5rem; color: #0c3558; }
+.vit-sous { color: #475467; margin: 0 0 2rem; }
+.vit-metiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin-top: 2rem; }
+.vit-metiers > div { display: flex; }
+.vit-metier { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 1.6rem 1.2rem; background: #fff; border: 1px solid #e3e8ef; border-radius: 20px; color: #0c3558; text-decoration: none; box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 6px 18px rgba(16, 24, 40, .05); transition: transform .18s, box-shadow .18s, border-color .18s; }
+.vit-metier:hover { text-decoration: none; transform: translateY(-6px); border-color: #7fb3dc; box-shadow: 0 18px 40px rgba(12, 53, 88, .16); }
+.vit-metier b { font-size: 1.2rem; }
+.vit-metier small { color: #475467; font-size: .92rem; line-height: 1.4; }
+.vit-ico { width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center; background: #d3eaf8; color: #0c3558; transition: background .18s, color .18s; }
+.vit-ico.sm { width: 48px; height: 48px; border-radius: 15px; }
+.vit-ico svg > :last-child { stroke: #f08a3c; }
+.vit-metier:hover .vit-ico { background: #0c3558; color: #d3eaf8; }
+.vit-metier:hover .vit-ico svg > :last-child { stroke: #d3eaf8; }
+.vit-go { margin-top: .4rem; display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; color: #4f46e5; font-size: .92rem; }
+.vit-metier:hover .vit-go svg { transform: translateX(4px); }
+.vit-go svg { transition: transform .18s; }
+.vit-sect-alt { background: rgba(255, 255, 255, .6); max-width: none; padding-inline: 0; border-block: 1px solid #e3e8ef; }
+.vit-sect-alt > * { max-width: 1240px; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+.vit-sect-alt .vit-atouts { box-sizing: border-box; }
+.vit-atouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; margin-top: 2rem; text-align: left; }
+.vit-atout { background: #fff; border: 1px solid #e3e8ef; border-radius: 18px; padding: 1.3rem; display: grid; gap: .5rem; align-content: start; }
+.vit-atout b { font-size: 1.05rem; }
+.vit-atout p { margin: 0; color: #475467; font-size: .92rem; }
+.vit-bandeau { max-width: 1240px; margin: 3rem auto; padding: 2.4rem clamp(1rem, 4vw, 3rem); border-radius: 28px; background: linear-gradient(120deg, #0c3558, #1d5b91); color: #fff; text-align: center; width: calc(100% - 2 * clamp(1rem, 4vw, 3rem)); max-width: calc(1240px - 2 * clamp(1rem, 4vw, 3rem)); }
+.vit-bandeau h2 { margin: 0 0 .4rem; font-size: clamp(1.4rem, 3vw, 2rem); color: #fff; }
+.vit-bandeau p { margin: 0 0 1.4rem; color: #d3eaf8; }
+.vit-btn-clair { background: #fff; color: #0c3558; border-color: #fff; gap: .5rem; }
+.vit-btn-clair:hover { background: #d3eaf8; }
+.vit-pied { max-width: 1240px; margin: 0 auto; padding: 1.4rem clamp(1rem, 4vw, 3rem) 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-top: 1px solid #e3e8ef; }
+.vit-pied-liens { display: inline-flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; font-size: .9rem; }
+.vit-pied-liens small { color: #667085; }
+.vit-pied-liens a { color: #475467; }
+.vit-reveal { opacity: 0; transform: translateY(22px); transition: opacity .6s ease, transform .6s ease; }
+.vit-reveal.in { opacity: 1; transform: none; }
+@keyframes vit-flotte { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes vit-apparait { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+@media (max-width: 980px) {
+  .vit-hero { grid-template-columns: 1fr; gap: 2rem; }
+  .vit-metiers { grid-template-columns: 1fr; }
+  .vit-atouts { grid-template-columns: 1fr 1fr; }
+  .vit-fond { width: 60vw; }
+}
+@media (max-width: 560px) {
+  .vit-atouts { grid-template-columns: 1fr; }
+  .vit-nav .btn:not(.btn-primary) { display: none; }
+  .vit-ecran-corps { grid-template-columns: 1fr; }
+  .vit-flotte { display: none; }
+  .vit-cta .btn { flex: 1 1 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vit *, .vit-fond { animation: none !important; transition: none !important; }
+  .vit-reveal, .vit-t { opacity: 1; transform: none; }
+}
+
+/* Connexion et création d'espace : même fond, même marque */
+.vit-auth { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 2rem 1rem; }
+.vit-auth .auth-card { background: #fff; border: 1px solid #e3e8ef; border-radius: 22px; box-shadow: 0 18px 50px rgba(12, 53, 88, .14); padding: 1.6rem; }
+.vit-auth .auth-card h1 { color: #0c3558; letter-spacing: -.01em; }
+.vit-auth .metier-option span { border-radius: 16px; border: 2px solid #e3e8ef; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.vit-auth .metier-option span:hover { transform: translateY(-3px); border-color: #7fb3dc; box-shadow: 0 10px 24px rgba(12, 53, 88, .12); }
+.vit-auth .metier-option input:checked + span { border-color: #4f46e5; background: #eef2ff; box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); }
+.vit-auth .metier-option input:focus-visible + span { outline: 3px solid #4f46e5; outline-offset: 2px; }
+.vit-auth .metier-option .vit-ico { width: 52px; height: 52px; border-radius: 16px; margin: 0 auto .3rem; }
+.vit-auth .metier-option input:checked + span .vit-ico { background: #0c3558; color: #d3eaf8; }
+.vit-auth .metier-option input:checked + span .vit-ico svg > :last-child { stroke: #d3eaf8; }
+@media (max-width: 560px) { .vit-auth .metier-grid { grid-template-columns: 1fr; } }

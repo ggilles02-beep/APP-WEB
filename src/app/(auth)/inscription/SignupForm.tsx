@@ -4,12 +4,17 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { signup } from "../actions";
 import { METIERS } from "@/lib/metiers";
+import { Icon } from "@/components/Icon";
+import { FourmiEuro } from "@/components/FourmiEuro";
+import { MarqueCaisse } from "@/components/MarqueCaisse";
 
 export function SignupForm({ initialMetier }: { initialMetier: string }) {
   const [state, action, pending] = useActionState(signup, undefined);
   const [metier, setMetier] = useState(METIERS[initialMetier] ? initialMetier : "detail");
   return (
-    <div className="center-page">
+    <div className="vit vit-auth">
+      <FourmiEuro className="vit-fond" />
+      <MarqueCaisse />
       <form action={action} className="card auth-card">
         <h1>Créer mon espace</h1>
         {state?.error && <p className="error">{state.error}</p>}
@@ -20,7 +25,7 @@ export function SignupForm({ initialMetier }: { initialMetier: string }) {
             <label key={key} className="metier-option">
               <input type="radio" name="metier" value={key} checked={metier === key} onChange={() => setMetier(key)} />
               <span>
-                <div className="icon">{m.icon}</div>
+                <span className="vit-ico" aria-hidden><Icon name={`m-${key}`} size={26} /></span>
                 <b>{m.label}</b>
                 <small>{m.description}</small>
               </span>
