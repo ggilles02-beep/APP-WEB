@@ -87,6 +87,29 @@ export const BLOCS: Bloc[] = [
     { cle: "modRemises", label: "Stat. remises", type: "select", def: "", modeles: "standard" },
     { cle: "modFlash", label: "Situation Flash", type: "select", def: "", modeles: "standard" },
   ] },
+  { id: "afficheur", onglet: "miseenforme", colonne: 0, titre: "Afficheur", champs: [
+    { cle: "afficheurClient", label: "Afficheur client", type: "bool", def: true },
+    { cle: "afficheurInverse", label: "Afficheur inversé", type: "bool", def: false, dep: "afficheurClient" },
+    { cle: "messageDefilant", label: "Message déroulant", type: "bool", def: true, dep: "afficheurClient" },
+    { cle: "afficheurLcd", label: "Afficheur avec look LCD", type: "bool", def: true, dep: "afficheurClient" },
+    { cle: "afficheurMessage", label: "Message d'accueil", type: "text", def: "Bonjour, bienvenue", max: 40, dep: "afficheurClient" },
+    { cle: "paveTactile", label: "Pavé tactile", type: "bool", def: true },
+    { cle: "barreOutils", label: "Barre d'outils", type: "bool", def: true },
+  ] },
+  { id: "logos", onglet: "miseenforme", colonne: 0, titre: "Logo", champs: [
+    { cle: "logoEcran", label: "Logo de la boutique à l'écran de caisse", type: "bool", def: true, reel: true },
+  ] },
+  { id: "entetepied", onglet: "miseenforme", colonne: 1, titre: "En-tête et pied", champs: [
+    { cle: "affRefInterne", label: "Affichage de la référence interne", type: "bool", def: true },
+    { cle: "affHeure", label: "Affichage de l'heure", type: "bool", def: true },
+    { cle: "affTaxes", label: "Affichage du montant des taxes", type: "bool", def: true },
+  ] },
+  { id: "infoligne", onglet: "miseenforme", colonne: 1, titre: "Informations sur la ligne", champs: [
+    { cle: "ligneArticle", label: "Article", type: "select", def: "libelle", reel: true, options: [{ v: "libelle", l: "Libellé" }, { v: "reference", l: "Référence" }, { v: "libelle_reference", l: "Libellé et référence" }] },
+    { cle: "lignePhoto", label: "Affichage de la photo", type: "bool", def: true },
+    { cle: "ligneArticleDim", label: "Article dimensionné", type: "select", def: "libelle", options: [{ v: "libelle", l: "Libellé" }, { v: "reference", l: "Référence" }, { v: "libelle_reference", l: "Libellé et référence" }] },
+    { cle: "lignePhotoDim", label: "Photo de l'article dimensionné", type: "bool", def: false },
+  ] },
   { id: "bons", onglet: "impression", colonne: 0, titre: "Modèles des bons", champs: [
     { cle: "bonTransfert", label: "Transfert", type: "select", def: "", modeles: "doc:transfert" },
     { cle: "bonAchat", label: "Bon d'achat", type: "select", def: "", modeles: "ticket" },

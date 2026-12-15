@@ -28,6 +28,7 @@ const TABS: { key: string; label: string; later?: boolean }[] = [
   { key: "remise", label: "Remise" },
   { key: "retours", label: "Retours" },
   { key: "journee", label: "Journée" },
+  { key: "miseenforme", label: "Mise en forme" },
   { key: "ticket", label: "Ticket de caisse" },
   { key: "impression", label: "Impression" },
   { key: "peripheriques", label: "Périphériques" },
@@ -325,6 +326,13 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
             <div className="pf-col">
               <ReglagesBlocs onglet="remise" prefs={P} ids={["demarque", "seuils"]} />
             </div>
+          </div>
+        )}
+
+        {tab.key === "miseenforme" && (
+          <div className="pf-blocs">
+            <div className="pf-col"><ReglagesBlocs onglet="miseenforme" prefs={P} colonne={0} /></div>
+            <div className="pf-col"><ReglagesBlocs onglet="miseenforme" prefs={P} colonne={1} /></div>
           </div>
         )}
 

@@ -124,6 +124,9 @@ export default function Pos(props: {
   // Remise maxi : la plus petite entre le profil du vendeur et la fiche caisse (onglet Remise).
   const maxPct = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ligneMaxPct);
   const maxPctT = reglage<boolean>(caisse.prefs, "remisePied") ? Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct) : 0;
+  const logoEcran = reglage<boolean>(caisse.prefs, "logoEcran");
+  const modeLigne = reglage<string>(caisse.prefs, "ligneArticle");
+  const libelleLigne = (p: { name: string; sku: string | null }) => (modeLigne === "reference" && p.sku ? p.sku : modeLigne === "libelle_reference" && p.sku ? `${p.name} · ${p.sku}` : p.name);
   const B = { ...layout.blocks, discounts: layout.blocks.discounts && reglage<boolean>(caisse.prefs, "saisieRemises") && (maxPct > 0 || maxPctT > 0 || paliers(caisse.prefs).actif), park: layout.blocks.park && reglage<boolean>(caisse.prefs, "attenteActive") };
   const tooMuch = (d: number, base: number, m = maxPct) => m < 100 && d * 100 > base * m + 1;
   // Seuils de remise de la fiche caisse : au-delà de la limite du vendeur, accord d'un responsable ou d'un gérant (relu au serveur).
@@ -831,7 +834,7 @@ export default function Pos(props: {
       {props.message && <div className="pos-message">📣 {props.message}</div>}
 
       <section className="pos-left">
-        {props.logo && props.logo.where !== "ticket" && <Watermark logo={props.logo} />}
+        {logoEcran && props.logo && props.logo.where !== "ticket" && <Watermark logo={props.logo} />}
         <div className="pos-search-ligne">
         <div className="pos-search">
           <Search size={19} />
@@ -969,7 +972,7 @@ export default function Pos(props: {
             {flash && <p className={/^(Tiroir ouvert|Opération|Client :|Ticket .+ enregistré)/.test(flash) ? "ok" : "error"} style={{ margin: ".6rem" }}>{flash}</p>}
             {!lines.length && (
               <div className="cart-empty">
-                {props.logo && props.logo.where !== "articles" ? <img src={props.logo.url} alt="" className={`tk-logo size-${props.logo.size}`} style={{ opacity: Math.min(1, props.logo.opacity / 100 + 0.25) }} /> : <ShoppingCart size={40} />}
+                {logoEcran && props.logo && props.logo.where !== "articles" ? <img src={props.logo.url} alt="" className={`tk-logo size-${props.logo.size}`} style={{ opacity: Math.min(1, props.logo.opacity / 100 + 0.25) }} /> : <ShoppingCart size={40} />}
                 <div>Le ticket est vide.</div>
                 <small>Touchez un article pour l&apos;ajouter.</small>
               </div>
@@ -984,7 +987,7 @@ export default function Pos(props: {
                   onTouchEnd={() => { if (appui.current) clearTimeout(appui.current); }} onTouchMove={() => { if (appui.current) clearTimeout(appui.current); }}>
                   <span className="q">{l.product.type === "poids" ? `${l.quantity.toLocaleString("fr-FR")} kg` : l.quantity}</span>
                   <span className="a">
-                    <b>{l.product.name}</b>
+                    <b>{libelleLigne(l.product)}</b>
                     <small>
                       {SALE.showBasePrice && <>{euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}</>}
                       {(promoLigne(l)?.promos ?? []).map((p) => <span key={p.id} className="disc promo"> · {p.nom} −{euros(p.cents)}</span>)}

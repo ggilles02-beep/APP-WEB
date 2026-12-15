@@ -11,6 +11,7 @@ const ATTENDU = {
   retours: [],
   journee: ["Ouverture", "Fin de journée", "Fonds de caisse", "Alertes", "Contrôle caisse"],
   ticket: ["Ticket de caisse", "Facture", "Options de présentation", "Langue d'impression", "Message du jour"],
+  miseenforme: ["Afficheur", "Logo", "En-tête et pied", "Informations sur la ligne"],
   impression: ["Modèles des clôtures", "Liste des règlements", "Modèles des statistiques", "Modèles des bons"],
   peripheriques: [],
 };

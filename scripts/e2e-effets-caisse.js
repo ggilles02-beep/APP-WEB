@@ -52,6 +52,13 @@ const verdict = (nom, ok, detail = "") => { if (!ok) ko++; console.log(ok ? "ok"
   verdict("En-tête propre à la caisse sur le ticket", (await p.locator("body").innerText()).includes("ENTETE TEST CAISSE"));
   await regler("ticket", () => p.fill("#copies", "1"));
 
+  // 5. Mise en forme : article affiché par sa référence
+  await regler("miseenforme", () => p.selectOption('select[name=rg_ligneArticle]', "reference"));
+  await caisse(); await ajouter();
+  const n = await p.locator("b", { hasText: /^Article auto$/ }).count();
+  verdict("Ligne d'article affichée par la référence (plus le libellé seul)", n === 0, `(${n} ligne(s) avec le libellé seul)`);
+  await regler("miseenforme", () => p.selectOption('select[name=rg_ligneArticle]', "libelle"));
+
   console.log(ko ? `${ko} effet(s) non constaté(s)` : "tous les effets constatés");
   await b.close(); process.exit(ko ? 1 : 0);
 })();
