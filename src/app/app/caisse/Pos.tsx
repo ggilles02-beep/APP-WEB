@@ -170,6 +170,14 @@ export default function Pos(props: {
   const [showNote, setShowNote] = useState(false);
   const [showParked, setShowParked] = useState(false);
   const [flashOpen, setFlashOpen] = useState(false);
+  // Échap ferme les fenêtres de consultation (recherche, client, choix, note, tickets en attente) ; jamais le règlement ni la vente enregistrée.
+  const [sw, pk, nt, pr] = [searchWin, picker, showNote, showParked];
+  useEffect(() => {
+    if (!sw && !pk && !nt && !pr) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setSearchWin(null); setPicker(null); setShowNote(false); setShowParked(false); } };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, [sw, pk, nt, pr]);
   const [parked, setParked] = useState<Parked[]>([]);
   const [lastTicket, setLastTicket] = useState<string | null>(null);
   /** Montant saisi par mode de paiement (fenêtre Paiement : plusieurs modes sur un ticket, GYL 11 déc.). */
@@ -1144,7 +1152,7 @@ export default function Pos(props: {
       )}
 
       {showNote && (
-        <div className="modal-bg">
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setShowNote(false)}>
           <div className="modal">
             <div className="modal-head no-print">
               <h2>{isResto ? "Note" : "Devis / note"}</h2>
@@ -1169,7 +1177,7 @@ export default function Pos(props: {
       )}
 
       {showParked && (
-        <div className="modal-bg">
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setShowParked(false)}>
           <div className="modal">
             <div className="modal-head">
               <h2>Tickets en attente</h2>
