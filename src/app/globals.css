@@ -2716,3 +2716,4 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .an-liste.an-liste.an-liste.pieces-table td, .an-liste.an-liste.an-liste.pieces-table th { padding-left: .25rem; padding-right: .25rem; }
 .shell main .dup-table form.dup-ligne select { max-width: 5.2rem; }
 .shell main .dup-table form.dup-ligne select { width: 6.3rem !important; max-width: 6.3rem; field-sizing: fixed; }
+.shell main .ach-groupe summary .btn { height: 24px; min-height: 0; padding: 0 .7rem; }

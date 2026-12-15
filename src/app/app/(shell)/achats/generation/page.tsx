@@ -2,23 +2,24 @@ import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { propositionsParFournisseur } from "@/lib/achats";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ref } from "@/lib/achats";
 import { refPieceFf, resteAFacturer } from "@/lib/factures-fournisseurs";
 import { LigneClic } from "@/components/LigneClic";
 import { avoirsDeja, restesApres } from "@/lib/avoirs-reste";
-import { genererCommandes } from "../actions";
+import { genererCommandeFournisseur, genererCommandes } from "../actions";
 
 const dateFr = (d: Date | string | null | undefined) => (d ? (typeof d === "string" ? d.split("-").reverse().join("/") : d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })) : "—");
 
 /** Génération des commandes fournisseurs : propositions de réassort regroupées par fournisseur principal. */
-export default async function Generation({ searchParams }: { searchParams: Promise<{ err?: string; bloc?: string }> }) {
+export default async function Generation({ searchParams }: { searchParams: Promise<{ err?: string; bloc?: string; ok?: string }> }) {
   const { tenant, ecrire } = await requireRight("gestion");
-  const { err, bloc } = await searchParams;
+  const { err, bloc, ok } = await searchParams;
   // Un seul bloc (écran de saisie unique : facture fournisseur, commandes depuis le réassort).
   const voir = (b: string) => !bloc || bloc === b;
   const groupes = await propositionsParFournisseur(tenant);
+  const [dernier] = await db.select({ n: sql<number>`coalesce(max(${schema.purchaseOrders.number}), 0)::int` }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.tenantId, tenant.id));
   const [cdes, ans, recs] = await Promise.all([
     db.query.purchaseOrders.findMany({ where: and(eq(schema.purchaseOrders.tenantId, tenant.id), inArray(schema.purchaseOrders.status, ["envoyee", "partielle"])), orderBy: desc(schema.purchaseOrders.number), limit: 200 }),
     db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), inArray(schema.annonces.status, ["annoncee", "partielle"])), orderBy: desc(schema.annonces.number), limit: 200 }),
@@ -106,12 +107,19 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       {voir("reassort") && <>
       <h2 id="reassort">Réassort → commandes fournisseurs</h2>
       {err === "vide" && <p className="error">Coche au moins un fournisseur.</p>}
+      {ok && <p className="ok">{ok}</p>}
       <form action={genererCommandes}>
-        {groupes.map((g) => (
+        <input type="hidden" name="bloc" value={bloc ?? ""} />
+        {groupes.map((g, i) => (
           <details key={g.fournisseur} className="card ach-groupe" open={groupes.length <= 3}>
             <summary>
               <label><input type="checkbox" name="fournisseur" value={g.fournisseur} defaultChecked /> <b>{g.fournisseur}</b></label>
               <span className="muted"> · {g.lignes.length} article(s) · {euros(g.lignes.reduce((s, l) => s + Math.round(l.qty * (l.costCents ?? 0)), 0))} HT</span>
+              <span className="spacer" />
+              {ecrire && <>
+                <span className="badge" title="Numéro de la commande qui sera créée (dans l'ordre de la liste)">{ref("C", (dernier?.n ?? 0) + 1 + i)}</span>
+                <button className="btn btn-primary btn-sm" formAction={genererCommandeFournisseur.bind(null, g.fournisseur)} title={`Générer la commande de ${g.fournisseur}`}>Générer</button>
+              </>}
             </summary>
             <table className="list an-liste">
               <thead><tr><th>Article</th><th>Code</th><th className="num">Stock</th><th className="num">En commande</th><th className="num">À commander</th><th className="num">Prix d&apos;achat HT</th><th className="num">Montant HT</th></tr></thead>
@@ -130,7 +138,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
           </details>
         ))}
         {!groupes.length && <p className="card muted">Rien à commander : tous les articles sont au-dessus du seuil d&apos;alerte.</p>}
-        {groupes.length > 0 && ecrire && <div className="soc-actions" style={{ marginTop: "1rem" }}><button className="btn btn-primary">Générer les commandes cochées</button></div>}
+        {groupes.length > 0 && ecrire && <div className="soc-actions" style={{ marginTop: ".5rem" }}><button className="btn btn-primary">Générer les commandes cochées</button></div>}
       </form>
       </>}
     </>

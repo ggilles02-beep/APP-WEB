@@ -876,7 +876,7 @@ export default function Pos(props: {
         <div className="tk">
           <div className="tk-head"><span>Qté</span><span>Article</span><span className="r">TTC</span></div>
           <div className="pos-cart">
-            {flash && <p className={flash.startsWith("Tiroir ouvert") || flash.startsWith("Opération") ? "ok" : "error"} style={{ margin: ".6rem" }}>{flash}</p>}
+            {flash && <p className={/^(Tiroir ouvert|Opération|Client :|Ticket .+ enregistré)/.test(flash) ? "ok" : "error"} style={{ margin: ".6rem" }}>{flash}</p>}
             {!lines.length && (
               <div className="cart-empty">
                 {props.logo && props.logo.where !== "articles" ? <img src={props.logo.url} alt="" className={`tk-logo size-${props.logo.size}`} style={{ opacity: Math.min(1, props.logo.opacity / 100 + 0.25) }} /> : <ShoppingCart size={40} />}

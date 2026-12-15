@@ -102,6 +102,21 @@ export async function genererCommandes(f: FormData) {
   redirect(`/app/achats/consultation?type=commande&statut=brouillon&ok=${encodeURIComponent(`${faites.length} commande(s) générée(s) : ${faites.join(", ")}`)}`);
 }
 
+/** Génération d'une seule commande, depuis le bouton « Générer » de l'en-tête d'un fournisseur (GYL 15 déc.). */
+export async function genererCommandeFournisseur(un: string, f: FormData) {
+  const { user, tenant } = await ecriture("/app/achats/generation");
+  const bloc = str(f, "bloc");
+  const retour = (q: string) => `/app/achats/generation?${bloc ? `bloc=${encodeURIComponent(bloc)}&` : ""}${q}`;
+  const g = (await propositionsParFournisseur(tenant)).find((x) => x.fournisseur === un);
+  if (!g || !g.lignes.length) redirect(retour("err=vide"));
+  const lines = g.lignes.map((l) => ({ productId: l.productId, name: l.name, qty: l.qty, received: 0, unitCostCents: l.costCents }));
+  const o = await nouvelleCommande(tenant.id, user.name, g.fournisseur, lines, "Générée depuis les propositions de réassort");
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Génération de la commande fournisseur ${ref("C", o.number)} (${g.fournisseur})` });
+  revalidatePath("/app/achats", "layout");
+  revalidatePath("/app/stock", "layout");
+  redirect(retour(`ok=${encodeURIComponent(`Commande ${ref("C", o.number)} générée pour ${g.fournisseur}`)}`));
+}
+
 /** Traitements par lot sur les commandes cochées. */
 export async function traiterCommandes(f: FormData) {
   const { user, tenant } = await ecriture("/app/achats/traitements");
