@@ -191,11 +191,11 @@ export async function saveCaisseFiche(f: FormData) {
       borne: { type: pick(str(f, "bor_type"), ["aucune", "ecran", "reseau"] as const, "aucune"), nom: str(f, "bor_nom").slice(0, 40), adresse: str(f, "bor_adresse").slice(0, 120), message: str(f, "bor_message").slice(0, 60) || "Scannez un article", delai: n("bor_delai", 2, 60, 8) },
       autres: lireAutres(f),
     };
-  } else if (["complements", "gestion", "remise", "journee", "retours"].includes(tab)) {
+  } else if (["gestion", "remise", "journee", "retours"].includes(tab)) {
     const pct = (k: string) => Math.max(0, Math.min(100, Number(str(f, k).replace(",", ".")) || 0));
     const o = optionsCaisse(c);
-    if (tab === "complements") o.complements = { paiements: o.complements.paiements, afficherStock: on(f, "afficherStock") };
     if (tab === "gestion") {
+      o.complements = { paiements: o.complements.paiements, afficherStock: on(f, "afficherStock") };
       const sn = str(f, "stockNegatif");
       o.gestion = { stockNegatif: sn === "avertir" || sn === "bloquer" ? sn : "autoriser", verrouillageMin: Math.max(0, Math.min(240, Math.round(Number(str(f, "verrouillageMin")) || 0))), parametrageCaisse: on(f, "parametrageCaisse") };
     }

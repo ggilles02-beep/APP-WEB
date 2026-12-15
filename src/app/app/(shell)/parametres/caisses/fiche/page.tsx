@@ -24,7 +24,6 @@ const TABS: { key: string; label: string; later?: boolean }[] = [
   { key: "generalites", label: "Généralités" },
   { key: "preferences", label: "Préférences" },
   { key: "ecran", label: "Écran de caisse" },
-  { key: "complements", label: "Compléments" },
   { key: "gestion", label: "Gestion" },
   { key: "remise", label: "Remise" },
   { key: "retours", label: "Retours" },
@@ -52,7 +51,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const c = caissesFor(tenant.settings).find((x) => x.code === sp.code);
   if (!c) notFound();
-  const ANCIENS: Record<string, string> = { journees: "journee", fin: "journee", fonds: "journee" };
+  const ANCIENS: Record<string, string> = { journees: "journee", fin: "journee", fonds: "journee", complements: "gestion" };
   const tab = TABS.find((t) => t.key === (ANCIENS[sp.onglet ?? ""] ?? sp.onglet)) ?? TABS[0];
   const clients = tenant.settings.modules.clients
     ? await db.query.customers.findMany({
@@ -285,24 +284,30 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
           </div>
         )}
 
-        {tab.key === "complements" && (
-          <div className="form-cols">
-            <div>
-              <Check name="afficherStock" label="Afficher le stock sur les touches articles" checked={O.complements.afficherStock} />
-            </div>
-          </div>
-        )}
-
         {tab.key === "gestion" && (
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="stockNegatif">Vente sans stock</label>
-              <select id="stockNegatif" name="stockNegatif" defaultValue={O.gestion.stockNegatif}>
-                <option value="autoriser">Autoriser</option><option value="avertir">Avertir</option><option value="bloquer">Bloquer</option>
-              </select>
+          <div className="pf-trois">
+            <div className="pf-col">
+              <section className="pf-bloc">
+                <h3 className="se-sub">Stock et ventes</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="stockNegatif">Vente sans stock</label>
+                  <select id="stockNegatif" name="stockNegatif" defaultValue={O.gestion.stockNegatif}>
+                    <option value="autoriser">Autoriser</option><option value="avertir">Avertir</option><option value="bloquer">Bloquer</option>
+                  </select>
+                </div>
+                <Check name="afficherStock" label="Afficher le stock sur les touches articles" checked={O.complements.afficherStock} />
+              </section>
             </div>
-            <div className="field"><label htmlFor="verrouillageMin">Verrouillage après inactivité (min, 0 = jamais)</label><input id="verrouillageMin" name="verrouillageMin" type="number" min={0} max={240} defaultValue={O.gestion.verrouillageMin} /></div>
-            <div className="field" style={{ alignSelf: "end" }}><Check name="parametrageCaisse" label="Paramétrage depuis la caisse (administrateur)" checked={O.gestion.parametrageCaisse} /></div>
+            <div className="pf-col">
+              <section className="pf-bloc">
+                <h3 className="se-sub">Accès</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="verrouillageMin">Verrouillage (min)</label>
+                  <input id="verrouillageMin" name="verrouillageMin" type="number" min={0} max={240} defaultValue={O.gestion.verrouillageMin} />
+                </div>
+                <Check name="parametrageCaisse" label="Paramétrage depuis la caisse" checked={O.gestion.parametrageCaisse} />
+              </section>
+            </div>
           </div>
         )}
 
