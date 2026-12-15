@@ -13,6 +13,7 @@ import { PeripheriquesForm } from "./PeripheriquesForm";
 import { etablissementsFor } from "@/lib/societe";
 import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { DepotsCaisse } from "./DepotsCaisse";
+import { PrefsVendeurs } from "./PrefsVendeurs";
 import { modelesPerso } from "@/lib/catalogue-peripheriques";
 import { removeLogo, saveCaisseFiche, saveLogo } from "../../actions";
 
@@ -55,6 +56,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         orderBy: asc(schema.customers.name),
       })
     : [];
+  const utilisateurs = tab.key === "preferences" ? (await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), orderBy: asc(schema.users.name) })).map((u) => ({ id: u.id, name: u.name })) : [];
   const S = c.sale;
   const P = c.prefs;
   const M = ticketModelFor(tenant.settings, c);
@@ -207,6 +209,13 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                     </select>
                   </div>
                 )}
+              </div>
+            </div>
+
+            <h2>Fonctionnement de la caisse</h2>
+            <div className="pf-blocs">
+              <div className="pf-col">
+                <PrefsVendeurs v={P.vendeur} users={utilisateurs} />
               </div>
             </div>
 

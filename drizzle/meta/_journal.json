@@ -323,6 +323,13 @@
       "when": 1798040400000,
       "tag": "0045_reservations_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798126800000,
+      "tag": "0046_vendeur_ligne",
+      "breakpoints": true
     }
   ]
 }

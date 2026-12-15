@@ -53,7 +53,7 @@ type Product = {
   rp?: boolean;
 };
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; fidele?: boolean };
-type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string };
+type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string; vendeur?: string };
 type Payment = { method: string; amountCents: number; bon?: string };
 type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
 
@@ -84,6 +84,9 @@ export default function Pos(props: {
   /** Remise maximale autorisée (%), 0 = aucune remise (droits du vendeur). */
   maxDiscountPct?: number;
   cashier: string;
+  /** Utilisateur connecté et vendeurs possibles (réglage de caisse « Gestion des vendeurs / caissiers »). */
+  meId: string;
+  vendeurs: { id: string; name: string }[];
   settings: TenantSettings;
   categories: { id: string; name: string; color: string }[];
   products: Product[];
@@ -122,6 +125,11 @@ export default function Pos(props: {
   const MODES = OPT.complements.paiements.length ? settings.paymentMethods.filter((m) => OPT.complements.paiements.includes(m)) : settings.paymentMethods;
   const SALE = caisse.sale;
   const PREFS = caisse.prefs;
+  const PV = PREFS.vendeur;
+  const vendeurPropose = PV.parDefaut && props.vendeurs.some((u) => u.id === PV.parDefaut) ? PV.parDefaut : props.meId;
+  const [vendeur, setVendeur] = useState(vendeurPropose);
+  // Vendeur d'une nouvelle ligne : 1re ligne du poste ou de l'en-tête, suivantes de l'en-tête ou de la ligne précédente.
+  const vendeurLigne = (ls: Line[]) => (!PV.ligne ? undefined : ls.length ? (PV.repriseSuivant === "precedente" ? ls[ls.length - 1].vendeur ?? vendeur : vendeur) : PV.repriseLigne1 === "entete" ? vendeur : vendeurPropose);
   const IMP = { prefs: caisse.prefs, per: caisse.per };
   const [apercu, setApercu] = useState<{ id: string; number?: number } | null>(null);
   const [flash, setFlash] = useState("");
@@ -295,7 +303,7 @@ export default function Pos(props: {
       }
       if (!kg || kg <= 0) return;
       const key = Date.now();
-      setLines((ls) => [...ls, { key, product: p, quantity: kg!, discountCents: 0 }]);
+      setLines((ls) => [...ls, { key, product: p, quantity: kg!, discountCents: 0, vendeur: vendeurLigne(ls) }]);
       setSelected(key);
       return;
     }
@@ -306,7 +314,7 @@ export default function Pos(props: {
       if (!num) { setFlash(`Numéro de série obligatoire pour « ${p.name} ».`); return; }
       if (lines.some((l) => l.product.id === p.id && l.serie === num)) { setFlash(`Le numéro ${num} est déjà sur le ticket.`); return; }
       const key = Date.now();
-      setLines((ls) => [...ls, { key, product: p, quantity: 1, discountCents: 0, serie: num }]);
+      setLines((ls) => [...ls, { key, product: p, quantity: 1, discountCents: 0, serie: num, vendeur: vendeurLigne(ls) }]);
       setSelected(key);
       return;
     }
@@ -321,7 +329,7 @@ export default function Pos(props: {
       if (i >= 0) { setSelected(ls[i].key); return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + q } : l)); }
       const key = Date.now();
       setSelected(key);
-      return [...ls, { key, product: p, quantity: q, discountCents: 0 }];
+      return [...ls, { key, product: p, quantity: q, discountCents: 0, vendeur: vendeurLigne(ls) }];
     });
   }
 
@@ -438,6 +446,7 @@ export default function Pos(props: {
     setBuffer("");
     setGlobalDiscount(0);
     setCustomerId(SALE.defaultCustomerId);
+    if (PV.reprise !== "dernier") setVendeur(vendeurPropose);
     if (SALE.gridPreposition) { setCat(null); setSearch(""); }
     setFlash("");
     setMontants({});
@@ -490,7 +499,7 @@ export default function Pos(props: {
     const reglements = pays.map((p) => { if (p.method === "especes" && rendu > 0) { const garde = Math.max(0, p.amountCents - rendu); rendu -= p.amountCents - garde; return { method: p.method, amountCents: garde }; } return { method: p.method, amountCents: p.amountCents }; }).filter((p) => p.amountCents > 0);
     const r = await enregistrerHorsLigne(caisse.code, {
       lines: lignes, payments: reglements, totalCents: total, vatCents: vat, customerId: customerId || null, clientNom: props.customers.find((c) => c.id === customerId)?.name,
-      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(PV.entete && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
     });
     if (!r.ok) { setError(r.error); return; }
     const monnaie = pays.reduce((s, p) => s + p.amountCents, 0) - total;
@@ -518,18 +527,20 @@ export default function Pos(props: {
       setError(`Au-delà de ${euros(SALE.customerThresholdCents)}, il faut choisir un client sur cette caisse.`);
       return;
     }
+    if (PV.obligatoire && PV.entete && !vendeur) { setError("Choisis le vendeur du ticket : sa saisie est obligatoire sur cette caisse."); return; }
+    if (PV.obligatoire && PV.ligne && lines.some((l) => !l.vendeur)) { setError("Chaque ligne doit avoir son vendeur : sa saisie est obligatoire sur cette caisse."); return; }
     startTransition(async () => {
       const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined };
       // Hors connexion : le ticket est fait avec les prix de la copie locale et envoyé au retour du réseau.
       if (typeof navigator !== "undefined" && !navigator.onLine) { await venteHorsLigne(pays); return; }
       let r;
       try { r = await createSale({
-        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}) })),
+        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
         discountCents: globalDiscount,
         payments: pays,
         customerId: customerId || null,
         caisseCode: caisse.code,
-        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(PV.entete && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
       }, links); } catch { await venteHorsLigne(pays); return; }
       if (!r.ok) {
         setError(r.error);
@@ -927,6 +938,12 @@ export default function Pos(props: {
                         </span>
                       )}
                       <span className="spacer" />
+                      {PV.ligne && props.vendeurs.length > 0 && (
+                        <select className="line-vendeur" aria-label="Vendeur de la ligne" value={l.vendeur ?? ""} onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, vendeur: e.target.value || undefined } : x)))}>
+                          {!PV.obligatoire && <option value="">—</option>}
+                          {props.vendeurs.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                        </select>
+                      )}
                       {isResto && (
                         <button className={`line-btn ${l.note ? "on" : ""}`} onClick={() => lineNote(l.key)} title="Instructions spéciales"><NotebookPen size={16} /></button>
                       )}
@@ -966,6 +983,15 @@ export default function Pos(props: {
             ))}
           </div>}
           <div className="tk-side">
+            {PV.entete && props.vendeurs.length > 0 && (
+              <label className="tk-vendeur">
+                <span>Vendeur</span>
+                <select value={vendeur} onChange={(e) => setVendeur(e.target.value)} aria-label="Vendeur du ticket">
+                  {!PV.obligatoire && <option value="">—</option>}
+                  {props.vendeurs.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              </label>
+            )}
             {B.client && SALE.customerEntry && settings.modules.clients && (
               <div className={`tk-client ${customerId ? "on" : ""}`}>
                 <UserRound size={17} />

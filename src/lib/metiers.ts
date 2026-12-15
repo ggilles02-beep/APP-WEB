@@ -402,6 +402,16 @@ export type CaissePrefs = {
   drawer: "especes" | "toujours" | "jamais"; // ouverture du tiroir-caisse à l'encaissement
   ownTicket: boolean; // modèle de ticket propre à cette caisse
   ticket?: TicketModel;
+  /** Gestion des vendeurs / caissiers (GYL 15 déc.). */
+  vendeur: {
+    entete: boolean; // vendeur choisi en en-tête du ticket
+    reprise: "aucune" | "dernier"; // reprise du vendeur du ticket précédent
+    ligne: boolean; // vendeur choisi ligne par ligne
+    repriseLigne1: "caisse" | "entete"; // vendeur de la 1re ligne : du poste ou de l'en-tête
+    repriseSuivant: "entete" | "precedente"; // lignes suivantes : de l'en-tête ou de la ligne précédente
+    obligatoire: boolean; // un vendeur est exigé pour valider
+    parDefaut: string; // identifiant de l'utilisateur proposé d'office (vide = le vendeur connecté)
+  };
 };
 /** Modèle de ticket (général dans Paramètres > Modèle de ticket, ou propre à une caisse). */
 export type TicketModel = { header: string; footer: string; showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean; mise?: string };
@@ -502,6 +512,7 @@ export const DEFAULT_CAISSE_SALE: CaisseSale = {
 };
 export const DEFAULT_CAISSE_PREFS: CaissePrefs = { autoPrint: false, confirmEmpty: true, defaultService: "Sur place", ownLayout: false,
   printEnabled: true, apercu: "demande", copies: 1, printAddition: true, printKitchen: false, drawer: "especes", ownTicket: false,
+  vendeur: { entete: false, reprise: "aucune", ligne: false, repriseLigne1: "caisse", repriseSuivant: "entete", obligatoire: false, parDefaut: "" },
 };
 export const DEFAULT_CAISSE_FUND: CaisseFund = { amountCents: 15000, countAtOpening: false, keepAtClosure: true };
 

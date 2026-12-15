@@ -203,6 +203,7 @@ export const saleLines = pgTable("sale_lines", {
   discountCents: integer("discount_cents").notNull().default(0),
   totalCents: integer("total_cents").notNull(),
   note: text("note"), // ex. « sans oignons »
+  seller: text("seller"), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
   /** Promotions appliquées (comprises dans discountCents) : [{id, n, nom, cents}]. */
   promos: jsonb("promos").$type<{ id: string; n: number; nom: string; cents: number }[]>(),
 });

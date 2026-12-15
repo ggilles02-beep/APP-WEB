@@ -131,6 +131,15 @@ export async function saveCaisseFiche(f: FormData) {
       printKitchen: f.has("resto") ? on(f, "printKitchen") : c.prefs.printKitchen,
       drawer: drawer === "toujours" || drawer === "jamais" ? drawer : "especes",
       ownTicket: on(f, "ownTicket"),
+      vendeur: f.has("vend_present") ? {
+        entete: on(f, "vend_entete"),
+        reprise: str(f, "vend_reprise") === "dernier" ? "dernier" : "aucune",
+        ligne: on(f, "vend_ligne"),
+        repriseLigne1: str(f, "vend_l1") === "entete" ? "entete" : "caisse",
+        repriseSuivant: str(f, "vend_suiv") === "precedente" ? "precedente" : "entete",
+        obligatoire: on(f, "vend_obligatoire"),
+        parDefaut: /^[0-9a-f-]{36}$/.test(str(f, "vend_defaut")) ? str(f, "vend_defaut") : "",
+      } : c.prefs.vendeur,
       ticket: {
         header: str(f, "t_header").slice(0, 60),
         footer: str(f, "t_footer").slice(0, 300),

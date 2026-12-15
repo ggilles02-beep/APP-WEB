@@ -23,6 +23,7 @@ export const saleInput = z.object({
         discountCents: z.number().int().min(0).default(0),
         note: z.string().max(200).optional(),
         serie: z.string().max(60).optional(),
+        vendeur: z.uuid().optional(), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
       }),
     )
     .min(1, "Le panier est vide"),
@@ -53,6 +54,16 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     // Réglages de la fiche caisse (onglets Remise et Compléments) : bornent la remise et les modes de paiement de ce poste.
     const OC = optionsCaisse(caisse);
     maxDiscountPct = Math.min(maxDiscountPct, Math.max(OC.remise.ligneMaxPct, OC.remise.ticketMaxPct));
+    // Vendeurs (réglage de caisse « Gestion des vendeurs / caissiers ») : identifiants relus en base, jamais pris tels quels.
+    const PV = caisse?.prefs.vendeur;
+    const demandes = [...new Set([input.extra.vendeur, ...input.lines.map((l) => l.vendeur)].filter((x): x is string => !!x && /^[0-9a-f-]{36}$/.test(x)))];
+    const vendeursOk = new Map((demandes.length ? await tx.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(and(eq(schema.users.tenantId, tenantId), eq(schema.users.active, true), inArray(schema.users.id, demandes))) : []).map((u) => [u.id, u.name]));
+    const vendeurEntete = input.extra.vendeur && vendeursOk.has(input.extra.vendeur) ? input.extra.vendeur : null;
+    if (PV?.obligatoire) {
+      if (PV.entete && !vendeurEntete) throw new Error("Choisis le vendeur du ticket : la saisie du vendeur est obligatoire sur cette caisse.");
+      if (PV.ligne && input.lines.some((l) => !(l.vendeur && vendeursOk.has(l.vendeur)))) throw new Error("Chaque ligne doit avoir son vendeur : la saisie du vendeur est obligatoire sur cette caisse.");
+    }
+    const caissierNom = vendeurEntete && vendeurEntete !== userId ? (await tx.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, userId)))[0]?.name : undefined;
     const ids = [...new Set(input.lines.map((l) => l.productId))];
     const prods = await tx
       .select()
@@ -75,7 +86,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       const gross = Math.round(p.priceCents * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
-      return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, serie: l.serie?.trim().toUpperCase() || null };
+      return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, serie: l.serie?.trim().toUpperCase() || null, vendeur: l.vendeur && vendeursOk.has(l.vendeur) ? vendeursOk.get(l.vendeur)! : null };
     });
 
     // V7 de l'audit : « Vente sans stock : bloquer » est aussi contrôlé ici, sur le stock du dépôt de la caisse.
@@ -230,13 +241,13 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         caisse: codeCaisse,
         caisseNumber: sc.n,
         prevHash: sc.prev,
-        userId,
+        userId: vendeurEntete ?? userId,
         customerId,
         totalCents: total,
         discountCents: lines.reduce((s, l) => s + l.discount + l.promo, 0),
         vatCents: vat,
         // Dépôt de la caisse (GYL 10 déc.) : la vente sort de ce dépôt ; l'annulation y remet le stock.
-        extra: { ...input.extra, ...(caisse ? { depot: depotCaisse(settings, caisse), etablissement: etablissementDeCaisse(settings, caisse) } : {}) },
+        extra: { ...Object.fromEntries(Object.entries(input.extra).filter(([k]) => k !== "vendeur")), ...(vendeurEntete ? { vendeur: vendeurEntete, vendeurNom: vendeursOk.get(vendeurEntete)!, ...(caissierNom ? { caissier: caissierNom } : {}) } : {}), ...(caisse ? { depot: depotCaisse(settings, caisse), etablissement: etablissementDeCaisse(settings, caisse) } : {}) },
         hash,
         dayId: day.id,
         createdAt,
@@ -255,6 +266,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         discountCents: l.discount + l.promo,
         totalCents: l.total,
         note: l.serie ? [l.note, `N° de série ${l.serie}`].filter(Boolean).join(" — ") : l.note,
+        seller: l.vendeur,
         promos: l.promos.length ? l.promos : null,
       })),
     );
