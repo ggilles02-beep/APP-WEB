@@ -5,31 +5,39 @@ import { and, asc, eq } from "drizzle-orm";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { estGagne, estPerdu, etapesCrm, frDate } from "@/lib/crm";
+import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { codesEtab } from "@/lib/stock-etab";
+import { etabTravail } from "@/lib/transferts-demande";
+import { lirePreference } from "@/app/app/preferences-actions";
 import { etablissementsFor } from "@/lib/societe";
 import { creerOpportunite, deplacerOpportunite, supprimerOpportunite } from "../actions";
 
 /** Pipeline en colonnes par étape : montant, probabilité, déplacement d'une étape à l'autre. */
-export default async function Pipeline({ searchParams }: { searchParams: Promise<{ err?: string; owner?: string }> }) {
+export default async function Pipeline({ searchParams }: { searchParams: Promise<{ err?: string; owner?: string; etab?: string }> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   const { err, owner = "" } = sp;
   const etabs = etablissementsFor(tenant.settings).etablissements;
+  const miens = etabTravail(tenant.settings, (await lirePreference("etablissement")) as string | null);
+  const etab = sp.etab === undefined ? [miens] : codesEtab(sp.etab, tenant.settings);
+  const filtre = etab.length > 0 && etab.length < etabs.length ? etab : [];
   const etapes = etapesCrm(tenant.settings);
   const [opps, clients, staff] = await Promise.all([
     pool.query<{ id: string; title: string; etape: string; montant_cents: number; probabilite: number; close_date: string | null; owner: string; etablissement: string; client: string; cid: string }>(
       `select o.id, o.title, o.etape, o.montant_cents, o.probabilite, o.close_date, o.owner, o.etablissement, c.name as client, c.id as cid from crm_opportunites o join tiers c on c.id = o.customer_id
-       where o.tenant_id = $1 and ($2 = '' or o.owner = $2) order by o.updated_at desc`, [tenant.id, owner]),
+       where o.tenant_id = $1 and ($2 = '' or o.owner = $2) and (cardinality($3::text[]) = 0 or o.etablissement = '' or o.etablissement = any($3::text[])) order by o.updated_at desc`, [tenant.id, owner, filtre]),
     db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), eq(schema.customers.closed, false)), columns: { id: true, name: true }, orderBy: asc(schema.customers.name), limit: 1000 }),
     db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), columns: { name: true } }),
   ]);
-  const ici = `/app/crm/pipeline${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`;
+  const qs = [owner && `owner=${encodeURIComponent(owner)}`, sp.etab !== undefined && `etab=${etab.join(",")}`].filter(Boolean).join("&");
+  const ici = `/app/crm/pipeline${qs ? `?${qs}` : ""}`;
   return (
     <>
       <h1>Pipeline</h1>
       {err && <p className="error">{err}</p>}
       <form data-filtres className="card row filtres-1l" style={{ alignItems: "center", marginBottom: ".4rem" }}>
         <div className="field"><label htmlFor="p-o">Commercial</label><select id="p-o" name="owner" defaultValue={owner}><option value="">Tous</option>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
+        {etabs.length > 1 && <ChoixEtablissements options={etabs} value={etab} />}
       </form>
       {ecrire && (
         <form action={creerOpportunite} className="card row filtres-1l" style={{ alignItems: "flex-end", marginBottom: ".5rem" }}>
@@ -37,6 +45,7 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
           <div className="field"><label htmlFor="n-c">Client ou prospect</label><select id="n-c" name="customerId" required><option value="">—</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
           <div className="field" style={{ flex: 1 }}><label htmlFor="n-t">Opportunité</label><input id="n-t" name="title" maxLength={120} required /></div>
           {etabs.length > 1 && <div className="field"><label htmlFor="n-e">Établissement</label><select id="n-e" name="etablissement" defaultValue=""><option value="">Tous</option>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code}</option>)}</select></div>}
+          {etabs.length > 1 && <div className="field"><label htmlFor="n-e">Établissement</label><select id="n-e" name="etablissement" defaultValue={miens}>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code}</option>)}</select></div>}
           <div className="field"><label htmlFor="n-m">Montant (€)</label><input id="n-m" name="montant" inputMode="decimal" style={{ width: "6rem" }} /></div>
           <div className="field"><label htmlFor="n-d">Clôture prévue</label><input id="n-d" type="date" name="closeDate" /></div>
           <button className="btn btn-primary">Créer</button>

@@ -1,5 +1,7 @@
 "use server";
 
+import { etabTravail } from "@/lib/transferts-demande";
+import { lirePreference } from "@/app/app/preferences-actions";
 import { codeClientPris, confClient, prochainsCodesClients } from "@/lib/codes";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
@@ -79,12 +81,17 @@ export async function saveCustomer(form: FormData) {
       where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id)),
     });
     if (!before) throw new Error("Client introuvable");
+    // L'établissement de création n'est pas dans le formulaire : on le conserve.
+    const etabCrea = (before.profile as Record<string, unknown> | null)?.etablissement;
+    if (etabCrea) (values.profile as Record<string, unknown>).etablissement = etabCrea;
     const code = before.code || (auto ? await nextCode() : typed || null);
     await db
       .update(schema.customers)
       .set({ ...values, code: auto ? code : typed || before.code, marketingConsentAt: consent && !before.marketingConsent ? new Date() : consent ? before.marketingConsentAt : null })
       .where(eq(schema.customers.id, id));
   } else {
+    // Établissement de création (établissement de travail de l'utilisateur), enregistré une fois pour toutes.
+    (values.profile as Record<string, unknown>).etablissement = etabTravail(s, (await lirePreference("etablissement")) as string | null);
     const [c] = await db
       .insert(schema.customers)
       .values({ ...values, tenantId: tenant.id, code: auto ? await nextCode() : typed || null, createdBy: user.name, updatedAt: null, updatedBy: null, marketingConsentAt: consent ? new Date() : null })
