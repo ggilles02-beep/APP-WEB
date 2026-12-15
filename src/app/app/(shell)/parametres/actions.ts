@@ -128,7 +128,7 @@ export async function saveCaisseFiche(f: FormData) {
       defaultService: !pf ? c.prefs.defaultService : ["Sur place", "À emporter", "Livraison"].includes(str(f, "defaultService")) ? str(f, "defaultService") : c.prefs.defaultService || "Sur place",
       printEnabled: pf ? on(f, "printEnabled") : c.prefs.printEnabled,
       apercu: !pf ? c.prefs.apercu : str(f, "apercu") === "auto" ? "auto" : "demande",
-      copies: !pf ? c.prefs.copies : Math.max(1, Math.min(5, Number(str(f, "copies")) || 1)),
+      copies: !f.has("copies") ? c.prefs.copies : Math.max(1, Math.min(5, Number(str(f, "copies")) || 1)),
       printAddition: f.has("resto") ? on(f, "printAddition") : c.prefs.printAddition,
       printKitchen: f.has("resto") ? on(f, "printKitchen") : c.prefs.printKitchen,
       drawer: !pf ? c.prefs.drawer : drawer === "toujours" || drawer === "jamais" ? drawer : "especes",

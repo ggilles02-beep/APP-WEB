@@ -73,6 +73,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
     aucun: [{ v: "", l: "Aucun" }, ...ticketsMises],
     "doc:transfert": [...standard, ...modelesDe(docsR, "transfert").map((m) => ({ v: m.id, l: m.nom }))],
     "doc:achat_commande": [...standard, ...modelesDe(docsR, "achat_commande").map((m) => ({ v: m.id, l: m.nom }))],
+    "doc:facture": [...standard, ...modelesDe(docsR, "facture").map((m) => ({ v: m.id, l: m.nom }))],
     "doc:reception": [...standard, ...modelesDe(docsR, "reception").map((m) => ({ v: m.id, l: m.nom }))],
   };
   const M = ticketModelFor(tenant.settings, c);
@@ -193,10 +194,6 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                     <option value="demande">Sur demande</option>
                   </select>
                 </div>
-                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
-                  <label htmlFor="copies">Exemplaires</label>
-                  <input id="copies" name="copies" type="number" min={1} max={5} defaultValue={P.copies} />
-                </div>
                 {resto && <input type="hidden" name="resto" value="1" />}
                 {resto && <Check name="printAddition" label="Imprimer la note (addition)" checked={P.printAddition} />}
                 {resto && <Check name="printKitchen" label="Imprimer le ticket cuisine" checked={P.printKitchen} />}
@@ -237,29 +234,55 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         )}
 
         {tab.key === "ticket" && (
-          <>
+          <div className="pf-trois pf-ticket">
             <input type="hidden" name="t_present" value="1" />
-            <Check name="ownTicket" label="Modèle de ticket propre à cette caisse" checked={P.ownTicket} hint="Sinon, le modèle général (Paramètres > Modèle de ticket) est utilisé" />
-            <div className="form-cols">
-              <div>
-                <div className="field"><label htmlFor="t_header">En-tête</label><input id="t_header" name="t_header" defaultValue={M.header} placeholder={tenant.name} maxLength={60} /></div>
-                <div className="field"><label htmlFor="t_footer">Pied de ticket</label><textarea id="t_footer" name="t_footer" defaultValue={M.footer} rows={3} maxLength={300} /></div>
-                <div className="field"><label htmlFor="t_mise">Mise en page</label>
-                  <select id="t_mise" name="t_mise" defaultValue={M.mise ?? ""}>
-                    <option value="">Celle par défaut de l&apos;entreprise</option>
-                    {misesDe(tenant.settings.company).filter((x) => !x.sansPrix).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <Check name="t_showLogo" label="Logo de l'entreprise en tête du ticket" checked={M.showLogo} hint={tenant.settings.posLogo ? undefined : "Aucun logo : à ajouter dans l'onglet Écran de caisse"} />
-                <Check name="t_showSeller" label="Nom du vendeur" checked={M.showSeller} />
-                <Check name="t_showCustomer" label="Nom du client" checked={M.showCustomer} />
-                <Check name="t_showVatDetail" label="Détail de la TVA" checked={M.showVatDetail} />
-                <Check name="t_showHash" label="Empreinte du ticket" checked={M.showHash} />
-              </div>
+            <div className="pf-col">
+              <ReglagesBlocs onglet="ticket" prefs={P} ids={["tkt"]} avant={{ tkt: (
+                <>
+                  <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                    <label htmlFor="t_mise">Modèle</label>
+                    <select id="t_mise" name="t_mise" defaultValue={M.mise ?? ""}>
+                      <option value="">Défaut entreprise</option>
+                      {misesDe(tenant.settings.company).filter((x) => !x.sansPrix).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}
+                    </select>
+                  </div>
+                  <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                    <label htmlFor="copies">Exemplaires</label>
+                    <input id="copies" name="copies" type="number" min={1} max={5} defaultValue={P.copies} />
+                  </div>
+                </>
+              ) }} modeles={modelesImpression} />
+              <ReglagesBlocs onglet="ticket" prefs={P} ids={["facture"]} modeles={modelesImpression} />
             </div>
-          </>
+            <div className="pf-col">
+              <ReglagesBlocs onglet="ticket" prefs={P} ids={["optpres"]} avant={{ optpres: (
+                <>
+                  <Check name="t_showLogo" label="Impression du logo" checked={M.showLogo} />
+                  <Check name="t_showSeller" label="Nom du vendeur" checked={M.showSeller} />
+                  <Check name="t_showCustomer" label="Nom du client" checked={M.showCustomer} />
+                  <Check name="t_showVatDetail" label="Détail de la TVA" checked={M.showVatDetail} />
+                  <Check name="t_showHash" label="Empreinte du ticket" checked={M.showHash} />
+                </>
+              ) }} modeles={modelesImpression} />
+              <ReglagesBlocs onglet="ticket" prefs={P} ids={["langue"]} modeles={modelesImpression} />
+            </div>
+            <div className="pf-col">
+              <section className="pf-bloc">
+                <h3 className="se-sub">Modèle propre à cette caisse</h3>
+                <Check name="ownTicket" label="Utiliser un modèle propre à cette caisse" checked={P.ownTicket} />
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="t_header">En-tête</label>
+                  <input id="t_header" name="t_header" defaultValue={M.header} placeholder={tenant.name} maxLength={60} />
+                </div>
+              </section>
+              <ReglagesBlocs onglet="ticket" prefs={P} ids={["msgjour"]} modeles={modelesImpression} apres={{ msgjour: (
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="t_footer">Pied</label>
+                  <input id="t_footer" name="t_footer" defaultValue={M.footer} maxLength={300} />
+                </div>
+              ) }} />
+            </div>
+          </div>
         )}
 
         {tab.key === "complements" && (

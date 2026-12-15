@@ -3020,3 +3020,5 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .pf-trois .pf-bloc .chk.pf-sous { margin-left: 1.5rem; }
 @media (max-width: 1100px) { .pf-trois { grid-template-columns: 1fr; } }
 .shell main .tabs.fiche-tabs .tab { padding-left: .42rem; padding-right: .42rem; font-size: .84rem; white-space: nowrap; }
+.pf-trois .pf-bloc .field.pf-ligne input[type=text], .pf-trois .pf-bloc .field.pf-ligne input:not([type]) { min-width: 0; }
+.pf-ticket .field.pf-ligne:not(.pf-sous) { margin-left: 0; }

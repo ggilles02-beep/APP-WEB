@@ -102,6 +102,35 @@ export const BLOCS: Bloc[] = [
     { cle: "codeBarresBon", label: "Impression code à barres du n° de bon", type: "bool", def: true },
     { cle: "nbExemplaires", label: "Exemplaires", type: "number", def: 1, max: 9 },
   ] },
+  { id: "tkt", onglet: "ticket", colonne: 0, titre: "Ticket de caisse", champs: [
+    { cle: "ticketFormat", label: "Format", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "a5", l: "A5" }, { v: "a4", l: "A4" }] },
+    { cle: "ticketAutorises", label: "Modèles autorisés", type: "text", def: "" },
+    { cle: "ticketDuplicata", label: "Duplicata dernier ticket uniquement", type: "bool", def: false },
+  ] },
+  { id: "facture", onglet: "ticket", colonne: 0, titre: "Facture", champs: [
+    { cle: "factFormat", label: "Format", type: "select", def: "etat", options: [{ v: "etat", l: "État" }, { v: "a4", l: "A4" }, { v: "ticket", l: "Ticket" }] },
+    { cle: "factModele", label: "Modèle", type: "select", def: "", modeles: "doc:facture" },
+    { cle: "factExemplaires", label: "Exemplaires", type: "number", def: 1, max: 9 },
+    { cle: "factAutorises", label: "Modèles autorisés", type: "text", def: "" },
+    { cle: "factChoixModele", label: "Choix du modèle de facture", type: "bool", def: false },
+  ] },
+  { id: "optpres", onglet: "ticket", colonne: 1, titre: "Options de présentation", champs: [
+    { cle: "optCodeBarresRef", label: "Code-barres référence interne", type: "bool", def: true },
+    { cle: "optCodeClient", label: "Impression du code client", type: "bool", def: true },
+    { cle: "optAdresseClient", label: "Impression de l'adresse du client", type: "bool", def: true },
+    { cle: "optDetailRemises", label: "Impression du détail des remises", type: "bool", def: true },
+    { cle: "optRefArticle", label: "Référence article", type: "select", def: "code", options: [{ v: "code", l: "Code article" }, { v: "ref", l: "Réf. fournisseur" }, { v: "barres", l: "Code-barres" }] },
+    { cle: "optLibelle", label: "Libellé article", type: "select", def: "libelle", options: [{ v: "libelle", l: "Libellé article" }, { v: "court", l: "Libellé court" }] },
+  ] },
+  { id: "langue", onglet: "ticket", colonne: 1, titre: "Langue d'impression", champs: [
+    { cle: "forceLangue", label: "Forcer la langue d'impression", type: "bool", def: false },
+    { cle: "langue", label: "Langue", type: "select", def: "fr", dep: "forceLangue", options: [{ v: "fr", l: "Français" }, { v: "en", l: "Anglais" }, { v: "es", l: "Espagnol" }] },
+  ] },
+  { id: "msgjour", onglet: "ticket", colonne: 1, titre: "Message du jour", champs: [
+    { cle: "msgL1", label: "Ligne 1", type: "text", def: "" },
+    { cle: "msgL2", label: "Ligne 2", type: "text", def: "" },
+    { cle: "msgL3", label: "Ligne 3", type: "text", def: "" },
+  ] },
 ];
 
 type Valeur = boolean | string | number;

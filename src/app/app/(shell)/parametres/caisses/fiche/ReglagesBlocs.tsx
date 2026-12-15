@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BLOCS, type Bloc, type Champ } from "@/lib/reglages-caisse";
 import type { CaissePrefs } from "@/lib/metiers";
 
 type Valeur = boolean | string | number;
 
 /** Blocs de réglages d'un onglet de la fiche caisse, décrits par le catalogue (lib/reglages-caisse.ts). */
-export function ReglagesBlocs({ onglet, prefs, colonne, modeles, ids }: { onglet: string; prefs: Pick<CaissePrefs, "reglages">; colonne?: 0 | 1; modeles?: Record<string, { v: string; l: string }[]>; ids?: string[] }) {
+export function ReglagesBlocs({ onglet, prefs, colonne, modeles, ids, avant, apres }: { onglet: string; prefs: Pick<CaissePrefs, "reglages">; colonne?: 0 | 1; modeles?: Record<string, { v: string; l: string }[]>; ids?: string[]; avant?: Record<string, ReactNode>; apres?: Record<string, ReactNode> }) {
   const blocs = BLOCS.filter((b) => b.onglet === onglet && (colonne === undefined || b.colonne === colonne) && (!ids || ids.includes(b.id)));
   const tous = BLOCS.filter((b) => b.onglet === onglet).flatMap((b) => b.champs);
   const [vals, setVals] = useState<Record<string, Valeur>>(() => Object.fromEntries(tous.map((c) => [c.cle, prefs.reglages?.[c.cle] ?? c.def ?? (c.type === "bool" ? false : "")])));
@@ -19,6 +19,7 @@ export function ReglagesBlocs({ onglet, prefs, colonne, modeles, ids }: { onglet
       {blocs.map((b: Bloc) => (
         <section key={b.id} className={`pf-bloc pf-b-${b.id}`}>
           <h3 className="se-sub">{b.titre}</h3>
+          {avant?.[b.id]}
           {b.champs.map((c) => c.type === "bool" ? (
             <label key={c.cle} className={`chk${c.dep ? " pf-sous" : ""}`}>
               <input type="checkbox" name={`rg_${c.cle}`} checked={vals[c.cle] === true} disabled={!actif(c)} onChange={(e) => set(c.cle, e.target.checked)} />
@@ -38,6 +39,7 @@ export function ReglagesBlocs({ onglet, prefs, colonne, modeles, ids }: { onglet
               )}
             </div>
           ))}
+          {apres?.[b.id]}
         </section>
       ))}
     </>
