@@ -122,8 +122,8 @@ export default function Pos(props: {
   const OPT = caisse.opt;
   // Remise maxi : la plus petite entre le profil du vendeur et la fiche caisse (onglet Remise).
   const maxPct = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ligneMaxPct);
-  const maxPctT = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct);
-  const B = { ...layout.blocks, discounts: layout.blocks.discounts && (maxPct > 0 || maxPctT > 0), park: layout.blocks.park && reglage<boolean>(caisse.prefs, "attenteActive") };
+  const maxPctT = reglage<boolean>(caisse.prefs, "remisePied") ? Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct) : 0;
+  const B = { ...layout.blocks, discounts: layout.blocks.discounts && reglage<boolean>(caisse.prefs, "saisieRemises") && (maxPct > 0 || maxPctT > 0), park: layout.blocks.park && reglage<boolean>(caisse.prefs, "attenteActive") };
   const tooMuch = (d: number, base: number, m = maxPct) => m < 100 && d * 100 > base * m + 1;
   const MODES = OPT.complements.paiements.length ? settings.paymentMethods.filter((m) => OPT.complements.paiements.includes(m)) : settings.paymentMethods;
   const SALE = caisse.sale;

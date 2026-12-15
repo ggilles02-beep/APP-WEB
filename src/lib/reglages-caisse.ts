@@ -131,6 +131,27 @@ export const BLOCS: Bloc[] = [
     { cle: "msgL2", label: "Ligne 2", type: "text", def: "" },
     { cle: "msgL3", label: "Ligne 3", type: "text", def: "" },
   ] },
+  { id: "remises", onglet: "remise", colonne: 0, titre: "Gestion des remises", champs: [
+    { cle: "saisieRemises", label: "Saisie des remises", type: "bool", def: true, reel: true },
+    { cle: "affichageRemises", label: "Affichage des remises", type: "bool", def: true },
+    { cle: "majoration", label: "Majoration de prix", type: "bool", def: true },
+    { cle: "remisePied", label: "Activation de la remise pied", type: "bool", def: true, reel: true },
+    { cle: "remisePiedLignes", label: "Remise pied sur lignes remisées", type: "bool", def: false, dep: "remisePied" },
+    { cle: "arrondi", label: "Arrondi", type: "select", def: "aucun", options: [{ v: "aucun", l: "Aucun" }, { v: "5", l: "Aux 5 centimes" }, { v: "10", l: "Aux 10 centimes" }, { v: "100", l: "À l'euro" }] },
+    { cle: "arrondiRemise", label: "Arrondir le montant remisé", type: "bool", def: false },
+    { cle: "puGrille", label: "PU de la grille", type: "select", def: "brut", options: [{ v: "brut", l: "Prix brut" }, { v: "net", l: "Prix net" }] },
+  ] },
+  { id: "demarque", onglet: "remise", colonne: 1, titre: "Motifs de démarque", champs: [
+    { cle: "saisieDemarque", label: "Saisie de la démarque", type: "bool", def: false },
+    { cle: "motifsAutorises", label: "Motifs autorisés", type: "text", def: "", dep: "saisieDemarque" },
+    { cle: "demarqueObligatoire", label: "Démarque obligatoire", type: "bool", def: false, dep: "saisieDemarque" },
+    { cle: "conserverMotif", label: "Conserver le motif des lignes", type: "bool", def: false, dep: "saisieDemarque" },
+  ] },
+  { id: "seuils", onglet: "remise", colonne: 1, titre: "% maximum autorisés", champs: [
+    { cle: "seuil1", label: "Seuil n°1", type: "number", def: 100, max: 100 },
+    { cle: "seuil2", label: "Seuil n°2", type: "number", def: 0, max: 100, dep: "seuil1" },
+    { cle: "seuil3", label: "Seuil n°3", type: "number", def: 0, max: 100, dep: "seuil2" },
+  ] },
 ];
 
 type Valeur = boolean | string | number;

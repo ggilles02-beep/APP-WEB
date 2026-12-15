@@ -12,7 +12,7 @@ export function ReglagesBlocs({ onglet, prefs, colonne, modeles, ids, avant, apr
   const tous = BLOCS.filter((b) => b.onglet === onglet).flatMap((b) => b.champs);
   const [vals, setVals] = useState<Record<string, Valeur>>(() => Object.fromEntries(tous.map((c) => [c.cle, prefs.reglages?.[c.cle] ?? c.def ?? (c.type === "bool" ? false : "")])));
   const set = (cle: string, v: Valeur) => setVals((x) => ({ ...x, [cle]: v }));
-  const actif = (c: Champ) => !c.dep || vals[c.dep] === true;
+  const actif = (c: Champ) => { if (!c.dep) return true; const v = vals[c.dep]; return typeof v === "number" ? v > 0 && v < 100 : v === true; };
   return (
     <>
       <input type="hidden" name={`rg_present_${onglet}`} value="1" />

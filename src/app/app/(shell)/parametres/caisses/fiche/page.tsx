@@ -312,21 +312,20 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         )}
 
         {tab.key === "remise" && (
-          <div className="form-grid">
-            <div className="field"><label htmlFor="ligneMaxPct">Remise maxi par ligne (%)</label><input id="ligneMaxPct" name="ligneMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ligneMaxPct} /></div>
-            <div className="field"><label htmlFor="ticketMaxPct">Remise maxi sur le ticket (%)</label><input id="ticketMaxPct" name="ticketMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ticketMaxPct} /></div>
-            <div className="field" style={{ alignSelf: "end" }}><Check name="offrir" label="Offrir un article" checked={O.remise.offrir} /></div>
-          </div>
-        )}
-
-        {tab.key === "impression" && (
-          <>
-            <div className="pf-blocs">
-              <div className="pf-col"><ReglagesBlocs onglet="impression" prefs={P} ids={["clotures", "reglements"]} modeles={modelesImpression} /></div>
-              <div className="pf-col"><ReglagesBlocs onglet="impression" prefs={P} ids={["stats"]} modeles={modelesImpression} /></div>
+          <div className="pf-blocs">
+            <div className="pf-col">
+              <ReglagesBlocs onglet="remise" prefs={P} ids={["remises"]} />
+              <section className="pf-bloc">
+                <h3 className="se-sub">Plafonds de la caisse</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}><label htmlFor="ligneMaxPct">Maxi par ligne (%)</label><input id="ligneMaxPct" name="ligneMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ligneMaxPct} /></div>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}><label htmlFor="ticketMaxPct">Maxi sur le ticket (%)</label><input id="ticketMaxPct" name="ticketMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ticketMaxPct} /></div>
+                <Check name="offrir" label="Offrir un article" checked={O.remise.offrir} />
+              </section>
             </div>
-            <div style={{ marginTop: ".6rem" }}><ReglagesBlocs onglet="impression" prefs={P} ids={["bons"]} modeles={modelesImpression} /></div>
-          </>
+            <div className="pf-col">
+              <ReglagesBlocs onglet="remise" prefs={P} ids={["demarque", "seuils"]} />
+            </div>
+          </div>
         )}
 
         {tab.key === "retours" && (
