@@ -2683,3 +2683,13 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell main :is(.crm-barre, .barre-unique) .field > label { color: #475467; font-size: .8rem; font-weight: 500; }
 .shell main form.ach-filtres { gap: .3rem .35rem !important; }
 .shell main form.ach-filtres .field > .chk, .shell main form.ach-filtres .chk { white-space: nowrap; }
+
+/* Onglets « dossier » (GYL 15 déc.) : l'onglet actif est relié au panneau, bordure haute colorée, les autres en gris. */
+.shell main .tabs { gap: 3px; border-bottom: 1px solid #9db8d6; align-items: flex-end; overflow-y: hidden; }
+.shell main .tabs .tab { border: 1px solid #b6c4d6; border-top: 3px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: #dfe6ef; color: #475467; font-weight: 600; margin-bottom: 0; min-height: 26px; padding: .15rem .8rem; position: relative; }
+.shell main .tabs .tab:hover { background: #cfd9e6; text-decoration: none; }
+.shell main .tabs .tab.on { background: #eef4fb; color: #0c3558; font-weight: 700; border-color: #9db8d6; border-top-color: #1d6fb8; margin-bottom: -1px; padding-bottom: calc(.15rem + 1px); z-index: 2; }
+.shell main .tabs .tab.off { background: #f2f4f7; color: #b0b7c3; }
+.shell main .tabs .tab.off:hover { background: #f2f4f7; }
+.shell main .rs-crit { background: #eef4fb; border: 1px solid #9db8d6; border-radius: 0 8px 8px 8px; padding-top: 0; }
+.shell main .rs-crit .tabs { margin: -1px 0 .3rem -1px; border-bottom: 0; }
