@@ -186,6 +186,11 @@ async function demarrer() {
     HOSTNAME: "127.0.0.1",
     // Active « Quitter et arrêter le serveur » dans l'appli (elle appelle <url>/arreter, géré plus haut).
     CAISSE_CONTROLE_URL: `http://127.0.0.1:${conf.portControle}`,
+    // Sauvegardes et fichiers d'échange dans le dossier des données : ils survivent à une mise à jour ou une désinstallation.
+    SAUVEGARDE_DIR: process.env.SAUVEGARDE_DIR || path.join(DONNEES, "sauvegardes"),
+    ECHANGES_DOSSIER: process.env.ECHANGES_DOSSIER || path.join(DONNEES, "echanges"),
+    // Poste à soi : le gérant peut choisir un autre dossier de sauvegarde (ex. disque externe).
+    SAUVEGARDE_DOSSIER_LIBRE: process.env.SAUVEGARDE_DOSSIER_LIBRE || "1",
   };
 
   // 3. Base « caisse » et tables (mises à jour à chaque lancement, données conservées).
