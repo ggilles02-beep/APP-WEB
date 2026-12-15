@@ -5,35 +5,31 @@ import { and, asc, eq } from "drizzle-orm";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { estGagne, estPerdu, etapesCrm, frDate } from "@/lib/crm";
-import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { codesEtab } from "@/lib/stock-etab";
 import { etablissementsFor } from "@/lib/societe";
 import { creerOpportunite, deplacerOpportunite, supprimerOpportunite } from "../actions";
 
 /** Pipeline en colonnes par étape : montant, probabilité, déplacement d'une étape à l'autre. */
-export default async function Pipeline({ searchParams }: { searchParams: Promise<{ err?: string; owner?: string; etab?: string }> }) {
+export default async function Pipeline({ searchParams }: { searchParams: Promise<{ err?: string; owner?: string }> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
   const { err, owner = "" } = sp;
-  const etab = codesEtab(sp.etab, tenant.settings);
   const etabs = etablissementsFor(tenant.settings).etablissements;
   const etapes = etapesCrm(tenant.settings);
   const [opps, clients, staff] = await Promise.all([
     pool.query<{ id: string; title: string; etape: string; montant_cents: number; probabilite: number; close_date: string | null; owner: string; etablissement: string; client: string; cid: string }>(
       `select o.id, o.title, o.etape, o.montant_cents, o.probabilite, o.close_date, o.owner, o.etablissement, c.name as client, c.id as cid from crm_opportunites o join tiers c on c.id = o.customer_id
-       where o.tenant_id = $1 and ($2 = '' or o.owner = $2) and (cardinality($3::text[]) = 0 or o.etablissement = '' or o.etablissement = any($3::text[])) order by o.updated_at desc`, [tenant.id, owner, etab]),
+       where o.tenant_id = $1 and ($2 = '' or o.owner = $2) order by o.updated_at desc`, [tenant.id, owner]),
     db.query.customers.findMany({ where: and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), eq(schema.customers.closed, false)), columns: { id: true, name: true }, orderBy: asc(schema.customers.name), limit: 1000 }),
     db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), columns: { name: true } }),
   ]);
-  const qs = [owner && `owner=${encodeURIComponent(owner)}`, etab.length && `etab=${etab.join(",")}`].filter(Boolean).join("&");
-  const ici = `/app/crm/pipeline${qs ? `?${qs}` : ""}`;
+  const ici = `/app/crm/pipeline${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`;
   return (
     <>
       <h1>Pipeline</h1>
       {err && <p className="error">{err}</p>}
       <form data-filtres className="card row filtres-1l" style={{ alignItems: "center", marginBottom: ".4rem" }}>
         <div className="field"><label htmlFor="p-o">Commercial</label><select id="p-o" name="owner" defaultValue={owner}><option value="">Tous</option>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
-        {etabs.length > 1 && <ChoixEtablissements options={etabs} value={etab} />}
       </form>
       {ecrire && (
         <form action={creerOpportunite} className="card row filtres-1l" style={{ alignItems: "flex-end", marginBottom: ".5rem" }}>

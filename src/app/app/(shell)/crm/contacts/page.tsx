@@ -4,18 +4,13 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { frDate } from "@/lib/crm";
-import { ChoixEtablissements } from "@/components/ChoixEtablissements";
-import { codesEtab } from "@/lib/stock-etab";
-import { etablissementsFor } from "@/lib/societe";
 
-type SP = { q?: string; statut?: string; etab?: string };
+type SP = { q?: string; statut?: string };
 /** Contacts du CRM : clients et prospects, dernier achat, CA, interactions, prochaine tâche. */
 export default async function Contacts({ searchParams }: { searchParams: Promise<SP> }) {
   const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
   const { q = "", statut = "" } = sp;
-  const etab = codesEtab(sp.etab, tenant.settings);
-  const etabs = etablissementsFor(tenant.settings).etablissements;
   const r = await pool.query<{ id: string; name: string; status: string; etab: string; phone: string | null; email: string | null; consent: boolean; last: Date | null; ca: number; nb: number; inter: number; tache: string | null }>(
     `select c.id, c.name, c.status, c.phone, c.email, c.marketing_consent as consent, coalesce(c.profile->>'etablissement','') as etab, s.last, coalesce(s.ca,0)::int as ca, coalesce(s.nb,0)::int as nb,
             (select count(*)::int from crm_interactions i where i.customer_id = c.id) as inter,
@@ -23,15 +18,13 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
      from tiers c left join (select customer_id, max(created_at) as last, sum(total_cents) as ca, count(*) as nb from sales where cancels_sale_id is null group by 1) s on s.customer_id = c.id
      where c.tenant_id = $1 and c.type = 'client' and not c.closed and c.anonymized_at is null
        and ($2 = '' or c.status = $2) and ($3 = '' or c.name ilike '%' || $3 || '%' or c.phone ilike '%' || $3 || '%' or c.email ilike '%' || $3 || '%' or c.code ilike '%' || $3 || '%')
-       and (cardinality($4::text[]) = 0 or coalesce(c.profile->>'etablissement','') = '' or c.profile->>'etablissement' = any($4::text[]))
-     order by c.name limit 500`, [tenant.id, statut, q, etab]);
+     order by c.name limit 500`, [tenant.id, statut, q]);
   return (
     <>
       <h1>Contacts</h1>
       <form data-filtres className="card row filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         <div className="field"><label htmlFor="c-q">Nom, téléphone ou e-mail</label><input id="c-q" name="q" defaultValue={q} /></div>
         <div className="field"><label htmlFor="c-st">Type</label><select id="c-st" name="statut" defaultValue={statut}><option value="">Clients et prospects</option><option value="client">Clients</option><option value="prospect">Prospects</option></select></div>
-        {etabs.length > 1 && <ChoixEtablissements options={etabs} value={etab} />}
       </form>
       <ZoneAjustee>
         <table className="list an-liste">
