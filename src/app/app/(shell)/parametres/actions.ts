@@ -15,6 +15,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
+import { lireReglages } from "@/lib/reglages-caisse";
 import { POSTE_COOKIE, caissesFor, optionsCaisse, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 
 const PAGES: Record<string, string> = {
@@ -207,6 +208,7 @@ export async function saveCaisseFiche(f: FormData) {
   } else if (tab === "fonds") {
     c.fund = { amountCents: cents(str(f, "fundAmount")), countAtOpening: on(f, "countAtOpening"), keepAtClosure: on(f, "keepAtClosure") };
   }
+  { const rg = lireReglages(tab, f, c.prefs.reglages); if (rg) c.prefs = { ...c.prefs, reglages: rg }; }
   if (list.every((x) => x.unavailable)) c.unavailable = false; // il faut au moins une caisse disponible
   c.updatedAt = new Date().toISOString();
   c.updatedBy = user.name;

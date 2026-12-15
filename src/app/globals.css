@@ -2989,3 +2989,13 @@ form.filtres-1l > .field { flex: 0 0 auto; }
 .pos-bar .pos-vendeur-btn:hover { background: rgba(255,255,255,.12); }
 .pos-bar .pos-vendeur-btn small { display: block; }
 .pos-bar .pos-vendeur-btn b { display: block; }
+.pf-bloc .chk.pf-sous, .pf-bloc .field.pf-sous { margin-left: 1.5rem; }
+.ops-outils { gap: 1rem; margin: .6rem 0; align-items: center; flex-wrap: wrap; }
+.ops-creer { flex-wrap: nowrap; align-items: center; gap: .5rem; }
+.ops-creer input[name=n_label] { flex: 1 1 14rem; min-width: 12rem; }
+.ops-creer select, .ops-creer .chk { flex: 0 0 auto; }
+table.operations-caisse td input:not([type=checkbox])[name$="_label"] { width: 100%; min-width: 17.5rem; }
+table.operations-caisse th { white-space: normal; }
+table.operations-caisse th:nth-child(n+5):nth-child(-n+7) { width: 4.6rem; text-align: center; }
+table.operations-caisse td:nth-child(n+5):nth-child(-n+7) { text-align: center; }
+table.operations-caisse th:nth-child(2) { width: auto; }

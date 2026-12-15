@@ -699,7 +699,7 @@ export default function Pos(props: {
             <h2 style={{ marginTop: 0 }}>Opération de caisse</h2>
             <div className="field"><label htmlFor="op_code">Opération</label>
               <select id="op_code" value={opForm.code} onChange={(e) => { const o = OPS.find((x) => x.code === e.target.value); setOpForm({ ...opForm, code: e.target.value, reglement: o?.mode ?? "" }); }}>
-                {OPS.map((o) => <option key={o.code} value={o.code}>{o.label} ({o.sens === "sortie" ? "sortie" : "entrée"}, {libellePaiement(settings, o.mode)})</option>)}
+                {OPS.map((o) => <option key={o.code} value={o.code}>{o.abrev ? `${o.abrev} · ` : ""}{o.label} ({o.sens === "sortie" ? "sortie" : "entrée"}, {libellePaiement(settings, o.mode)})</option>)}
               </select>
             </div>
             <div className="field"><label htmlFor="op_montant">Montant (€)</label><input id="op_montant" inputMode="decimal" autoFocus value={opForm.montant} onChange={(e) => setOpForm({ ...opForm, montant: e.target.value })} /></div>

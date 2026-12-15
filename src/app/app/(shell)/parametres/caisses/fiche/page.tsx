@@ -15,6 +15,7 @@ import { depotCaisse, depotsDeCaisse, etablissementDeCaisse } from "@/lib/depots
 import { DepotsCaisse } from "./DepotsCaisse";
 import { PrefsVendeurs } from "./PrefsVendeurs";
 import { PrefsPaiement } from "./PrefsPaiement";
+import { ReglagesBlocs } from "./ReglagesBlocs";
 import { modelesPerso } from "@/lib/catalogue-peripheriques";
 import { removeLogo, saveCaisseFiche, saveLogo } from "../../actions";
 
@@ -221,6 +222,10 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
               <div className="pf-col">
                 <PrefsPaiement p={P.paiement} modes={modes.map((m) => ({ code: m, label: libellePaiement(tenant.settings, m) }))} actifs={O.complements.paiements} />
               </div>
+            </div>
+            <div className="pf-blocs" style={{ marginTop: ".6rem" }}>
+              <div className="pf-col"><ReglagesBlocs onglet="preferences" prefs={P} colonne={0} /></div>
+              <div className="pf-col"><ReglagesBlocs onglet="preferences" prefs={P} colonne={1} /></div>
             </div>
 
             <h2>Modèle de ticket</h2>

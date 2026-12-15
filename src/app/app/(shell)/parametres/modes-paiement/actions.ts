@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { ABREV_RE, codeDe, modesPaiement, proposerAbrev, operationsCaisse, TYPES_MODE, type ModePaiement, type OperationCaisse, type TypeMode } from "@/lib/modes-paiement";
+import { ABREV_OP_RE, ABREV_RE, OPERATIONS_TYPES, codeDe, modesPaiement, proposerAbrev, operationsCaisse, TYPES_MODE, type ModePaiement, type OperationCaisse, type TypeMode } from "@/lib/modes-paiement";
 import type { TenantSettings } from "@/lib/metiers";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -86,19 +86,25 @@ export async function supprimerMode(f: FormData) {
   }, "/app/parametres/modes-paiement", `Mode de paiement supprimé : ${code}`);
 }
 
-const lireOp = (f: FormData, p: string, s: TenantSettings, code: string): OperationCaisse | string => {
+const lireOp = (f: FormData, p: string, s: TenantSettings, code: string, pris: Set<string>): OperationCaisse | string => {
   const label = str(f, `${p}label`).slice(0, 40);
   const mode = str(f, `${p}mode`);
   if (!label) return "Libellé obligatoire.";
   if (!modesPaiement(s).some((m) => m.code === mode)) return "Mode de paiement inconnu.";
-  return { code, label, sens: str(f, `${p}sens`) === "sortie" ? "sortie" : "entree", mode, reglementLibre: f.get(`${p}libre`) === "on", commentaire: f.get(`${p}comm`) === "on", actif: f.get(`${p}actif`) === "on" };
+  let abrev = str(f, `${p}abrev`).toUpperCase();
+  if (!abrev) abrev = proposerAbrev(label, pris);
+  if (!ABREV_OP_RE.test(abrev)) return `Code « ${abrev} » : 2 à 5 lettres (A à Z), sans chiffre ni symbole.`;
+  if (pris.has(abrev)) return `Le code ${abrev} est déjà pris par une autre opération.`;
+  pris.add(abrev);
+  return { code, abrev, label, sens: str(f, `${p}sens`) === "sortie" ? "sortie" : "entree", mode, reglementLibre: f.get(`${p}libre`) === "on", commentaire: f.get(`${p}comm`) === "on", actif: f.get(`${p}actif`) === "on" };
 };
 
 export async function enregistrerOperations(f: FormData) {
   await enregistrer((s) => {
     const ops: OperationCaisse[] = [];
+    const pris = new Set<string>();
     for (const o of operationsCaisse(s)) {
-      const r = lireOp(f, `${o.code}_`, s, o.code);
+      const r = lireOp(f, `${o.code}_`, s, o.code, pris);
       if (typeof r === "string") return r;
       ops.push(r);
     }
@@ -109,7 +115,7 @@ export async function enregistrerOperations(f: FormData) {
 export async function ajouterOperation(f: FormData) {
   await enregistrer((s) => {
     const ops = operationsCaisse(s);
-    const r = lireOp(f, "n_", s, codeDe(str(f, "n_label"), ops.map((o) => o.code)));
+    const r = lireOp(f, "n_", s, codeDe(str(f, "n_label"), ops.map((o) => o.code)), new Set(ops.map((o) => o.abrev).filter((x): x is string => !!x)));
     if (typeof r === "string") return r;
     s.company!.operationsCaisse = [...ops, { ...r, actif: true }];
   }, "/app/parametres/operations-caisse", `Opération de caisse créée : ${str(f, "n_label")}`);
@@ -123,4 +129,50 @@ export async function supprimerOperation(f: FormData) {
     if (n) return "Opération déjà utilisée : décoche « Active » pour ne plus la proposer.";
     s.company!.operationsCaisse = operationsCaisse(s).filter((o) => o.code !== code);
   }, "/app/parametres/operations-caisse", `Opération de caisse supprimée : ${code}`);
+}
+
+/** Ajoute la liste type d'opérations de caisse (celles dont le code existe déjà ne sont pas touchées). */
+export async function ajouterOperationsTypes() {
+  await enregistrer((s) => {
+    const ops = [...operationsCaisse(s)];
+    const abrevs = new Set(ops.map((o) => o.abrev).filter(Boolean));
+    const codes = new Set(ops.map((o) => o.code));
+    for (const t of OPERATIONS_TYPES) {
+      if (abrevs.has(t.abrev)) continue;
+      const mode = modesPaiement(s).some((m) => m.code === t.mode) ? t.mode : "especes";
+      let code = t.abrev.toLowerCase();
+      while (codes.has(code)) code += "_";
+      codes.add(code);
+      ops.push({ code, abrev: t.abrev, label: t.label, sens: t.sens, mode, reglementLibre: t.libre, commentaire: t.comm, actif: t.actif });
+    }
+    s.company!.operationsCaisse = ops;
+  }, "/app/parametres/operations-caisse", "Opérations de caisse types ajoutées");
+}
+
+/** Import d'un fichier CSV (séparateur « ; » ou « , ») : colonnes Code, Libellé, puis Sens (entrée/sortie) et Mode facultatifs. */
+export async function importerOperations(f: FormData) {
+  const fichier = f.get("fichier");
+  const texte = fichier instanceof File ? await fichier.text() : "";
+  await enregistrer((s) => {
+    if (!texte.trim()) return "Fichier vide ou illisible : enregistre-le au format CSV.";
+    const ops = [...operationsCaisse(s)];
+    const abrevs = new Set(ops.map((o) => o.abrev).filter(Boolean));
+    const codes = new Set(ops.map((o) => o.code));
+    const lignes = texte.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+    const sep = (lignes[0].match(/;/g) ?? []).length >= (lignes[0].match(/,/g) ?? []).length ? ";" : ",";
+    let ajoutees = 0;
+    for (const l of lignes) {
+      const [c, lib, sens, mode] = l.split(sep).map((x) => x.trim().replace(/^"|"$/g, ""));
+      const abrev = (c ?? "").toUpperCase();
+      if (!ABREV_OP_RE.test(abrev) || !lib || abrevs.has(abrev)) continue; // en-tête, doublon ou ligne invalide : ignorée
+      const m = modesPaiement(s).some((x) => x.code === mode) ? mode : "especes";
+      let code = abrev.toLowerCase();
+      while (codes.has(code)) code += "_";
+      abrevs.add(abrev); codes.add(code);
+      ops.push({ code, abrev, label: lib.slice(0, 40), sens: /^sortie/i.test(sens ?? "") ? "sortie" : "entree", mode: m, reglementLibre: false, commentaire: false, actif: true });
+      ajoutees++;
+    }
+    if (!ajoutees) return "Aucune opération à ajouter : colonnes attendues Code (2 à 5 lettres), Libellé, puis Sens et Mode facultatifs.";
+    s.company!.operationsCaisse = ops;
+  }, "/app/parametres/operations-caisse", "Opérations de caisse importées");
 }

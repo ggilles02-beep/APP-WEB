@@ -419,6 +419,8 @@ export type CaissePrefs = {
     retour: "avoir"; // mode de remboursement d'un retour de ticket
     liaison: boolean; // liaison des règlements aux pièces (enregistré seulement)
   };
+  /** Autres réglages de la fiche caisse décrits dans lib/reglages-caisse.ts (clé → valeur). */
+  reglages?: Record<string, boolean | string | number>;
 };
 /** Modèle de ticket (général dans Paramètres > Modèle de ticket, ou propre à une caisse). */
 export type TicketModel = { header: string; footer: string; showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean; mise?: string };

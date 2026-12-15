@@ -35,7 +35,28 @@ export function libellesPaiement(s: TenantSettings | null | undefined): Record<s
   return { ...PAYMENT_LABELS, ...Object.fromEntries(modesPaiement(s).map((m) => [m.code, m.label])) };
 }
 
-export type OperationCaisse = { code: string; label: string; sens: "entree" | "sortie"; mode: string; reglementLibre: boolean; commentaire: boolean; actif: boolean };
+export type OperationCaisse = { code: string; abrev?: string; label: string; sens: "entree" | "sortie"; mode: string; reglementLibre: boolean; commentaire: boolean; actif: boolean };
+export const ABREV_OP_RE = /^[A-Z]{2,5}$/;
+/** Liste type des opérations de caisse (GYL 15 déc.) : code de 3 à 5 lettres, sens et mode liés. ECART et EMP sont créées inactives (voir la page). */
+export const OPERATIONS_TYPES: { abrev: string; label: string; sens: "entree" | "sortie"; mode: string; libre: boolean; comm: boolean; actif: boolean }[] = [
+  { abrev: "ABA", label: "Acquisition de bon d'achat", sens: "entree", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "ABF", label: "Acquisition de bon d'achat de fidélité", sens: "entree", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "AFI", label: "Acquisition de bon d'achat fidélité", sens: "entree", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "BCA", label: "Acquisition de bon cadeau", sens: "entree", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "ECART", label: "Écart de caisse", sens: "sortie", mode: "especes", libre: false, comm: true, actif: false },
+  { abrev: "ECC", label: "Encaissement de crédit", sens: "entree", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "ECD", label: "Encaissement de chèque différé", sens: "entree", mode: "cheque", libre: false, comm: false, actif: true },
+  { abrev: "ED", label: "Entrée diverse", sens: "entree", mode: "especes", libre: false, comm: true, actif: true },
+  { abrev: "EMP", label: "Échange de mode de paiement", sens: "entree", mode: "especes", libre: true, comm: true, actif: false },
+  { abrev: "FD", label: "Fond de caisse", sens: "entree", mode: "especes", libre: false, comm: false, actif: true },
+  { abrev: "FDI", label: "Frais divers", sens: "sortie", mode: "especes", libre: false, comm: true, actif: true },
+  { abrev: "PRE", label: "Prélèvement", sens: "sortie", mode: "especes", libre: false, comm: true, actif: true },
+  { abrev: "RA", label: "Remboursement d'arrhes", sens: "sortie", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "RAV", label: "Remboursement d'avoir", sens: "sortie", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "RBA", label: "Remboursement de bon d'achat", sens: "sortie", mode: "especes", libre: true, comm: false, actif: true },
+  { abrev: "SD", label: "Sortie diverse", sens: "sortie", mode: "especes", libre: false, comm: true, actif: true },
+  { abrev: "VA", label: "Versement d'arrhes", sens: "entree", mode: "especes", libre: true, comm: false, actif: true },
+];
 export function operationsCaisse(s: TenantSettings | null | undefined): OperationCaisse[] {
   return (Array.isArray(s?.company?.operationsCaisse) ? s!.company!.operationsCaisse : []) as OperationCaisse[];
 }
