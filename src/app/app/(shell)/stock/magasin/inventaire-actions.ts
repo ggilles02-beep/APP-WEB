@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireAction } from "@/lib/auth";
 import { lirePreference } from "@/app/app/preferences-actions";
@@ -43,6 +43,36 @@ export async function creerInventaireCaisse(f: FormData) {
     lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: stockDep.get(p.id)?.cumul ?? 0, counted: null })),
   }).returning();
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Inventaire I${String(number).padStart(5, "0")} créé depuis la caisse (${per.etab} / ${per.depot}, ${rows.length} article(s))` });
+  revalidatePath("/app/stock", "layout");
+  redirect(`${BASE}/fiche?id=${inv.id}`);
+}
+
+/**
+ * Création depuis la liste choisie par critères (même liste que le back office). Établissement et dépôt toujours ceux de la caisse ;
+ * les articles cochés sont revérifiés côté serveur (de ce client, suivis en stock, non génériques).
+ */
+export async function creerInventaireCaisseSelection(f: FormData) {
+  const { user, tenant, per } = await contexte();
+  const total = str(f, "type") === "total";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const ids = [...new Set(f.getAll("ids").map(String).filter(Boolean))];
+  if (!total && !ids.length) redirect(`${BASE}/nouveau?err=vide`);
+  const P = schema.products;
+  let rows = await db.select({ p: P, category: schema.categories.name }).from(P).leftJoin(schema.categories, eq(schema.categories.id, P.categoryId))
+    .where(and(eq(P.tenantId, tenant.id), isNotNull(P.stock), ...(total ? [] : [inArray(P.id, ids)]))).orderBy(schema.categories.name, P.name);
+  const parents = new Set(rows.map(({ p }) => p.parentId).filter(Boolean));
+  rows = rows.filter(({ p }) => !parents.has(p.id) && (total ? p.active || (p.stock ?? 0) !== 0 : true));
+  if (!rows.length) redirect(`${BASE}/nouveau?err=vide`);
+  const dernier = await db.query.inventories.findMany({ where: eq(schema.inventories.tenantId, tenant.id), columns: { number: true }, orderBy: (t, { desc }) => [desc(t.number)], limit: 1 });
+  const number = (dernier[0]?.number ?? 0) + 1;
+  const stockDep = await stockDesDepots(tenant.id, rows.map(({ p }) => p.id), [per.depot]);
+  const jour = date.split("-").reverse().join("/");
+  const [inv] = await db.insert(schema.inventories).values({
+    tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant", dateInventaire: date, etablissement: per.etab, depot: per.depot,
+    label: (str(f, "label") || [`Inventaire du ${jour}`, total ? "total" : str(f, "criteres") || "tournant"].filter(Boolean).join(" — ")).slice(0, 80),
+    lines: rows.map(({ p, category }) => ({ productId: p.id, name: p.name, sku: p.sku, category, expected: stockDep.get(p.id)?.cumul ?? 0, counted: null })),
+  }).returning();
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "stock", message: `Inventaire I${String(number).padStart(5, "0")} créé depuis la caisse (${total ? "total" : "tournant"}, ${per.etab} / ${per.depot}, ${rows.length} article(s))` });
   revalidatePath("/app/stock", "layout");
   redirect(`${BASE}/fiche?id=${inv.id}`);
 }

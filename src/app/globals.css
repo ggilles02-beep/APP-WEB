@@ -2941,3 +2941,11 @@ form.filtres-1l > .field { flex: 0 0 auto; }
 .flash-table thead .flash-col1 { background: #f5f8fc; z-index: 3; }
 .flash-table .flash-mis td { background: #fff7e6; }
 .flash-table .flash-mis .flash-col1 { background: #fff7e6; font-weight: 700; }
+
+/* Inventaire en caisse : critères à gauche, couverture du cycle à droite (GYL 15 déc.) */
+.inv-caisse-2col { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: .6rem; align-items: start; }
+.inv-couverture { position: sticky; top: 0; }
+.inv-couv-tot { margin: .1rem 0 .3rem; font-size: .9rem; }
+.inv-couv-zone { max-height: 52vh; overflow: auto; }
+.inv-grille .chk.inv-large { grid-column: 1 / -1; }
+@media (max-width: 900px) { .inv-caisse-2col { grid-template-columns: 1fr; } }

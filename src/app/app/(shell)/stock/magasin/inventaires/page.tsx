@@ -6,7 +6,6 @@ import { INV_STATUS, ref } from "@/lib/achats";
 import { lirePreference } from "@/app/app/preferences-actions";
 import { perimetreCaisse } from "@/lib/inventaire-caisse";
 import { listeDepots } from "@/lib/inventaire-depots";
-import { creerInventaireCaisse } from "../inventaire-actions";
 
 const ERR: Record<string, string> = { vide: "Aucun article suivi en stock pour cet inventaire.", depot: "Cette caisse n'a pas de dépôt : l'inventaire est impossible.", perimetre: "Cet inventaire n'est pas celui du dépôt de cette caisse." };
 
@@ -15,8 +14,6 @@ export default async function InventairesCaisse({ searchParams }: { searchParams
   const { tenant } = await requireAction("inventaireCaisse");
   const sp = await searchParams;
   const per = await perimetreCaisse(tenant.settings, (await lirePreference("etablissement")) as string | null);
-  const produits = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenant.id), columns: { profile: true, stock: true } });
-  const familles = [...new Set(produits.filter((p) => p.stock !== null).map((p) => String((p.profile as Record<string, unknown>).famille ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const rows = (await db.query.inventories.findMany({ where: eq(schema.inventories.tenantId, tenant.id), orderBy: desc(schema.inventories.number), limit: 300 }))
     .filter((i) => i.etablissement === per.etab && listeDepots(i.depot).includes(per.depot)).slice(0, 40);
   return (
@@ -25,13 +22,7 @@ export default async function InventairesCaisse({ searchParams }: { searchParams
       <p className="muted" style={{ marginTop: "-.5rem" }}>Magasin {per.etab} · {per.etabName} · dépôt {per.depot}</p>
       {sp.ok === "abandon" && <p className="ok">Inventaire abandonné : aucun stock n&apos;a été modifié.</p>}
       {sp.err && ERR[sp.err] && <p className="error">{ERR[sp.err]}</p>}
-      <form action={creerInventaireCaisse} className="row" style={{ gap: ".6rem", alignItems: "flex-end", margin: ".4rem 0 .8rem" }}>
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor="famille">Périmètre</label>
-          <select id="famille" name="famille"><option value="">Inventaire complet du dépôt</option>{familles.map((f) => <option key={f} value={f}>Famille {f}</option>)}</select>
-        </div>
-        <button className="btn btn-primary" style={{ minHeight: 44 }}>Créer un inventaire</button>
-      </form>
+      <div className="row" style={{ margin: ".4rem 0 .8rem" }}><Link className="btn btn-primary" style={{ minHeight: 44 }} href="/app/stock/magasin/inventaires/nouveau">Créer un inventaire</Link></div>
       <table className="list an-liste">
         <thead><tr><th>N°</th><th>Date</th><th>Libellé</th><th className="num">Articles</th><th className="num">Comptés</th><th className="num">Avec écart</th><th>Statut</th></tr></thead>
         <tbody>
