@@ -328,6 +328,16 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
           </div>
         )}
 
+        {tab.key === "impression" && (
+          <>
+            <div className="pf-blocs">
+              <div className="pf-col"><ReglagesBlocs onglet="impression" prefs={P} ids={["clotures", "reglements"]} modeles={modelesImpression} /></div>
+              <div className="pf-col"><ReglagesBlocs onglet="impression" prefs={P} ids={["stats"]} modeles={modelesImpression} /></div>
+            </div>
+            <div style={{ marginTop: ".6rem" }}><ReglagesBlocs onglet="impression" prefs={P} ids={["bons"]} modeles={modelesImpression} /></div>
+          </>
+        )}
+
         {tab.key === "retours" && (
           <div className="form-grid">
             <div className="field">

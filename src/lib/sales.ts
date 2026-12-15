@@ -12,6 +12,10 @@ import { ajusterDepot, principalDe, stockParDepot } from "./transferts";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { debiterBon } from "./retours";
 import { appliquerPromos, instantParis, reglagesPromo, type PromoAppliquee } from "./promotions";
+import bcrypt from "bcryptjs";
+import { droitsDe, remiseMaxDe } from "./droits";
+import { exigence } from "./accord-remise";
+import { logEvent } from "./events";
 import { libellePaiement } from "./modes-paiement";
 import { chargerPromos, estFidele, ligneP } from "./promotions-serveur";
 
@@ -33,6 +37,7 @@ export const saleInput = z.object({
   customerId: z.uuid().nullable().optional(),
   extra: z.record(z.string(), z.string()).default({}),
   caisseCode: z.string().max(10).optional(),
+  accord: z.object({ email: z.string().max(120), password: z.string().max(200) }).optional(), // accord de remise (seuils de la fiche caisse)
 });
 export type SaleInput = z.input<typeof saleInput>;
 
@@ -153,13 +158,35 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       remaining -= applied;
     });
     // Contrôles des remises manuelles seulement (les promotions n'entrent pas dans le maximum du vendeur ni de l'article).
+    type Besoin = { niveau: "responsable" | "gerant"; pct: number };
+    let besoin = null as Besoin | null;
     for (const l of lines) {
-      if (maxDiscountPct < 100 && l.discount * 100 > l.gross * maxDiscountPct + 1) {
-        throw new Error(maxDiscountPct <= 0 ? "Tu n'as pas le droit de faire des remises" : `Remise supérieure au maximum autorisé (${maxDiscountPct} %)`);
+      if (l.discount > 0 && l.gross > 0) {
+        const ex = exigence(caisse?.prefs, maxDiscountPct, l.discount, l.gross);
+        if (ex.niveau === "refus") throw new Error(maxDiscountPct <= 0 && !caisse?.prefs.reglages?.seuil2 ? "Tu n'as pas le droit de faire des remises" : `Remise supérieure au maximum autorisé (${ex.max} %)`);
+        if (ex.niveau !== "libre") {
+          const pct = (l.discount * 100) / l.gross;
+          const avant = besoin as Besoin | null;
+          besoin = { niveau: avant?.niveau === "gerant" || ex.niveau === "gerant" ? "gerant" : "responsable", pct: Math.max(pct, avant?.pct ?? 0) };
+        }
       }
       // Remise maximale fixée dans la fiche article (onglet Tarification).
       const max = typeof l.p.profile.remiseMax === "number" ? l.p.profile.remiseMax : null;
       if (max != null && l.discount * 100 > l.gross * max + 1) throw new Error(`Remise sur « ${l.p.name} » supérieure à son maximum (${max} %)`);
+    }
+    // Remise au-dessus de la limite du vendeur mais dans un palier de la fiche caisse : accord d'une autre personne, relu ici.
+    if (besoin) {
+      const a = input.accord;
+      const exigeTexte = besoin.niveau === "gerant" ? "d'un gérant" : "d'un responsable";
+      if (!a?.email || !a.password) throw new Error(`Cette remise (${Math.round(besoin.pct * 10) / 10} %) demande l'accord ${exigeTexte}.`);
+      const u = await tx.query.users.findFirst({ where: and(eq(schema.users.tenantId, tenantId), eq(schema.users.email, a.email.toLowerCase().trim()), eq(schema.users.active, true)) });
+      if (!u || !(await bcrypt.compare(a.password, u.passwordHash))) throw new Error("Accord refusé : identifiant ou mot de passe incorrect.");
+      if (u.id === userId) throw new Error("L'accord doit venir d'une autre personne que le vendeur.");
+      const dr = droitsDe({ id: u.id, role: u.role }, settings, "");
+      const ok = besoin.niveau === "gerant" ? dr.gerant : remiseMaxDe(dr) >= besoin.pct;
+      if (!ok) throw new Error(`Accord refusé : ${u.name} n'a pas le droit d'accorder cette remise (${exigeTexte} est demandé).`);
+      input.extra = { ...input.extra, accordRemise: `${u.name} (${Math.round(besoin.pct * 10) / 10} %)` };
+      await logEvent({ tenantId, userId: u.id, userName: u.name, type: "remise", message: `Accord de remise de ${Math.round(besoin.pct * 10) / 10} % donné par ${u.name} (${besoin.niveau === "gerant" ? "gérant" : "responsable"}) à la caisse « ${caisse?.label ?? "?"} »` });
     }
 
     const total = lines.reduce((s, l) => s + l.total, 0);

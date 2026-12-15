@@ -12,6 +12,7 @@ export const EVENT_TYPES: Record<string, string> = {
   correction: "Correction de ticket",
   retour: "Retour client",
   tiroir: "Tiroir-caisse",
+  remise: "Accord de remise",
   article: "Articles",
   stock: "Stock",
   requete: "Requêtes SQL",
