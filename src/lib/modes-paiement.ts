@@ -1,11 +1,33 @@
 // Modes de paiement (fournis + créés dans Paramètres) et opérations de caisse liées à un mode (GYL 10 déc.).
 import { PAYMENT_LABELS, type TenantSettings } from "./metiers";
 
-export const TYPES_MODE = { especes: "Espèces", carte: "Carte", cheque: "Chèque", titre: "Titre / ticket", avoir: "Avoir", bon: "Bon d'achat", virement: "Virement", autre: "Autre" } as const;
+export const TYPES_MODE = { especes: "Espèces", carte: "Carte", cheque: "Chèque", titre: "Titre / ticket", avoir: "Avoir", bon: "Bon d'achat", bon_fidelite: "Bon d'achat fidélité", carte_cadeau: "Carte cadeau", cheque_differe: "Chèque différé", arrhes: "Arrhes déjà versées", reste_du: "Reste dû", virement: "Virement", autre: "Autre" } as const;
 export type TypeMode = keyof typeof TYPES_MODE;
 /** `code` = clé interne stable (stockée dans tickets, règlements, clôtures : jamais modifiée, chaîne NF525).
  *  `abrev` = code de 3 lettres affiché et saisi par l'utilisateur (GYL 11 déc.). */
-export type ModePaiement = { code: string; abrev: string; label: string; type: TypeMode; fourni?: boolean };
+export type ModePaiement = { code: string; abrev: string; label: string; type: TypeMode; fourni?: boolean; devise?: string; coffre?: boolean };
+/** Devise et « remis au coffre » de chaque mode (enregistrés seulement : la caisse n'en tient pas encore compte). */
+export type OptsPaiement = Record<string, { devise?: string; coffre?: boolean }>;
+/** Liste type de modes de paiement (GYL 15 déc.) : [code 3 lettres, libellé, devise, type, utilisable en caisse]. Les modes déjà fournis (espèces, carte, chèque, avoir reçu) ne sont pas recréés. */
+export const MODES_TYPES: [string, string, string, TypeMode, boolean][] = [
+  ["AEE", "American Express Euro", "EUR", "carte", true],
+  ["ARE", "Arrhes déjà versées Euro", "EUR", "arrhes", true],
+  ["AVE", "Avoir émis Euro", "EUR", "avoir", true],
+  ["BAF", "Bon d'achat fidélité", "EUR", "bon_fidelite", true],
+  ["BOC", "Bon cadeau", "EUR", "carte_cadeau", true],
+  ["BON", "Bon d'achat Euro", "EUR", "bon", true],
+  ["CDE", "Chèque différé Euro", "EUR", "cheque_differe", true],
+  ["DIV", "Divers", "EUR", "autre", false],
+  ["ECA", "Écart de change", "EUR", "autre", true],
+  ["ECC", "Écart de caisse", "EUR", "especes", true],
+  ["ESD", "Espèces Dollars", "USD", "especes", true],
+  ["LCR", "L.C.R.", "EUR", "autre", false],
+  ["PRL", "Prélèvement", "EUR", "autre", false],
+  ["RDE", "Reste dû Euro", "EUR", "reste_du", true],
+  ["TRA", "Traite acceptée", "EUR", "autre", false],
+  ["TRD", "Traite domiciliée", "EUR", "autre", false],
+  ["VIR", "Virement", "EUR", "virement", true],
+];
 export const ABREV_RE = /^[A-Z]{3}$/;
 const ABREV_FOURNIES: Record<string, string> = { especes: "ESP", cb: "CBC", cheque: "CHQ", ticket_resto: "TKR", avoir: "AVR" };
 
@@ -22,7 +44,8 @@ export function modesPaiement(s: TenantSettings | null | undefined): ModePaiemen
   const libelles = (s?.company?.libellesPaiement ?? {}) as Record<string, string>;
   const crees = (Array.isArray(s?.company?.modesPaiement) ? s!.company!.modesPaiement : []) as ModePaiement[];
   const abrevs = (s?.company?.abrevPaiement ?? {}) as Record<string, string>;
-  const liste = [...FOURNIS.map((m) => ({ ...m, abrev: abrevs[m.code] || ABREV_FOURNIES[m.code], label: libelles[m.code] || m.label })), ...crees.filter((m) => m && m.code && !FOURNIS.some((f) => f.code === m.code)).map((m) => ({ ...m, abrev: m.abrev || "" }))];
+  const opts = (s?.company?.optsPaiement ?? {}) as OptsPaiement;
+  const liste = [...FOURNIS.map((m) => ({ ...m, abrev: abrevs[m.code] || ABREV_FOURNIES[m.code], label: libelles[m.code] || m.label })), ...crees.filter((m) => m && m.code && !FOURNIS.some((f) => f.code === m.code)).map((m) => ({ ...m, abrev: m.abrev || "" }))].map((m) => ({ ...m, devise: opts[m.code]?.devise || m.devise || "EUR", coffre: opts[m.code]?.coffre ?? m.coffre ?? false }));
   // Modes créés avant cette règle : code de 3 lettres proposé d'après le libellé, unique.
   const pris = new Set(liste.map((m) => m.abrev).filter(Boolean));
   return liste.map((m) => { if (m.abrev) return m; const a = proposerAbrev(m.label, pris); pris.add(a); return { ...m, abrev: a }; });

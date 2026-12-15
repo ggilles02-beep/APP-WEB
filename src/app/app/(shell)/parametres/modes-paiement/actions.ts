@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { ABREV_OP_RE, ABREV_RE, OPERATIONS_TYPES, codeDe, modesPaiement, proposerAbrev, operationsCaisse, TYPES_MODE, type ModePaiement, type OperationCaisse, type TypeMode } from "@/lib/modes-paiement";
+import { MODES_TYPES, ABREV_OP_RE, ABREV_RE, OPERATIONS_TYPES, codeDe, modesPaiement, proposerAbrev, operationsCaisse, TYPES_MODE, type ModePaiement, type OperationCaisse, type TypeMode } from "@/lib/modes-paiement";
 import type { TenantSettings } from "@/lib/metiers";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -42,6 +42,9 @@ export async function enregistrerModes(f: FormData) {
       else crees.push({ code: m.code, abrev, label, type: typeDe(str(f, `t_${m.code}`)) });
     }
     s.company!.abrevPaiement = abrevs;
+    const opts: Record<string, { devise: string; coffre: boolean }> = {};
+    for (const m of tous) opts[m.code] = { devise: str(f, `d_${m.code}`) || m.devise || "EUR", coffre: f.get(`k_${m.code}`) === "on" };
+    s.company!.optsPaiement = opts;
     const actifs = tous.map((m) => m.code).filter((c) => f.get(`a_${c}`) === "on");
     if (!actifs.length) return "Au moins un mode de paiement doit rester actif.";
     s.company!.libellesPaiement = libelles;
@@ -63,6 +66,23 @@ export async function ajouterMode(f: FormData) {
     s.company!.modesPaiement = [...(s.company!.modesPaiement ?? []), m];
     s.paymentMethods = [...s.paymentMethods, m.code];
   }, "/app/parametres/modes-paiement", `Mode de paiement créé : ${label}`);
+}
+
+/** Ajoute les modes de la liste type qui n'existent pas encore (même code ou même libellé = ignoré). */
+export async function chargerListeType() {
+  await enregistrer((s) => {
+    const tous = modesPaiement(s);
+    const codes = tous.map((m) => m.code);
+    const abrevs = new Set(tous.map((m) => m.abrev));
+    const libs = new Set(tous.map((m) => m.label.toLowerCase()));
+    for (const [abrev, label, devise, type, caisse] of MODES_TYPES) {
+      if (abrevs.has(abrev) || libs.has(label.toLowerCase())) continue;
+      const code = codeDe(label, codes); codes.push(code); abrevs.add(abrev);
+      s.company!.modesPaiement = [...(s.company!.modesPaiement ?? []), { code, abrev, label, type }];
+      s.company!.optsPaiement = { ...(s.company!.optsPaiement ?? {}), [code]: { devise, coffre: false } };
+      if (caisse) s.paymentMethods = [...s.paymentMethods, code];
+    }
+  }, "/app/parametres/modes-paiement", "Liste type de modes de paiement chargée");
 }
 
 /** Un mode déjà utilisé (ticket ou opération) ne se supprime pas : il se désactive. */
