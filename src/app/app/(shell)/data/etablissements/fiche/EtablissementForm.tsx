@@ -49,6 +49,7 @@ export function EtablissementForm({ e, depots, listes, nextCode, caisses, action
           <input id="f-code" name="code" defaultValue={e?.code ?? ""} placeholder={`Automatique : ${nextCode}`} />
         </div>
       </div>
+      <div className="onglets-bloc">
       <div className="tabs" style={{ marginBottom: "1rem" }}>
         <button type="button" className={`tab ${tab === "general" ? "on" : ""}`} onClick={() => setTab("general")}>Général</button>
         <button type="button" className={`tab ${tab === "infos" ? "on" : ""}`} onClick={() => setTab("infos")}>Informations</button>
@@ -125,6 +126,8 @@ export function EtablissementForm({ e, depots, listes, nextCode, caisses, action
       {e && (e.createdAt || e.updatedAt) && (
         <p className="audit">{e.createdAt ? `Créé le ${e.createdAt}${e.createdBy ? ` par ${e.createdBy}` : ""}` : ""}{e.updatedAt ? `${e.createdAt ? " · " : ""}Modifié le ${e.updatedAt}${e.updatedBy ? ` par ${e.updatedBy}` : ""}` : ""}</p>
       )}
+      </div>
+
       {formErr && <p className="err-box" role="alert">⚠ {formErr}</p>}
       <div className="row" style={{ marginTop: ".6rem" }}><button className="btn btn-primary">Enregistrer</button></div>
     </form>

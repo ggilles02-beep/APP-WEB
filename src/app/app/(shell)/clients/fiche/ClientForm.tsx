@@ -84,6 +84,7 @@ export function ClientForm({
         </div>
       </div>
 
+      <div className="onglets-bloc">
       <div className="tabs" style={{ marginBottom: "1rem" }}>
         <button type="button" className={`tab ${tab === "general" ? "on" : ""}`} onClick={() => setTab("general")}>Général</button>
         <button type="button" className={`tab ${tab === "infos" ? "on" : ""}`} onClick={() => setTab("infos")}>Informations</button>
@@ -182,6 +183,8 @@ export function ClientForm({
       {c && (
         <p className="audit">Créé le {c.createdAt}{c.createdBy ? ` par ${c.createdBy}` : ""}{c.updatedAt ? ` · Modifié le ${c.updatedAt}${c.updatedBy ? ` par ${c.updatedBy}` : ""}` : ""}</p>
       )}
+      </div>
+
       {formErr && <p className="err-box" role="alert">⚠ {formErr}</p>}
       <div className="row" style={{ marginTop: ".6rem" }}><button className="btn btn-primary">Enregistrer</button></div>
     </form>

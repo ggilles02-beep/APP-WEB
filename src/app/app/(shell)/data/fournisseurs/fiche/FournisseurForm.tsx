@@ -60,6 +60,7 @@ export function FournisseurForm({
         </div>
       </div>
 
+      <div className="onglets-bloc">
       <div className="tabs" style={{ marginBottom: "1rem" }}>
         <button type="button" className={`tab ${tab === "general" ? "on" : ""}`} onClick={() => setTab("general")}>Général</button>
         <button type="button" className={`tab ${tab === "infos" ? "on" : ""}`} onClick={() => setTab("infos")}>Informations</button>
@@ -150,6 +151,8 @@ export function FournisseurForm({
       {f && (f.createdAt || f.updatedAt) && (
         <p className="audit">{f.createdAt ? `Créé le ${f.createdAt}${f.createdBy ? ` par ${f.createdBy}` : ""}` : ""}{f.updatedAt ? `${f.createdAt ? " · " : ""}Modifié le ${f.updatedAt}${f.updatedBy ? ` par ${f.updatedBy}` : ""}` : ""}</p>
       )}
+      </div>
+
       {formErr && <p className="err-box" role="alert">⚠ {formErr}</p>}
       <div className="row" style={{ marginTop: ".6rem" }}><button className="btn btn-primary">{choix && !f ? "Créer et choisir" : "Enregistrer"}</button></div>
     </form>

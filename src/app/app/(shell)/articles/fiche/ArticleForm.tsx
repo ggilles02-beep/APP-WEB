@@ -594,6 +594,7 @@ export function ArticleForm({
         </div>
       </div>
 
+      <div className="onglets-bloc">
       <div className="tabs" style={{ marginBottom: "1rem" }} role="tablist">
         {([["general", "Général"], ["tarif", "Tarification"], ["refs", "Référencement"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Dimension (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}</button>
@@ -917,6 +918,8 @@ export function ArticleForm({
           <p className="muted">Les informations apparaîtront après l&apos;enregistrement de l&apos;article.</p>
         )}
         <Soon>Historique des prix et des modifications.</Soon>
+      </div>
+
       </div>
 
       {formErr && <p className="err-box" role="alert">⚠ {formErr}</p>}
