@@ -38,6 +38,35 @@ export const BLOCS: Bloc[] = [
     { cle: "attenteClient", label: "Proposer les tickets du client", type: "bool", def: false, dep: "attenteActive" },
     { cle: "attenteJours", label: "Nombre de jours d'historisation", type: "number", def: 0, max: 365, dep: "attenteActive", reel: true },
   ] },
+  { id: "ouvfer", onglet: "journee", colonne: 0, titre: "Ouverture et fermeture de journée", champs: [
+    { cle: "exceptionTaxation", label: "Exception de taxation", type: "bool", def: false },
+    { cle: "gestionEvenements", label: "Gestion des évènements", type: "bool", def: true },
+    { cle: "saisieTemps", label: "Saisie des temps", type: "bool", def: false },
+    { cle: "razChrono", label: "Chrono réf. interne", type: "select", def: "systematique", options: [{ v: "systematique", l: "Systématique" }, { v: "jamais", l: "Jamais" }, { v: "demande", l: "À la demande" }] },
+    { cle: "remiseBanque", label: "Remise en banque", type: "bool", def: false },
+    { cle: "deconnexionFin", label: "Déconnexion en fin de journée", type: "bool", def: false },
+    { cle: "detailJournal", label: "Détail de la pièce au journal", type: "bool", def: false },
+  ] },
+  { id: "alertes", onglet: "journee", colonne: 1, titre: "Alertes", champs: [
+    { cle: "alCaissesOuvertes", label: "Caisses ouvertes", type: "bool", def: true },
+    { cle: "alAnnonces", label: "Annonces non validées", type: "bool", def: true },
+    { cle: "alDemandeTransfert", label: "Demande de transfert", type: "bool", def: false },
+    { cle: "alChequesDiffres", label: "Chèques différés", type: "bool", def: false },
+    { cle: "alPropTransfert", label: "Proposition de transfert", type: "bool", def: false },
+    { cle: "alPropCommande", label: "Proposition de commande", type: "bool", def: false },
+    { cle: "alPropAchat", label: "Proposition d'achat", type: "bool", def: false },
+    { cle: "alInventaire", label: "Inventaire", type: "bool", def: false },
+  ] },
+  { id: "controle", onglet: "journee", colonne: 1, titre: "Contrôle caisse", champs: [
+    { cle: "controleCaisse", label: "Contrôle de la caisse", type: "bool", def: true },
+    { cle: "controleSur", label: "Sur les modes", type: "text", def: "", dep: "controleCaisse" },
+    { cle: "controleOpEcart", label: "Opération d'écart", type: "text", def: "ECART", dep: "controleCaisse" },
+    { cle: "aveugle", label: "Saisie en aveugle", type: "bool", def: false, dep: "controleCaisse" },
+    { cle: "enveloppe", label: "N° d'enveloppe", type: "bool", def: false, dep: "controleCaisse" },
+    { cle: "piecesBillets", label: "Saisie des pièces et billets", type: "bool", def: false, dep: "controleCaisse" },
+    { cle: "tiroirAuto", label: "Ouverture auto du tiroir", type: "bool", def: true, dep: "controleCaisse" },
+    { cle: "motiverEcarts", label: "Motiver les écarts", type: "bool", def: false, dep: "controleCaisse" },
+  ] },
 ];
 
 type Valeur = boolean | string | number;

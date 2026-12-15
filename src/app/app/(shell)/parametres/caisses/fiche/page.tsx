@@ -27,9 +27,7 @@ const TABS: { key: string; label: string; later?: boolean }[] = [
   { key: "gestion", label: "Gestion" },
   { key: "remise", label: "Remise" },
   { key: "retours", label: "Retours" },
-  { key: "journees", label: "Journées" },
-  { key: "fin", label: "Fin de journée" },
-  { key: "fonds", label: "Fonds de caisse" },
+  { key: "journee", label: "Journée" },
   { key: "peripheriques", label: "Périphériques" },
 ];
 
@@ -51,7 +49,8 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const c = caissesFor(tenant.settings).find((x) => x.code === sp.code);
   if (!c) notFound();
-  const tab = TABS.find((t) => t.key === sp.onglet) ?? TABS[0];
+  const ANCIENS: Record<string, string> = { journees: "journee", fin: "journee", fonds: "journee" };
+  const tab = TABS.find((t) => t.key === (ANCIENS[sp.onglet ?? ""] ?? sp.onglet)) ?? TABS[0];
   const clients = tenant.settings.modules.clients
     ? await db.query.customers.findMany({
         where: and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), isNull(schema.customers.anonymizedAt)),
@@ -281,19 +280,6 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
           </div>
         )}
 
-        {tab.key === "journees" && (
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="ouverture">Ouverture de la journée</label>
-              <select id="ouverture" name="ouverture" defaultValue={O.journees.ouverture}>
-                <option value="manuelle">Manuelle (date, vendeur, fonds)</option>
-                <option value="automatique">Automatique à l&apos;arrivée sur la caisse</option>
-              </select>
-            </div>
-            <div className="field"><label htmlFor="heureFermeture">Rappel de fermeture à</label><input id="heureFermeture" name="heureFermeture" type="time" defaultValue={O.journees.heureFermeture} /></div>
-          </div>
-        )}
-
         {tab.key === "retours" && (
           <div className="form-grid">
             <div className="field">
@@ -307,28 +293,47 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
           </div>
         )}
 
-        {tab.key === "fin" && (
-          <div className="form-grid">
-            <div className="field" style={{ alignSelf: "end" }}><Check name="comptageObligatoire" label="Comptage du tiroir obligatoire" checked={O.fin.comptageObligatoire} /></div>
-            <div className="field"><label htmlFor="ecartTolere">Écart toléré sans remarque (€, 0 = aucun contrôle)</label><input id="ecartTolere" name="ecartTolere" inputMode="decimal" defaultValue={money(O.fin.ecartTolereCents)} /></div>
-            <div className="field" style={{ alignSelf: "end" }}><Check name="zAuto" label="Proposer la clôture Z à la dernière fermeture" checked={O.fin.zAuto} /></div>
-          </div>
-        )}
-
         {tab.key === "peripheriques" && <PeripheriquesForm caisse={`${c.code} · ${c.label}`} code={c.code} per={peripheriquesFor(c)} perso={modelesPerso(tenant.settings.company as Record<string, unknown> | undefined)} />}
 
-        {tab.key === "fonds" && (
-          <div className="form-cols">
-            <div>
-              <div className="field">
-                <label htmlFor="fundAmount">Fonds de caisse habituel (€)</label>
-                <input id="fundAmount" name="fundAmount" inputMode="decimal" defaultValue={money(c.fund.amountCents)} />
-                <small className="muted">Montant laissé dans le tiroir pour rendre la monnaie.</small>
-              </div>
+        {tab.key === "journee" && (
+          <div className="pf-blocs">
+            <div className="pf-col">
+              <section className="pf-bloc">
+                <h3 className="se-sub">Ouverture</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="ouverture">Ouverture de la journée</label>
+                  <select id="ouverture" name="ouverture" defaultValue={O.journees.ouverture}>
+                    <option value="manuelle">Manuelle</option>
+                    <option value="automatique">Automatique</option>
+                  </select>
+                </div>
+                <Check name="countAtOpening" label="Compter le fonds de caisse à l'ouverture" checked={c.fund.countAtOpening} />
+              </section>
+              <ReglagesBlocs onglet="journee" prefs={P} ids={["ouvfer"]} />
+              <section className="pf-bloc">
+                <h3 className="se-sub">Fin de journée</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="heureFermeture">Rappel de fermeture</label>
+                  <input id="heureFermeture" name="heureFermeture" type="time" defaultValue={O.journees.heureFermeture} />
+                </div>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="ecartTolere">Écart toléré (€)</label>
+                  <input id="ecartTolere" name="ecartTolere" inputMode="decimal" defaultValue={money(O.fin.ecartTolereCents)} />
+                </div>
+                <Check name="comptageObligatoire" label="Comptage du tiroir obligatoire" checked={O.fin.comptageObligatoire} />
+                <Check name="zAuto" label="Proposer la clôture Z à la dernière fermeture" checked={O.fin.zAuto} />
+              </section>
             </div>
-            <div>
-              <Check name="countAtOpening" label="Compter le fonds de caisse à l'ouverture" checked={c.fund.countAtOpening} hint="Bientôt pris en compte" />
-              <Check name="keepAtClosure" label="Le fonds reste dans le tiroir à la clôture" checked={c.fund.keepAtClosure} hint="Bientôt pris en compte à la clôture" />
+            <div className="pf-col">
+              <section className="pf-bloc">
+                <h3 className="se-sub">Fonds de caisse</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="fundAmount">Fonds habituel (€)</label>
+                  <input id="fundAmount" name="fundAmount" inputMode="decimal" defaultValue={money(c.fund.amountCents)} />
+                </div>
+                <Check name="keepAtClosure" label="Le fonds reste dans le tiroir à la clôture" checked={c.fund.keepAtClosure} />
+              </section>
+              <ReglagesBlocs onglet="journee" prefs={P} ids={["alertes", "controle"]} />
             </div>
           </div>
         )}

@@ -7,8 +7,8 @@ import type { CaissePrefs } from "@/lib/metiers";
 type Valeur = boolean | string | number;
 
 /** Blocs de réglages d'un onglet de la fiche caisse, décrits par le catalogue (lib/reglages-caisse.ts). */
-export function ReglagesBlocs({ onglet, prefs, colonne, modeles }: { onglet: string; prefs: Pick<CaissePrefs, "reglages">; colonne?: 0 | 1; modeles?: Record<string, { v: string; l: string }[]> }) {
-  const blocs = BLOCS.filter((b) => b.onglet === onglet && (colonne === undefined || b.colonne === colonne));
+export function ReglagesBlocs({ onglet, prefs, colonne, modeles, ids }: { onglet: string; prefs: Pick<CaissePrefs, "reglages">; colonne?: 0 | 1; modeles?: Record<string, { v: string; l: string }[]>; ids?: string[] }) {
+  const blocs = BLOCS.filter((b) => b.onglet === onglet && (colonne === undefined || b.colonne === colonne) && (!ids || ids.includes(b.id)));
   const tous = BLOCS.filter((b) => b.onglet === onglet).flatMap((b) => b.champs);
   const [vals, setVals] = useState<Record<string, Valeur>>(() => Object.fromEntries(tous.map((c) => [c.cle, prefs.reglages?.[c.cle] ?? c.def ?? (c.type === "bool" ? false : "")])));
   const set = (cle: string, v: Valeur) => setVals((x) => ({ ...x, [cle]: v }));
@@ -17,7 +17,7 @@ export function ReglagesBlocs({ onglet, prefs, colonne, modeles }: { onglet: str
     <>
       <input type="hidden" name={`rg_present_${onglet}`} value="1" />
       {blocs.map((b: Bloc) => (
-        <section key={b.id} className="pf-bloc">
+        <section key={b.id} className={`pf-bloc pf-b-${b.id}`}>
           <h3 className="se-sub">{b.titre}</h3>
           {b.champs.map((c) => c.type === "bool" ? (
             <label key={c.cle} className={`chk${c.dep ? " pf-sous" : ""}`}>

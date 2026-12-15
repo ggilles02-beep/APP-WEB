@@ -190,7 +190,7 @@ export async function saveCaisseFiche(f: FormData) {
       borne: { type: pick(str(f, "bor_type"), ["aucune", "ecran", "reseau"] as const, "aucune"), nom: str(f, "bor_nom").slice(0, 40), adresse: str(f, "bor_adresse").slice(0, 120), message: str(f, "bor_message").slice(0, 60) || "Scannez un article", delai: n("bor_delai", 2, 60, 8) },
       autres: lireAutres(f),
     };
-  } else if (["complements", "gestion", "remise", "journees", "fin", "retours"].includes(tab)) {
+  } else if (["complements", "gestion", "remise", "journee", "retours"].includes(tab)) {
     const pct = (k: string) => Math.max(0, Math.min(100, Number(str(f, k).replace(",", ".")) || 0));
     const o = optionsCaisse(c);
     if (tab === "complements") o.complements = { paiements: o.complements.paiements, afficherStock: on(f, "afficherStock") };
@@ -200,13 +200,12 @@ export async function saveCaisseFiche(f: FormData) {
     }
     if (tab === "retours") o.retours = { mode: str(f, "retourMode") === "libre" ? "libre" : "controle", delaiJours: Math.max(0, Math.min(3650, Math.round(Number(str(f, "delaiJours")) || 0))) };
     if (tab === "remise") o.remise = { ligneMaxPct: pct("ligneMaxPct"), ticketMaxPct: pct("ticketMaxPct"), offrir: on(f, "offrir") };
-    if (tab === "journees") o.journees = { ouverture: str(f, "ouverture") === "automatique" ? "automatique" : "manuelle", heureFermeture: /^\d{2}:\d{2}$/.test(str(f, "heureFermeture")) ? str(f, "heureFermeture") : "" };
-    if (tab === "fin") o.fin = { comptageObligatoire: on(f, "comptageObligatoire"), ecartTolereCents: cents(str(f, "ecartTolere")), zAuto: on(f, "zAuto") };
+    if (tab === "journee") o.journees = { ouverture: str(f, "ouverture") === "automatique" ? "automatique" : "manuelle", heureFermeture: /^\d{2}:\d{2}$/.test(str(f, "heureFermeture")) ? str(f, "heureFermeture") : "" };
+    if (tab === "journee") o.fin = { comptageObligatoire: on(f, "comptageObligatoire"), ecartTolereCents: cents(str(f, "ecartTolere")), zAuto: on(f, "zAuto") };
     // Si toutes les caisses sont listées comme acceptant tout, on garde une liste vide (= tous les modes).
     if (o.complements.paiements.length === s.paymentMethods.length) o.complements.paiements = [];
     c.options = o;
-  } else if (tab === "fonds") {
-    c.fund = { amountCents: cents(str(f, "fundAmount")), countAtOpening: on(f, "countAtOpening"), keepAtClosure: on(f, "keepAtClosure") };
+    if (tab === "journee") c.fund = { amountCents: cents(str(f, "fundAmount")), countAtOpening: on(f, "countAtOpening"), keepAtClosure: on(f, "keepAtClosure") };
   }
   { const rg = lireReglages(tab, f, c.prefs.reglages); if (rg) c.prefs = { ...c.prefs, reglages: rg }; }
   if (list.every((x) => x.unavailable)) c.unavailable = false; // il faut au moins une caisse disponible

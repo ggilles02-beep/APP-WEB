@@ -2999,3 +2999,7 @@ table.operations-caisse th { white-space: normal; }
 table.operations-caisse th:nth-child(n+5):nth-child(-n+7) { width: 4.6rem; text-align: center; }
 table.operations-caisse td:nth-child(n+5):nth-child(-n+7) { text-align: center; }
 table.operations-caisse th:nth-child(2) { width: auto; }
+/* Onglet Journée de la fiche caisse : blocs à deux colonnes de cases */
+.pf-bloc.pf-b-alertes, .pf-bloc.pf-b-ouvfer, .pf-bloc.pf-b-controle { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .6rem; align-content: start; }
+.pf-bloc.pf-b-alertes > h3, .pf-bloc.pf-b-ouvfer > h3, .pf-bloc.pf-b-controle > h3, .pf-bloc.pf-b-ouvfer > .field, .pf-bloc.pf-b-controle > .field { grid-column: 1 / -1; }
+.pf-bloc.pf-b-ouvfer > .field.pf-ligne, .pf-bloc.pf-b-controle > .field.pf-ligne { grid-template-columns: 9.5rem minmax(0, 1fr); }
