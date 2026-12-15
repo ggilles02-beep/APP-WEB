@@ -3003,3 +3003,5 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .pf-bloc.pf-b-alertes, .pf-bloc.pf-b-ouvfer, .pf-bloc.pf-b-controle { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .6rem; align-content: start; }
 .pf-bloc.pf-b-alertes > h3, .pf-bloc.pf-b-ouvfer > h3, .pf-bloc.pf-b-controle > h3, .pf-bloc.pf-b-ouvfer > .field, .pf-bloc.pf-b-controle > .field { grid-column: 1 / -1; }
 .pf-bloc.pf-b-ouvfer > .field.pf-ligne, .pf-bloc.pf-b-controle > .field.pf-ligne { grid-template-columns: 9.5rem minmax(0, 1fr); }
+.pf-bloc.pf-b-alertes .chk, .pf-bloc.pf-b-ouvfer .chk, .pf-bloc.pf-b-controle .chk { margin: 0; padding: .12rem 0; min-height: 0; line-height: 1.25; }
+.pf-bloc.pf-b-ouvfer .field.pf-ligne, .pf-bloc.pf-b-controle .field.pf-ligne { margin-top: .05rem; margin-bottom: .05rem; }
