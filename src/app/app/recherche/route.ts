@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { knownSuppliers } from "@/lib/achats";
@@ -12,14 +12,17 @@ export async function GET(req: Request) {
   const type = u.searchParams.get("type");
   const q = norm(u.searchParams.get("q") ?? "");
   let items: { valeur: string; code: string; detail: string }[] = [];
+  // Préfiltre en base (portable : lower + LIKE) ; les lettres à accent possible deviennent des jokers d'un caractère.
+  // Le classement exact (sans accent, début de mot) se fait ensuite sur ces quelques lignes seulement.
+  const motif = q ? `%${q.replace(/[%_\\]/g, "").replace(/[aeiouycn]/g, "_")}%` : "";
   if (type === "client") {
     const rows = await db.select({ name: schema.customers.name, code: schema.customers.code, ville: schema.customers.profile }).from(schema.customers)
-      .where(and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), isNull(schema.customers.anonymizedAt))).limit(20000);
+      .where(and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"), isNull(schema.customers.anonymizedAt), motif ? or(sql`lower(${schema.customers.name}) like ${motif}`, sql`lower(coalesce(${schema.customers.code}, '')) like ${motif}`) : undefined)).limit(q ? 1500 : 60);
     items = rows.map((r) => ({ valeur: r.name, code: r.code ?? "", detail: r.ville?.city ?? r.ville?.ville ?? "" }));
   } else if (type === "fournisseur") {
     items = (await knownSuppliers(tenant.id)).map((s) => ({ valeur: s, code: "", detail: "" }));
   } else if (type === "article") {
-    const rows = await db.select({ name: schema.products.name, sku: schema.products.sku }).from(schema.products).where(and(eq(schema.products.tenantId, tenant.id), eq(schema.products.active, true))).limit(50000);
+    const rows = await db.select({ name: schema.products.name, sku: schema.products.sku }).from(schema.products).where(and(eq(schema.products.tenantId, tenant.id), eq(schema.products.active, true), motif ? or(sql`lower(${schema.products.name}) like ${motif}`, sql`lower(coalesce(${schema.products.sku}, '')) like ${motif}`) : undefined)).limit(q ? 1500 : 60);
     items = rows.map((r) => ({ valeur: r.name, code: r.sku ?? "", detail: "" }));
   }
   const n = Math.min(300, Number(u.searchParams.get("n")) || 12);

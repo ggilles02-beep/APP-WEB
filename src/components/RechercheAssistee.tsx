@@ -20,8 +20,14 @@ export function RechercheAssistee({ type, name, defaultValue = "", placeholder, 
   const champ = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
 
+  const delai = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Délai de frappe : une seule requête quand la saisie s'arrête (la dernière réponse seule compte).
   const charger = (q: string) => {
     const n = ++seq.current;
+    if (delai.current) clearTimeout(delai.current);
+    delai.current = setTimeout(() => lancer(q, n), q ? 150 : 0);
+  };
+  const lancer = (q: string, n: number) => {
     fetch(`/app/recherche?type=${type}&q=${encodeURIComponent(q)}`).then((r) => (r.ok ? r.json() : [])).then((l: Item[]) => { if (n === seq.current) { setItems(l); setCur(-1); } }).catch(() => {});
   };
   useEffect(() => {
