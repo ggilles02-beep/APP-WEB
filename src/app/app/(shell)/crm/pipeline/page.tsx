@@ -35,22 +35,25 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
     <>
       <h1>Pipeline</h1>
       {err && <p className="error">{err}</p>}
-      <form data-filtres className="card row filtres-1l" style={{ alignItems: "center", marginBottom: ".4rem" }}>
-        <div className="field"><label htmlFor="p-o">Commercial</label><select id="p-o" name="owner" defaultValue={owner}><option value="">Tous</option>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
-        {etabs.length > 1 && <ChoixEtablissements options={etabs} value={etab} />}
-      </form>
-      {ecrire && (
-        <form action={creerOpportunite} className="card row filtres-1l" style={{ alignItems: "flex-end", marginBottom: ".5rem" }}>
-          <input type="hidden" name="retour" value={ici} />
-          <div className="field"><label htmlFor="n-c">Client ou prospect</label><select id="n-c" name="customerId" required><option value="">—</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-          <div className="field" style={{ flex: 1 }}><label htmlFor="n-t">Opportunité</label><input id="n-t" name="title" maxLength={120} required /></div>
-          {etabs.length > 1 && <div className="field"><label htmlFor="n-e">Établissement</label><select id="n-e" name="etablissement" defaultValue=""><option value="">Tous</option>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code}</option>)}</select></div>}
-          {etabs.length > 1 && <div className="field"><label htmlFor="n-e">Établissement</label><select id="n-e" name="etablissement" defaultValue={miens}>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code}</option>)}</select></div>}
-          <div className="field"><label htmlFor="n-m">Montant (€)</label><input id="n-m" name="montant" inputMode="decimal" style={{ width: "6rem" }} /></div>
-          <div className="field"><label htmlFor="n-d">Clôture prévue</label><input id="n-d" type="date" name="closeDate" /></div>
-          <button className="btn btn-primary">Créer</button>
+      {/* Une seule ligne : filtres d'affichage (établissement, commercial) puis création d'une opportunité. */}
+      <div className="card row filtres-1l crm-barre" style={{ alignItems: "flex-end", marginBottom: ".5rem", width: "fit-content", maxWidth: "100%" }}>
+        <form data-filtres id="pipe-filtres" style={{ display: "contents" }}>
+          {etabs.length > 1 && <ChoixEtablissements options={etabs} value={etab} />}
+          <div className="field"><label htmlFor="p-o">Commercial</label><select id="p-o" name="owner" defaultValue={owner}><option value="">Tous</option>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
         </form>
-      )}
+        {ecrire && (
+          <form action={creerOpportunite} style={{ display: "contents" }}>
+            <input type="hidden" name="retour" value={ici} />
+            <span className="crm-sep" aria-hidden="true" />
+            <div className="field"><label htmlFor="n-c">Client ou prospect</label><select id="n-c" name="customerId" required><option value="">—</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <div className="field" style={{ flex: 1, minWidth: "10rem" }}><label htmlFor="n-t">Opportunité</label><input id="n-t" name="title" maxLength={120} required /></div>
+            {etabs.length > 1 && <div className="field"><label htmlFor="n-e">Rattachée à</label><select id="n-e" name="etablissement" defaultValue={miens}>{etabs.map((e) => <option key={e.code} value={e.code}>{e.code}</option>)}</select></div>}
+            <div className="field"><label htmlFor="n-m">Montant (€)</label><input id="n-m" name="montant" inputMode="decimal" style={{ width: "6rem" }} /></div>
+            <div className="field"><label htmlFor="n-d">Clôture prévue</label><input id="n-d" type="date" name="closeDate" /></div>
+            <button className="btn btn-primary">Créer</button>
+          </form>
+        )}
+      </div>
       <div className="crm-colonnes" style={{ display: "grid", gridTemplateColumns: `repeat(${etapes.length}, minmax(150px, 1fr))`, gap: ".4rem", alignItems: "start" }}>
         {etapes.map((e, k) => {
           const l = opps.rows.filter((o) => o.etape === e);
@@ -59,9 +62,9 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
               <header style={{ display: "flex", justifyContent: "space-between", gap: ".3rem", marginBottom: ".3rem" }}><b>{e}</b><span className="muted">{l.length} · {euros(l.reduce((s, o) => s + o.montant_cents, 0))}</span></header>
               {l.map((o) => (
                 <article key={o.id} className="card" style={{ padding: ".35rem", marginBottom: ".3rem", fontSize: ".9rem" }}>
-                  <div><b>{o.title}</b></div>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: ".3rem" }}><b>{o.title}</b>{o.etablissement && <span className="badge" title="Établissement">{o.etablissement}</span>}</div>
                   <div><Link href={`/app/crm/contact?id=${o.cid}`}>{o.client}</Link></div>
-                  <div className="muted">{o.etablissement ? `${o.etablissement} · ` : ""}{euros(o.montant_cents)} · {o.probabilite} %{o.close_date ? ` · ${frDate(o.close_date)}` : ""}</div>
+                  <div className="muted">{euros(o.montant_cents)} · {o.probabilite} %{o.close_date ? ` · ${frDate(o.close_date)}` : ""}</div>
                   {ecrire && (
                     <div style={{ display: "flex", gap: ".25rem", marginTop: ".25rem" }}>
                       {[k - 1, k + 1].map((n, s) => etapes[n] && (

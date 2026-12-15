@@ -30,21 +30,25 @@ export default async function Taches({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <h1>Tâches et rappels</h1>
-      <form data-filtres className="card row filtres-1l" style={{ alignItems: "center", marginBottom: ".4rem" }}>
-        <div className="field"><label htmlFor="v-v">Vue</label>
-          <select id="v-v" name="vue" defaultValue={vue}>{Object.entries(VUES).map(([k, v]) => <option key={k} value={k}>{v}{k !== "faites" ? ` (${n[k as "ouvertes"]})` : ""}</option>)}</select></div>
-        <div className="field"><label htmlFor="v-p">Pour</label><select id="v-p" name="pour" defaultValue={pour}><option value="">Tous</option>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
-      </form>
-      {ecrire && (
-        <form action={creerTache} className="card row filtres-1l" style={{ alignItems: "flex-end", marginBottom: ".4rem" }}>
-          <input type="hidden" name="retour" value={ici} />
-          <div className="field" style={{ flex: 1 }}><label htmlFor="t-t">Nouvelle tâche</label><input id="t-t" name="title" maxLength={160} required /></div>
-          <div className="field"><label htmlFor="t-c">Contact</label><select id="t-c" name="customerId"><option value="">—</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-          <div className="field"><label htmlFor="t-d">Pour le</label><input id="t-d" type="date" name="dueDate" defaultValue={j} /></div>
-          <div className="field"><label htmlFor="t-a">Pour</label><select id="t-a" name="assigned" defaultValue={user.name}>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
-          <button className="btn btn-primary">Ajouter</button>
+      {/* Une seule ligne : filtres d'affichage puis création d'une tâche. */}
+      <div className="card row filtres-1l crm-barre" style={{ alignItems: "flex-end", marginBottom: ".4rem", width: "fit-content", maxWidth: "100%" }}>
+        <form data-filtres style={{ display: "contents" }}>
+          <div className="field"><label htmlFor="v-v">Vue</label>
+            <select id="v-v" name="vue" defaultValue={vue}>{Object.entries(VUES).map(([k, v]) => <option key={k} value={k}>{v}{k !== "faites" ? ` (${n[k as "ouvertes"]})` : ""}</option>)}</select></div>
+          <div className="field"><label htmlFor="v-p">Pour</label><select id="v-p" name="pour" defaultValue={pour}><option value="">Tous</option>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
         </form>
-      )}
+        {ecrire && (
+          <form action={creerTache} style={{ display: "contents" }}>
+            <input type="hidden" name="retour" value={ici} />
+            <span className="crm-sep" aria-hidden="true" />
+            <div className="field" style={{ flex: 1, minWidth: "10rem" }}><label htmlFor="t-t">Nouvelle tâche</label><input id="t-t" name="title" maxLength={160} required /></div>
+            <div className="field"><label htmlFor="t-c">Contact</label><select id="t-c" name="customerId"><option value="">—</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="t-d">Pour le</label><input id="t-d" type="date" name="dueDate" defaultValue={j} /></div>
+            <div className="field"><label htmlFor="t-a">Assignée à</label><select id="t-a" name="assigned" defaultValue={user.name}>{staff.map((s) => <option key={s.name}>{s.name}</option>)}</select></div>
+            <button className="btn btn-primary">Ajouter</button>
+          </form>
+        )}
+      </div>
       <table className="list an-liste">
         <thead><tr><th>Échéance</th><th>Tâche</th><th>Contact</th><th>Pour</th><th /></tr></thead>
         <tbody>

@@ -7,6 +7,7 @@ import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { hasDimCrit, matchDims } from "@/lib/dimcrit";
 import { DimSelects } from "@/components/DimSelects";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
+import { ZoneAjustee } from "@/components/ZoneAjustee";
 
 type C = Record<string, string>;
 const VIDE: C = {};
@@ -200,18 +201,13 @@ export function ArticleSearch({
         {nbCrit > 0 && <button type="button" className="btn btn-sm" onClick={() => setC(VIDE)}><X size={15} /> Effacer</button>}
         {mode === "gestion" && <button type="button" className="btn btn-sm" onClick={memoriser} disabled={!nbCrit}><Save size={15} /> Mémoriser</button>}
         {mode === "gestion" && <button type="button" className="btn btn-sm" onClick={exporter}><Download size={15} /> Exporter</button>}
+        {saved.length > 0 && mode === "gestion" && saved.map((x) => (
+          <span key={x.name} className="chip rs-chip">
+            <button type="button" onClick={() => setC(x.c)}>{x.name}</button>
+            <button type="button" className="rs-del" onClick={() => oublier(x.name)} aria-label={`Oublier ${x.name}`}><Trash2 size={12} /></button>
+          </span>
+        ))}
       </div>
-      {saved.length > 0 && mode === "gestion" && (
-        <div className="chips rs-saved">
-          {saved.map((x) => (
-            <span key={x.name} className="chip">
-              <button type="button" onClick={() => setC(x.c)}>{x.name}</button>
-              <button type="button" className="rs-del" onClick={() => oublier(x.name)} aria-label={`Oublier ${x.name}`}><Trash2 size={12} /></button>
-            </span>
-          ))}
-        </div>
-      )}
-
       {open && (
         <div className="rs-crit">
           <div className="tabs" role="tablist">
@@ -278,9 +274,9 @@ export function ArticleSearch({
         </div>
       )}
 
-      <div className="rs-count">{res.length} article{res.length > 1 ? "s" : ""}{res.length > 300 ? " (300 premiers affichés)" : ""}</div>
+      {!(tableau && colonnes && initialCols) && <div className="rs-count">{res.length} article{res.length > 1 ? "s" : ""}{res.length > 300 ? " (300 premiers affichés)" : ""}</div>}
       {tableau && colonnes && initialCols ? (
-        <div className="rs-table"><TableauColonnes tableId="tbl-articles" colonnes={colonnes} lignes={tableau.lignes} enfants={tableau.fils} initial={initialCols} lienCle="name" titre="Articles" vide="Aucun article ne correspond à ces critères." /></div>
+        <ZoneAjustee reserve={16}><TableauColonnes tableId="tbl-articles" colonnes={colonnes} lignes={tableau.lignes} enfants={tableau.fils} initial={initialCols} lienCle="name" titre="Articles" gauche={`${res.length} article${res.length > 1 ? "s" : ""}${res.length > 300 ? " (300 premiers affichés)" : ""}`} vide="Aucun article ne correspond à ces critères." /></ZoneAjustee>
       ) : (
       <div className="rs-table">
         <table className="list">

@@ -2663,3 +2663,17 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
   .shell main .rs-gestion .rs-crit .rs-grid .field label { white-space: normal; overflow: visible; text-overflow: clip; }
 }
 .shell main .rs-quick { flex: 0 1 28rem; min-width: 18rem; }
+
+/* CRM : barre unique (filtres d'affichage + création), séparateur discret entre les deux. */
+.crm-barre .crm-sep { align-self: stretch; width: 1px; background: var(--border, #d1d5db); margin: 0 .2rem; }
+.shell main .crm-barre .field { margin-bottom: 0; }
+.shell main .crm-barre :is(select, input:not([type="hidden"]), .btn) { height: 33px !important; min-height: 33px !important; box-sizing: border-box; }
+
+/* Recherches mémorisées : sur la même ligne que la recherche rapide et les boutons. */
+.rs-bar .rs-chip { display: inline-flex; align-items: center; gap: .2rem; padding: .2rem .3rem .2rem .7rem; }
+.rs-bar .rs-chip button { border: 0; background: none; font: inherit; cursor: pointer; color: inherit; }
+.rs-bar .rs-chip .rs-del { opacity: .6; }
+
+/* Liste des articles : haut de l'écran serré (GYL 15 déc.). */
+.shell main .rs-gestion .rs-bar { margin-bottom: .25rem; }
+.shell main .rs-gestion .rs-crit { margin-bottom: .25rem; padding-bottom: .15rem; }

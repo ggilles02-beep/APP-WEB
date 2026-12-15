@@ -16,7 +16,7 @@ export type LigneT = { id: string; href?: string; cells: Record<string, string>;
  * (préférence « colonnes_tableaux », une entrée par tableau). Réutilisable pour toute liste d'articles ou d'état de stock.
  * La colonne « lienCle » porte le lien vers la fiche.
  */
-export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre, pied, enteteInitial = "les-deux", enfants }: { enfants?: Record<string, LigneT[]>; enteteInitial?: Entete; titre?: string; pied?: Record<string, string>; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
+export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, vide, titre, pied, enteteInitial = "les-deux", enfants, gauche }: { gauche?: React.ReactNode; enfants?: Record<string, LigneT[]>; enteteInitial?: Entete; titre?: string; pied?: Record<string, string>; tableId: string; colonnes: ColDef[]; lignes: LigneT[]; initial: string[]; lienCle?: string; vide?: string }) {
   const [vis, setVis] = useState<string[]>(initial);
   const [ouvert, setOuvert] = useState(false);
   const [glisse, setGlisse] = useState<string | null>(null);
@@ -150,7 +150,8 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
   const groupes = [...new Set(colonnes.map((c) => c.groupe))];
   return (
     <>
-    <div className="row" style={{ justifyContent: "flex-end", gap: ".4rem", marginBottom: ".3rem" }}>
+    <div className="row" style={{ justifyContent: "flex-end", gap: ".4rem", marginBottom: ".3rem", alignItems: "center" }}>
+      {gauche && <span style={{ marginRight: "auto", fontWeight: 600, color: "#0c3558" }}>{gauche}</span>}
       <ProfilsAffichage tableId={tableId} colonnes={vis} tri={tri} entete={entete} appliquer={(c) => { enregistrer(c.colonnes.filter((k) => colonnes.some((x) => x.cle === k))); setTri(c.tri); if (c.entete) changerEntete(c.entete as Entete); }} />
       <button type="button" className="btn" onClick={excel}>Excel</button>
       <button type="button" className="btn" onClick={() => window.print()}>Imprimer</button>

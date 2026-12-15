@@ -43,11 +43,6 @@ export default async function ArticlesPage({
 
       <ArticleSearch rows={rows} conf={conf} mode="gestion" showStock={settings.modules.stock} colonnes={colonnes} initialCols={initialCols} />
 
-      {isManager && (
-        <p className="muted" style={{ marginTop: "1.2rem" }}>
-          Les catégories se créent et se modifient dans <a href="/app/parametres/categories">Paramètres &gt; Catégories</a>.
-        </p>
-      )}
     </>
   );
 }
