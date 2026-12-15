@@ -20,6 +20,8 @@ export async function enregistrerReception(p: {
 }) {
   const { tenantId, user, order, supplier, deliveryNote, lines } = p;
   // Tout ou rien (A6 de l'audit) : entrées en stock, prix, réception et avancement de la commande dans une seule transaction.
+  // Historique de départ des articles AVANT la transaction : l'écrire dedans, sur une autre connexion, bloquait la réception (verrou sur l'article).
+  await amorcerPrix(tenantId, lines.map((l) => l.productId));
   const number = await db.transaction(async (tx) => {
     const [r] = await tx.select({ n: sql<number>`coalesce(max(${schema.receptions.number}), 0)::int` }).from(schema.receptions).where(eq(schema.receptions.tenantId, tenantId));
     const number = (r?.n ?? 0) + 1;
@@ -28,7 +30,6 @@ export async function enregistrerReception(p: {
       const prod = await tx.query.products.findFirst({ where: and(eq(schema.products.id, l.productId), eq(schema.products.tenantId, tenantId)) });
       await addMovement({ tenantId, userId: user.id, productId: l.productId, type: "entree", quantity: l.qty, note: `Réception ${refTxt} — ${supplier}${deliveryNote ? ` — BL ${deliveryNote}` : ""}`, etabDepot: p.infos?.etablissement }, tx);
       if (prod && l.unitCostCents != null) {
-        await amorcerPrix(tenantId, [prod.id]);
         // Dernier prix d'achat et prix moyen pondéré (PMP) de la fiche article.
         const onHand = Math.max(0, prod.stock ?? 0);
         const oldPmp = typeof prod.profile.pmpCents === "number" ? prod.profile.pmpCents : prod.costCents ?? l.unitCostCents;
