@@ -1,4 +1,5 @@
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
+import { colonnesDimensions, valeursDimensions } from "@/lib/dim-colonnes-ventes";
 import { colonnesInitiales } from "@/lib/stock-colonnes";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireUser } from "@/lib/auth";
@@ -22,7 +23,8 @@ export default async function ArticlesVendusPage({ searchParams }: { searchParam
   const colonnes: ColDef[] = [
     { cle: "code", label: "Code article", groupe: "Article" },
     { cle: "article", label: "Article", groupe: "Article" },
-    { cle: "dims", label: "Dimensions", groupe: "Article" },
+    ...colonnesDimensions(tenant.settings, tenant.metier),
+    { cle: "dims", label: "Dimensions (toutes)", groupe: "Article" },
     { cle: "cat", label: "Catégorie", groupe: "Article" },
     { cle: "vendeur", label: "Vendeur", groupe: "Ventes" },
     { cle: "caisse", label: "Caisse", groupe: "Ventes" },
@@ -34,10 +36,12 @@ export default async function ArticlesVendusPage({ searchParams }: { searchParam
     { cle: "ttc", label: "Total TTC", groupe: "Ventes", num: true, accent: true },
     { cle: "part", label: "Part", groupe: "Ventes", num: true },
   ];
-  const initial = await colonnesInitiales("tbl-articles-vendus", colonnes, ["code", "article", "dims", "vendeur", "qty", "ht", "ttc"]);
+  const initial = await colonnesInitiales("tbl-articles-vendus", colonnes, ["code", "article", "vendeur", "qty", "ht", "ttc"]);
+  const dimInfo = await valeursDimensions(tenant.id);
   const lignes: LigneT[] = rows.map((r, i) => ({
     id: `${i}-${r.label}-${r.vatRate}`,
     cells: {
+      ...Object.fromEntries(Object.entries(dimInfo.get(r.productId ?? "")?.dimVals ?? {}).map(([k, v]) => [`dim${k}`, v])),
       code: r.code ?? "", article: r.label, dims: (r.variant?.values ?? []).join(" / "), cat: r.category ?? "—", vendeur: r.vendeurs, caisse: r.caisses,
       qty: r.qty.toLocaleString("fr-FR"), tickets: String(r.tickets), tva: formatVat(r.vatRate), remises: r.discount ? euros(r.discount) : "",
       ht: euros(r.ht), ttc: euros(r.total), part: `${total ? Math.round((r.total / total) * 100) : 0} %`,

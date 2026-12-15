@@ -2922,3 +2922,5 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell .cc-cell input { width: 100%; min-width: 0; text-align: right; margin: 0; }
 .cc-cell input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .cc-cell input[type="number"]::-webkit-outer-spin-button, .cc-cell input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* Critères de tickets : aucune liste de choix coupée ; la barre passe à la ligne seulement si l'écran est trop étroit */
+form.filtres-1l > .field { flex: 0 0 auto; }

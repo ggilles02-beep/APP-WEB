@@ -6,10 +6,10 @@ import type { CriteresTickets } from "@/lib/tickets-filtres";
 export function FiltresTickets({ c, clients, caches = {}, sansNumero, extra }: { c: CriteresTickets; clients: boolean; caches?: Record<string, string>; sansNumero?: boolean; extra?: React.ReactNode }) {
   const { per } = c;
   return (
-    <form data-filtres key={JSON.stringify(c.params)} className="card row filtres filtres-1l" style={{ width: "fit-content", flexWrap: "nowrap" }}>
+    <form data-filtres key={JSON.stringify(c.params)} className="card row filtres filtres-1l" style={{ width: "fit-content", flexWrap: "wrap" }}>
       {Object.entries(caches).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={c.du} style={{ width: "8.4rem" }} /></div>
-      <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={c.au} style={{ width: "8.4rem" }} /></div>
+      <div className="field"><label htmlFor="du">Du</label><input id="du" name="du" type="date" defaultValue={c.du} style={{ width: "7.8rem" }} /></div>
+      <div className="field"><label htmlFor="au">Au</label><input id="au" name="au" type="date" defaultValue={c.au} style={{ width: "7.8rem" }} /></div>
       {per.autres && <ChoixEtablissements options={per.visibles} value={per.choix} />}
       {!per.autres && <div className="field"><label>Établissement</label><b style={{ lineHeight: "26px" }}>{per.visibles[0]?.code} · {per.visibles[0]?.name}</b></div>}
       {c.caisses.length > 1 && (
@@ -26,7 +26,7 @@ export function FiltresTickets({ c, clients, caches = {}, sansNumero, extra }: {
           {c.vendeurs.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
       </div>
-      {clients && <div className="field"><RechercheAssistee type="client" id="client" name="client" ariaLabel="Client" defaultValue={c.client} placeholder="Client" largeur="9rem" /></div>}
+      {clients && <div className="field"><RechercheAssistee type="client" id="client" name="client" ariaLabel="Client" defaultValue={c.client} placeholder="Client" largeur="8rem" /></div>}
       {!sansNumero && <div className="field"><input id="q" name="q" aria-label="Recherche" defaultValue={c.q} placeholder="N° ticket" style={{ width: "5rem" }} /></div>}
       {extra}
     </form>

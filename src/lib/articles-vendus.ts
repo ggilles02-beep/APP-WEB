@@ -11,6 +11,7 @@ export async function articlesVendus(tenantId: string, f: EncFilters, saleIds: s
   const rows = await db
     .select({
       label: l.label,
+      productId: l.productId,
       code: schema.products.sku,
       variant: schema.products.variant,
       caisses: sql<string>`coalesce(string_agg(distinct coalesce(${schema.days.caisseCode}, ${s.caisse}), ', '), '')`,
@@ -29,7 +30,7 @@ export async function articlesVendus(tenantId: string, f: EncFilters, saleIds: s
     .leftJoin(schema.products, eq(schema.products.id, l.productId))
     .leftJoin(schema.categories, eq(schema.categories.id, schema.products.categoryId))
     .where(and(eq(s.tenantId, tenantId), betweenDays(s.createdAt, f.from, f.to), ...(saleIds ? [saleIds.length ? inArray(s.id, saleIds) : sql`false`] : [])))
-    .groupBy(l.label, schema.products.sku, schema.products.variant, schema.categories.name, l.vatRate)
+    .groupBy(l.label, l.productId, schema.products.sku, schema.products.variant, schema.categories.name, l.vatRate)
     .orderBy(desc(sql`sum(${l.totalCents})`));
   return rows.map((r) => ({ ...r, ht: Math.round(r.total / (1 + r.vatRate / 10000)) }));
 }
