@@ -118,20 +118,21 @@ export async function saveCaisseFiche(f: FormData) {
       validateChequePrint: on(f, "validateChequePrint"),
       forceUppercase: on(f, "forceUppercase"),
     };
-  } else if (tab === "preferences") {
+  } else if (tab === "preferences" || tab === "ticket") {
     const drawer = str(f, "drawer");
+    const pf = tab === "preferences";
     c.prefs = {
       ...c.prefs,
-      autoPrint: on(f, "autoPrint"),
-      confirmEmpty: on(f, "confirmEmpty"),
-      defaultService: ["Sur place", "À emporter", "Livraison"].includes(str(f, "defaultService")) ? str(f, "defaultService") : c.prefs.defaultService || "Sur place",
-      printEnabled: on(f, "printEnabled"),
-      apercu: str(f, "apercu") === "auto" ? "auto" : "demande",
-      copies: Math.max(1, Math.min(5, Number(str(f, "copies")) || 1)),
+      autoPrint: pf ? on(f, "autoPrint") : c.prefs.autoPrint,
+      confirmEmpty: pf ? on(f, "confirmEmpty") : c.prefs.confirmEmpty,
+      defaultService: !pf ? c.prefs.defaultService : ["Sur place", "À emporter", "Livraison"].includes(str(f, "defaultService")) ? str(f, "defaultService") : c.prefs.defaultService || "Sur place",
+      printEnabled: pf ? on(f, "printEnabled") : c.prefs.printEnabled,
+      apercu: !pf ? c.prefs.apercu : str(f, "apercu") === "auto" ? "auto" : "demande",
+      copies: !pf ? c.prefs.copies : Math.max(1, Math.min(5, Number(str(f, "copies")) || 1)),
       printAddition: f.has("resto") ? on(f, "printAddition") : c.prefs.printAddition,
       printKitchen: f.has("resto") ? on(f, "printKitchen") : c.prefs.printKitchen,
-      drawer: drawer === "toujours" || drawer === "jamais" ? drawer : "especes",
-      ownTicket: on(f, "ownTicket"),
+      drawer: !pf ? c.prefs.drawer : drawer === "toujours" || drawer === "jamais" ? drawer : "especes",
+      ownTicket: f.has("t_present") ? on(f, "ownTicket") : c.prefs.ownTicket,
       vendeur: f.has("vend_present") ? {
         entete: on(f, "vend_entete"),
         reprise: str(f, "vend_reprise") === "dernier" ? "dernier" : "aucune",
@@ -147,7 +148,7 @@ export async function saveCaisseFiche(f: FormData) {
         retour: "avoir",
         liaison: on(f, "pai_liaison"),
       } : c.prefs.paiement,
-      ticket: {
+      ticket: !f.has("t_present") ? c.prefs.ticket : {
         header: str(f, "t_header").slice(0, 60),
         footer: str(f, "t_footer").slice(0, 300),
         ...(str(f, "t_mise") ? { mise: str(f, "t_mise").slice(0, 40) } : {}),

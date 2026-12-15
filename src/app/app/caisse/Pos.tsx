@@ -13,6 +13,7 @@ import { FicheWindow } from "@/components/FicheWindow";
 import { ArticleSearch } from "@/components/ArticleSearch";
 import type { ArticleRow, SearchConf } from "@/lib/recherche";
 import { euros, parseEuros } from "@/lib/money";
+import { reglage } from "@/lib/reglages-caisse";
 import { TicketPreview } from "@/components/TicketPreview";
 import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impression";
 import { ouvertureTiroir } from "../ticket/actions";
@@ -55,7 +56,7 @@ type Product = {
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; fidele?: boolean };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string; vendeur?: string };
 type Payment = { method: string; amountCents: number; bon?: string };
-type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string> };
+type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string>; jour?: string };
 
 
 const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
@@ -122,7 +123,7 @@ export default function Pos(props: {
   // Remise maxi : la plus petite entre le profil du vendeur et la fiche caisse (onglet Remise).
   const maxPct = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ligneMaxPct);
   const maxPctT = Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct);
-  const B = { ...layout.blocks, discounts: layout.blocks.discounts && (maxPct > 0 || maxPctT > 0) };
+  const B = { ...layout.blocks, discounts: layout.blocks.discounts && (maxPct > 0 || maxPctT > 0), park: layout.blocks.park && reglage<boolean>(caisse.prefs, "attenteActive") };
   const tooMuch = (d: number, base: number, m = maxPct) => m < 100 && d * 100 > base * m + 1;
   const MODES = OPT.complements.paiements.length ? settings.paymentMethods.filter((m) => OPT.complements.paiements.includes(m)) : settings.paymentMethods;
   const SALE = caisse.sale;
@@ -228,7 +229,14 @@ export default function Pos(props: {
     if (T || R) window.history.replaceState(null, "", "/app/caisse");
     // Tickets en attente : en base, communs à tous les postes (repris depuis n'importe quelle caisse).
     lirePreference("caisse_attente").then((v) => {
-      if (Array.isArray(v)) setParked(v as Parked[]);
+      if (Array.isArray(v)) {
+        // Historisation : les tickets en attente plus anciens que le nombre de jours réglé sont retirés (0 = pas de limite).
+        const jours = reglage<number>(PREFS, "attenteJours");
+        const limite = jours > 0 ? new Date(Date.now() - jours * 86400000).toISOString().slice(0, 10) : "";
+        const garde = (v as Parked[]).filter((t) => !limite || !t.jour || t.jour >= limite);
+        setParked(garde);
+        if (garde.length !== v.length) ecrirePreference("caisse_attente", garde).catch(() => {});
+      }
       else {
         // Reprise des anciens tickets gardés dans ce navigateur.
         try { const old = JSON.parse(window.localStorage.getItem("caisse_attente") ?? "[]"); if (Array.isArray(old) && old.length) { setParked(old); ecrirePreference("caisse_attente", old); } } catch { /* ignore */ }
@@ -475,7 +483,7 @@ export default function Pos(props: {
   function park() {
     if (!lines.length) return;
     const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
-    saveParked([...parked, { at, lines, globalDiscount, customerId, extra }]);
+    saveParked([...parked, { at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10) }]);
     reset();
   }
   function resume(i: number) {
@@ -540,6 +548,7 @@ export default function Pos(props: {
       setError(`Au-delà de ${euros(SALE.customerThresholdCents)}, il faut choisir un client sur cette caisse.`);
       return;
     }
+    if (extra.service === "Livraison" && !customerId && reglage<boolean>(PREFS, "livrerClient")) { setError("Une vente à livrer demande un client : choisis-le avant de valider."); return; }
     if (PV.obligatoire && PV.entete && !vendeur) { setError("Choisis le vendeur du ticket : sa saisie est obligatoire sur cette caisse."); return; }
     if (PV.obligatoire && PV.ligne && lines.some((l) => !l.vendeur)) { setError("Chaque ligne doit avoir son vendeur : sa saisie est obligatoire sur cette caisse."); return; }
     startTransition(async () => {

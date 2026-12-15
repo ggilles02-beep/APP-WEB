@@ -3005,3 +3005,18 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .pf-bloc.pf-b-ouvfer > .field.pf-ligne, .pf-bloc.pf-b-controle > .field.pf-ligne { grid-template-columns: 9.5rem minmax(0, 1fr); }
 .pf-bloc.pf-b-alertes .chk, .pf-bloc.pf-b-ouvfer .chk, .pf-bloc.pf-b-controle .chk { margin: 0; padding: .12rem 0; min-height: 0; line-height: 1.25; }
 .pf-bloc.pf-b-ouvfer .field.pf-ligne, .pf-bloc.pf-b-controle .field.pf-ligne { margin-top: .05rem; margin-bottom: .05rem; }
+/* Onglet Impression : blocs de modèles */
+.pf-bloc.pf-b-bons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1rem; align-content: start; }
+.pf-bloc.pf-b-bons > h3 { grid-column: 1 / -1; }
+.pf-bloc.pf-b-bons .field.pf-ligne, .pf-bloc.pf-b-clotures .field.pf-ligne, .pf-bloc.pf-b-reglements .field.pf-ligne, .pf-bloc.pf-b-stats .field.pf-ligne { margin-left: 0; margin-top: .05rem; margin-bottom: .05rem; }
+.pf-bloc.pf-b-bons .field.pf-ligne { grid-template-columns: 6.6rem minmax(0, 1fr); }
+.pf-bloc.pf-b-stats .field.pf-ligne { grid-template-columns: 11rem minmax(0, 1fr); }
+.pf-bloc.pf-b-clotures .chk, .pf-bloc.pf-b-reglements .chk, .pf-bloc.pf-b-stats .chk, .pf-bloc.pf-b-bons .chk { margin: 0; padding: .12rem 0; }
+/* Onglet Préférences : trois colonnes de blocs, sans défilement */
+.pf-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; align-items: start; }
+.pf-trois .pf-col { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.pf-trois .field.pf-ligne { grid-template-columns: 7.4rem minmax(0, 1fr); margin-top: .05rem; margin-bottom: .05rem; }
+.pf-trois .pf-bloc .chk { margin: 0; padding: .1rem 0; line-height: 1.25; }
+.pf-trois .pf-bloc .chk.pf-sous { margin-left: 1.5rem; }
+@media (max-width: 1100px) { .pf-trois { grid-template-columns: 1fr; } }
+.shell main .tabs.fiche-tabs .tab { padding-left: .42rem; padding-right: .42rem; font-size: .84rem; white-space: nowrap; }

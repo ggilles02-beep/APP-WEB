@@ -16,6 +16,7 @@ import { DepotsCaisse } from "./DepotsCaisse";
 import { PrefsVendeurs } from "./PrefsVendeurs";
 import { PrefsPaiement } from "./PrefsPaiement";
 import { ReglagesBlocs } from "./ReglagesBlocs";
+import { modelesDe, reglagesDocs } from "@/lib/documents";
 import { modelesPerso } from "@/lib/catalogue-peripheriques";
 import { removeLogo, saveCaisseFiche, saveLogo } from "../../actions";
 
@@ -28,6 +29,8 @@ const TABS: { key: string; label: string; later?: boolean }[] = [
   { key: "remise", label: "Remise" },
   { key: "retours", label: "Retours" },
   { key: "journee", label: "Journée" },
+  { key: "ticket", label: "Ticket de caisse" },
+  { key: "impression", label: "Impression" },
   { key: "peripheriques", label: "Périphériques" },
 ];
 
@@ -60,6 +63,18 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
   const utilisateurs = tab.key === "preferences" ? (await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), orderBy: asc(schema.users.name) })).map((u) => ({ id: u.id, name: u.name })) : [];
   const S = c.sale;
   const P = c.prefs;
+  const standard = [{ v: "", l: "Modèle actuel" }];
+  const company = tenant.settings.company as Record<string, unknown> | undefined;
+  const ticketsMises = misesDe(company).map((m) => ({ v: m.id, l: m.nom }));
+  const docsR = reglagesDocs(company);
+  const modelesImpression: Record<string, { v: string; l: string }[]> = {
+    standard,
+    ticket: [...standard, ...ticketsMises],
+    aucun: [{ v: "", l: "Aucun" }, ...ticketsMises],
+    "doc:transfert": [...standard, ...modelesDe(docsR, "transfert").map((m) => ({ v: m.id, l: m.nom }))],
+    "doc:achat_commande": [...standard, ...modelesDe(docsR, "achat_commande").map((m) => ({ v: m.id, l: m.nom }))],
+    "doc:reception": [...standard, ...modelesDe(docsR, "reception").map((m) => ({ v: m.id, l: m.nom }))],
+  };
   const M = ticketModelFor(tenant.settings, c);
   const resto = !!(tenant.settings.modules.tables || tenant.settings.modules.salle);
   const O = optionsCaisse(c);
@@ -77,7 +92,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
       {sp.new && <p className="ok">Caisse créée. Donne-lui un intitulé puis enregistre.</p>}
       {sp.ok && <p className="ok">✅ Enregistré</p>}
 
-      <nav className="tabs">
+      <nav className="tabs fiche-tabs">
         {TABS.map((t) =>
           t.later ? (
             <span key={t.key} className="tab off" title="Bientôt disponible">{t.label}<small>bientôt</small></span>
@@ -165,69 +180,65 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
         )}
 
         {tab.key === "preferences" && (
-          <>
-            <div className="form-cols">
-              <div>
-                <h2 style={{ marginTop: 0 }}>Impression</h2>
-                <Check name="printEnabled" label="Imprimer les tickets sur cette caisse" checked={P.printEnabled} hint="Décoché : aucun ticket imprimé ; l'aperçu et l'envoi par e-mail restent possibles" />
-                <Check name="autoPrint" label="Imprimer automatiquement à l'encaissement" checked={P.autoPrint} />
-                <div className="form-grid" style={{ marginTop: ".6rem" }}>
-                  <div className="field">
-                    <label htmlFor="apercu">Aperçu avant impression</label>
-                    <select id="apercu" name="apercu" defaultValue={P.apercu}>
-                      <option value="auto">Automatique, avant chaque impression</option>
-                      <option value="demande">Sur demande (bouton Aperçu)</option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="copies">Nombre d&apos;exemplaires</label>
-                    <input id="copies" name="copies" type="number" min={1} max={5} defaultValue={P.copies} />
-                  </div>
+          <div className="pf-trois">
+            <div className="pf-col">
+              <section className="pf-bloc">
+                <h3 className="se-sub">Impression</h3>
+                <Check name="printEnabled" label="Imprimer les tickets sur cette caisse" checked={P.printEnabled} />
+                <Check name="autoPrint" label="Imprimer à l'encaissement" checked={P.autoPrint} />
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="apercu">Aperçu</label>
+                  <select id="apercu" name="apercu" defaultValue={P.apercu}>
+                    <option value="auto">Automatique</option>
+                    <option value="demande">Sur demande</option>
+                  </select>
+                </div>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="copies">Exemplaires</label>
+                  <input id="copies" name="copies" type="number" min={1} max={5} defaultValue={P.copies} />
                 </div>
                 {resto && <input type="hidden" name="resto" value="1" />}
                 {resto && <Check name="printAddition" label="Imprimer la note (addition)" checked={P.printAddition} />}
-                {resto && <Check name="printKitchen" label="Imprimer le ticket cuisine" checked={P.printKitchen} hint="À venir avec l'envoi en cuisine" />}
-
-                <h2>Tiroir-caisse</h2>
-                <div className="field">
+                {resto && <Check name="printKitchen" label="Imprimer le ticket cuisine" checked={P.printKitchen} />}
+              </section>
+              <section className="pf-bloc">
+                <h3 className="se-sub">Tiroir-caisse</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
                   <label htmlFor="drawer">Ouvrir le tiroir</label>
                   <select id="drawer" name="drawer" defaultValue={P.drawer}>
-                    <option value="especes">À l&apos;encaissement en espèces</option>
+                    <option value="especes">En espèces</option>
                     <option value="toujours">À chaque encaissement</option>
-                    <option value="jamais">Jamais automatiquement</option>
+                    <option value="jamais">Jamais</option>
                   </select>
-                  <small className="muted">Indépendant de l&apos;impression : le tiroir s&apos;ouvre même si l&apos;impression est désactivée (liaison réglée dans l&apos;onglet Périphériques). Le bouton « Ouvrir le tiroir » de la caisse dépend du droit donné aux vendeurs.</small>
                 </div>
-              </div>
-              <div>
-                <h2 style={{ marginTop: 0 }}>Écran de vente</h2>
-                <Check name="confirmEmpty" label="Demander confirmation avant de vider le ticket" checked={P.confirmEmpty} />
+              </section>
+              <section className="pf-bloc">
+                <h3 className="se-sub">Écran de vente</h3>
+                <Check name="confirmEmpty" label="Confirmer avant de vider le ticket" checked={P.confirmEmpty} />
                 {tenant.settings.modules.tables && (
-                  <div className="field" style={{ marginTop: ".8rem" }}>
+                  <div className="field pf-ligne" style={{ marginLeft: 0 }}>
                     <label htmlFor="defaultService">Service par défaut</label>
                     <select id="defaultService" name="defaultService" defaultValue={P.defaultService}>
                       <option>Sur place</option><option>À emporter</option><option>Livraison</option>
                     </select>
                   </div>
                 )}
-              </div>
+              </section>
             </div>
+            <div className="pf-col">
+              <PrefsVendeurs v={P.vendeur} users={utilisateurs} />
+              <ReglagesBlocs onglet="preferences" prefs={P} ids={["execution", "livrer"]} />
+            </div>
+            <div className="pf-col">
+              <PrefsPaiement p={P.paiement} modes={modes.map((m) => ({ code: m, label: libellePaiement(tenant.settings, m) }))} actifs={O.complements.paiements} />
+              <ReglagesBlocs onglet="preferences" prefs={P} ids={["attente"]} />
+            </div>
+          </div>
+        )}
 
-            <h2>Fonctionnement de la caisse</h2>
-            <div className="pf-blocs">
-              <div className="pf-col">
-                <PrefsVendeurs v={P.vendeur} users={utilisateurs} />
-              </div>
-              <div className="pf-col">
-                <PrefsPaiement p={P.paiement} modes={modes.map((m) => ({ code: m, label: libellePaiement(tenant.settings, m) }))} actifs={O.complements.paiements} />
-              </div>
-            </div>
-            <div className="pf-blocs" style={{ marginTop: ".6rem" }}>
-              <div className="pf-col"><ReglagesBlocs onglet="preferences" prefs={P} colonne={0} /></div>
-              <div className="pf-col"><ReglagesBlocs onglet="preferences" prefs={P} colonne={1} /></div>
-            </div>
-
-            <h2>Modèle de ticket</h2>
+        {tab.key === "ticket" && (
+          <>
+            <input type="hidden" name="t_present" value="1" />
             <Check name="ownTicket" label="Modèle de ticket propre à cette caisse" checked={P.ownTicket} hint="Sinon, le modèle général (Paramètres > Modèle de ticket) est utilisé" />
             <div className="form-cols">
               <div>
@@ -278,6 +289,16 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
             <div className="field"><label htmlFor="ticketMaxPct">Remise maxi sur le ticket (%)</label><input id="ticketMaxPct" name="ticketMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ticketMaxPct} /></div>
             <div className="field" style={{ alignSelf: "end" }}><Check name="offrir" label="Offrir un article" checked={O.remise.offrir} /></div>
           </div>
+        )}
+
+        {tab.key === "impression" && (
+          <>
+            <div className="pf-blocs">
+              <div className="pf-col"><ReglagesBlocs onglet="impression" prefs={P} ids={["clotures", "reglements"]} modeles={modelesImpression} /></div>
+              <div className="pf-col"><ReglagesBlocs onglet="impression" prefs={P} ids={["stats"]} modeles={modelesImpression} /></div>
+            </div>
+            <div style={{ marginTop: ".6rem" }}><ReglagesBlocs onglet="impression" prefs={P} ids={["bons"]} modeles={modelesImpression} /></div>
+          </>
         )}
 
         {tab.key === "retours" && (

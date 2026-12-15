@@ -36,7 +36,7 @@ export const BLOCS: Bloc[] = [
     { cle: "attenteIdentifiant", label: "Recherche avec l'identifiant", type: "bool", def: false, dep: "attenteActive" },
     { cle: "attenteSansConfirmation", label: "Mise en attente sans confirmation", type: "bool", def: false, dep: "attenteActive" },
     { cle: "attenteClient", label: "Proposer les tickets du client", type: "bool", def: false, dep: "attenteActive" },
-    { cle: "attenteJours", label: "Nombre de jours d'historisation", type: "number", def: 0, max: 365, dep: "attenteActive", reel: true },
+    { cle: "attenteJours", label: "Jours d'historique", type: "number", def: 0, max: 365, dep: "attenteActive", reel: true },
   ] },
   { id: "ouvfer", onglet: "journee", colonne: 0, titre: "Ouverture et fermeture de journée", champs: [
     { cle: "exceptionTaxation", label: "Exception de taxation", type: "bool", def: false },
@@ -67,6 +67,41 @@ export const BLOCS: Bloc[] = [
     { cle: "tiroirAuto", label: "Ouverture auto du tiroir", type: "bool", def: true, dep: "controleCaisse" },
     { cle: "motiverEcarts", label: "Motiver les écarts", type: "bool", def: false, dep: "controleCaisse" },
   ] },
+  { id: "clotures", onglet: "impression", colonne: 0, titre: "Modèles des clôtures", champs: [
+    { cle: "ticketX", label: "Ticket X", type: "select", def: "", modeles: "standard" },
+    { cle: "ticketZ", label: "Ticket Z", type: "select", def: "", modeles: "standard" },
+    { cle: "detailOps", label: "Impression détail opérations caisse", type: "bool", def: true },
+    { cle: "detailPrest", label: "Impression détail des prestations", type: "bool", def: true },
+    { cle: "detailTaxes", label: "Impression détail des taxes", type: "bool", def: false },
+  ] },
+  { id: "reglements", onglet: "impression", colonne: 0, titre: "Liste des règlements", champs: [
+    { cle: "modeleReglements", label: "Modèle", type: "select", def: "", modeles: "standard" },
+    { cle: "detailReglementsDate", label: "Détail des règlements par date", type: "bool", def: true },
+  ] },
+  { id: "stats", onglet: "impression", colonne: 1, titre: "Modèles des statistiques", champs: [
+    { cle: "modBrb", label: "Remise en banque", type: "select", def: "", modeles: "standard" },
+    { cle: "modVendeur", label: "Vendeur", type: "select", def: "", modeles: "standard" },
+    { cle: "modArticles", label: "Articles", type: "select", def: "", modeles: "standard" },
+    { cle: "modFonds", label: "Fonds de caisse", type: "select", def: "", modeles: "standard" },
+    { cle: "modFamille", label: "Stat. famille", type: "select", def: "", modeles: "standard" },
+    { cle: "modRemises", label: "Stat. remises", type: "select", def: "", modeles: "standard" },
+    { cle: "modFlash", label: "Situation Flash", type: "select", def: "", modeles: "standard" },
+  ] },
+  { id: "bons", onglet: "impression", colonne: 0, titre: "Modèles des bons", champs: [
+    { cle: "bonTransfert", label: "Transfert", type: "select", def: "", modeles: "doc:transfert" },
+    { cle: "bonAchat", label: "Bon d'achat", type: "select", def: "", modeles: "ticket" },
+    { cle: "bonCommande", label: "Commande", type: "select", def: "", modeles: "doc:achat_commande" },
+    { cle: "bonAvoir", label: "Avoir", type: "select", def: "", modeles: "ticket" },
+    { cle: "bonReception", label: "Réception", type: "select", def: "", modeles: "doc:reception" },
+    { cle: "bonArrhes", label: "Arrhes", type: "select", def: "", modeles: "ticket" },
+    { cle: "bonMvt", label: "Mvt except.", type: "select", def: "", modeles: "ticket" },
+    { cle: "bonFidelite", label: "Bon fidélité", type: "select", def: "", modeles: "ticket" },
+    { cle: "bonCheque", label: "Chèque", type: "select", def: "", modeles: "standard" },
+    { cle: "bonEchange", label: "Bon d'échange", type: "select", def: "", modeles: "aucun" },
+    { cle: "impressionCheques", label: "Impression des chèques", type: "bool", def: false },
+    { cle: "codeBarresBon", label: "Impression code à barres du n° de bon", type: "bool", def: true },
+    { cle: "nbExemplaires", label: "Exemplaires", type: "number", def: 1, max: 9 },
+  ] },
 ];
 
 type Valeur = boolean | string | number;
@@ -88,7 +123,7 @@ export function lireReglages(onglet: string, f: FormData, avant: Record<string, 
     const brut = f.get(`rg_${c.cle}`);
     if (c.type === "bool") out[c.cle] = brut !== null;
     else if (c.type === "number") out[c.cle] = Math.max(0, Math.min(c.max ?? 9999, Math.round(Number(String(brut ?? "").replace(",", ".")) || 0)));
-    else if (c.type === "select") { const v = String(brut ?? ""); out[c.cle] = c.options?.some((o) => o.v === v) ? v : String(c.def ?? ""); }
+    else if (c.type === "select") { const v = String(brut ?? ""); if (c.modeles) { out[c.cle] = v.slice(0, 80); continue; } out[c.cle] = c.options?.some((o) => o.v === v) ? v : String(c.def ?? ""); }
     else out[c.cle] = String(brut ?? "").trim().slice(0, 200);
   }
   return out;

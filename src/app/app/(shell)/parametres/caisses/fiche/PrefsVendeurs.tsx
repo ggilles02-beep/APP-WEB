@@ -13,10 +13,10 @@ export function PrefsVendeurs({ v, users }: { v: CaissePrefs["vendeur"]; users: 
       <input type="hidden" name="vend_present" value="1" />
       <label className="chk"><input type="checkbox" name="vend_entete" checked={entete} onChange={(e) => setEntete(e.target.checked)} /><span>Saisie en-tête de ticket</span></label>
       <div className="field pf-ligne">
-        <label htmlFor="vend_reprise">Reprise du vendeur</label>
+        <label htmlFor="vend_reprise">Reprise vendeur</label>
         <select id="vend_reprise" name="vend_reprise" defaultValue={v.reprise} disabled={!entete}>
           <option value="aucune">Pas de reprise</option>
-          <option value="dernier">Vendeur du ticket précédent</option>
+          <option value="dernier">Du ticket précédent</option>
         </select>
       </div>
       <label className="chk"><input type="checkbox" name="vend_ligne" checked={ligne} onChange={(e) => setLigne(e.target.checked)} /><span>Saisie ligne de ticket</span></label>
@@ -24,21 +24,21 @@ export function PrefsVendeurs({ v, users }: { v: CaissePrefs["vendeur"]; users: 
         <label htmlFor="vend_l1">Reprise 1re ligne</label>
         <select id="vend_l1" name="vend_l1" defaultValue={v.repriseLigne1} disabled={!ligne}>
           <option value="caisse">De la caisse</option>
-          <option value="entete">De l&apos;en-tête de la pièce</option>
+          <option value="entete">De l&apos;en-tête</option>
         </select>
       </div>
       <div className="field pf-ligne">
-        <label htmlFor="vend_suiv">Reprise du suivant</label>
+        <label htmlFor="vend_suiv">Reprise suivant</label>
         <select id="vend_suiv" name="vend_suiv" defaultValue={v.repriseSuivant} disabled={!ligne}>
-          <option value="entete">De l&apos;en-tête de la pièce</option>
-          <option value="precedente">De la ligne précédente</option>
+          <option value="entete">De l&apos;en-tête</option>
+          <option value="precedente">Ligne précédente</option>
         </select>
       </div>
       <label className="chk"><input type="checkbox" name="vend_obligatoire" defaultChecked={v.obligatoire} /><span>Saisie obligatoire</span></label>
       <div className="field pf-ligne">
-        <label htmlFor="vend_defaut">Vendeur par défaut</label>
+        <label htmlFor="vend_defaut">Vendeur défaut</label>
         <select id="vend_defaut" name="vend_defaut" defaultValue={v.parDefaut}>
-          <option value="">Le vendeur connecté</option>
+          <option value="">Vendeur connecté</option>
           {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
         </select>
       </div>
