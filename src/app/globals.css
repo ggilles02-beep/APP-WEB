@@ -2914,3 +2914,9 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .vu-puces li { white-space: nowrap; }
 .vu-puces li::before { content: "✓ "; color: #f08a3c; font-weight: 800; }
 @media (max-width: 900px) { .vu-puces { font-size: .85rem; } }
+
+/* Comptage du tiroir : un libellé de coupure par champ, sur la même ligne */
+.cc-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5rem 1.6rem; margin-top: .6rem; }
+.cc-cell { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: .5rem; }
+.cc-cell label { margin: 0; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.shell .cc-cell input { width: 100%; min-width: 0; text-align: right; margin: 0; }

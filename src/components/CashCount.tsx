@@ -13,18 +13,19 @@ export default function CashCount({ denominations, expected, title = "Comptage d
     <div className="card" style={{ marginTop: "1rem" }}>
       <b>{title}</b>
       <p className="muted" style={{ marginTop: ".2rem" }}>{hint}</p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: ".5rem" }}>
+      <div className="cc-grille">
         {denominations.map((d) => (
-          <label key={d} className="row" style={{ fontWeight: 400, flexWrap: "nowrap" }}>
-            <span style={{ minWidth: 60 }}>{euros(d)}</span>
+          <div key={d} className="cc-cell">
+            <label htmlFor={`cc-${name}-${d}`}>{euros(d)}</label>
             <input
+              id={`cc-${name}-${d}`}
               type="number"
               min={0}
+              inputMode="numeric"
               value={counts[d] ?? ""}
               onChange={(e) => setCounts({ ...counts, [d]: e.target.value })}
-              style={{ width: 70 }}
             />
-          </label>
+          </div>
         ))}
       </div>
       <div className="row" style={{ marginTop: ".8rem" }}>
