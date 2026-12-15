@@ -7,6 +7,7 @@ import { remiseMaxDe } from "@/lib/droits";
 import { openDays } from "@/lib/journees";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { FermerListes } from "@/components/FermerListes";
 import { caissesFor, optionsCaisse, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
@@ -68,6 +69,8 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const message = s.dailyMessage?.active && s.dailyMessage.text ? s.dailyMessage.text : "";
 
   return (
+    <>
+    <FermerListes />
     <Pos
       fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
       key={tableCode || rdv?.id || "vente"}
@@ -119,5 +122,6 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       promos={promos}
       reglagesPromo={RP}
     />
+    </>
   );
 }

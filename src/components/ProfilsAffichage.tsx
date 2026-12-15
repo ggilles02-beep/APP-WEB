@@ -23,6 +23,14 @@ export function ProfilsAffichage({ tableId, colonnes, tri, entete, appliquer }: 
   const [pub, setPub] = useState(false);
   const [msg, setMsg] = useState("");
   const dejaApplique = useRef(false);
+  // Clic en dehors ou Échap : ferme la fenêtre d'enregistrement (le nom saisi est gardé).
+  useEffect(() => {
+    if (!fenetre) return;
+    const clic = (e: MouseEvent) => { const t = e.target as HTMLElement | null; if (t && !t.closest(".tc-pop") && !t.closest("button")) setFenetre(false); };
+    const clavier = (e: KeyboardEvent) => { if (e.key === "Escape") setFenetre(false); };
+    document.addEventListener("mousedown", clic); document.addEventListener("keydown", clavier);
+    return () => { document.removeEventListener("mousedown", clic); document.removeEventListener("keydown", clavier); };
+  }, [fenetre]);
 
   const charger = async () => { const r = await listerProfils(tableId); setProfils(r.profils); setDefaut(r.defaut); return r; };
   const charge = (p: ProfilVu) => {
