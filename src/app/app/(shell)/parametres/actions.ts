@@ -162,7 +162,8 @@ export async function saveCaisseFiche(f: FormData) {
     if (f.has("pai_present")) {
       const o = optionsCaisse(c);
       const liste = f.getAll("paiements").map(String).filter((m) => s.paymentMethods.includes(m));
-      o.complements = { ...o.complements, paiements: liste.length === s.paymentMethods.length ? [] : liste };
+      // Aucun mode coché : on garde le réglage précédent (une liste vide veut dire « tous les modes »).
+      if (liste.length) o.complements = { ...o.complements, paiements: liste.length === s.paymentMethods.length ? [] : liste };
       c.options = o;
     }
   } else if (tab === "peripheriques") {
