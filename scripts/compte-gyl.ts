@@ -23,6 +23,14 @@ async function main() {
     await db.update(schema.tenants).set({ settings }).where(eq(schema.tenants.id, tenant.id));
     tenant = { ...tenant, settings };
   }
+  // GYL teste tous les métiers dans cet espace : le plan de salle (Gestion des tables) y est actif dès la création, activable ou non ensuite dans Paramètres > Activité et modules.
+  const co = tenant.settings.company as Record<string, unknown> | undefined;
+  if (co?.modulesSalle !== true) {
+    const settings = { ...tenant.settings, modules: { ...tenant.settings.modules, salle: true, tables: true }, company: { ...(co ?? {}), modulesSalle: true } as typeof tenant.settings.company };
+    await db.update(schema.tenants).set({ settings }).where(eq(schema.tenants.id, tenant.id));
+    tenant = { ...tenant, settings };
+    console.log("Compte GYL : plan de salle activé.");
+  }
   if ((tenant.settings.company as Record<string, unknown> | undefined)?.comptePret === true) { console.log("Compte GYL déjà présent."); return; }
   const settings = tenant.settings;
   const jour = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
