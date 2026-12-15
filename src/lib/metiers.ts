@@ -283,7 +283,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Restaurant, bar, café, snack, boulangerie…",
     icon: "🍽️",
     settings: {
-      modules: { stock: false, clients: false, tables: true, prestataire: false, salle: true, planning: false, data: true, series: false },
+      modules: { stock: true, clients: false, tables: true, prestataire: false, salle: true, planning: false, data: true, series: false },
       productTypes: ["produit", "formule"],
       productFields: [
         { key: "allergenes", label: "Allergènes", type: "text" },
@@ -330,7 +330,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Coiffure, institut, garage, réparation…",
     icon: "✂️",
     settings: {
-      modules: { stock: false, clients: true, tables: false, prestataire: true, salle: false, planning: true, data: true, series: false },
+      modules: { stock: true, clients: true, tables: false, prestataire: true, salle: false, planning: true, data: true, series: false },
       productTypes: ["prestation", "produit"],
       productFields: [{ key: "duree", label: "Durée (minutes)", type: "number" }],
       customerFields: [

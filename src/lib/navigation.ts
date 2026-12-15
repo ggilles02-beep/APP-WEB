@@ -56,6 +56,8 @@ export function buildModules(metier: string, settings: TenantSettings, d: Droits
 
 function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits | null, opts: { requetesSql?: boolean; frontOffice?: boolean; proprietaire?: boolean } = {}): NavModule[] {
   const m = settings.modules;
+  // Restauration et services : Stock allégé (pas de prix de vente par article, stock local ni facturation des transferts, qui sont propres au commerce de détail).
+  const detailStock = metier !== "restauration" && metier !== "services";
   const modules: NavModule[] = [
     {
       key: "encaissement",
@@ -268,10 +270,9 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
                 { label: "Disponible article", href: "/app/stock", icon: "stock" },
                 { label: "Disponible par établissement", href: "/app/stock/etablissements", icon: "etablissement" },
                 { label: "Flash article (stock)", href: "/app/stock/flash", icon: "fiche" },
-                { label: "Flash article (prix de vente)", href: "/app/stock/flash-prix", icon: "tarifs" },
-                { label: "Stock local", href: "/app/stock/local", icon: "etablissement" },
+                ...(detailStock ? [{ label: "Flash article (prix de vente)", href: "/app/stock/flash-prix", icon: "tarifs" }, { label: "Stock local", href: "/app/stock/local", icon: "etablissement" }] : []),
                 ...(m.series ? [{ label: "Numéros de série", href: "/app/stock/series", icon: "liste" }] : [soon("Numéros de série", "liste")]),
-                { label: "Dates de péremption", href: "/app/stock/dlc", icon: "liste" },
+                ...(metier !== "services" ? [{ label: "Dates de péremption", href: "/app/stock/dlc", icon: "liste" }] : []),
               ],
             },
             // Rubrique Mouvements retirée (GYL 10 déc.) : les mouvements exceptionnels suffisent ; les lignes restent ouvertes depuis leur liste.
@@ -283,7 +284,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
                 { label: "Liste des mouvements exceptionnels", href: "/app/stock/exceptionnels?liste=1", icon: "liste" },
               ],
             },
-            {
+            ...(metier === "services" ? [] : [{
               title: "Transferts",
               icon: "modifier",
               items: [
@@ -293,10 +294,9 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
                 { label: "Transferts émis", href: "/app/stock/transferts?vue=emis", icon: "liste" },
                 { label: "Transferts reçus", href: "/app/stock/transferts?vue=recus", icon: "liste" },
                 { label: "Tous les transferts", href: "/app/stock/transferts", icon: "liste" },
-                { label: "Facturation des transferts", href: "/app/stock/transferts/facturation", icon: "liste" },
-                { label: "Prix de cession des transferts", href: "/app/stock/transferts/prix", icon: "tarifs" },
+                ...(detailStock ? [{ label: "Facturation des transferts", href: "/app/stock/transferts/facturation", icon: "liste" }, { label: "Prix de cession des transferts", href: "/app/stock/transferts/prix", icon: "tarifs" }] : []),
               ],
-            },
+            }]),
             { title: "Inventaires", icon: "liste", items: [{ label: "Inventaires", href: "/app/stock/inventaires", icon: "liste" }, { label: "Éditions", href: "/app/stock/inventaires/editions", icon: "liste" }] },
             { title: "Éditions", icon: "liste", items: [{ label: "Éditions de stock", href: "/app/stock/editions", icon: "liste" }] },
             { title: "Réassortiment", icon: "achats", items: [{ label: "Propositions de réassort", href: "/app/stock/reassort", icon: "achats" }] },

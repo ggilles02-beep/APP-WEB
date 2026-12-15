@@ -2743,3 +2743,10 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .modal.salle-resa { width: min(760px, 96vw); max-width: none; }
 .salle-resa .resa-grid .field label { white-space: nowrap; }
 .salle-resa .resa-grid :is(input, select) { width: 100% !important; min-width: 0; field-sizing: fixed; }
+
+/* Fiche article en 1366 : libellés des options sur une ligne (la fiche tient sans défiler). */
+@media (min-width: 761px) and (max-width: 1500px) {
+  .af-g3 { grid-template-columns: .95fr 1.75fr 1.05fr; }
+  .af-g3 .chk span { white-space: nowrap; }
+  .af-g3 .chk { font-size: .8rem; }
+}

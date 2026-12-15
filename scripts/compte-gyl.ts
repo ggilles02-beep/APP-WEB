@@ -40,6 +40,13 @@ async function espace(e: Espace) {
     tenant = { ...tenant, settings };
     console.log(e.nom + " : plan de salle activé.");
   }
+  // Module Stock activé une fois sur les espaces déjà créés avant ce réglage (restauration, services).
+  const co2 = tenant.settings.company as Record<string, unknown> | undefined;
+  if (co2?.modulesStock !== true) {
+    const settings = { ...tenant.settings, modules: { ...tenant.settings.modules, stock: true }, company: { ...(co2 ?? {}), modulesStock: true } as typeof tenant.settings.company };
+    await db.update(schema.tenants).set({ settings }).where(eq(schema.tenants.id, tenant.id));
+    tenant = { ...tenant, settings };
+  }
   if ((tenant.settings.company as Record<string, unknown> | undefined)?.comptePret === true) { console.log(e.nom + " déjà présent."); return; }
   const settings = tenant.settings;
   const jour = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
