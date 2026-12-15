@@ -2700,3 +2700,19 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .shell main .tabs + .tab-body { background: #eef4fb; border: 1px solid #9db8d6; border-radius: 0 8px 8px 8px; margin-top: 0; }
 .shell main .tabs + .tab-body .card { background: #fff; }
 .shell main .tabs { flex-wrap: wrap; overflow: visible; row-gap: 3px; }
+
+/* Duplication et génération des achats / négoce : lignes aussi serrées que dans Modification (GYL 15 déc.). */
+.shell main form.dup-ligne select { height: 20px !important; min-height: 0 !important; padding: 0 .25rem !important; font-size: .76rem !important; max-width: 7rem; }
+.shell main form.dup-ligne .btn { height: 20px !important; min-height: 0 !important; padding: 0 .5rem !important; font-size: .76rem !important; }
+.shell main .an-liste td .btn-sm { height: 20px !important; min-height: 0 !important; padding: 0 .5rem !important; font-size: .76rem !important; }
+.shell main .pieces-table td:nth-child(4), .shell main .pieces-table td:nth-child(5) { width: 10rem; max-width: 10rem; white-space: normal !important; overflow-wrap: anywhere; }
+.shell main form.ach-filtres input[type=date] { width: 8.8rem !important; min-width: 8.8rem !important; }
+.an-liste.an-liste.an-liste.dup-table td, .an-liste.an-liste.an-liste.dup-table th { padding-left: .3rem; padding-right: .3rem; }
+.shell main .dup-table form.dup-ligne select { max-width: 6.3rem; }
+.shell main .pieces-table td:nth-child(5) { width: 11rem; max-width: 11rem; }
+.shell main .dup-table form.dup-ligne select { max-width: 5.6rem; }
+.shell main .pieces-table td:nth-child(5) { width: 9.5rem; max-width: 9.5rem; }
+.shell main .dup-table td:last-child { padding-right: .5rem; }
+.an-liste.an-liste.an-liste.pieces-table td, .an-liste.an-liste.an-liste.pieces-table th { padding-left: .25rem; padding-right: .25rem; }
+.shell main .dup-table form.dup-ligne select { max-width: 5.2rem; }
+.shell main .dup-table form.dup-ligne select { width: 6.3rem !important; max-width: 6.3rem; field-sizing: fixed; }

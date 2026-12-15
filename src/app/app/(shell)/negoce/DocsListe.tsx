@@ -56,7 +56,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
         <Link className="btn" href={`${base}?du=&au=`}>Tout afficher</Link>
       </form>
       <ZoneAjustee>
-        <table className="list an-liste">
+        <table className="list an-liste pieces-table">
           <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Client</th><th>Réf. client</th><th className="num">Lignes</th><th className="num">Quantité</th><th className="num">Montant HT</th><th>Statut</th>{mode === "modification" && <th />}</tr></thead>
           <tbody>
             {rows.map((d) => {

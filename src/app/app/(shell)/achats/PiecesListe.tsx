@@ -77,7 +77,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
         <Link className="btn" href={`${M.base}?du=&au=`}>Tout afficher</Link>
       </form>
       <ZoneAjustee>
-      <table className="list an-liste">
+      <table className={`list an-liste pieces-table${mode === "duplication" ? " dup-table" : ""}`}>
         <thead><tr><th>Pièce</th><th>N°</th><th>Date</th><th>Fournisseur</th><th>Commande / BL</th><th className="num">Lignes</th><th className="num">Quantité</th><th className="num">Montant HT</th><th>Statut</th>{mode !== "consultation" && mode !== "editions" && <th />}</tr></thead>
         <tbody>
           {rows.map((p) => {
@@ -98,7 +98,7 @@ export async function PiecesListe({ mode, searchParams, apres }: { mode: keyof t
                   <td className="num">
                     {ecrire && (
                       <form action={dupliquerPiece} className="dup-ligne"><input type="hidden" name="id" value={p.id} /><input type="hidden" name="type" value={p.type} />
-                        <select name="cible" defaultValue={p.type === "reception" ? "commande" : p.type} aria-label="Dupliquer en">{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>en {v.toLowerCase()}</option>)}</select>
+                        <select name="cible" defaultValue={p.type === "reception" ? "commande" : p.type} aria-label="Dupliquer en" title="Nature de la copie">{Object.entries(NATURES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                         <button className="btn btn-sm">Dupliquer</button></form>
                     )}
                   </td>

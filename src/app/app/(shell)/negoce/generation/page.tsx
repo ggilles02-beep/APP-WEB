@@ -32,7 +32,7 @@ export default async function GenerationNegoce({ searchParams }: { searchParams:
         <div key={b.op}>
           <h2 id={b.op}>{b.titre}</h2>
           {b.docs.length ? (
-            <table className="list">
+            <table className="list an-liste">
               <thead><tr><th>N°</th><th>Date</th><th>Client</th><th className="num">Lignes</th><th className="num">Reste à traiter</th><th className="num">Montant HT</th><th>Statut</th></tr></thead>
               <tbody>{b.docs.map((d) => { const st = statut(d.type, d.status); return (
                 <LigneClic key={d.id} href={`/app/negoce/generation/piece?op=${b.op}&ids=${d.id}`}>

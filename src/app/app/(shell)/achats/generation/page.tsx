@@ -39,7 +39,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       {voir("annonces") && <>
       <h2 id="annonces">Annonces de livraison → réceptions</h2>
       {ans.length ? (
-        <table className="list">
+        <table className="list an-liste">
           <thead><tr><th>Annonce</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
           <tbody>{ans.map((a) => (
             <LigneClic key={a.id} href={`/app/stock/receptions/fiche?annonce=${a.id}`}>
@@ -52,7 +52,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       {voir("commandes") && <>
       <h2 id="commandes">Commandes → réceptions</h2>
       {cdes.length ? (
-        <table className="list">
+        <table className="list an-liste">
           <thead><tr><th>Commande</th><th>Date</th><th>Fournisseur</th><th>Livraison prévue</th><th className="num">Lignes</th><th className="num">Reste à recevoir</th></tr></thead>
           <tbody>{cdes.map((c) => (
             <LigneClic key={c.id} href={`/app/stock/receptions/fiche?commande=${c.id}`}>
@@ -65,7 +65,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       {voir("receptions") && <>
       <h2 id="receptions">{bloc === "receptions" ? "Ou générer la facture depuis des réceptions" : "Réceptions → factures fournisseurs"}</h2>
       {aFacturer.length ? (
-        <table className="list">
+        <table className="list an-liste">
           <thead><tr><th>Réception</th><th>Date</th><th>Fournisseur</th><th className="num">Lignes</th><th className="num">Qté à facturer</th><th className="num">Montant HT à facturer</th></tr></thead>
           <tbody>{aFacturer.map(({ r, reste, montant }) => (
             <LigneClic key={r.id} href={`/app/achats/factures/fiche?receptions=${r.id}`}>
@@ -78,7 +78,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       {voir("factures") && <>
       <h2 id="factures">Factures fournisseurs → avoirs</h2>
       {ffsRestes.length ? (
-        <table className="list">
+        <table className="list an-liste">
           <thead><tr><th>Facture</th><th>Date</th><th>Fournisseur</th><th>N° fournisseur</th><th className="num">Lignes</th><th className="num">Montant TTC</th><th /></tr></thead>
           <tbody>{ffsRestes.map(({ x, stock, fin }) => (
             <tr key={x.id}>
@@ -92,7 +92,7 @@ export default async function Generation({ searchParams }: { searchParams: Promi
       {voir("retours") && <>
       <h2 id="retours">Retours fournisseurs → avoirs</h2>
       {retours.length ? (
-        <table className="list">
+        <table className="list an-liste">
           <thead><tr><th>Retour</th><th>Date</th><th>Fournisseur</th><th className="num">Lignes</th><th className="num">Montant TTC</th><th /></tr></thead>
           <tbody>{retours.map((x) => (
             <tr key={x.id}>
