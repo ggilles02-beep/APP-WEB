@@ -242,7 +242,8 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                     <label htmlFor="t_mise">Modèle</label>
                     <select id="t_mise" name="t_mise" defaultValue={M.mise ?? ""}>
                       <option value="">Défaut entreprise</option>
-                      {misesDe(tenant.settings.company).filter((x) => !x.sansPrix).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}
+                      <optgroup label="Modèles proposés">{misesDe(tenant.settings.company).filter((x) => !x.sansPrix && x.fourni).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>
+                      {misesDe(tenant.settings.company).some((x) => !x.fourni) && <optgroup label="Modèles de l'entreprise">{misesDe(tenant.settings.company).filter((x) => !x.sansPrix && !x.fourni).map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</optgroup>}
                     </select>
                   </div>
                   <div className="field pf-ligne" style={{ marginLeft: 0 }}>

@@ -13,7 +13,7 @@ export function tiroirAOuvrir(prefs: CaissePrefs, per: Peripheriques, methods: s
 }
 
 /** Envoie le ticket (et l'impulsion du tiroir si demandé). Renvoie un message à afficher, ou "" si tout va bien. */
-export async function imprimerTicket(id: string, { prefs, per }: Impression, opts: { tiroir?: boolean; frame?: HTMLIFrameElement | null; local?: { lignes: string[]; navigateur: () => void } } = {}): Promise<string> {
+export async function imprimerTicket(id: string, { prefs, per }: Impression, opts: { tiroir?: boolean; mise?: string; frame?: HTMLIFrameElement | null; local?: { lignes: string[]; navigateur: () => void } } = {}): Promise<string> {
   if (!prefs.printEnabled) return opts.tiroir ? ouvrirTiroir({ prefs, per }, true) : "L'impression est désactivée sur cette caisse.";
   try {
     // Chaque impression est journalisée : 1re = original, suivantes = DUPLICATA (ticket hors connexion : pas de journal serveur).
@@ -33,7 +33,7 @@ export async function imprimerTicket(id: string, { prefs, per }: Impression, opt
     else if (opts.frame?.contentWindow) {
       const f = opts.frame;
       // Recharge l'aperçu avec le rang de cette impression (DUPLICATA n° k) avant d'imprimer.
-      await new Promise<void>((ok) => { f.onload = () => ok(); f.src = `/app/ticket/${id}?apercu=1&rang=${rang}`; });
+      await new Promise<void>((ok) => { f.onload = () => ok(); f.src = `/app/ticket/${id}?apercu=1&rang=${rang}${opts.mise ? `&mise=${encodeURIComponent(opts.mise)}` : ""}`; });
       f.contentWindow?.print();
     }
     else window.open(`/app/ticket/${id}?print=1`, "_blank");
@@ -57,4 +57,14 @@ export async function ouvrirTiroir({ per }: Impression, auto = false): Promise<s
   } catch (e) {
     return `Tiroir : ${(e as Error).message}`;
   }
+}
+
+/** Impression de l'aperçu sans réglages de caisse (consultation des ventes) : journalisée, avec la marque DUPLICATA des réimpressions. */
+export async function imprimerApercu(id: string, frame: HTMLIFrameElement | null, mise?: string): Promise<string> {
+  if (!frame?.contentWindow) return "";
+  const j = await journaliserImpression(id);
+  if (!j.ok) return j.error;
+  await new Promise<void>((ok) => { frame.onload = () => ok(); frame.src = `/app/ticket/${id}?apercu=1&rang=${j.rang}${mise ? `&mise=${encodeURIComponent(mise)}` : ""}`; });
+  frame.contentWindow?.print();
+  return "";
 }

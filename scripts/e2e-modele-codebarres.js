@@ -28,6 +28,10 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     v("dessin lisible (≥ 180 px de large) et dans le ticket", r.w >= 180 && r.dedans, JSON.stringify(r));
     const col = await p.evaluate(() => { const t = document.querySelector(".ticket"); const cs = getComputedStyle(t); const w = t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); const sp = document.createElement("span"); sp.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:inherit"; sp.textContent = "0".repeat(100); t.appendChild(sp); const cw = sp.getBoundingClientRect().width / 100; sp.remove(); return { colonnes: Math.floor(w / cw), mm: Math.round(t.getBoundingClientRect().width / 96 * 254) / 10 }; });
     v("papier 80 mm : 48 colonnes", col.colonnes >= 47 && col.colonnes <= 49 && Math.abs(col.mm - 80) < 1, JSON.stringify(col));
+    await p.goto(base + `/app/ticket/${sid}?apercu=1&mise=boutique`); await p.waitForTimeout(1000);
+    const wm = await p.evaluate(() => document.querySelector(".ticket-codebarres-ligne svg").getBoundingClientRect().width);
+    v("taille « moyen » (38 mm) plus petite que « grand » (50 mm)", Math.abs(wm - 143.6) < 4 && wm < r.w, String(wm));
+    await p.goto(base + `/app/ticket/${sid}?apercu=1&mise=codebarres`); await p.waitForTimeout(1000);
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/ticket-modele-codebarres-1366.png" });
     await p.setViewportSize({ width: 1920, height: 1080 }); await p.goto(base + `/app/ticket/${sid}?apercu=1&mise=codebarres`); await p.waitForTimeout(1000);
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/ticket-modele-codebarres-1920.png" });

@@ -32,7 +32,7 @@ export const BLOCS: Bloc[] = [
   { id: "attente", onglet: "preferences", colonne: 1, titre: "Ticket en attente", champs: [
     { cle: "attenteActive", label: "Ticket en attente", type: "bool", def: true, reel: true },
     { cle: "attenteAuto", label: "Mise en attente automatique", type: "bool", def: false, dep: "attenteActive", reel: true },
-    { cle: "attenteImprime", label: "Impression du ticket en attente", type: "bool", def: false, dep: "attenteActive" },
+    { cle: "attenteImprime", label: "Impression du bon provisoire à la mise en attente", type: "bool", def: false, dep: "attenteActive", reel: true },
     { cle: "attenteIdentifiant", label: "Recherche avec l'identifiant", type: "bool", def: false, dep: "attenteActive", reel: true },
     { cle: "attenteSansConfirmation", label: "Mise en attente sans confirmation", type: "bool", def: false, dep: "attenteActive", reel: true },
     { cle: "attenteClient", label: "Proposer les tickets du client", type: "bool", def: false, dep: "attenteActive", reel: true },

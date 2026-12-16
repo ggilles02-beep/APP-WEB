@@ -59,7 +59,7 @@ type Product = {
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; fidele?: boolean };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string; vendeur?: string };
 type Payment = { method: string; amountCents: number; bon?: string };
-type Parked = { at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string>; jour?: string };
+type Parked = { id?: string; at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string>; jour?: string; caisse?: string };
 
 
 const FUNC_LINKS: Partial<Record<PosFunctionKey, string>> = {
@@ -301,7 +301,8 @@ export default function Pos(props: {
         if (isResto) setExtra({ service: found.prefs.defaultService });
       }
     }
-    if (T || R || props.resaInit || props.devisInit) window.history.replaceState(null, "", "/app/caisse");
+    const ouvrirAttente = new URLSearchParams(window.location.search).get("attente") === "1";
+    if (T || R || props.resaInit || props.devisInit || ouvrirAttente) window.history.replaceState(null, "", "/app/caisse");
     // Tickets en attente : en base, communs à tous les postes (repris depuis n'importe quelle caisse).
     lirePreference("caisse_attente").then((v) => {
       if (Array.isArray(v)) {
@@ -309,8 +310,15 @@ export default function Pos(props: {
         const jours = reglage<number>(PREFS, "attenteJours");
         const limite = jours > 0 ? new Date(Date.now() - jours * 86400000).toISOString().slice(0, 10) : "";
         const garde = (v as Parked[]).filter((t) => !limite || !t.jour || t.jour >= limite);
+        const sansId = garde.some((t) => !t.id);
+        for (const t of garde) if (!t.id) t.id = crypto.randomUUID();
         setParked(garde);
-        if (garde.length !== v.length) ecrirePreference("caisse_attente", garde).catch(() => {});
+        if (garde.length !== v.length || sansId) ecrirePreference("caisse_attente", garde).catch(() => {});
+        // Brouillons restés d'un jour à l'autre : signalés à l'ouverture de la caisse.
+        const aujourdhui = new Date().toISOString().slice(0, 10);
+        const anciens = garde.filter((t) => t.jour && t.jour < aujourdhui).length;
+        if (anciens) setFlash(`${anciens} ticket(s) en attente d'un jour précédent : reprends-les ou abandonne-les avant la fermeture.`);
+        if (ouvrirAttente || anciens) setShowParked(true);
       }
       else {
         // Reprise des anciens tickets gardés dans ce navigateur.
@@ -559,10 +567,30 @@ export default function Pos(props: {
   }
   const askReset = () => { if (!PREFS.confirmEmpty || window.confirm("Vider le ticket en cours ?")) reset(); };
 
+  /** Brouillon du ticket en cours (ni stock, ni numéro, ni chaîne NF525 : il n'existe qu'à l'encaissement). */
+  function brouillon(): Parked {
+    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+    return { id: crypto.randomUUID(), at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10), caisse: caisse.code };
+  }
+  /** Bon provisoire d'un ticket en attente : « NON VALIDÉ, ceci n'est pas un ticket » ; aucun numéro, aucun règlement. */
+  function bonProvisoire(t: Parked) {
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const client = props.customers.find((c) => c.id === t.customerId)?.name ?? "";
+    t = { ...t, lines: t.lines.map((l) => ({ ...l, product: props.products.find((p) => p.id === l.product.id) ?? l.product })) }; // prix du jour
+    const tot = Math.max(0, t.lines.reduce((a, l) => a + Math.round(l.product.priceCents * l.quantity) - l.discountCents, 0) - t.globalDiscount);
+    const lignes = t.lines.map((l) => `<tr><td>${esc(l.product.name)}<br><small>${l.quantity} × ${euros(l.product.priceCents)}${l.discountCents > 0 ? ` (remise −${euros(l.discountCents)})` : ""}</small></td><td class="d">${euros(Math.round(l.product.priceCents * l.quantity) - l.discountCents)}</td></tr>`).join("");
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}body{margin:0;width:80mm;box-sizing:border-box;padding:4mm;font:9.4px/1.3 "Courier New",monospace}.c{text-align:center}.nv{border:3px solid #000;font-weight:800;font-size:17px;padding:4px;margin:0 0 4px}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:1px 0}td.d{text-align:right}hr{border:none;border-top:1px dashed #000}small{font-size:.9em}</style></head><body><div class="c nv">NON VALIDÉ</div><div class="c"><b>Bon provisoire : ceci n'est pas un ticket</b></div><hr>${esc(props.shopName ?? "")}<br>Édité le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}<br>Ticket en attente de ${esc(t.at)}${t.extra.table ? `<br>Table ${esc(t.extra.table)}` : ""}${client ? `<br>Client : ${esc(client)}` : ""}<hr><table>${lignes}</table><hr><table><tr><td><b>TOTAL À PAYER</b></td><td class="d"><b>${euros(tot)}</b></td></tr></table><hr><div class="c">Aucun règlement enregistré.<br>Prix au jour de l'édition ; le ticket sera numéroté à l'encaissement.</div></body></html>`;
+    const f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
+    f.srcdoc = html;
+    f.onload = () => { f.contentWindow?.print(); window.setTimeout(() => f.remove(), 60000); };
+    document.body.appendChild(f);
+  }
   function park() {
     if (!lines.length) return;
-    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
-    saveParked([...parked, { at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10) }]);
+    const t = brouillon();
+    saveParked([...parked, t]);
+    if (reglage<boolean>(PREFS, "attenteActive") && reglage<boolean>(PREFS, "attenteImprime")) bonProvisoire(t);
     reset();
   }
   /** Bouton « Attente » : confirmation sauf si la fiche caisse la supprime (« Mise en attente sans confirmation »). */
@@ -575,14 +603,17 @@ export default function Pos(props: {
   async function quitter(e: React.MouseEvent<HTMLAnchorElement>) {
     if (!lines.length || !reglage<boolean>(PREFS, "attenteAuto") || !reglage<boolean>(PREFS, "attenteActive")) return;
     e.preventDefault();
-    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
-    try { await ecrirePreference("caisse_attente", [...parked, { at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10) }]); } catch { /* ticket gardé à l'écran */ return; }
+    try { await ecrirePreference("caisse_attente", [...parked, brouillon()]); } catch { /* ticket gardé à l'écran */ return; }
     window.location.assign("/app");
   }
   function resume(i: number) {
     const t = parked[i];
     if (lines.length) park();
-    setLines(t.lines); setGlobalDiscount(t.globalDiscount); setCustomerId(t.customerId); setExtra(t.extra);
+    // Prix relus à la reprise : ceux du jour (fiche article actuelle) remplacent ceux de la mise en attente.
+    let modifies = 0;
+    const frais = t.lines.map((l) => { const cur = props.products.find((p) => p.id === l.product.id); if (cur && cur.priceCents !== l.product.priceCents) modifies++; return cur ? { ...l, product: cur } : l; });
+    if (modifies) setFlash(`Prix mis à jour à la reprise : ${modifies} article(s).`);
+    setLines(frais); setGlobalDiscount(t.globalDiscount); setCustomerId(t.customerId); setExtra(t.extra);
     saveParked(parked.filter((_, j) => j !== i).concat(lines.length ? [] : []));
     setShowParked(false);
   }
@@ -1518,6 +1549,7 @@ export default function Pos(props: {
                     <span>{t.at}{t.extra.table ? ` · Table ${t.extra.table}` : ""} · {t.lines.length} ligne(s)</span>
                     <span className="spacer" />
                     <b>{euros(Math.max(0, tot))}</b>
+                    <button className="btn" onClick={() => bonProvisoire(t)} title="Bon provisoire : non validé, sans numéro">Bon provisoire</button>
                     <button className="btn" onClick={() => resume(i)}><Play size={16} /> Reprendre</button>
                   </div>
                 );

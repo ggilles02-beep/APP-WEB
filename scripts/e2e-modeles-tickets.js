@@ -9,6 +9,7 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); const p = await ctx.newPage();
   await p.goto(base + "/connexion"); await p.fill("#email", email); await p.fill("#password", mdp);
   await p.click("button:has-text('Se connecter')"); await p.waitForTimeout(2500);
+  await ctx.addInitScript(() => { window.print = () => {}; });
   const tenant = sql("select tenant_id from users where email='" + email + "'");
   let pid = "", ancien = "";
   try {
@@ -37,6 +38,20 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
       await p.setContent(`<body style="margin:0;background:#f5f6fa;display:flex;gap:10px;justify-content:center;padding:10px">${["elegant", "boutique", "epure", "gala", "codebarres"].map((i) => `<img src="data:image/png;base64,${require("fs").readFileSync(CAP + `ticket-modele-${i}.png`).toString("base64")}" style="width:calc(20% - 10px);align-self:flex-start">`).join("")}</body>`);
       await p.screenshot({ path: CAP + `tickets-modeles-${w}.png` });
     }
+    // Aperçu : tous les modèles dans une seule liste de choix (proposés + entreprise + facture A4)
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await p.goto(base + `/app/ventes/${sid}`); await p.waitForTimeout(1200);
+    await p.click("button:has-text('Aperçu')"); await p.waitForTimeout(1500);
+    const opts = await p.locator("select[aria-label=\"Modèle d'édition\"] option").allInnerTexts();
+    v("aperçu : une liste avec tous les modèles et la facture A4", ["Modèle de la caisse", "Élégant", "Boutique (enseigne en noir)", "Épuré", "Gala (étoiles)", "Avec code-barres (dessin)", "Classique (actuel)", "Facture A4"].every((x) => opts.some((o) => o.includes(x))), opts.join("|"));
+    await p.selectOption("select[aria-label=\"Modèle d'édition\"]", "m:elegant"); await p.waitForTimeout(1200);
+    v("aperçu : le modèle choisi s'affiche", (await p.locator("iframe.apercu-frame").getAttribute("src")).includes("mise=elegant"));
+    const avant = Number(sql(`select count(*) from events where tenant_id='${tenant}' and type='ticket' and message like '%impression n°%'`));
+    await p.click(".apercu-foot button:has-text('Imprimer')"); await p.waitForTimeout(2000);
+    v("impression depuis l'aperçu journalisée", Number(sql(`select count(*) from events where tenant_id='${tenant}' and type='ticket' and message like '%impression n°%'`)) === avant + 1);
+    await p.screenshot({ path: CAP + "ticket-apercu-liste-1366.png" });
+    await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(500);
+    await p.screenshot({ path: CAP + "ticket-apercu-liste-1920.png" });
     // Éditeur des modèles (Paramètres > Documents) : rien de coupé
     for (const [w, h] of [[1366, 768], [1920, 1080]]) {
       await p.setViewportSize({ width: w, height: h });
@@ -46,6 +61,7 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
       await p.screenshot({ path: CAP + `ticket-editeur-${w}.png` });
     }
   } finally {
+    sql(`delete from events where tenant_id='${tenant}' and type='ticket' and message like '%impression n°%' and created_at > now() - interval '10 minutes'`);
     if (pid) sql(`update products set profile='${ancien.replace(/'/g, "''")}'::jsonb where id='${pid}'`);
   }
   console.log(ko ? `${ko} KO` : "TOUT OK"); await b.close(); process.exit(0);

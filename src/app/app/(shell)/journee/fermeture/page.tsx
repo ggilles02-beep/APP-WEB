@@ -9,7 +9,9 @@ import { openDays, operationsDuJour } from "@/lib/journees";
 import { libellePaiement } from "@/lib/modes-paiement";
 import CashCount from "@/components/CashCount";
 import { Totals } from "@/components/Totals";
-import { fermerJournee } from "../actions";
+import { fermerJournee, abandonnerAttente } from "../actions";
+import { attenteDeCaisse, totalAttente } from "@/lib/attente";
+import { BoutonConfirme } from "@/components/BoutonConfirme";
 
 const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -31,6 +33,7 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
   const ops = await operationsDuJour(tenant.id, day.id);
   const expected = day.openingFundCents + cash + ops.especes;
   const last = open.length === 1;
+  const attente = await attenteDeCaisse(tenant.id, day.caisseCode);
   const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;
 
   return (
@@ -43,6 +46,25 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
           ))}
         </div>
       )}
+        {attente.length > 0 && (
+          <div className="card" style={{ marginBottom: ".6rem", borderColor: "#f59e0b" }}>
+            <p className={err === "attente" ? "error" : undefined} style={{ margin: "0 0 .4rem" }}><b>{attente.length} ticket(s) en attente : la fermeture est refusée tant qu&apos;il en reste.</b> Reprends-les en caisse ou abandonne-les.</p>
+            <table className="list">
+              <thead><tr><th>Heure</th><th>Jour</th><th>Table / client</th><th className="num">Lignes</th><th className="num">Montant</th><th></th></tr></thead>
+              <tbody>{attente.map((t) => (
+                <tr key={t.id}>
+                  <td>{t.at}</td><td>{t.jour ? t.jour.split("-").reverse().join("/") : ""}</td>
+                  <td>{[t.extra?.table ? `Table ${t.extra.table}` : "", t.customerId ? "client" : ""].filter(Boolean).join(" · ")}</td>
+                  <td className="num">{t.lines.length}</td><td className="num">{euros(totalAttente(t))}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <Link className="btn" href="/app/caisse?attente=1">Reprendre</Link>{" "}
+                    <form action={abandonnerAttente} style={{ display: "inline" }}><input type="hidden" name="ticket" value={t.id} /><input type="hidden" name="id" value={day.id} /><BoutonConfirme className="btn" message="Abandonner ce ticket en attente ? Il sera supprimé (action journalisée).">Abandonner</BoutonConfirme></form>
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
       <div className="card soc-card">
         <div className="day-head">
           <div><small className="muted">Caisse</small><b>{day.caisseLabel}</b></div>
@@ -86,7 +108,7 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
               <small>{last ? "C'est la dernière journée ouverte : le Z regroupe toutes les ventes non clôturées." : `Possible quand toutes les journées sont fermées (encore ouvertes : ${open.filter((d) => d.id !== day.id).map((d) => d.caisseLabel).join(", ")}).`}</small>
             </span>
           </label>
-          <button className="btn btn-primary btn-lg" style={{ marginTop: ".6rem" }}>🔒 Fermer la journée</button>
+          <button className="btn btn-primary btn-lg" style={{ marginTop: ".6rem" }} disabled={attente.length > 0}>🔒 Fermer la journée</button>
         </form>
       </div>
     </>

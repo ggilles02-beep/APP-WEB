@@ -12,6 +12,7 @@ import { logEvent } from "@/lib/events";
 import { openTotals } from "@/lib/sales";
 import { countedSinceLastZ, makeZ, openDays, operationsDuJour } from "@/lib/journees";
 import { todayParis } from "@/lib/encaissements";
+import { abandonnerBrouillon, attenteDeCaisse, lireAttente } from "@/lib/attente";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const fr = (c: number) => (c / 100).toFixed(2).replace(".", ",") + " €";
@@ -38,8 +39,10 @@ export async function ouvrirJournee(f: FormData) {
     redirect(`/app/journee/ouverture?err=deja&caisse=${caisse.code}`);
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "cloture", message: `Ouverture de journée : ${caisse.label} (${date.split("-").reverse().join("/")}), fonds ${fr(fund || 0)}` });
+  // Brouillons restés en attente d'un jour précédent : signalés à l'ouverture.
+  const anciens = (await lireAttente(tenant.id)).filter((x) => x.jour && x.jour < date).length;
   revalidatePath("/app", "layout");
-  redirect(f.get("thenSell") ? "/app/caisse" : `/app/journee/ouverture?ok=${caisse.code}`);
+  redirect(f.get("thenSell") ? `/app/caisse${anciens ? "?attente=1" : ""}` : `/app/journee/ouverture?ok=${caisse.code}${anciens ? `&attente=${anciens}` : ""}`);
 }
 
 export async function fermerJournee(f: FormData) {
@@ -48,6 +51,8 @@ export async function fermerJournee(f: FormData) {
   const id = str(f, "id");
   const day = await db.query.days.findFirst({ where: and(eq(schema.days.id, id), eq(schema.days.tenantId, tenant.id), eq(schema.days.status, "open")) });
   if (!day) redirect("/app/journee/fermeture");
+  // Un ticket en attente est un brouillon : la fermeture est refusée tant qu'il en reste (reprendre ou abandonner).
+  if ((await attenteDeCaisse(tenant.id, day.caisseCode)).length) redirect(`/app/journee/fermeture?id=${day.id}&err=attente`);
   const t = await openTotals(tenant.id, day.id);
   const ops = await operationsDuJour(tenant.id, day.id);
   const expected = day.openingFundCents + (t.byPayment.especes ?? 0) + ops.especes;
@@ -75,4 +80,13 @@ export async function fermerJournee(f: FormData) {
   }
   revalidatePath("/app", "layout");
   redirect(`/app/journee/historique?ferme=${day.id}${z ? `&z=${z}` : ""}`);
+}
+
+/** Abandon d'un ticket en attente depuis la fermeture de journée (journalisé). */
+export async function abandonnerAttente(f: FormData) {
+  const { user, tenant, d } = await requireUser();
+  if (!d.action("cloture")) redirect("/app");
+  await abandonnerBrouillon(tenant, user, str(f, "ticket"));
+  revalidatePath("/app/journee/fermeture");
+  redirect(`/app/journee/fermeture?id=${str(f, "id")}`);
 }

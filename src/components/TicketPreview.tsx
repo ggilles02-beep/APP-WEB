@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Mail, Printer, X } from "lucide-react";
-import { ticketTexte } from "@/app/app/ticket/actions";
-import { imprimerTicket, type Impression } from "./impression";
+import { ticketTexte, modelesTicket } from "@/app/app/ticket/actions";
+import { imprimerTicket, imprimerApercu, type Impression } from "./impression";
 import { TicketRendu, styleTicket } from "./TicketRendu";
 import type { TicketData, MiseTicket } from "@/lib/tickets-modeles";
 
@@ -14,6 +14,9 @@ export function TicketPreview({ id, number, imp, onClose, email, local, facture,
   const frame = useRef<HTMLIFrameElement>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mise, setMise] = useState(""); // modèle de ticket choisi ("" = celui de la caisse)
+  const [modeles, setModeles] = useState<{ id: string; nom: string; fourni: boolean }[]>([]);
+  useEffect(() => { if (!local) modelesTicket().then(setModeles).catch(() => {}); }, [local]);
   const [modele, setModele] = useState<"ticket" | "facture">(facture && modeleInitial === "facture" ? "facture" : "ticket");
   // E-mail proposé seulement si le ticket a un client identifié.
   const [aClient, setAClient] = useState(!!email);
@@ -28,8 +31,8 @@ export function TicketPreview({ id, number, imp, onClose, email, local, facture,
     else if (local) {
       if (imp) setMsg(await imprimerTicket(id, imp, { local: { lignes: local.lignes, navigateur: () => window.print() } }));
       else window.print();
-    } else if (imp) setMsg(await imprimerTicket(id, imp, { frame: frame.current }));
-    else frame.current?.contentWindow?.print();
+    } else if (imp) setMsg(await imprimerTicket(id, imp, { frame: frame.current, mise }));
+    else setMsg(await imprimerApercu(id, frame.current, mise));
     setBusy(false);
   }
   async function mail() {
@@ -50,17 +53,19 @@ export function TicketPreview({ id, number, imp, onClose, email, local, facture,
         </div>
         {local
           ? <div className="apercu-frame apercu-local"><div className={`ticket apercu note-print${local.etroit ? " t58" : ""}`} style={styleTicket(local.mise)}><TicketRendu m={local.mise} d={local.data} /></div></div>
-          : <iframe ref={frame} className="apercu-frame" src={enFacture ? `/app/ticket/${id}/facture?apercu=1` : `/app/ticket/${id}?apercu=1`} title="Aperçu du ticket" />}
+          : <iframe ref={frame} className="apercu-frame" src={enFacture ? `/app/ticket/${id}/facture?apercu=1` : `/app/ticket/${id}?apercu=1${mise ? `&mise=${encodeURIComponent(mise)}` : ""}`} title="Aperçu du ticket" />}
         {msg && <p className="apercu-msg error">{msg}</p>}
         <div className="apercu-foot">
           <button className="btn btn-primary" onClick={print} disabled={busy || (printOff && !enFacture)} title={printOff ? "Impression désactivée sur cette caisse" : undefined}>
             <Printer size={18} /> Imprimer{!enFacture && imp && imp.prefs.copies > 1 ? ` (${imp.prefs.copies} ex.)` : ""}
           </button>
           {!local && aClient && <button className="btn" onClick={mail}><Mail size={18} /> Envoyer par e-mail</button>}
-          {!local && facture && (
-            <select aria-label="Modèle d'édition" value={modele} onChange={(e) => setModele(e.target.value as "ticket" | "facture")} style={{ width: "auto" }}>
-              <option value="ticket">Modèle ticket</option>
-              <option value="facture">Modèle facture A4</option>
+          {!local && (facture || modeles.length > 1) && (
+            <select aria-label="Modèle d'édition" value={enFacture ? "facture" : `m:${mise}`} onChange={(e) => { const x = e.target.value; if (x === "facture") setModele("facture"); else { setModele("ticket"); setMise(x.slice(2)); } }} style={{ width: "auto", maxWidth: "16rem" }}>
+              <option value="m:">Modèle de la caisse</option>
+              {modeles.some((x) => x.fourni) && <optgroup label="Modèles proposés">{modeles.filter((x) => x.fourni).map((x) => <option key={x.id} value={`m:${x.id}`}>{x.nom}</option>)}</optgroup>}
+              {modeles.some((x) => !x.fourni) && <optgroup label="Modèles de l'entreprise">{modeles.filter((x) => !x.fourni).map((x) => <option key={x.id} value={`m:${x.id}`}>{x.nom}</option>)}</optgroup>}
+              {facture && <option value="facture">Facture A4</option>}
             </select>
           )}
           <span className="spacer" />

@@ -2,7 +2,7 @@
 // La mise en page « Classique » reproduit le ticket d'origine à l'identique.
 import { Fragment, type ReactNode } from "react";
 import { euros } from "@/lib/money";
-import { blocVisible, SUIT_OPTIONS, type BlocTicket, type MiseTicket, type TicketData } from "@/lib/tickets-modeles";
+import { blocVisible, LARGEUR_BARRES_MM, SUIT_OPTIONS, type BlocTicket, type MiseTicket, type TicketData } from "@/lib/tickets-modeles";
 import { codeTicket, ean13Svg, ean13Valide } from "@/lib/barcode";
 
 const GROUPE: Record<BlocTicket, string> = {
@@ -91,7 +91,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
                 {m.sansPrix && <><br /><small>Quantité : {l.qte.toLocaleString("fr-FR")}</small></>}
                 {!m.sansPrix && !m.remisesEnAvant && d.promoDetail && l.promos?.map((p, j) => <Fragment key={j}><br /><small>Promo {p.nom} −{euros(p.cents)}</small></Fragment>)}
                 {l.note && <><br /><small>  * {l.note}</small></>}
-                {dessin(l) && <div className="ticket-codebarres-ligne c" style={{ width: "min(190px, 100%)", margin: "3px auto 2px" }} dangerouslySetInnerHTML={{ __html: ean13Svg(l.barres!, 26) }} />}
+                {dessin(l) && <div className="ticket-codebarres-ligne c" style={{ width: `min(${LARGEUR_BARRES_MM[m.tailleBarres ?? "grand"]}mm, 100%)`, margin: "3px auto 2px" }} dangerouslySetInnerHTML={{ __html: ean13Svg(l.barres!, 26) }} />}
                 {l.garantie && <><br /><small>{l.garantie}</small></>}
               </td>
               {!m.sansPrix && (

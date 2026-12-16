@@ -17,6 +17,7 @@ export const EVENT_TYPES: Record<string, string> = {
   stock: "Stock",
   requete: "Requêtes SQL",
   ticket: "Impression de ticket",
+  attente: "Ticket en attente",
 };
 
 /** Ajoute une ligne au journal des évènements. Ne bloque jamais l'action en cas d'erreur. */

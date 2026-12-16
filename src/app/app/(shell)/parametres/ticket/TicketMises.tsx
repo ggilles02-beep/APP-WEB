@@ -10,6 +10,7 @@ export function TicketMises({ persos: init, defaut, data, ouvrir }: { persos: Mi
   const [persos, setPersos] = useState(init);
   const tous = [...MISES_FOURNIES, ...persos];
   const [m, setM] = useState<MiseTicket | null>(() => tous.find((x) => x.id === ouvrir) ?? null);
+  const [vue, setVue] = useState<"vignettes" | "liste">("vignettes");
   const [glisse, setGlisse] = useState<BlocTicket | null>(null);
   const maj = (f: (x: MiseTicket) => void) => { if (!m) return; const x = structuredClone(m); f(x); setM(x); };
   const nouveau = (x: MiseTicket) => ({ ...structuredClone(x), id: `t-${Date.now().toString(36)}`, nom: x.fourni ? `${x.nom} (perso)` : `${x.nom} (copie)`, fourni: undefined });
@@ -21,8 +22,29 @@ export function TicketMises({ persos: init, defaut, data, ouvrir }: { persos: Mi
     <div className={`ticket${(x.largeur || 80) === 58 ? " t58" : ""} apercu tk-mise${petit ? " tk-mini" : ""}`} style={styleTicket(x)}><TicketRendu m={x} d={data} /></div>
   );
 
+  if (!m && vue === "liste") {
+    return (
+      <>
+        <div className="row" style={{ marginBottom: ".4rem" }}><button type="button" className="btn btn-sm" onClick={() => setVue("vignettes")}>Vignettes</button><button type="button" className="btn btn-sm btn-primary">Liste</button></div>
+        <table className="list">
+          <thead><tr><th>Modèle</th><th>Origine</th><th>Papier</th><th>Particularités</th><th></th></tr></thead>
+          <tbody>{tous.map((x) => (
+            <tr key={x.id}>
+              <td><b>{x.nom}</b>{x.id === defaut && <span className="badge docm-badge">Par défaut</span>}</td>
+              <td>{x.fourni ? "Proposé" : "De l'entreprise"}</td>
+              <td>{x.largeur ? `${x.largeur} mm` : "Selon l'imprimante"}</td>
+              <td>{[x.dessinBarres ? "dessin du code-barres" : "", x.totalCadre ? "total encadré" : "", x.remisesEnAvant ? "prix barrés" : "", x.sansPrix ? "sans prix" : ""].filter(Boolean).join(" · ")}</td>
+              <td><button type="button" className="btn btn-sm btn-primary" onClick={() => setM(structuredClone(x))}>Ouvrir</button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </>
+    );
+  }
   if (!m) {
     return (
+      <>
+      <div className="row" style={{ marginBottom: ".4rem" }}><button type="button" className="btn btn-sm btn-primary">Vignettes</button><button type="button" className="btn btn-sm" onClick={() => setVue("liste")}>Liste</button></div>
       <div className="tk-mises">
         {tous.map((x) => (
           <div key={x.id} className={`docm-carte tk-carte${x.id === defaut ? " defaut" : ""}`}>
@@ -37,6 +59,7 @@ export function TicketMises({ persos: init, defaut, data, ouvrir }: { persos: Mi
           </div>
         ))}
       </div>
+      </>
     );
   }
 
@@ -60,6 +83,7 @@ export function TicketMises({ persos: init, defaut, data, ouvrir }: { persos: Mi
           <label className="chk se-chk"><input type="checkbox" checked={m.totalGrand} onChange={(e) => maj((x) => { x.totalGrand = e.target.checked; })} /><span>Total en grand</span></label>
           <label className="chk se-chk"><input type="checkbox" checked={!!m.totalCadre} onChange={(e) => maj((x) => { x.totalCadre = e.target.checked; })} /><span>Total encadré</span></label>
           <label className="chk se-chk"><input type="checkbox" checked={!!m.dessinBarres} onChange={(e) => maj((x) => { x.dessinBarres = e.target.checked; })} /><span>Dessin du code-barres sous l&apos;article</span></label>
+          {m.dessinBarres && <label>Taille du code-barres <select value={m.tailleBarres ?? "grand"} onChange={(e) => maj((x) => { x.tailleBarres = e.target.value === "petit" || e.target.value === "moyen" ? e.target.value : "grand"; })}><option value="petit">Petit (25 mm)</option><option value="moyen">Moyen (38 mm)</option><option value="grand">Grand (50 mm)</option></select></label>}
           <label>Nom de l&apos;enseigne <select value={m.enteteStyle ?? "normal"} onChange={(e) => maj((x) => { x.enteteStyle = e.target.value === "grand" || e.target.value === "inverse" ? e.target.value : "normal"; })}><option value="normal">Normal</option><option value="grand">En grand</option><option value="inverse">Blanc sur noir</option></select></label>
           <label className="chk se-chk"><input type="checkbox" checked={m.sansPrix} onChange={(e) => maj((x) => { x.sansPrix = e.target.checked; })} /><span>Sans prix (ticket cadeau)</span></label>
         </div>

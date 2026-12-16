@@ -12,7 +12,7 @@ import { ouvrirJournee } from "../actions";
 
 const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export default async function Ouverture({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; caisse?: string }> }) {
+export default async function Ouverture({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; caisse?: string; attente?: string }> }) {
   const { user, tenant } = await requireUser();
   const sp = await searchParams;
   const s = tenant.settings;
@@ -30,6 +30,7 @@ export default async function Ouverture({ searchParams }: { searchParams: Promis
     <>
       <h1>Ouverture de journée</h1>
       {okCaisse && <p className="ok">✅ Journée ouverte sur « {okCaisse.label} ». <Link href="/app/caisse">Commencer à vendre</Link></p>}
+      {sp.attente && <p className="error">⚠️ {sp.attente} ticket(s) en attente d'un jour précédent. <Link href="/app/caisse?attente=1">Les reprendre ou les abandonner</Link></p>}
       {sp.err === "deja" && <p className="error">La journée est déjà ouverte sur cette caisse.</p>}
       {sp.err === "caisse" && <p className="error">Caisse inconnue ou indisponible.</p>}
 

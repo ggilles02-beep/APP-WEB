@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { loadTicket, ticketText, journaliserImpressionTicket } from "@/lib/ticket";
 import { logEvent } from "@/lib/events";
 import { caissesFor } from "@/lib/metiers";
+import { misesDe } from "@/lib/tickets-modeles";
 
 /** Ticket en texte (imprimante directe ou e-mail). */
 export async function ticketTexte(id: string, rang?: number): Promise<{ ok: true; lines: string[]; email: string; number: number; client: boolean; ref: string } | { ok: false; error: string }> {
@@ -30,4 +31,10 @@ export async function journaliserImpression(id: string): Promise<{ ok: true; ran
   if (!t) return { ok: false, error: "Ticket introuvable." };
   if (!t.reimpression) return { ok: false, error: "Réimpression réservée au dernier ticket." };
   return { ok: true, rang: await journaliserImpressionTicket(tenant, user, t.sale) };
+}
+
+/** Tous les modèles de ticket (proposés et de l'entreprise) pour la liste de choix de l'aperçu. */
+export async function modelesTicket(): Promise<{ id: string; nom: string; fourni: boolean }[]> {
+  const { tenant } = await requireUser();
+  return misesDe(tenant.settings.company).filter((m) => !m.sansPrix).map((m) => ({ id: m.id, nom: m.nom, fourni: !!m.fourni }));
 }
