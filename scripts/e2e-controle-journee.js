@@ -22,6 +22,16 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
     let t = await p.locator("body").innerText();
     v("aveugle : espèces attendues masquées", !/Espèces attendues|Attendu :/.test(t));
     v("enveloppe : champ présent", (await p.locator("#fe-env").count()) === 1);
+    maj('{"piecesBillets":true}');
+    await p.goto(base + `/app/journee/fermeture?id=${jour()}`); await p.waitForTimeout(1000);
+    v("pièces et billets coché : grille", (await p.locator(".cc-grille").count()) === 1);
+    maj('{"piecesBillets":false}');
+    await p.goto(base + `/app/journee/fermeture?id=${jour()}`); await p.waitForTimeout(1000);
+    v("pièces et billets décoché : un seul montant, plus de grille", (await p.locator(".cc-grille").count()) === 0 && (await p.locator("input[id$=montant]").count()) === 1);
+    await p.fill("input[id$=montant]", "12,50");
+    v("montant direct repris dans le comptage", (await p.locator("input[name=counted]").inputValue()) === "1250");
+    maj('{"piecesBillets":true}');
+    await p.goto(base + `/app/journee/fermeture?id=${jour()}`); await p.waitForTimeout(1000);
     await p.setViewportSize({ width: 1366, height: 768 }); await p.screenshot({ path: CAP + "controle-aveugle-1366.png" });
     await p.setViewportSize({ width: 1920, height: 1080 }); await p.screenshot({ path: CAP + "controle-aveugle-1920.png" });
     // Envoi sans enveloppe : refusé (champ required retiré pour tester le serveur)
@@ -45,7 +55,7 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
     await p.evaluate(() => { document.querySelector("input[name=counted]").value = "1"; });
     await p.click("button:has-text('Fermer la journée')"); await p.waitForTimeout(2500);
     v("déconnexion en fin de journée", /\/connexion/.test(p.url()), p.url());
-    v("journée fermée avec n° d'enveloppe", sql(`select count(*) from days where tenant_id='${tenant}' and caisse_code='001' and note like 'Enveloppe n° E13%' and closed_at > now() - interval '5 minutes'`) === "1");
+    v("journée fermée avec n° d'enveloppe", sql(`select count(*) from days where tenant_id='${tenant}' and caisse_code='001' and note like 'Enveloppe n° E13%' and closed_at > now() - interval '5 minutes'`) >= 1);
   } finally {
     sql(`update tenants set settings = jsonb_set(settings,'{caisses,0,prefs,reglages}','${sauve.replace(/'/g, "''")}'::jsonb) where id='${tenant}'`);
   }

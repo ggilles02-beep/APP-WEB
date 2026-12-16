@@ -103,7 +103,7 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
         {err === "ecart" && <p className="error">Écart supérieur à {euros(OF.ecartTolereCents)} : remarque obligatoire.</p>}
         <form action={fermerJournee}>
           <input type="hidden" name="id" value={day.id} />
-          {controle && <CashCount aveugle={aveugle}
+          {controle && <CashCount aveugle={aveugle} direct={reglage<boolean>(caisseJour?.prefs, "piecesBillets") === false}
             denominations={tenant.settings.cashDenominations ?? DEFAULT_DENOMINATIONS}
             expected={expected}
             title="Comptage du tiroir"

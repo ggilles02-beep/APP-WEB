@@ -63,7 +63,7 @@ export const BLOCS: Bloc[] = [
     { cle: "controleOpEcart", label: "Opération d'écart", type: "text", def: "ECART", dep: "controleCaisse" },
     { cle: "aveugle", label: "Saisie en aveugle", type: "bool", def: false, dep: "controleCaisse", reel: true },
     { cle: "enveloppe", label: "N° d'enveloppe", type: "bool", def: false, dep: "controleCaisse", reel: true },
-    { cle: "piecesBillets", label: "Saisie des pièces et billets", type: "bool", def: false, dep: "controleCaisse" },
+    { cle: "piecesBillets", label: "Saisie des pièces et billets", type: "bool", def: true, dep: "controleCaisse", reel: true },
     { cle: "tiroirAuto", label: "Ouverture auto du tiroir", type: "bool", def: true, dep: "controleCaisse" },
     { cle: "motiverEcarts", label: "Motiver les écarts", type: "bool", def: false, dep: "controleCaisse", reel: true },
   ] },
