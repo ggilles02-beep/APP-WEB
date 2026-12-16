@@ -33,6 +33,7 @@ export type MiseTicket = {
   ordre: BlocTicket[];
   masques: BlocTicket[]; // blocs non imprimés (jamais les obligatoires, sauf ticket sans prix)
   detailLigne: boolean; // quantité × prix sous chaque article
+  dessinBarres?: boolean; // dessin du code-barres (EAN 13) sous chaque article
   remisesEnAvant?: boolean; // prix d'origine barré et remise sur sa propre ligne
   sansPrix: boolean; // ticket cadeau : ni prix ni total (n'est pas un justificatif)
   totalGrand: boolean;
@@ -49,6 +50,7 @@ export const MISES_FOURNIES: MiseTicket[] = [
   { ...base, id: "detaille", nom: "Détaillé avec TVA", fourni: true, police: "sans", taille: 12, totalGrand: true },
   { ...base, id: "restaurant", nom: "Restaurant (table, couverts)", fourni: true, police: "sans", totalGrand: true, ordre: ["logo", "entete", "coordonnees", "titre", "infos", "numero", "date", "vendeur", "client", "lignes", "total", "reglements", "tva", "points", "pied", "empreinte"] },
   { ...base, id: "promo", nom: "Avec remises et prix barrés", fourni: true, police: "sans", totalGrand: true, remisesEnAvant: true },
+  { ...base, id: "codebarres", nom: "Avec code-barres (dessin)", fourni: true, dessinBarres: true },
   { ...base, id: "cadeau", nom: "Ticket cadeau (sans prix)", fourni: true, sansPrix: true, titre: "TICKET CADEAU", masques: ["reglements", "points", "tva", "empreinte"] },
 ];
 
@@ -79,7 +81,7 @@ export function lireMise(x: unknown): MiseTicket | null {
     taille: Math.min(16, Math.max(9, Math.round(Number(o.taille) || 12))),
     ordre,
     masques: Array.isArray(o.masques) ? o.masques.filter((k): k is BlocTicket => ORDRE_TICKET.includes(k as BlocTicket)) : [],
-    detailLigne: o.detailLigne !== false, remisesEnAvant: !!o.remisesEnAvant, sansPrix: !!o.sansPrix, totalGrand: !!o.totalGrand,
+    detailLigne: o.detailLigne !== false, remisesEnAvant: !!o.remisesEnAvant, dessinBarres: !!o.dessinBarres, sansPrix: !!o.sansPrix, totalGrand: !!o.totalGrand,
     separateur: o.separateur === "plein" || o.separateur === "aucun" ? o.separateur : "tirets",
     alignEntete: o.alignEntete === "gauche" ? "gauche" : "centre",
     titre: typeof o.titre === "string" ? o.titre.slice(0, 40) : "",

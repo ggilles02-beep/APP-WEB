@@ -115,9 +115,9 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   out.push(...extraLines(sale.extra), sep);
   for (const l of t.lines) {
     const ll = libelleLigne(t, l);
-    out.push(sp(ll.label, e(l.totalCents)));
-    if (ll.ref) out.push(`  Code ${ll.ref}`);
-    if (ll.barres) out.push(`  Code-barres ${ll.barres}`);
+    // Code article, code-barres et libellé sur la même ligne (le libellé long continue sur la ligne suivante, rien n'est coupé).
+    const tete = couper([ll.ref, ll.barres, ll.label].filter(Boolean).join(" "), width - e(l.totalCents).length - 1);
+    out.push(sp(tete[0] ?? "", e(l.totalCents)), ...tete.slice(1).map((x) => `  ${x}`));
     out.push(`  ${l.quantity.toLocaleString("fr-FR")} x ${e(l.unitPriceCents)}${l.discountCents > 0 && t.aff.remises ? ` (remise -${e(l.discountCents)})` : ""}`);
     if (l.note) out.push(`  * ${l.note}`);
     if (t.garantieTicket) { const g = libelleGarantie(l); if (g) out.push(`  ${g}`); }

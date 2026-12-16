@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { euros } from "@/lib/money";
 import { blocVisible, SUIT_OPTIONS, type BlocTicket, type MiseTicket, type TicketData } from "@/lib/tickets-modeles";
-import { codeTicket, ean13Svg } from "@/lib/barcode";
+import { codeTicket, ean13Svg, ean13Valide } from "@/lib/barcode";
 
 const GROUPE: Record<BlocTicket, string> = {
   logo: "tete", entete: "tete", coordonnees: "tete", titre: "tete",
@@ -62,6 +62,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
     }
     return <div>{parts.map((p, i) => <Fragment key={i}>{i > 0 && <br />}{p}</Fragment>)}</div>;
   };
+  const dessin = (l: { barres?: string }) => !!m.dessinBarres && !!l.barres && ean13Valide(l.barres);
   const lignes = (
     <table>
       <tbody>
@@ -69,7 +70,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
           <Fragment key={i}>
             <tr>
               <td>
-                {l.label}
+                {(l.code || (l.barres && !dessin(l))) && <span>{[l.code, !dessin(l) && l.barres].filter(Boolean).join(" ")} </span>}{l.label}
                 {m.detailLigne && !m.sansPrix && (
                   <>
                     <br />
@@ -82,7 +83,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
                 {m.sansPrix && <><br /><small>Quantité : {l.qte.toLocaleString("fr-FR")}</small></>}
                 {!m.sansPrix && !m.remisesEnAvant && d.promoDetail && l.promos?.map((p, j) => <Fragment key={j}><br /><small>Promo {p.nom} −{euros(p.cents)}</small></Fragment>)}
                 {l.note && <><br /><small>  * {l.note}</small></>}
-                {(l.code || l.barres) && <><br /><small>{[l.code && `Code ${l.code}`, l.barres && `CB ${l.barres}`].filter(Boolean).join(" · ")}</small></>}
+                {dessin(l) && <div className="ticket-codebarres-ligne c" style={{ width: 190, margin: "3px auto 2px" }} dangerouslySetInnerHTML={{ __html: ean13Svg(l.barres!, 26) }} />}
                 {l.garantie && <><br /><small>{l.garantie}</small></>}
               </td>
               {!m.sansPrix && (
@@ -142,6 +143,6 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
 export function styleTicket(m: MiseTicket): React.CSSProperties | undefined {
   const s: React.CSSProperties = {};
   if (m.police === "sans") s.fontFamily = "Arial, Helvetica, sans-serif";
-  if (m.taille !== 12) s.fontSize = m.taille;
+  if (m.taille !== 12) s.fontSize = Math.round((m.taille * 9.4) / 12 * 10) / 10; // 12 = police normale d'une imprimante POS (48 colonnes sur 80 mm)
   return Object.keys(s).length ? s : undefined;
 }

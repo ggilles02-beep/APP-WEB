@@ -21,21 +21,21 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     pid = sql(`select product_id from sale_lines where sale_id='${sid}' limit 1`);
     const sku = sql(`select sku from products where id='${pid}'`);
     ancien = sql(`select profile::text from products where id='${pid}'`);
-    sql(`update products set profile = profile || '{"codeBarre":"3760123456786"}'::jsonb where id='${pid}'`);
+    sql(`update products set profile = profile || '{"codeBarre":"3760123456784"}'::jsonb where id='${pid}'`);
     const lire = async () => { await p.goto(base + `/app/ticket/${sid}?apercu=1`); await p.waitForTimeout(1200); return p.locator("body").innerText(); };
     maj('{"optCodeArticle":true,"optCodeBarresArticle":false}');
     let t = await lire();
-    v("code article seul", t.includes("Code " + sku) && !t.includes("3760123456786"));
+    v("code article seul", t.includes(sku + " Article auto") && !t.includes("3760123456784"));
     maj('{"optCodeArticle":false,"optCodeBarresArticle":true}');
     t = await lire();
-    v("code-barres seul", !t.includes("Code " + sku) && t.includes("CB 3760123456786"));
+    v("code-barres seul", !t.includes(sku) && t.includes("3760123456784 Article auto"));
     maj('{"optCodeArticle":true,"optCodeBarresArticle":true}');
     t = await lire();
-    v("les deux", t.includes("Code " + sku) && t.includes("CB 3760123456786"));
+    v("les deux", t.includes(sku + " 3760123456784 Article auto"));
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/ticket-codes-1366.png" });
     await p.setViewportSize({ width: 1920, height: 1080 }); await lire();
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/ticket-codes-1920.png" });
-    const trop = await p.evaluate(() => [...document.querySelectorAll("small")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+    const trop = await p.evaluate(() => [...document.querySelectorAll(".ticket td, .ticket small")].filter((e) => e.scrollWidth > e.clientWidth + 1).length);
     v("texte non coupé", trop === 0);
     sql(`update tenants set settings = settings where id='${tenant}'`);
     // Facture A4 : client avec adresse requis
@@ -43,7 +43,7 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     sql(`update sales set customer_id='${cid}' where id='${sid}'`);
     await p.goto(base + `/app/ticket/${sid}/facture?apercu=1`); await p.waitForTimeout(1500);
     const f = await p.locator("body").innerText();
-    v("facture A4 : code-barres dans la désignation", f.includes("CB 3760123456786"));
+    v("facture A4 : code-barres dans la désignation", f.includes("3760123456784"));
     sql(`update sales set customer_id=null where id='${sid}'`); sql(`delete from tiers where id='${cid}'`);
   } finally {
     if (pid) sql(`update products set profile='${ancien.replace(/'/g, "''")}'::jsonb where id='${pid}'`);

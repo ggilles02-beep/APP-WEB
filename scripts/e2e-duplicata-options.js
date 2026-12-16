@@ -23,12 +23,12 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     await p.goto(base + `/app/ticket/${ids[1]}`); await p.waitForTimeout(1200);
     let t = await p.locator("body").innerText();
     v("duplicata off : impression possible", /Imprimer/i.test(t) && !/Réimpression réservée/.test(t));
-    v("réf. article imprimée", /Code AR/.test(t));
+    v("réf. article imprimée", /AR\d{4} Article auto/.test(t));
     maj('{"ticketDuplicata":true,"optCodeArticle":false}');
     await p.goto(base + `/app/ticket/${ids[1]}`); await p.waitForTimeout(1200);
     t = await p.locator("body").innerText();
     v("ancien ticket : réimpression refusée", /Réimpression réservée/.test(t));
-    v("réf. masquée si option autre", !/Code AR/.test(t));
+    v("réf. masquée si option autre", !/AR\d{4} Article auto/.test(t));
     await p.goto(base + `/app/ticket/${ids[0]}`); await p.waitForTimeout(1200);
     t = await p.locator("body").innerText();
     v("dernier ticket : impression possible", !/Réimpression réservée/.test(t));
