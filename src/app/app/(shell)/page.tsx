@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { buildModules } from "@/lib/navigation";
 import { estFrontOffice } from "@/lib/poste";
+import { quitterPoste } from "@/app/caisse/actions";
 import { LOCALE, tr, traduireModules } from "@/lib/i18n";
 import { langueRequete } from "@/lib/langue-serveur";
 import { euros } from "@/lib/money";
@@ -45,8 +46,15 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
     d.action("cloture") ? { href: "/app/cloture", icon: "cloture", label: "Clôturer la journée" } : null,
   ].filter((q): q is { href: string; icon: string; label: string } => q !== null && d.page(q.href.split("?")[0]) !== "aucun");
 
+  const foAppareil = user.role === "gerant" && (await estFrontOffice(tenant.settings));
   return (
     <>
+      {foAppareil && (
+        <form action={quitterPoste} className="card row" style={{ marginBottom: ".6rem", alignItems: "center", gap: ".6rem" }}>
+          <span>Cet appareil est un poste de caisse : seuls Encaissement et Paramètres sont ouverts.</span>
+          <button className="btn btn-sm" type="submit">Quitter le mode caisse et ouvrir tout le back office</button>
+        </form>
+      )}
       {refus === "fo" && <p className="error" role="alert">{tr(lang, "Rubrique non disponible sur une caisse : utiliser le back office.")}</p>}
       {refus && refus !== "fo" && <p className="error" role="alert">{tr(lang, "Ton profil ne donne pas accès à cette page. Demande au gérant de modifier tes droits (Administration > Droits et autorisations).")}</p>}
       <div className="mod-center">

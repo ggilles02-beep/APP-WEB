@@ -23,3 +23,11 @@ export async function lierPoste(f: FormData) {
   (await cookies()).set(POSTE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 * 5 });
   redirect("/app/caisse");
 }
+
+/** Gérant : cet appareil quitte le mode caisse (le cookie du poste est retiré ; le poste reste déclaré dans Paramètres) et retrouve tout le back office. */
+export async function quitterPoste() {
+  const { d } = await currentUser("/app");
+  if (!d.gerant) redirect("/app?refus=1");
+  (await cookies()).delete(POSTE_COOKIE);
+  redirect("/app");
+}
