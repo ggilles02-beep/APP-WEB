@@ -53,7 +53,7 @@ export async function creerDoc(p: {
     const [d] = await tx.insert(schema.salesDocs).values({
       tenantId: p.tenantId, type: p.type, number, status: statutInitial[p.type], customerId: p.customerId, customerName: p.customerName, customerRef: p.customerRef ?? null,
       date, dueDate: p.type === "facture" || p.type === "acompte" ? p.dueDate || plusJours(date, 30) : p.dueDate ?? null, lines: p.lines.map((l) => ({ ...l, done: 0 })),
-      totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: p.sourceIds ?? [], note: p.note ?? null, createdBy: p.user.name, pied: p.pied ?? {}, infos: p.type === "devis" ? { origine: "negoce", ...(p.infos ?? {}) } : p.infos ?? {},
+      totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: p.sourceIds ?? [], note: p.note ?? null, createdBy: p.user.name, pied: p.pied ?? {}, infos: { origine: "negoce", ...(p.infos ?? {}) },
     }).returning();
     const sens = STOCK[p.type];
     if (p.stock && sens) await mouvementStock(p.tenantId, p.user.id, p.lines, sens, `${TYPES[p.type].court} ${refDoc(p.type, number)} — ${p.customerName}`, p.infos?.etablissement, tx);

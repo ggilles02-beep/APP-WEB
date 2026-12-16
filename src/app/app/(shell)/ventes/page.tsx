@@ -44,6 +44,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
   const vendeur = vendeurs.some((v) => v.id === sp.vendeur) ? sp.vendeur! : "";
   const clientQ = norm((sp.client ?? "").trim());
 
+  // Tickets déjà imprimés en facture A4 (journal « facture ») : simple repère dans la liste, la facture reste le ticket.
+  const facturesA4 = new Set((await db.select({ m: schema.events.message }).from(schema.events).where(and(eq(schema.events.tenantId, tenant.id), eq(schema.events.type, "facture")))).map((e) => /ticket (\S+) ·/.exec(e.m ?? "")?.[1]).filter(Boolean) as string[]);
   const rows = await db
     .select({
       id: schema.sales.id,
@@ -139,7 +141,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
             <tbody>
               {lignes.slice(0, 2000).map((r) => (
                 <tr key={r.id}>
-                  <td><Link href={`/app/ventes/${r.id}`}>N° {refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })}</Link></td>
+                  <td><Link href={`/app/ventes/${r.id}`}>N° {refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })}</Link>{facturesA4.has(refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })) && <span className="badge" style={{ marginLeft: 6 }} title="Facture A4 éditée pour ce ticket">Facture A4</span>}</td>
                   <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
                   {plusieurs && <td>{nomEtab(r.etab)}</td>}
                   <td>{r.caisse ? nomCaisse(r.caisse) : r.extra.caisse ?? "—"}</td>

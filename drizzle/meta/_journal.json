@@ -351,6 +351,13 @@
       "when": 1798386000000,
       "tag": "0049_garanties",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798472400000,
+      "tag": "0050_origine_pieces",
+      "breakpoints": true
     }
   ]
 }
