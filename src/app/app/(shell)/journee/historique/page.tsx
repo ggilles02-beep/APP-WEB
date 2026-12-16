@@ -45,7 +45,7 @@ export default async function Historique({ searchParams }: { searchParams: Promi
               const ecart = d.countedCashCents !== null && d.expectedCashCents !== null ? d.countedCashCents - d.expectedCashCents : null;
               return (
                 <tr key={d.id}>
-                  <td>{d.workDate.split("-").reverse().join("/")}</td>
+                  <td>{d.workDate.split("-").reverse().join("/")}<br /><Link href={`/app/ticket/jour/${d.id}`} target="_blank" className="muted"><small>{d.status === "open" ? "Ticket X" : "Ticket Z"}</small></Link></td>
                   <td>{etabDe(d.caisseCode)}</td>
                   <td>{d.caisseLabel}</td>
                   <td>{fmt(d.openedAt)}<br /><small className="muted">{d.openedBy}</small></td>

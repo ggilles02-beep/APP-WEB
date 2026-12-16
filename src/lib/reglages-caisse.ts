@@ -70,9 +70,9 @@ export const BLOCS: Bloc[] = [
   { id: "clotures", onglet: "impression", colonne: 0, titre: "Modèles des clôtures", champs: [
     { cle: "ticketX", label: "Ticket X", type: "select", def: "", modeles: "standard" },
     { cle: "ticketZ", label: "Ticket Z", type: "select", def: "", modeles: "standard" },
-    { cle: "detailOps", label: "Impression détail opérations caisse", type: "bool", def: true },
+    { cle: "detailOps", label: "Impression détail opérations caisse", type: "bool", def: true , reel: true },
     { cle: "detailPrest", label: "Impression détail des prestations", type: "bool", def: true },
-    { cle: "detailTaxes", label: "Impression détail des taxes", type: "bool", def: false },
+    { cle: "detailTaxes", label: "Impression détail des taxes", type: "bool", def: false , reel: true },
   ] },
   { id: "reglements", onglet: "impression", colonne: 0, titre: "Liste des règlements", champs: [
     { cle: "modeleReglements", label: "Modèle", type: "select", def: "", modeles: "standard" },
