@@ -1,3 +1,4 @@
+import { refDevis } from "@/lib/negoce";
 import { enVente } from "@/lib/articles";
 import { controleLocal } from "@/app/app/fenetre-actions";
 import { lireAxes } from "@/lib/declinaisons";
@@ -19,7 +20,7 @@ import { depotCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
-export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string; devis?: string }> }) {
+export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string; devis?: string; facture?: string }> }) {
   const { user, tenant, d } = await requireUser();
   const sp = await searchParams;
   const s = tenant.settings;
@@ -79,7 +80,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const devisId = sp.devis && /^[0-9a-f-]{36}$/i.test(sp.devis) ? sp.devis : "";
   const dv = devisId && (d.gerant || d.action("devisConsulter")) ? await db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, devisId), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")) }) : undefined;
   const devisOk = dv && ["brouillon", "envoye", "accepte"].includes(dv.status) && !(dv.dueDate && dv.dueDate < todayParis());
-  const devisInit = dv && devisOk ? { id: dv.id, number: dv.number, customerId: dv.customerId, lines: dv.lines.flatMap((l) => { const pr = byId.get(l.productId); if (!pr || !sellableIds.has(pr.id)) return []; const brut = pr.priceCents * l.qty; return [{ productId: pr.id, quantity: l.qty, discountCents: Math.max(0, Math.min(brut, Math.round((brut * (l.remisePct || 0)) / 100))) }]; }) } : null;
+  const devisInit = dv && devisOk ? { id: dv.id, number: dv.number, facturer: sp.facture === "1" && (d.gerant || d.action("devisFacturer")), ref: refDevis(dv), customerId: dv.customerId, lines: dv.lines.flatMap((l) => { const pr = byId.get(l.productId); if (!pr || !sellableIds.has(pr.id)) return []; const brut = pr.priceCents * l.qty; return [{ productId: pr.id, quantity: l.qty, discountCents: Math.max(0, Math.min(brut, Math.round((brut * (l.remisePct || 0)) / 100))) }]; }) } : null;
   // Écarts entre les prix du devis (HT figés) et le tarif du jour : signalés à la caisse, le ticket suit le tarif du jour.
   const devisEcarts = dv && devisOk ? dv.lines.flatMap((l) => { const pr = byId.get(l.productId); if (!pr) return []; const devisTtc = Math.round(l.priceCents * (1 + l.vatRate / 10000) * (1 - (l.remisePct || 0) / 100)); return Math.abs(devisTtc - pr.priceCents) > 1 ? [`${pr.name} : ${(devisTtc / 100).toFixed(2).replace(".", ",")} € au devis, ${(pr.priceCents / 100).toFixed(2).replace(".", ",")} € au tarif du jour`] : []; }) : [];
   const message = s.dailyMessage?.active && s.dailyMessage.text ? s.dailyMessage.text : "";
@@ -89,7 +90,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
     <FermerListes />
     <Pos
       fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
-      key={tableCode || rdv?.id || resaCh?.id || devisInit?.id || "vente"}
+      key={tableCode || rdv?.id || resaCh?.id || "vente"}
       devisInit={devisInit ? { ...devisInit, ecarts: devisEcarts } : null}
       resaInit={resaCh ? { id: resaCh.id, number: resaCh.number, customerId: resaCh.customerId, arrhesCents: resaCh.arrhesSort ? 0 : resaCh.arrhesCents, lines: resaCh.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, discountCents: l.discountCents })) } : null}
       peutReserver={d.gerant || d.action("reservationCaisse")}

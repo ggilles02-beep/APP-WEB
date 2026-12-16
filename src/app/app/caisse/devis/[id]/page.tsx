@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { logEvent } from "@/lib/events";
 import { db, schema } from "@/db";
@@ -8,7 +9,7 @@ import { DocImpression } from "@/components/DocImpression";
 import { poste_ } from "./poste";
 import { reglage } from "@/lib/reglages-caisse";
 
-const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : undefined);
+const jj = (d?: string | null) => dateFr(d) || undefined;
 
 /** Devis établi en caisse, mis en page A4 avec le modèle « Devis » (fiche caisse > Ticket de caisse > Devis). */
 export default async function DevisCaisse({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ modele?: string; retour?: string }> }) {

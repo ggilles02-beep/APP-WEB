@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 import { texteInfos } from "@/lib/infos";
 import { etablissementsFor } from "@/lib/societe";
 import { euros } from "@/lib/money";
@@ -9,7 +10,7 @@ import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
 import { retourSur } from "@/lib/apercu";
 
-const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : undefined);
+const jj = (d?: string | null) => dateFr(d) || undefined;
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /** Pièce de vente négoce mise en page avec le modèle de document de sa nature (Paramètres › Documents). */

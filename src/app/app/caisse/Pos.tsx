@@ -1,5 +1,6 @@
 "use client";
 
+import { dateFr } from "@/lib/dates";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -87,7 +88,7 @@ export default function Pos(props: {
   /** Droit « reservationCaisse » : réservation client avec arrhes. */
   peutReserver?: boolean;
   /** Devis transformé en vente : ses lignes et son client remplissent le ticket ; il passe à « Transformé en vente » à l'encaissement. */
-  devisInit?: { id: string; number: number; customerId: string | null; ecarts?: string[]; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
+  devisInit?: { id: string; number: number; facturer?: boolean; ref?: string; customerId: string | null; ecarts?: string[]; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
   /** Réservation ouverte pour retrait : ses lignes remplissent le ticket, ses arrhes se déduisent du règlement. */
   resaInit?: { id: string; number: number; customerId: string | null; arrhesCents: number; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
   message: string;
@@ -217,6 +218,8 @@ export default function Pos(props: {
   /** Réservation en cours de retrait : ses arrhes viennent en déduction (règlement « arrhes », sans espèces). */
   const [resa, setResa] = useState(props.resaInit ?? null);
   const [devisId, setDevisId] = useState(props.devisInit?.id ?? "");
+  const [factureDevis, setFactureDevis] = useState(false);
+
   // Fiche client ouverte en fenêtre au-dessus de la vente (création ou consultation).
   const router = useRouter();
   const [clientWin, setClientWin] = useState<{ href: string; title: string } | null>(null);
@@ -590,7 +593,7 @@ export default function Pos(props: {
     const reglements = pays.map((p) => { if (p.method === RENDU && rendu > 0) { const garde = Math.max(0, p.amountCents - rendu); rendu -= p.amountCents - garde; return { method: p.method, amountCents: garde }; } return { method: p.method, amountCents: p.amountCents }; }).filter((p) => p.amountCents > 0);
     const r = await enregistrerHorsLigne(caisse.code, {
       lines: lignes, payments: reglements, totalCents: total, vatCents: vat, customerId: customerId || null, clientNom: props.customers.find((c) => c.id === customerId)?.name,
-      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)),  ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
     });
     if (!r.ok) { setError(r.error); return; }
     const monnaie = pays.reduce((s, p) => s + p.amountCents, 0) - total;
@@ -622,7 +625,8 @@ export default function Pos(props: {
     if (PV.obligatoire && PV.entete && !vendeur) { setError("Choisis le vendeur du ticket : sa saisie est obligatoire sur cette caisse."); return; }
     if (PV.obligatoire && PV.ligne && lines.some((l) => !l.vendeur)) { setError("Chaque ligne doit avoir son vendeur : sa saisie est obligatoire sur cette caisse."); return; }
     startTransition(async () => {
-      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined, devis: devisId || undefined };
+      const facturerDevis = !!devisId && !!props.devisInit?.facturer;
+      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined, devis: devisId || undefined, facture: facturerDevis || undefined };
       // Hors connexion : le ticket est fait avec les prix de la copie locale et envoyé au retour du réseau.
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         if (resa) { setError("Le retrait d'une réservation demande la connexion au serveur."); return; }
@@ -636,7 +640,7 @@ export default function Pos(props: {
         customerId: customerId || null,
         caisseCode: caisse.code,
         ...(accord ? { accord: { email: accord.email, password: accord.password } } : {}),
-        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}), ...(resa ? { reservationId: resa.id } : {}) },
+        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(devisId && props.devisInit?.ref ? { devis: props.devisInit.ref } : {}), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}), ...(resa ? { reservationId: resa.id } : {}) },
       }, links); } catch { if (resa) { setError("Connexion perdue : le retrait de la réservation n'a pas été enregistré."); return; } await venteHorsLigne(pays); return; }
       if (!r.ok) {
         setError(r.error);
@@ -644,12 +648,18 @@ export default function Pos(props: {
       }
       rafraichirEtat(caisse.code);
       reset();
+      setDevisId("");
       window.localStorage.setItem("caisse_dernier", r.id);
       setLastTicket(r.id);
       setDone({ id: r.id, number: r.number, change: r.change });
       const tiroir = tiroirAOuvrir(PREFS, caisse.per, pays.map((p) => p.method));
       const auto = PREFS.printEnabled && PREFS.autoPrint;
-      if (auto && PREFS.apercu === "auto") {
+      if (facturerDevis) {
+        // Devis facturé en caisse : le ticket encaissé est édité tout de suite en Facture A4 (même numéro, règlements du ticket).
+        setFactureDevis(true);
+        setApercu({ id: r.id, number: r.number });
+        if (tiroir) ouvrirTiroir(IMP, true).then((m) => m && setFlash(m));
+      } else if (auto && PREFS.apercu === "auto") {
         setApercu({ id: r.id, number: r.number });
         if (tiroir) ouvrirTiroir(IMP, true).then((m) => m && setFlash(m));
       } else if (auto) {
@@ -768,7 +778,7 @@ export default function Pos(props: {
   const resaRef = (n: number) => `R-${String(n).padStart(6, "0")}`;
   async function chargerReservations() { try { setResaListe(await listerReservations()); } catch { setResaListe([]); } }
   const ouvrirReservation = () => {
-    setResaForm({ retrait: jourPlus(7), arrhes: "", reglement: MODES.includes("especes") ? "especes" : MODES[0] ?? "especes", note: "", err: "" });
+    setResaForm({ retrait: jourPlus(0), arrhes: "", reglement: MODES.includes("especes") ? "especes" : MODES[0] ?? "especes", note: "", err: "" });
     setResaAnnul("");
     chargerReservations();
     setResaWin(lines.length && !resa ? "nouvelle" : "liste");
@@ -1403,7 +1413,7 @@ export default function Pos(props: {
                       return (
                         <tr key={r.id} className={expiree ? "resa-exp" : ""}>
                           <td>{resaRef(r.number)}</td><td>{r.customerName}</td>
-                          <td>{r.retraitLe.split("-").reverse().join("/")}{expiree ? " · expirée" : r.retraitLe === jourPlus(0) ? " · aujourd'hui" : ""}</td>
+                          <td>{dateFr(r.retraitLe)}{expiree ? " · expirée" : r.retraitLe === jourPlus(0) ? " · aujourd'hui" : ""}</td>
                           <td className="num">{euros(r.totalCents)}</td><td className="num">{r.arrhesCents ? euros(r.arrhesCents) : "—"}</td>
                           <td className="resa-act">
                             {resaAnnul === r.id ? (
@@ -1435,7 +1445,7 @@ export default function Pos(props: {
                   <hr />
                   <div className="c"><b>RÉSERVATION {resaRef(resaRecu.number)}</b></div>
                   <div>Client : {resaRecu.client}</div>
-                  <div>Retrait avant le {resaRecu.retrait.split("-").reverse().join("/")}</div>
+                  <div>Retrait avant le {dateFr(resaRecu.retrait)}</div>
                   <hr />
                   <table><tbody>{resaRecu.lignes.map((l, i) => <tr key={i}><td>{l.qty} × {l.nom}</td><td style={{ textAlign: "right" }}>{euros(l.net)}</td></tr>)}</tbody></table>
                   <hr />
@@ -1510,7 +1520,7 @@ export default function Pos(props: {
           </div>
         </div>
       )}
-      {apercu && <TicketPreview facture={props.peutFacture} modeleInitial={reglage<string>(PREFS, "editionDefaut") === "facture" ? "facture" : "ticket"} id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
+      {apercu && <TicketPreview facture={props.peutFacture || factureDevis} modeleInitial={factureDevis || reglage<string>(PREFS, "editionDefaut") === "facture" ? "facture" : "ticket"} id={apercu.id} number={apercu.number} imp={IMP} onClose={() => { setFactureDevis(false); setApercu(null); }} />}
       {apercuLocal && <TicketPreview id="" number={apercuLocal.data.numero} local={apercuLocal} imp={IMP} onClose={() => setApercuLocal(null)} />}
     </div>
   );

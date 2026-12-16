@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { codesEtab } from "@/lib/stock-etab";
 import { etablissementsFor } from "@/lib/societe";
@@ -12,6 +13,7 @@ import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { STATUTS, TYPES, estType, modifiable, naturesActives, refDoc, signe, statut, type TypeDoc } from "@/lib/negoce";
+const jj = (x?: string | null) => dateFr(x);
 
 type SP = { vendeur?: string; caisse?: string; origine?: string; etab?: string; type?: string; client?: string; statut?: string; du?: string; au?: string; q?: string; ok?: string };
 
@@ -41,7 +43,6 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
   const statuts: [string, string][] = estType(sp.type)
     ? Object.entries(STATUTS[sp.type]).map(([k, v]) => [k, v.label])
     : [...new Map(Object.values(STATUTS).flatMap((m) => Object.entries(m).map(([k, v]) => [k, v.label] as [string, string]))).entries()];
-  const jj = (x?: string | null) => (x ? x.split("-").reverse().join("/") : "");
   const colonnes: ColDef[] = [
     { cle: "piece", label: "Pièce", groupe: "Pièce" }, { cle: "numero", label: "N°", groupe: "Pièce" }, { cle: "origine", label: "Origine", groupe: "Pièce" }, { cle: "date", label: "Date", groupe: "Pièce" },
     { cle: "client", label: "Client", groupe: "Pièce" }, { cle: "refclient", label: "Réf. client", groupe: "Pièce" }, { cle: "vendeur", label: "Vendeur", groupe: "Pièce" }, { cle: "caisse", label: "Caisse", groupe: "Pièce" },

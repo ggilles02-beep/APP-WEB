@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 import { dimOptions } from "@/lib/dimfiltre";
 import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
@@ -17,7 +18,7 @@ import { relancerFacture } from "../relances/actions";
 import { LIBELLE_RELANCE } from "@/lib/abonnements";
 
 type SP = { id?: string; type?: string; depuis?: string; client?: string; ok?: string; err?: string; lecture?: string; retour?: string };
-const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+const jj = (d?: string | null) => dateFr(d, "—");
 const ECHEANCE: Partial<Record<TypeDoc, string>> = { devis: "Valable jusqu'au", proforma: "Valable jusqu'au", facture: "Échéance", acompte: "Échéance", commande: "Livraison souhaitée", preparation: "À préparer pour le", livraison: "Date de livraison" };
 const BOUTON: Partial<Record<TypeDoc, string>> = { livraison: "Valider la livraison (sortie de stock)", facture: "Valider la facture", retour: "Valider le retour (entrée en stock)", avoir: "Valider l'avoir", preparation: "Créer le bon de préparation" };
 

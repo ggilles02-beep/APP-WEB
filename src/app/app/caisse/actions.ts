@@ -11,7 +11,7 @@ import { db, schema } from "@/db";
 
 export async function createSale(
   payload: unknown,
-  links?: { table?: string; rdv?: string; devis?: string },
+  links?: { table?: string; rdv?: string; devis?: string; facture?: boolean },
 ): Promise<{ ok: true; id: string; number: number; change: number } | { ok: false; error: string }> {
   const { user, tenant, d } = await requireUser();
   try {
@@ -20,7 +20,10 @@ export async function createSale(
     if (links?.table) await db.delete(schema.tableTickets).where(and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, String(links.table))));
     if (links?.rdv) await db.update(schema.appointments).set({ status: "termine", saleId: r.id }).where(and(eq(schema.appointments.tenantId, tenant.id), eq(schema.appointments.id, String(links.rdv))));
     // Devis transformé en vente : il passe à « Transformé en vente » (le ticket seul compte dans le CA et le stock).
-    if (links?.devis && /^[0-9a-f-]{36}$/i.test(links.devis)) await db.update(schema.salesDocs).set({ status: "vendu", updatedAt: new Date() }).where(and(eq(schema.salesDocs.id, links.devis), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")));
+    if (links?.devis && /^[0-9a-f-]{36}$/i.test(links.devis)) {
+      const dv = await db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, links.devis), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")) });
+      if (dv) await db.update(schema.salesDocs).set({ status: links.facture ? "facture" : "vendu", infos: { ...dv.infos, ticketId: r.id }, updatedAt: new Date() }).where(eq(schema.salesDocs.id, dv.id));
+    }
     revalidatePath("/app");
     return { ok: true, id: r.id, number: r.number, change: r.change };
   } catch (e) {

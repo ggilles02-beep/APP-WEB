@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 import type { TenantSettings } from "@/lib/metiers";
 import { soc, socBool, socNum } from "@/lib/societe";
 
@@ -27,7 +28,7 @@ export function finGarantie(debut: string, mois: number): string {
 export const CONDITIONS_GARANTIE_DEFAUT = "Garantie légale de conformité (2 ans) et garantie des vices cachés applicables. La garantie commerciale indiquée couvre les défauts de fabrication ; elle exclut l'usure normale, les chocs, l'humidité et toute mauvaise utilisation. Pour une demande de garantie, présentez ce document et l'article en magasin.";
 
 /** Date AAAA-MM-JJ → jj/mm/aaaa. */
-const jj = (x: string) => x.split("-").reverse().join("/");
+const jj = (x: string) => dateFr(x);
 export const libelleGarantie = (l: { garantieMois?: number | null; garantieFin?: string | null }) => (l.garantieMois && l.garantieFin ? `Garantie ${l.garantieMois} mois, jusqu'au ${jj(l.garantieFin)}` : "");
 
 /** Mots jamais coupés : retour à la ligne sur les espaces, pour le ticket thermique. */

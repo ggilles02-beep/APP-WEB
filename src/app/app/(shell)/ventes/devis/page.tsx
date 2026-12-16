@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 import Link from "next/link";
 import { desc, and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -10,6 +11,7 @@ import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { colonnesInitiales } from "@/lib/stock-colonnes";
 import { estFrontOffice } from "@/lib/poste";
+const jj = (x?: string | null) => dateFr(x);
 
 type SP = { ok?: string; err?: string; origine?: string; du?: string; au?: string; client?: string; vendeur?: string; caisse?: string; statut?: string; q?: string };
 
@@ -49,7 +51,6 @@ export default async function DevisConsultation({ searchParams }: { searchParams
     { cle: "statut", label: "Statut", groupe: "Devis" }, { cle: "actions", label: "Actions", groupe: "Devis" }, { cle: "facturer", label: "Facture", groupe: "Devis" }, { cle: "version", label: "Version", groupe: "Devis" },
   ];
   const initial = await colonnesInitiales("tbl-devis-caisse", colonnes, ["numero", "origine", "date", "validite", "client", "vendeur", "caisse", "ttc", "statut", "actions", "facturer", "version"]);
-  const jj = (x?: string | null) => (x ? x.split("-").reverse().join("/") : "");
   const peutFacturer = d.gerant || d.action("devisFacturer");
   const lignes: LigneT[] = rows.map((x) => {
     const sv = statutVue(x.status, x.dueDate, auj);
@@ -59,7 +60,7 @@ export default async function DevisConsultation({ searchParams }: { searchParams
       cells: { numero: refDevis(x), origine: origDe(x) === "caisse" ? "● Caisse" : "● Négoce", date: jj(x.date), validite: jj(x.dueDate), client: x.customerName, vendeur: x.createdBy, caisse: x.infos?.caisse ?? "", lignes: String(x.lines.length), ttc: euros(x.totalTtcCents), statut: STATUTS_VUE[sv].label, actions: "", facturer: "", version: "" },
       brut: { ttc: x.totalTtcCents / 100 },
       tons: { origine: origDe(x) === "caisse" ? "#4f46e5" : "#0f766e", ...(STATUTS_VUE[sv].ton ? { statut: STATUTS_VUE[sv].ton! } : {}) },
-      liens: { ...(!x.infos?.remplacePar && sv !== "remplace" && sv !== "refuse" && (sv === "accepte" || sv === "vendu" || sv === "facture" || sv === "transforme" || sv === "a_renvoyer") ? { version: { href: `/app/ventes/devis/version?id=${x.id}`, label: "Nouvelle version", titre: "Copie à la révision suivante ; l'ancien devis est remplacé" } } : {}), ...(vendable && peutFacturer ? { facturer: { href: `/app/ventes/devis/facturer?id=${x.id}`, label: "Générer la facture", titre: "Facture négoce liée au devis (sortie de stock à la facture)" } } : {}), actions: vendable ? { href: `/app/caisse?devis=${x.id}`, label: "Transformer en vente", titre: "Ouvre la caisse avec le client et les lignes du devis" } : { href: `/app/caisse/devis/${x.id}?retour=liste`, label: "A4" } },
+      liens: { ...(!x.infos?.remplacePar && sv !== "remplace" && sv !== "refuse" && (sv === "accepte" || sv === "vendu" || sv === "facture" || sv === "transforme" || sv === "a_renvoyer") ? { version: { href: `/app/ventes/devis/version?id=${x.id}`, label: "Nouvelle version", titre: "Copie à la révision suivante ; l'ancien devis est remplacé" } } : {}), ...(vendable && peutFacturer ? { facturer: origDe(x) === "caisse" ? { href: `/app/caisse?devis=${x.id}&facture=1`, label: "Facturer en caisse", titre: "Règlement à la caisse (modes de paiement, journée) : le ticket encaissé est édité en facture A4" } : { href: `/app/ventes/devis/facturer?id=${x.id}`, label: "Générer la facture", titre: "Facture négoce liée au devis (sortie de stock à la facture, à régler)" } } : {}), actions: vendable ? { href: `/app/caisse?devis=${x.id}`, label: "Transformer en vente", titre: "Ouvre la caisse avec le client et les lignes du devis" } : { href: `/app/caisse/devis/${x.id}?retour=liste`, label: "A4" } },
     };
   });
   const total = rows.reduce((s, x) => s + x.totalTtcCents, 0);

@@ -353,7 +353,7 @@ export const assets = pgTable(
 // ---- Achats et inventaires (module Gestion) ----
 /** Pied de pièce (GYL, 9 déc.) : remise globale %, port HT et son taux de TVA, acompte versé (centimes). */
 /** En-tête de pièce (GYL, 9 déc.) : commercial, référence interne, devise. */
-export type InfosPiece = { etablissement?: string; commercial?: string; refInterne?: string; devise?: string; souhaitLe?: string; demandeur?: string; refus?: string; refusPar?: string; caisse?: string; origine?: "caisse" | "negoce"; revision?: number; versionDe?: string; remplacePar?: string };
+export type InfosPiece = { etablissement?: string; commercial?: string; refInterne?: string; devise?: string; souhaitLe?: string; demandeur?: string; refus?: string; refusPar?: string; caisse?: string; origine?: "caisse" | "negoce"; revision?: number; versionDe?: string; remplacePar?: string; ticketId?: string };
 /** Frais du pied (GYL 9 déc. : « port et frais autres taxe et éco-participation ») : montant ou % du HT après remise ; tva < 0 = non soumis à TVA. */
 export type PiedFrais = { montantCents?: number; pct?: number; tva: number };
 export type Pied = { remisePct?: number; portCents?: number; portTva?: number; portPct?: number; acompteCents?: number; frais?: Partial<Record<"frais" | "taxes" | "eco", PiedFrais>> };

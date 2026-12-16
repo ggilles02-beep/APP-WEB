@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 import Link from "next/link";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -9,9 +10,9 @@ import { RechercheAssistee } from "@/components/RechercheAssistee";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { colonnesInitiales } from "@/lib/stock-colonnes";
+const jj = (x?: string | null) => dateFr(x);
 
 type SP = { statut?: string; client?: string; q?: string; du?: string; au?: string };
-const jj = (x?: string | null) => (x ? x.split("-").reverse().join("/") : "");
 const jours = (a: string, b: string) => Math.round((new Date(b + "T12:00:00Z").getTime() - new Date(a + "T12:00:00Z").getTime()) / 86400000);
 
 /** Garanties des articles vendus : dates figées au moment de la vente (début = jour du ticket), recherche par n° de série, ticket, client ou article. */
