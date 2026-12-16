@@ -138,7 +138,11 @@ export default function Pos(props: {
   const maxPctT = reglage<boolean>(caisse.prefs, "remisePied") ? Math.min(props.maxDiscountPct ?? 100, OPT.remise.ticketMaxPct) : 0;
   const logoEcran = reglage<boolean>(caisse.prefs, "logoEcran");
   const modeLigne = reglage<string>(caisse.prefs, "ligneArticle");
-  const libelleLigne = (p: { name: string; sku: string | null }) => (modeLigne === "reference" && p.sku ? p.sku : modeLigne === "libelle_reference" && p.sku ? `${p.name} · ${p.sku}` : p.name);
+  const modeLigneDim = reglage<string>(caisse.prefs, "ligneArticleDim");
+  const libelleLigne = (p: { name: string; sku: string | null; parentId?: string | null }) => {
+    const m = p.parentId ? modeLigneDim : modeLigne;
+    return m === "reference" && p.sku ? p.sku : m === "libelle_reference" && p.sku ? `${p.name} · ${p.sku}` : p.name;
+  };
   const B = { ...layout.blocks, discounts: layout.blocks.discounts && reglage<boolean>(caisse.prefs, "saisieRemises") && (maxPct > 0 || maxPctT > 0 || paliers(caisse.prefs).actif), park: layout.blocks.park && reglage<boolean>(caisse.prefs, "attenteActive") };
   const tooMuch = (d: number, base: number, m = maxPct) => m < 100 && d * 100 > base * m + 1;
   // Seuils de remise de la fiche caisse : au-delà de la limite du vendeur, accord d'un responsable ou d'un gérant (relu au serveur).

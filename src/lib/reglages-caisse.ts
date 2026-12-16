@@ -107,7 +107,7 @@ export const BLOCS: Bloc[] = [
   { id: "infoligne", onglet: "miseenforme", colonne: 1, titre: "Informations sur la ligne", champs: [
     { cle: "ligneArticle", label: "Article", type: "select", def: "libelle", reel: true, options: [{ v: "libelle", l: "Libellé" }, { v: "reference", l: "Référence" }, { v: "libelle_reference", l: "Libellé et référence" }] },
     { cle: "lignePhoto", label: "Affichage de la photo", type: "bool", def: true },
-    { cle: "ligneArticleDim", label: "Article dimensionné", type: "select", def: "libelle", options: [{ v: "libelle", l: "Libellé" }, { v: "reference", l: "Référence" }, { v: "libelle_reference", l: "Libellé et référence" }] },
+    { cle: "ligneArticleDim", label: "Article dimensionné", type: "select", def: "libelle", reel: true, options: [{ v: "libelle", l: "Libellé" }, { v: "reference", l: "Référence" }, { v: "libelle_reference", l: "Libellé et référence" }] },
     { cle: "lignePhotoDim", label: "Photo de l'article dimensionné", type: "bool", def: false },
   ] },
   { id: "bons", onglet: "impression", colonne: 0, titre: "Modèles des bons", champs: [
