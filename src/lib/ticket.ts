@@ -1,3 +1,4 @@
+import { reglage } from "@/lib/reglages-caisse";
 import { refTicket } from "./numerotation-caisse";
 import { libellePaiement } from "./modes-paiement";
 import "server-only";
@@ -26,7 +27,9 @@ export async function loadTicket(tenant: Tenant, id: string) {
   if (ids.length) for (const p of await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true, profile: true } })) profils.set(p.id, p.profile);
   const garantieTicket = socBool(s, "articles", "garantieTicket");
   const conditions = garantieTicket ? conditionsGarantie(s, d.lines, profils) : [];
-  return { ...d, caisse, model, logoUrl, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
+  // Options d'impression de la fiche caisse (onglet Ticket de caisse) : heure, détail de TVA, détail des remises.
+  const aff = { heure: reglage<boolean>(caisse?.prefs, "affHeure") !== false, taxes: reglage<boolean>(caisse?.prefs, "affTaxes") !== false, remises: reglage<boolean>(caisse?.prefs, "optDetailRemises") !== false };
+  return { ...d, caisse, model, logoUrl, aff, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
 }
 
 /** Coordonnées imprimées sous l'en-tête. */
@@ -58,20 +61,20 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   const out: string[] = [];
   out.push(`^=**${model.header || tenant.name}`);
   for (const l of shopLines(tenant.settings)) out.push(`^${l}`);
-  out.push(sep, `Ticket N° ${refTicket(sale)}`, sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }));
+  out.push(sep, `Ticket N° ${refTicket(sale)}`, (t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })));
   if (model.showSeller && t.user) out.push(`Vendeur : ${t.user.name}`);
   if (model.showCustomer && t.customer) out.push(`Client : ${t.customer.name}`);
   out.push(...extraLines(sale.extra), sep);
   for (const l of t.lines) {
     out.push(sp(l.label, e(l.totalCents)));
-    out.push(`  ${l.quantity.toLocaleString("fr-FR")} x ${e(l.unitPriceCents)}${l.discountCents > 0 ? ` (remise -${e(l.discountCents)})` : ""}`);
+    out.push(`  ${l.quantity.toLocaleString("fr-FR")} x ${e(l.unitPriceCents)}${l.discountCents > 0 && t.aff.remises ? ` (remise -${e(l.discountCents)})` : ""}`);
     if (l.note) out.push(`  * ${l.note}`);
     if (t.garantieTicket) { const g = libelleGarantie(l); if (g) out.push(`  ${g}`); }
   }
   out.push(sep, "**" + sp("TOTAL TTC", e(sale.totalCents)));
   for (const p of t.payments) out.push(sp(libellePaiement(tenant.settings, p.method), e(p.amountCents)));
   if (sale.extra.points) out.push(`Points fidélité gagnés : ${sale.extra.points}`);
-  if (model.showVatDetail) {
+  if (model.showVatDetail && t.aff.taxes) {
     out.push(sep, sp("TVA          HT", "TVA"));
     for (const [rate, v] of Object.entries(t.vat)) out.push(sp(`${formatVat(Number(rate)).padEnd(8)} ${e(v.ht)}`, e(v.tva)));
   }

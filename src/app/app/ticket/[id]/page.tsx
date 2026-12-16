@@ -25,20 +25,20 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const mise = miseChoisie(tenant.settings.company, sp.mise ?? model.mise);
   const data: TicketData = {
     header: model.header || tenant.name, shopLines: shopLines(tenant.settings), logoUrl: t.logoUrl, numero: refTicket(sale), numeroCode: sale.number,
-    date: sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }),
+    date: t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }),
     vendeur: model.showSeller && t.user ? t.user.name : undefined, client: model.showCustomer && t.customer ? t.customer.name : undefined,
     infos: extraLines(sale.extra),
     lignes: t.lines.map((l) => {
       // Promotions comprises dans discountCents : la remise affichée est la part manuelle.
       const promos = (l.promos ?? []).map((p) => ({ nom: p.nom, cents: p.cents }));
       const promo = promos.reduce((a, p) => a + p.cents, 0);
-      return { label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents - promo, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
+      return { label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: t.aff.remises ? l.discountCents - promo : 0, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
     }),
     promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
     totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),
     points: sale.extra.points, tva: Object.entries(t.vat).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
     conditions: t.conditions, pied: model.footer, empreinte: sale.hash.slice(0, 16),
-    options: { showVatDetail: model.showVatDetail, showSeller: model.showSeller, showHash: model.showHash, showCustomer: model.showCustomer, showLogo: !!t.logoUrl },
+    options: { showVatDetail: model.showVatDetail && t.aff.taxes, showSeller: model.showSeller, showHash: model.showHash, showCustomer: model.showCustomer, showLogo: !!t.logoUrl },
   };
   const largeur = mise.largeur || (caisse?.peripheriques?.imprimante?.largeur ?? 80);
   const narrow = largeur === 58;

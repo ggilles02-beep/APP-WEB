@@ -101,8 +101,8 @@ export const BLOCS: Bloc[] = [
   ] },
   { id: "entetepied", onglet: "miseenforme", colonne: 1, titre: "En-tête et pied", champs: [
     { cle: "affRefInterne", label: "Affichage de la référence interne", type: "bool", def: true },
-    { cle: "affHeure", label: "Affichage de l'heure", type: "bool", def: true },
-    { cle: "affTaxes", label: "Affichage du montant des taxes", type: "bool", def: true },
+    { cle: "affHeure", label: "Affichage de l'heure", type: "bool", def: true, reel: true },
+    { cle: "affTaxes", label: "Affichage du montant des taxes", type: "bool", def: true, reel: true },
   ] },
   { id: "infoligne", onglet: "miseenforme", colonne: 1, titre: "Informations sur la ligne", champs: [
     { cle: "ligneArticle", label: "Article", type: "select", def: "libelle", reel: true, options: [{ v: "libelle", l: "Libellé" }, { v: "reference", l: "Référence" }, { v: "libelle_reference", l: "Libellé et référence" }] },
@@ -147,7 +147,7 @@ export const BLOCS: Bloc[] = [
     { cle: "optCodeBarresRef", label: "Code-barres référence interne", type: "bool", def: true },
     { cle: "optCodeClient", label: "Impression du code client", type: "bool", def: true },
     { cle: "optAdresseClient", label: "Impression de l'adresse du client", type: "bool", def: true },
-    { cle: "optDetailRemises", label: "Impression du détail des remises", type: "bool", def: true },
+    { cle: "optDetailRemises", label: "Impression du détail des remises", type: "bool", def: true, reel: true },
     { cle: "optRefArticle", label: "Référence article", type: "select", def: "code", options: [{ v: "code", l: "Code article" }, { v: "ref", l: "Réf. fournisseur" }, { v: "barres", l: "Code-barres" }] },
     { cle: "optLibelle", label: "Libellé article", type: "select", def: "libelle", options: [{ v: "libelle", l: "Libellé article" }, { v: "court", l: "Libellé court" }] },
   ] },
