@@ -156,6 +156,8 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           items: [
             ...(settings.company?.encaissementBackOffice === true ? [{ label: "Saisie", href: "/app/caisse", icon: "nouveau" }] : []),
             { label: "Consultation", href: "/app/ventes", icon: "liste" },
+            { label: "Consultation des devis", href: "/app/ventes/devis", icon: "liste" },
+            { label: "Réservations", href: "/app/ventes/reservations", icon: "liste" },
             { label: "Lignes de tickets", href: "/app/ventes/lignes", icon: "lignes" },
             { label: "Articles vendus", href: "/app/ventes/articles", icon: "articles" },
             {
@@ -219,7 +221,6 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           items: [
             { label: "Saisie", href: "/app/negoce/saisie", icon: "nouveau" },
             { label: "Consultation", href: "/app/negoce/consultation", icon: "liste" },
-            { label: "Consultation des devis", href: "/app/ventes/devis", icon: "liste" },
             { label: "Modification", href: "/app/negoce/modification", icon: "modifier" },
             { label: "Génération", href: "/app/negoce/generation", icon: "achats" },
             { label: "Abonnements", href: "/app/negoce/abonnements", icon: "fidelite" },

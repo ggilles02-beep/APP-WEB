@@ -30,17 +30,22 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
   const dc = sql(`select id||'|'||number||'|'||coalesce(infos->>'origine','')||'|'||coalesce(infos->>'caisse','') from pieces_vente where tenant_id='${tenant}' and nature='devis' and note='Devis établi depuis la caisse' order by created_at desc limit 1`).split("|");
   v("devis de caisse : origine caisse stockée, caisse renseignée", dc[2] === "caisse" && dc[3] !== "", dc.join(" "));
   v("numérotation commune sans doublon (négoce puis caisse)", +dc[1] === num + 1 && sql(`select count(*) from (select number from pieces_vente where tenant_id='${tenant}' and nature='devis' group by number having count(*)>1) x`) === "0", `${num} -> ${dc[1]}`);
-  // Liste back office : les deux origines
+  // Vente détail > Devis : seulement les devis de magasin ; Vente négoce > Consultation (Devis) : les deux
   await p.goto(base + "/app/ventes/devis"); await p.waitForTimeout(1500);
   const txt = await p.locator("table").innerText();
-  v("liste : devis de négoce ET de caisse visibles", /● Négoce/.test(txt) && /● Caisse/.test(txt));
+  const ref = (n) => "D" + String(n).padStart(5, "0");
+  v("Vente détail : devis de caisse visible, devis de négoce absent", txt.includes(ref(num + 1)) && !txt.includes(ref(num)), `${ref(num)} / ${ref(num + 1)}`);
   await p.screenshot({ path: CAP + "devis-consultation-1366.png" });
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(500); await p.screenshot({ path: CAP + "devis-consultation-1920.png" });
   await p.setViewportSize({ width: 1366, height: 768 });
   v("pas de défilement de page en 1366", await p.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2));
-  await p.selectOption("#f-or", "caisse"); await p.waitForTimeout(1500);
+  v("plus de filtre Origine sur la liste des devis de magasin", (await p.locator("#f-or").count()) === 0);
+  await p.goto(base + "/app/negoce/consultation?type=devis&du=&au="); await p.waitForTimeout(1500);
   const t2 = await p.locator("table").innerText();
-  v("filtre Origine = Caisse", /● Caisse/.test(t2) && !/● Négoce/.test(t2));
+  v("négoce > Consultation > Devis : devis de magasin ET de négoce", t2.includes(ref(num)) && t2.includes(ref(num + 1)));
+  await p.goto(base + "/app/negoce/consultation?du=&au="); await p.waitForTimeout(500);
+  const nav = await p.locator("nav, aside").first().innerText().catch(() => "");
+  v("menu Vente négoce : plus de « Consultation des devis »", !/Consultation des devis/.test(nav));
   // Lecture seule / A4
   await p.goto(base + `/app/caisse/devis/${dc[0]}?retour=liste`); await p.waitForTimeout(1500);
   v("devis ouvert en A4 (lecture, réimpression)", /devis/i.test(await p.locator("body").innerText()));
