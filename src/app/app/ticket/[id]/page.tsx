@@ -9,6 +9,7 @@ import Link from "next/link";
 import { TicketRendu, styleTicket } from "@/components/TicketRendu";
 import { miseChoisie, misesDe, type TicketData } from "@/lib/tickets-modeles";
 import { reglagesPromo } from "@/lib/promotions";
+import { reglage } from "@/lib/reglages-caisse";
 import { refTicket } from "@/lib/numerotation-caisse";
 
 // Ticket au format 80 mm (ou 58 mm), compatible avec les imprimantes thermiques (impression via le navigateur).
@@ -37,7 +38,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
     promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
     totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),
     points: sale.extra.points, tva: Object.entries(t.vat).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
-    conditions: t.conditions, pied: model.footer, empreinte: sale.hash.slice(0, 16),
+    conditions: t.conditions, pied: [model.footer, ...["msgL1", "msgL2", "msgL3"].map((k) => String(reglage(t.caisse?.prefs, k) ?? "").trim())].filter(Boolean).join("\n"), empreinte: sale.hash.slice(0, 16),
     options: { showVatDetail: model.showVatDetail && t.aff.taxes, showSeller: model.showSeller, showHash: model.showHash, showCustomer: model.showCustomer, showLogo: !!t.logoUrl },
   };
   const largeur = mise.largeur || (caisse?.peripheriques?.imprimante?.largeur ?? 80);

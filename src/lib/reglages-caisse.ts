@@ -44,7 +44,7 @@ export const BLOCS: Bloc[] = [
     { cle: "saisieTemps", label: "Saisie des temps", type: "bool", def: false },
     { cle: "razChrono", label: "Chrono réf. interne", type: "select", def: "systematique", options: [{ v: "systematique", l: "Systématique" }, { v: "jamais", l: "Jamais" }, { v: "demande", l: "À la demande" }] },
     { cle: "remiseBanque", label: "Remise en banque", type: "bool", def: false },
-    { cle: "deconnexionFin", label: "Déconnexion en fin de journée", type: "bool", def: false },
+    { cle: "deconnexionFin", label: "Déconnexion en fin de journée", type: "bool", def: false, reel: true },
     { cle: "detailJournal", label: "Détail de la pièce au journal", type: "bool", def: false },
   ] },
   { id: "alertes", onglet: "journee", colonne: 1, titre: "Alertes", champs: [
@@ -58,14 +58,14 @@ export const BLOCS: Bloc[] = [
     { cle: "alInventaire", label: "Inventaire", type: "bool", def: false },
   ] },
   { id: "controle", onglet: "journee", colonne: 1, titre: "Contrôle caisse", champs: [
-    { cle: "controleCaisse", label: "Contrôle de la caisse", type: "bool", def: true },
+    { cle: "controleCaisse", label: "Contrôle de la caisse", type: "bool", def: true, reel: true },
     { cle: "controleSur", label: "Sur les modes", type: "text", def: "", dep: "controleCaisse" },
     { cle: "controleOpEcart", label: "Opération d'écart", type: "text", def: "ECART", dep: "controleCaisse" },
-    { cle: "aveugle", label: "Saisie en aveugle", type: "bool", def: false, dep: "controleCaisse" },
-    { cle: "enveloppe", label: "N° d'enveloppe", type: "bool", def: false, dep: "controleCaisse" },
+    { cle: "aveugle", label: "Saisie en aveugle", type: "bool", def: false, dep: "controleCaisse", reel: true },
+    { cle: "enveloppe", label: "N° d'enveloppe", type: "bool", def: false, dep: "controleCaisse", reel: true },
     { cle: "piecesBillets", label: "Saisie des pièces et billets", type: "bool", def: false, dep: "controleCaisse" },
     { cle: "tiroirAuto", label: "Ouverture auto du tiroir", type: "bool", def: true, dep: "controleCaisse" },
-    { cle: "motiverEcarts", label: "Motiver les écarts", type: "bool", def: false, dep: "controleCaisse" },
+    { cle: "motiverEcarts", label: "Motiver les écarts", type: "bool", def: false, dep: "controleCaisse", reel: true },
   ] },
   { id: "clotures", onglet: "impression", colonne: 0, titre: "Modèles des clôtures", champs: [
     { cle: "ticketX", label: "Ticket X", type: "select", def: "", modeles: "standard" },
@@ -129,12 +129,12 @@ export const BLOCS: Bloc[] = [
     { cle: "ticketFormat", label: "Format", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "a5", l: "A5" }, { v: "a4", l: "A4" }] },
     { cle: "ticketAutorises", label: "Modèles autorisés", type: "text", def: "" },
     { cle: "ticketDuplicata", label: "Duplicata dernier ticket uniquement", type: "bool", def: false, reel: true },
-    { cle: "editionDefaut", label: "Modèle proposé après encaissement", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "facture", l: "Facture A4" }] },
+    { cle: "editionDefaut", label: "Modèle proposé après encaissement", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "facture", l: "Facture A4" }], reel: true },
   ] },
   { id: "facture", onglet: "ticket", colonne: 0, titre: "Facture", champs: [
-    { cle: "factFormat", label: "Format", type: "select", def: "etat", options: [{ v: "etat", l: "État" }, { v: "a4", l: "A4" }, { v: "ticket", l: "Ticket" }] },
-    { cle: "factModele", label: "Modèle", type: "select", def: "", modeles: "doc:facture" },
-    { cle: "factExemplaires", label: "Exemplaires", type: "number", def: 1, max: 9 },
+    { cle: "factFormat", label: "Format", type: "select", def: "etat", options: [{ v: "etat", l: "État" }, { v: "a4", l: "A4" }, { v: "ticket", l: "Ticket" }], reel: true },
+    { cle: "factModele", label: "Modèle", type: "select", def: "", modeles: "doc:facture", reel: true },
+    { cle: "factExemplaires", label: "Exemplaires", type: "number", def: 1, max: 9, reel: true },
     { cle: "factAutorises", label: "Modèles autorisés", type: "text", def: "" },
     { cle: "factChoixModele", label: "Choix du modèle de facture", type: "bool", def: false },
   ] },
@@ -157,9 +157,9 @@ export const BLOCS: Bloc[] = [
     { cle: "langue", label: "Langue", type: "select", def: "fr", dep: "forceLangue", options: [{ v: "fr", l: "Français" }, { v: "en", l: "Anglais" }, { v: "es", l: "Espagnol" }] },
   ] },
   { id: "msgjour", onglet: "ticket", colonne: 1, titre: "Message du jour", champs: [
-    { cle: "msgL1", label: "Ligne 1", type: "text", def: "" },
-    { cle: "msgL2", label: "Ligne 2", type: "text", def: "" },
-    { cle: "msgL3", label: "Ligne 3", type: "text", def: "" },
+    { cle: "msgL1", label: "Ligne 1", type: "text", def: "", reel: true },
+    { cle: "msgL2", label: "Ligne 2", type: "text", def: "", reel: true },
+    { cle: "msgL3", label: "Ligne 3", type: "text", def: "", reel: true },
   ] },
   { id: "remises", onglet: "gestion", colonne: 0, titre: "Gestion des remises", champs: [
     { cle: "saisieRemises", label: "Saisie des remises", type: "bool", def: true, reel: true },
@@ -178,9 +178,9 @@ export const BLOCS: Bloc[] = [
     { cle: "conserverMotif", label: "Conserver le motif des lignes", type: "bool", def: false, dep: "saisieDemarque" },
   ] },
   { id: "seuils", onglet: "gestion", colonne: 1, titre: "% maximum autorisés", champs: [
-    { cle: "seuil1", label: "Seuil n°1", type: "number", def: 100, max: 100 },
-    { cle: "seuil2", label: "Seuil n°2", type: "number", def: 0, max: 100, dep: "seuil1" },
-    { cle: "seuil3", label: "Seuil n°3", type: "number", def: 0, max: 100, dep: "seuil2" },
+    { cle: "seuil1", label: "Seuil n°1", type: "number", def: 100, max: 100, reel: true },
+    { cle: "seuil2", label: "Seuil n°2", type: "number", def: 0, max: 100, dep: "seuil1", reel: true },
+    { cle: "seuil3", label: "Seuil n°3", type: "number", def: 0, max: 100, dep: "seuil2", reel: true },
   ] },
 ];
 

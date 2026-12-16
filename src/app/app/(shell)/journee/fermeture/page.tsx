@@ -9,6 +9,7 @@ import { openDays, operationsDuJour } from "@/lib/journees";
 import { libellePaiement } from "@/lib/modes-paiement";
 import CashCount from "@/components/CashCount";
 import { Totals } from "@/components/Totals";
+import { reglage } from "@/lib/reglages-caisse";
 import { fermerJournee, abandonnerAttente } from "../actions";
 import { attenteDeCaisse, totalAttente } from "@/lib/attente";
 import { BoutonConfirme } from "@/components/BoutonConfirme";
@@ -34,7 +35,13 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
   const expected = day.openingFundCents + cash + ops.especes;
   const last = open.length === 1;
   const attente = await attenteDeCaisse(tenant.id, day.caisseCode);
-  const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;
+  const caisseJour = caissesFor(tenant.settings).find((c) => c.code === day.caisseCode);
+  const OF = optionsCaisse(caisseJour).fin;
+  // Fiche caisse > Journée > Contrôle caisse : comptage, saisie en aveugle, n° d'enveloppe, écarts motivés.
+  const controle = reglage<boolean>(caisseJour?.prefs, "controleCaisse") !== false;
+  const aveugle = controle && reglage<boolean>(caisseJour?.prefs, "aveugle") === true;
+  const enveloppe = controle && reglage<boolean>(caisseJour?.prefs, "enveloppe") === true;
+  const motiver = controle && reglage<boolean>(caisseJour?.prefs, "motiverEcarts") === true;
 
   return (
     <>
@@ -77,7 +84,7 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
             <tr><td>Fonds de caisse de départ</td><td className="num">{euros(day.openingFundCents)}</td></tr>
             <tr><td>Encaissements en espèces</td><td className="num">{euros(cash)}</td></tr>
             {ops.rows.length > 0 && <tr><td>Opérations de caisse en espèces</td><td className="num">{euros(ops.especes)}</td></tr>}
-            <tr><td><b>Espèces attendues dans le tiroir</b></td><td className="num"><b>{euros(expected)}</b></td></tr>
+            {!aveugle && <tr><td><b>Espèces attendues dans le tiroir</b></td><td className="num"><b>{euros(expected)}</b></td></tr>}
           </tbody>
         </table>
         {ops.rows.length > 0 && (
@@ -91,16 +98,19 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
         {t.salesCount > 0 && <div style={{ marginTop: "1rem" }}><Totals byPayment={t.byPayment} byVat={t.byVat} labels={libellesPaiement(tenant.settings)} /></div>}
 
         {err === "comptage" && <p className="error">Comptage du tiroir obligatoire sur cette caisse.</p>}
+        {err === "motif" && <p className="error">Écart de caisse : une remarque est obligatoire sur cette caisse.</p>}
+        {err === "enveloppe" && <p className="error">Numéro d'enveloppe obligatoire.</p>}
         {err === "ecart" && <p className="error">Écart supérieur à {euros(OF.ecartTolereCents)} : remarque obligatoire.</p>}
         <form action={fermerJournee}>
           <input type="hidden" name="id" value={day.id} />
-          <CashCount
+          {controle && <CashCount aveugle={aveugle}
             denominations={tenant.settings.cashDenominations ?? DEFAULT_DENOMINATIONS}
             expected={expected}
             title="Comptage du tiroir"
             hint="Compte tout le tiroir, fonds de caisse compris. L'écart est calculé avec les espèces attendues."
-          />
-          <div className="field" style={{ marginTop: "1rem" }}><label>Remarque{OF.ecartTolereCents > 0 ? "" : " (facultatif)"}</label><input name="note" maxLength={500} placeholder="Ex. billet abîmé, erreur de rendu…" /></div>
+          />}
+          {enveloppe && <div className="field" style={{ marginTop: "1rem" }}><label htmlFor="fe-env">N° d'enveloppe</label><input id="fe-env" name="enveloppe" maxLength={30} required /></div>}
+          <div className="field" style={{ marginTop: "1rem" }}><label>Remarque{OF.ecartTolereCents > 0 || motiver ? "" : " (facultatif)"}</label><input name="note" maxLength={500} placeholder="Ex. billet abîmé, erreur de rendu…" /></div>
           <label className="chk">
             <input type="checkbox" name="z" defaultChecked={last && OF.zAuto} disabled={!last} />
             <span>

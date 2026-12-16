@@ -131,7 +131,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   }
   if (t.conditions.length) { out.push(sep); for (const c of t.conditions) for (const l of couper(c, width - 2)) out.push(`^${l}`); }
   out.push(sep);
-  for (const l of (model.footer || "").split("\n")) if (l.trim()) out.push(`^${l}`);
+  for (const l of [model.footer || "", ...["msgL1", "msgL2", "msgL3"].map((k) => String(reglage(t.caisse?.prefs, k) ?? ""))].join("\n").split("\n")) if (l.trim()) out.push(`^${l}`);
   if (model.showHash) out.push(`^Empreinte : ${sale.hash.slice(0, 16)}`);
   return out;
 }

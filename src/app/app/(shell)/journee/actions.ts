@@ -11,6 +11,8 @@ import { currentPoste } from "@/lib/poste";
 import { logEvent } from "@/lib/events";
 import { openTotals } from "@/lib/sales";
 import { countedSinceLastZ, makeZ, openDays, operationsDuJour } from "@/lib/journees";
+import { reglage } from "@/lib/reglages-caisse";
+import { logout } from "@/app/(auth)/actions";
 import { todayParis } from "@/lib/encaissements";
 import { abandonnerBrouillon, attenteDeCaisse, lireAttente } from "@/lib/attente";
 
@@ -58,14 +60,18 @@ export async function fermerJournee(f: FormData) {
   const expected = day.openingFundCents + (t.byPayment.especes ?? 0) + ops.especes;
   const counted = str(f, "counted") ? Number(str(f, "counted")) : null;
   // Fiche caisse › Fin de journée : comptage obligatoire, écart toléré sans remarque.
-  const OF = optionsCaisse(caissesFor(tenant.settings).find((c) => c.code === day.caisseCode)).fin;
+  const caisseJour = caissesFor(tenant.settings).find((c) => c.code === day.caisseCode);
+  const OF = optionsCaisse(caisseJour).fin;
+  const controle = reglage<boolean>(caisseJour?.prefs, "controleCaisse") !== false;
+  if (controle && reglage<boolean>(caisseJour?.prefs, "enveloppe") === true && !str(f, "enveloppe")) redirect(`/app/journee/fermeture?id=${day.id}&err=enveloppe`);
+  if (controle && reglage<boolean>(caisseJour?.prefs, "motiverEcarts") === true && counted !== null && counted !== expected && !str(f, "note")) redirect(`/app/journee/fermeture?id=${day.id}&err=motif`);
   if (OF.comptageObligatoire && counted === null) redirect(`/app/journee/fermeture?id=${day.id}&err=comptage`);
   if (OF.ecartTolereCents > 0 && counted !== null && Math.abs(counted - expected) > OF.ecartTolereCents && !str(f, "note")) redirect(`/app/journee/fermeture?id=${day.id}&err=ecart`);
   await db
     .update(schema.days)
     .set({
       status: "closed", closedAt: new Date(), closedBy: user.name, salesCount: t.salesCount, totalCents: t.totalCents,
-      expectedCashCents: expected, countedCashCents: counted, note: str(f, "note").slice(0, 500) || null,
+      expectedCashCents: expected, countedCashCents: counted, note: [str(f, "enveloppe") ? `Enveloppe n° ${str(f, "enveloppe")}` : "", str(f, "note")].filter(Boolean).join(" · ").slice(0, 500) || null,
     })
     .where(eq(schema.days.id, day.id));
   const ecart = counted === null ? "non compté" : `écart ${counted - expected >= 0 ? "+" : ""}${fr(counted - expected)}`;
@@ -79,6 +85,8 @@ export async function fermerJournee(f: FormData) {
     }
   }
   revalidatePath("/app", "layout");
+  // Fiche caisse > Journée : déconnexion en fin de journée.
+  if (reglage<boolean>(caisseJour?.prefs, "deconnexionFin") === true) await logout();
   redirect(`/app/journee/historique?ferme=${day.id}${z ? `&z=${z}` : ""}`);
 }
 
