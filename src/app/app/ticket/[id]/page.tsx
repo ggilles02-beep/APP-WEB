@@ -2,7 +2,7 @@ import { libelleGarantie } from "@/lib/garanties";
 import { libellePaiement } from "@/lib/modes-paiement";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { loadTicket, shopLines, extraLines } from "@/lib/ticket";
+import { loadTicket, shopLines, extraLines, libelleLigne, clientLignes } from "@/lib/ticket";
 import { PAYMENT_LABELS, formatVat } from "@/lib/metiers";
 import PrintButton from "./PrintButton";
 import Link from "next/link";
@@ -26,13 +26,13 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const data: TicketData = {
     header: model.header || tenant.name, shopLines: shopLines(tenant.settings), logoUrl: t.logoUrl, numero: refTicket(sale), numeroCode: sale.number,
     date: t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }),
-    vendeur: model.showSeller && t.user ? t.user.name : undefined, client: model.showCustomer && t.customer ? t.customer.name : undefined,
+    vendeur: model.showSeller && t.user ? t.user.name : undefined, client: model.showCustomer && clientLignes(t) ? [clientLignes(t)!.nom, clientLignes(t)!.adresse].filter(Boolean).join(" · ") : undefined,
     infos: extraLines(sale.extra),
     lignes: t.lines.map((l) => {
       // Promotions comprises dans discountCents : la remise affichée est la part manuelle.
       const promos = (l.promos ?? []).map((p) => ({ nom: p.nom, cents: p.cents }));
       const promo = promos.reduce((a, p) => a + p.cents, 0);
-      return { label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: t.aff.remises ? l.discountCents - promo : 0, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
+      return { label: libelleLigne(t, l).label + (libelleLigne(t, l).ref ? ` · réf. ${libelleLigne(t, l).ref}` : ""), qte: l.quantity, puCents: l.unitPriceCents, remiseCents: t.aff.remises ? l.discountCents - promo : 0, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
     }),
     promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
     totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),
@@ -49,7 +49,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
     <>
       {!sp.apercu && (
         <div className="no-print" style={{ textAlign: "center", marginTop: "1rem" }}>
-          <PrintButton auto={sp.print === "1"} />
+          {t.reimpression ? <PrintButton auto={sp.print === "1"} /> : <span className="muted">Réimpression réservée au dernier ticket</span>}
           {droits.action("factureTicket") && <Link className="btn" href={`/app/ticket/${id}/facture`} style={{ marginLeft: ".4rem" }}>Facture A4</Link>}
           {mises.length > 1 && (
             <span style={{ marginLeft: ".6rem" }}>

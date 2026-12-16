@@ -2,6 +2,8 @@ import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { reimpressionPermise } from "@/lib/ticket";
+import { caissesFor } from "@/lib/metiers";
 import { getSaleDetail } from "@/lib/sale-detail";
 import { euros } from "@/lib/money";
 import { PAYMENT_LABELS, formatVat } from "@/lib/metiers";
@@ -20,7 +22,7 @@ export default async function VenteDetail({ params }: { params: Promise<{ id: st
         <h1>Ticket N° {sale.number}</h1>
         <span className="spacer" />
         <ApercuButton id={sale.id} number={sale.number} facture={droits.action("factureTicket")} />
-        <a className="btn" href={`/app/ticket/${sale.id}?print=1`} target="_blank" rel="noreferrer">🖨 Imprimer</a>
+        {await reimpressionPermise(tenant, caissesFor(tenant.settings).find((c) => c.label === sale.caisse || c.code === sale.caisse)?.prefs, sale) ? <a className="btn" href={`/app/ticket/${sale.id}?print=1`} target="_blank" rel="noreferrer">🖨 Imprimer</a> : <span className="muted">Réimpression réservée au dernier ticket</span>}
         {droits.action("factureTicket") && <a className="btn" href={`/app/ticket/${sale.id}/facture`} target="_blank" rel="noreferrer">Facture A4</a>}
         <Link className="btn" href="/app/ventes">← Toutes les ventes</Link>
       </div>

@@ -260,6 +260,12 @@ export default function Pos(props: {
     else { w?.close(); setFlash(r.error); }
   }
   const [showParked, setShowParked] = useState(false);
+  const [rechAttente, setRechAttente] = useState("");
+  // « Proposer les tickets du client » : à la sélection d'un client, ses tickets en attente sont proposés (ticket en cours vide seulement).
+  useEffect(() => {
+    if (!customerId || customerId === SALE.defaultCustomerId || lines.length) return;
+    if (reglage<boolean>(PREFS, "attenteActive") && reglage<boolean>(PREFS, "attenteClient") && parked.some((p) => p.customerId === customerId)) { setRechAttente(props.customers.find((c) => c.id === customerId)?.name ?? ""); setShowParked(true); }
+  }, [customerId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [flashOpen, setFlashOpen] = useState(false);
   // Échap ferme les fenêtres de consultation (recherche, client, choix, note, tickets en attente) ; jamais le règlement ni la vente enregistrée.
   const [sw, pk, nt, pr] = [searchWin, picker, showNote, showParked];
@@ -558,6 +564,20 @@ export default function Pos(props: {
     const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
     saveParked([...parked, { at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10) }]);
     reset();
+  }
+  /** Bouton « Attente » : confirmation sauf si la fiche caisse la supprime (« Mise en attente sans confirmation »). */
+  function parkBouton() {
+    if (!lines.length) return;
+    if (!reglage<boolean>(PREFS, "attenteSansConfirmation") && !window.confirm("Mettre le ticket en attente ?")) return;
+    park();
+  }
+  /** « Fermer » la caisse avec un ticket en cours : mis en attente automatiquement quand la fiche caisse le demande. */
+  async function quitter(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!lines.length || !reglage<boolean>(PREFS, "attenteAuto") || !reglage<boolean>(PREFS, "attenteActive")) return;
+    e.preventDefault();
+    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+    try { await ecrirePreference("caisse_attente", [...parked, { at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10) }]); } catch { /* ticket gardé à l'écran */ return; }
+    window.location.assign("/app");
   }
   function resume(i: number) {
     const t = parked[i];
@@ -926,7 +946,7 @@ export default function Pos(props: {
             )}
           </div>
         ) : <div className="pos-bar-user"><small>Vendeur</small><b>{nomVendeur}</b></div>}
-        <Link href="/app" className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>
+        <Link href="/app" onClick={quitter} className="pos-bar-close" title="Fermer la caisse"><Power size={18} /><span>Fermer</span></Link>
         {props.fenetre && !props.apercu && <CommandesFenetre arret={props.fenetre.arret} />}
       </header>
       {props.message && <div className="pos-message">📣 {props.message}</div>}
@@ -1133,7 +1153,7 @@ export default function Pos(props: {
         <div className={`tk-pad${padOpen ? " pad-open" : ""}`}>
           <div className="tk-actions">
             {B.keypad && <button type="button" className="tk-padbtn" onClick={() => setPadOpen(!padOpen)} aria-pressed={padOpen}><Hash size={17} />Pavé</button>}
-            {B.park && <button onClick={park} disabled={!lines.length}><Pause size={17} />Attente</button>}
+            {B.park && <button onClick={parkBouton} disabled={!lines.length}><Pause size={17} />Attente</button>}
             <button className="tk-reprise" onClick={() => (lines.length ? setFlash("Termine ou mets le ticket en attente avant un retour client.") : (window.location.href = "/app/caisse/retour"))} title="Retour client (bon d'avoir)"><RotateCcw size={17} />Retour</button>
             {B.park && <button className="tk-reprise" onClick={() => setShowParked(true)} title="Reprise de tickets en attente"><Play size={17} />Reprise{parked.length ? ` (${parked.length})` : ""}</button>}
             <button onClick={() => removeLine(selected)} disabled={!sel}><Ban size={17} />Annuler ligne</button>
@@ -1488,9 +1508,10 @@ export default function Pos(props: {
               <h2>Tickets en attente</h2>
               <button className="icon-btn" onClick={() => setShowParked(false)} aria-label="Fermer"><X size={22} /></button>
             </div>
+            {(reglage<boolean>(PREFS, "attenteIdentifiant") || !!rechAttente) && parked.length > 0 && <div className="field"><label htmlFor="att-rech">Rechercher (heure, table, client)</label><input id="att-rech" value={rechAttente} onChange={(e) => setRechAttente(e.target.value)} autoFocus /></div>}
             {!parked.length && <p className="muted">Aucun ticket en attente.</p>}
             <div className="pay-list">
-              {parked.map((t, i) => {
+              {parked.map((t, i) => ({ t, i })).filter(({ t }) => !rechAttente.trim() || `${t.at} ${t.extra.table ?? ""} ${props.customers.find((c) => c.id === t.customerId)?.name ?? ""}`.toLowerCase().includes(rechAttente.trim().toLowerCase())).map(({ t, i }) => {
                 const tot = t.lines.reduce((s, l) => s + Math.round(l.product.priceCents * l.quantity) - l.discountCents, 0) - t.globalDiscount;
                 return (
                   <div key={i} className="row">

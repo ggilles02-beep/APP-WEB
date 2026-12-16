@@ -2,7 +2,7 @@ import { reglage } from "@/lib/reglages-caisse";
 import { refTicket } from "./numerotation-caisse";
 import { libellePaiement } from "./modes-paiement";
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getSaleDetail } from "./sale-detail";
 import { caissesFor, PAYMENT_LABELS, formatVat, ticketModelFor, type TenantSettings } from "./metiers";
@@ -25,11 +25,38 @@ export async function loadTicket(tenant: Tenant, id: string) {
   const ids = [...new Set(d.lines.filter((l) => l.garantieMois && l.productId).map((l) => l.productId!))];
   const profils = new Map<string, Record<string, unknown>>();
   if (ids.length) for (const p of await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true, profile: true } })) profils.set(p.id, p.profile);
+  // Code et libellé court des articles vendus (options d'impression « Référence article » et « Libellé article »).
+  const tous = [...new Set(d.lines.map((l) => l.productId).filter((x): x is string => !!x))];
+  const refs = new Map<string, { sku: string; court: string }>();
+  if (tous.length) for (const p of await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, tous)), columns: { id: true, sku: true, profile: true } })) refs.set(p.id, { sku: p.sku ?? "", court: String(p.profile?.libelle2 ?? "").trim() });
   const garantieTicket = socBool(s, "articles", "garantieTicket");
   const conditions = garantieTicket ? conditionsGarantie(s, d.lines, profils) : [];
   // Options d'impression de la fiche caisse (onglet Ticket de caisse) : heure, détail de TVA, détail des remises.
-  const aff = { heure: reglage<boolean>(caisse?.prefs, "affHeure") !== false, taxes: reglage<boolean>(caisse?.prefs, "affTaxes") !== false, remises: reglage<boolean>(caisse?.prefs, "optDetailRemises") !== false };
-  return { ...d, caisse, model, logoUrl, aff, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
+  const aff = { heure: reglage<boolean>(caisse?.prefs, "affHeure") !== false, taxes: reglage<boolean>(caisse?.prefs, "affTaxes") !== false, remises: reglage<boolean>(caisse?.prefs, "optDetailRemises") !== false,
+    codeClient: reglage<boolean>(caisse?.prefs, "optCodeClient") !== false, adresseClient: reglage<boolean>(caisse?.prefs, "optAdresseClient") !== false,
+    refArticle: String(reglage(caisse?.prefs, "optRefArticle")) === "code", libelleCourt: String(reglage(caisse?.prefs, "optLibelle")) === "court" };
+  const reimpression = await reimpressionPermise(tenant, caisse?.prefs, d.sale);
+  return { ...d, caisse, model, logoUrl, aff, reimpression, refs, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
+}
+
+/** Réglage « Duplicata dernier ticket uniquement » : la réimpression n'est offerte que pour le dernier ticket de la caisse (chaîne NF525 inchangée). */
+export async function reimpressionPermise(tenant: { id: string }, prefs: unknown, sale: { id: string; caisse: string }) {
+  if (reglage<boolean>(prefs as never, "ticketDuplicata") !== true) return true;
+  const [dernier] = await db.select({ id: schema.sales.id }).from(schema.sales).where(and(eq(schema.sales.tenantId, tenant.id), eq(schema.sales.caisse, sale.caisse))).orderBy(desc(schema.sales.createdAt)).limit(1);
+  return !dernier || dernier.id === sale.id;
+}
+
+/** Libellé imprimé d'une ligne (court si l'option le demande et si l'article en a un) et ligne de référence. */
+export function libelleLigne(t: { aff: { libelleCourt: boolean; refArticle: boolean }; refs: Map<string, { sku: string; court: string }> }, l: { label: string; productId?: string | null }) {
+  const r = l.productId ? t.refs.get(l.productId) : undefined;
+  return { label: t.aff.libelleCourt && r?.court ? r.court : l.label, ref: t.aff.refArticle && r?.sku ? r.sku : "" };
+}
+/** Client du ticket : nom, code et adresse selon les options d'impression. */
+export function clientLignes(t: { aff: { codeClient: boolean; adresseClient: boolean }; customer?: { name: string; code?: string | null; profile?: Record<string, string> | null } | null }) {
+  const c = t.customer; if (!c) return null;
+  const p = c.profile ?? {};
+  const adresse = t.aff.adresseClient ? [p.address1, [p.zip, p.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
+  return { nom: c.name + (t.aff.codeClient && c.code ? ` (${c.code})` : ""), adresse };
 }
 
 /** Coordonnées imprimées sous l'en-tête. */
@@ -63,10 +90,13 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   for (const l of shopLines(tenant.settings)) out.push(`^${l}`);
   out.push(sep, `Ticket N° ${refTicket(sale)}`, (t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })));
   if (model.showSeller && t.user) out.push(`Vendeur : ${t.user.name}`);
-  if (model.showCustomer && t.customer) out.push(`Client : ${t.customer.name}`);
+  const cl = clientLignes(t);
+  if (model.showCustomer && cl) { out.push(`Client : ${cl.nom}`); if (cl.adresse) for (const a of couper(cl.adresse, width - 2)) out.push(`  ${a}`); }
   out.push(...extraLines(sale.extra), sep);
   for (const l of t.lines) {
-    out.push(sp(l.label, e(l.totalCents)));
+    const ll = libelleLigne(t, l);
+    out.push(sp(ll.label, e(l.totalCents)));
+    if (ll.ref) out.push(`  Réf. ${ll.ref}`);
     out.push(`  ${l.quantity.toLocaleString("fr-FR")} x ${e(l.unitPriceCents)}${l.discountCents > 0 && t.aff.remises ? ` (remise -${e(l.discountCents)})` : ""}`);
     if (l.note) out.push(`  * ${l.note}`);
     if (t.garantieTicket) { const g = libelleGarantie(l); if (g) out.push(`  ${g}`); }

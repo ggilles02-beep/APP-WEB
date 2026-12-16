@@ -31,11 +31,11 @@ export const BLOCS: Bloc[] = [
   ] },
   { id: "attente", onglet: "preferences", colonne: 1, titre: "Ticket en attente", champs: [
     { cle: "attenteActive", label: "Ticket en attente", type: "bool", def: true, reel: true },
-    { cle: "attenteAuto", label: "Mise en attente automatique", type: "bool", def: false, dep: "attenteActive" },
+    { cle: "attenteAuto", label: "Mise en attente automatique", type: "bool", def: false, dep: "attenteActive", reel: true },
     { cle: "attenteImprime", label: "Impression du ticket en attente", type: "bool", def: false, dep: "attenteActive" },
-    { cle: "attenteIdentifiant", label: "Recherche avec l'identifiant", type: "bool", def: false, dep: "attenteActive" },
-    { cle: "attenteSansConfirmation", label: "Mise en attente sans confirmation", type: "bool", def: false, dep: "attenteActive" },
-    { cle: "attenteClient", label: "Proposer les tickets du client", type: "bool", def: false, dep: "attenteActive" },
+    { cle: "attenteIdentifiant", label: "Recherche avec l'identifiant", type: "bool", def: false, dep: "attenteActive", reel: true },
+    { cle: "attenteSansConfirmation", label: "Mise en attente sans confirmation", type: "bool", def: false, dep: "attenteActive", reel: true },
+    { cle: "attenteClient", label: "Proposer les tickets du client", type: "bool", def: false, dep: "attenteActive", reel: true },
     { cle: "attenteJours", label: "Jours d'historique", type: "number", def: 0, max: 365, dep: "attenteActive", reel: true },
   ] },
   { id: "ouvfer", onglet: "journee", colonne: 0, titre: "Ouverture et fermeture de journée", champs: [
@@ -128,7 +128,7 @@ export const BLOCS: Bloc[] = [
   { id: "tkt", onglet: "ticket", colonne: 0, titre: "Ticket de caisse", champs: [
     { cle: "ticketFormat", label: "Format", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "a5", l: "A5" }, { v: "a4", l: "A4" }] },
     { cle: "ticketAutorises", label: "Modèles autorisés", type: "text", def: "" },
-    { cle: "ticketDuplicata", label: "Duplicata dernier ticket uniquement", type: "bool", def: false },
+    { cle: "ticketDuplicata", label: "Duplicata dernier ticket uniquement", type: "bool", def: false, reel: true },
     { cle: "editionDefaut", label: "Modèle proposé après encaissement", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "facture", l: "Facture A4" }] },
   ] },
   { id: "facture", onglet: "ticket", colonne: 0, titre: "Facture", champs: [
@@ -145,11 +145,11 @@ export const BLOCS: Bloc[] = [
   ] },
   { id: "optpres", onglet: "ticket", colonne: 1, titre: "Options de présentation", champs: [
     { cle: "optCodeBarresRef", label: "Code-barres référence interne", type: "bool", def: true },
-    { cle: "optCodeClient", label: "Impression du code client", type: "bool", def: true },
-    { cle: "optAdresseClient", label: "Impression de l'adresse du client", type: "bool", def: true },
+    { cle: "optCodeClient", label: "Impression du code client", type: "bool", def: true, reel: true },
+    { cle: "optAdresseClient", label: "Impression de l'adresse du client", type: "bool", def: true, reel: true },
     { cle: "optDetailRemises", label: "Impression du détail des remises", type: "bool", def: true, reel: true },
-    { cle: "optRefArticle", label: "Référence article", type: "select", def: "code", options: [{ v: "code", l: "Code article" }, { v: "ref", l: "Réf. fournisseur" }, { v: "barres", l: "Code-barres" }] },
-    { cle: "optLibelle", label: "Libellé article", type: "select", def: "libelle", options: [{ v: "libelle", l: "Libellé article" }, { v: "court", l: "Libellé court" }] },
+    { cle: "optRefArticle", label: "Référence article", type: "select", def: "code", options: [{ v: "code", l: "Code article" }, { v: "ref", l: "Réf. fournisseur" }, { v: "barres", l: "Code-barres" }], reel: true },
+    { cle: "optLibelle", label: "Libellé article", type: "select", def: "libelle", options: [{ v: "libelle", l: "Libellé article" }, { v: "court", l: "Libellé court" }], reel: true },
   ] },
   { id: "langue", onglet: "ticket", colonne: 1, titre: "Langue d'impression", champs: [
     { cle: "forceLangue", label: "Forcer la langue d'impression", type: "bool", def: false },
