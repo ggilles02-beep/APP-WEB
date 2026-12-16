@@ -6,7 +6,7 @@ const ATTENDU = {
   generalites: [],
   preferences: ["Impression", "Tiroir-caisse", "Gestion des vendeurs", "Modes de paiement", "Condition d'exécution", "Vente à livrer", "Ticket en attente"],
   ecran: [],
-  gestion: ["Stock et ventes", "Accès", "Retours", "Gestion des remises", "Plafonds de la caisse", "Motifs de démarque", "% maximum autorisés"],
+  gestion: ["Stock et ventes", "Accès", "Retours", "Gestion des remises", "Motifs de démarque", "Gestion des remises", "Plafonds de la caisse", "% maximum autorisés"],
   journee: ["Ouverture", "Fin de journée", "Fonds de caisse", "Alertes", "Contrôle caisse"],
   ticket: ["Ticket de caisse", "Facture", "Options de présentation", "Langue d'impression", "Message du jour"],
   miseenforme: ["Afficheur", "Logo", "En-tête et pied", "Informations sur la ligne"],

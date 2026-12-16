@@ -315,18 +315,19 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                 </div>
                 <div className="field pf-ligne" style={{ marginLeft: 0 }}><label htmlFor="delaiJours">Délai (jours, 0 = illimité)</label><input id="delaiJours" name="delaiJours" type="number" min={0} max={3650} defaultValue={O.retours.delaiJours} /></div>
               </section>
+              <ReglagesBlocs onglet="gestion" prefs={P} ids={["demarque"]} />
             </div>
             <div className="pf-col">
               <ReglagesBlocs onglet="gestion" prefs={P} ids={["remises"]} />
+            </div>
+            <div className="pf-col">
               <section className="pf-bloc">
                 <h3 className="se-sub">Plafonds de la caisse</h3>
                 <div className="field pf-ligne" style={{ marginLeft: 0 }}><label htmlFor="ligneMaxPct">Maxi par ligne (%)</label><input id="ligneMaxPct" name="ligneMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ligneMaxPct} /></div>
                 <div className="field pf-ligne" style={{ marginLeft: 0 }}><label htmlFor="ticketMaxPct">Maxi sur le ticket (%)</label><input id="ticketMaxPct" name="ticketMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ticketMaxPct} /></div>
                 <Check name="offrir" label="Offrir un article" checked={O.remise.offrir} />
               </section>
-            </div>
-            <div className="pf-col">
-              <ReglagesBlocs onglet="gestion" prefs={P} ids={["demarque", "seuils"]} />
+              <ReglagesBlocs onglet="gestion" prefs={P} ids={["seuils"]} />
             </div>
           </div>
         )}
