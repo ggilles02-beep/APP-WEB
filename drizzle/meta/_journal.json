@@ -337,6 +337,13 @@
       "when": 1798213200000,
       "tag": "0047_reservations_clients",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798299600000,
+      "tag": "0048_devis_origine",
+      "breakpoints": true
     }
   ]
 }

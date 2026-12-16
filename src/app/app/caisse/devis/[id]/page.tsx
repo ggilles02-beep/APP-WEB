@@ -10,11 +10,11 @@ import { reglage } from "@/lib/reglages-caisse";
 const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : undefined);
 
 /** Devis établi en caisse, mis en page A4 avec le modèle « Devis » (fiche caisse > Ticket de caisse > Devis). */
-export default async function DevisCaisse({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ modele?: string }> }) {
+export default async function DevisCaisse({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ modele?: string; retour?: string }> }) {
   const { tenant, d: droits } = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
-  if (!droits.gerant && !droits.action("devisCaisse")) return <main className="pa-page"><p className="error">Tu n&apos;as pas le droit d&apos;établir un devis depuis la caisse.</p></main>;
+  if (!droits.gerant && !droits.action("devisCaisse") && !droits.action("devisConsulter")) return <main className="pa-page"><p className="error">Tu n&apos;as pas le droit de consulter les devis.</p></main>;
   const dc = /^[0-9a-f-]{36}$/i.test(id) ? await db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, id), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")) }) : undefined;
   if (!dc) return <main className="pa-page"><p>Devis introuvable.</p></main>;
   const client = dc.customerId ? await db.query.customers.findFirst({ where: eq(schema.customers.id, dc.customerId) }) : undefined;
@@ -30,5 +30,5 @@ export default async function DevisCaisse({ params, searchParams }: { params: Pr
     notes: [],
   };
   const modele = sp.modele ?? (await poste_(tenant.settings, (p) => reglage<string>(p, "devModele"))) ?? undefined;
-  return <DocImpression company={tenant.settings.company} nature="devis" data={data} logoUrl={logoUrl} modeleId={modele || undefined} gerant={droits.gerant} retour="/app/caisse" />;
+  return <DocImpression company={tenant.settings.company} nature="devis" data={data} logoUrl={logoUrl} modeleId={modele || undefined} gerant={droits.gerant} retour={sp.retour === "liste" ? "/app/ventes/devis" : "/app/caisse"} />;
 }

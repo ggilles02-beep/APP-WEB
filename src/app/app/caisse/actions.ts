@@ -11,7 +11,7 @@ import { db, schema } from "@/db";
 
 export async function createSale(
   payload: unknown,
-  links?: { table?: string; rdv?: string },
+  links?: { table?: string; rdv?: string; devis?: string },
 ): Promise<{ ok: true; id: string; number: number; change: number } | { ok: false; error: string }> {
   const { user, tenant, d } = await requireUser();
   try {
@@ -19,6 +19,8 @@ export async function createSale(
     // Table encaissée : elle redevient libre. Rendez-vous encaissé : marqué comme tel, avec le ticket.
     if (links?.table) await db.delete(schema.tableTickets).where(and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, String(links.table))));
     if (links?.rdv) await db.update(schema.appointments).set({ status: "termine", saleId: r.id }).where(and(eq(schema.appointments.tenantId, tenant.id), eq(schema.appointments.id, String(links.rdv))));
+    // Devis transformé en vente : il passe à « Transformé en vente » (le ticket seul compte dans le CA et le stock).
+    if (links?.devis && /^[0-9a-f-]{36}$/i.test(links.devis)) await db.update(schema.salesDocs).set({ status: "vendu", updatedAt: new Date() }).where(and(eq(schema.salesDocs.id, links.devis), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")));
     revalidatePath("/app");
     return { ok: true, id: r.id, number: r.number, change: r.change };
   } catch (e) {
@@ -67,7 +69,7 @@ export async function creerDevisCaisse(p: { customerId: string | null; lignes: {
     lines.push({ productId: pr.id, name: pr.name, sku: pr.sku, qty: l.quantity, priceCents: ht, vatRate: pr.vatRate, remisePct: brut > 0 ? Math.max(0, Math.round((1 - Math.max(0, l.netCents) / brut) * 1000000) / 10000) : 0 });
   }
   const date = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
-  const doc = await creerDoc({ tenantId: tenant.id, user, type: "devis", customerId: client.id, customerName: client.name, date, dueDate: plusJours(date, jours), lines, stock: false, note: "Devis établi depuis la caisse" });
+  const doc = await creerDoc({ tenantId: tenant.id, user, type: "devis", customerId: client.id, customerName: client.name, date, dueDate: plusJours(date, jours), lines, stock: false, note: "Devis établi depuis la caisse", infos: { caisse: caisse?.label ?? "", origine: "caisse" } });
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Devis A4 n° ${doc.number} établi depuis la caisse (${client.name})` });
   return { ok: true, id: doc.id };
 }

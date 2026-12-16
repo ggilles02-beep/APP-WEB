@@ -75,6 +75,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             ...(m.salle ? [{ label: "Plan de salle (tables)", href: "/app/caisse/salle", icon: "salle" }] : []),
             ...(m.planning ? [{ label: "Planning des rendez-vous", href: "/app/caisse/planning", icon: "planning" }] : []),
             { label: "Tickets", href: "/app/ventes", icon: "ticket" },
+            { label: "Devis", href: "/app/ventes/devis", icon: "liste" },
             { label: "Lignes de tickets", href: "/app/ventes/lignes", icon: "lignes" },
             { label: "Articles vendus", href: "/app/ventes/articles", icon: "articles" },
           ],
@@ -217,6 +218,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           items: [
             { label: "Saisie", href: "/app/negoce/saisie", icon: "nouveau" },
             { label: "Consultation", href: "/app/negoce/consultation", icon: "liste" },
+            { label: "Consultation des devis", href: "/app/ventes/devis", icon: "liste" },
             { label: "Modification", href: "/app/negoce/modification", icon: "modifier" },
             { label: "Génération", href: "/app/negoce/generation", icon: "achats" },
             { label: "Abonnements", href: "/app/negoce/abonnements", icon: "fidelite" },

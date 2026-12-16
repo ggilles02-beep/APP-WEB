@@ -11,6 +11,7 @@ import { FermerListes } from "@/components/FermerListes";
 import { caissesFor, optionsCaisse, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
+import { todayParis } from "@/lib/encaissements";
 import { expirerReservations, reservesParProduit } from "@/lib/reservations";
 import { articlesSuivis, seriesActives } from "@/lib/series";
 import { flag } from "@/lib/articles";
@@ -18,7 +19,7 @@ import { depotCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
-export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string }> }) {
+export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string; devis?: string }> }) {
   const { user, tenant, d } = await requireUser();
   const sp = await searchParams;
   const s = tenant.settings;
@@ -74,6 +75,11 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const resaId = sp.resa && /^[0-9a-f-]{36}$/.test(sp.resa) ? sp.resa : "";
   const reserves = await reservesParProduit(tenant.id, resaId || undefined);
   const resaCh = resaId ? await db.query.reservationsClients.findFirst({ where: and(eq(schema.reservationsClients.id, resaId), eq(schema.reservationsClients.tenantId, tenant.id), eq(schema.reservationsClients.status, "active")) }) : undefined;
+  // Devis à transformer en vente (consultation des devis) : client et lignes chargés, prix relus au tarif du jour.
+  const devisId = sp.devis && /^[0-9a-f-]{36}$/i.test(sp.devis) ? sp.devis : "";
+  const dv = devisId && (d.gerant || d.action("devisConsulter")) ? await db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, devisId), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")) }) : undefined;
+  const devisOk = dv && ["brouillon", "envoye", "accepte"].includes(dv.status) && !(dv.dueDate && dv.dueDate < todayParis());
+  const devisInit = dv && devisOk ? { id: dv.id, number: dv.number, customerId: dv.customerId, lines: dv.lines.flatMap((l) => { const pr = byId.get(l.productId); if (!pr || !sellableIds.has(pr.id)) return []; const brut = pr.priceCents * l.qty; return [{ productId: pr.id, quantity: l.qty, discountCents: Math.max(0, Math.min(brut, Math.round((brut * (l.remisePct || 0)) / 100))) }]; }) } : null;
   const message = s.dailyMessage?.active && s.dailyMessage.text ? s.dailyMessage.text : "";
 
   return (
@@ -81,7 +87,8 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
     <FermerListes />
     <Pos
       fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
-      key={tableCode || rdv?.id || resaCh?.id || "vente"}
+      key={tableCode || rdv?.id || resaCh?.id || devisInit?.id || "vente"}
+      devisInit={devisInit}
       resaInit={resaCh ? { id: resaCh.id, number: resaCh.number, customerId: resaCh.customerId, arrhesCents: resaCh.arrhesSort ? 0 : resaCh.arrhesCents, lines: resaCh.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, discountCents: l.discountCents })) } : null}
       peutReserver={d.gerant || d.action("reservationCaisse")}
       tableInit={tableCode ? { code: tableCode, covers: tt?.covers ?? null, lines: tt?.lines ?? [], discountCents: tt?.discountCents ?? 0, customerId: tt?.customerId ?? null, extra: tt?.extra ?? {} } : null}

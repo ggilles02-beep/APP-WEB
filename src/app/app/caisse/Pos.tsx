@@ -86,6 +86,8 @@ export default function Pos(props: {
   peutDevis?: boolean;
   /** Droit « reservationCaisse » : réservation client avec arrhes. */
   peutReserver?: boolean;
+  /** Devis transformé en vente : ses lignes et son client remplissent le ticket ; il passe à « Transformé en vente » à l'encaissement. */
+  devisInit?: { id: string; number: number; customerId: string | null; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
   /** Réservation ouverte pour retrait : ses lignes remplissent le ticket, ses arrhes se déduisent du règlement. */
   resaInit?: { id: string; number: number; customerId: string | null; arrhesCents: number; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
   message: string;
@@ -203,17 +205,18 @@ export default function Pos(props: {
   const T = props.tableInit;
   const R = props.rdvInit;
   const initLines = (): Line[] => {
-    const src = T ? T.lines : props.resaInit ? (props.resaInit.lines as { productId: string; quantity: number; discountCents: number; note?: string }[]) : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
+    const src = T ? T.lines : props.devisInit ? (props.devisInit.lines as { productId: string; quantity: number; discountCents: number; note?: string }[]) : props.resaInit ? (props.resaInit.lines as { productId: string; quantity: number; discountCents: number; note?: string }[]) : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
     return src.flatMap((l, i) => { const product = props.products.find((p) => p.id === l.productId); return product ? [{ key: Date.now() + i, product, quantity: l.quantity, discountCents: l.discountCents, ...(l.note ? { note: l.note } : {}) }] : []; });
   };
   const [lines, setLines] = useState<Line[]>(initLines);
   const [selected, setSelected] = useState<number | null>(null);
   const [buffer, setBuffer] = useState("");
   const [globalDiscount, setGlobalDiscount] = useState(T?.discountCents ?? 0);
-  const [customerId, setCustomerId] = useState(T?.customerId ?? R?.customerId ?? props.resaInit?.customerId ?? SALE.defaultCustomerId);
+  const [customerId, setCustomerId] = useState(T?.customerId ?? R?.customerId ?? props.resaInit?.customerId ?? props.devisInit?.customerId ?? SALE.defaultCustomerId);
   const [rdvId, setRdvId] = useState(R?.id ?? "");
   /** Réservation en cours de retrait : ses arrhes viennent en déduction (règlement « arrhes », sans espèces). */
   const [resa, setResa] = useState(props.resaInit ?? null);
+  const [devisId, setDevisId] = useState(props.devisInit?.id ?? "");
   // Fiche client ouverte en fenêtre au-dessus de la vente (création ou consultation).
   const router = useRouter();
   const [clientWin, setClientWin] = useState<{ href: string; title: string } | null>(null);
@@ -289,7 +292,7 @@ export default function Pos(props: {
         if (isResto) setExtra({ service: found.prefs.defaultService });
       }
     }
-    if (T || R || props.resaInit) window.history.replaceState(null, "", "/app/caisse");
+    if (T || R || props.resaInit || props.devisInit) window.history.replaceState(null, "", "/app/caisse");
     // Tickets en attente : en base, communs à tous les postes (repris depuis n'importe quelle caisse).
     lirePreference("caisse_attente").then((v) => {
       if (Array.isArray(v)) {
@@ -543,6 +546,7 @@ export default function Pos(props: {
     setExtra(isResto ? { service: PREFS.defaultService } : {});
     setRdvId("");
     setResa(null);
+    setDevisId("");
   }
   const askReset = () => { if (!PREFS.confirmEmpty || window.confirm("Vider le ticket en cours ?")) reset(); };
 
@@ -618,7 +622,7 @@ export default function Pos(props: {
     if (PV.obligatoire && PV.entete && !vendeur) { setError("Choisis le vendeur du ticket : sa saisie est obligatoire sur cette caisse."); return; }
     if (PV.obligatoire && PV.ligne && lines.some((l) => !l.vendeur)) { setError("Chaque ligne doit avoir son vendeur : sa saisie est obligatoire sur cette caisse."); return; }
     startTransition(async () => {
-      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined };
+      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined, devis: devisId || undefined };
       // Hors connexion : le ticket est fait avec les prix de la copie locale et envoyé au retour du réseau.
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         if (resa) { setError("Le retrait d'une réservation demande la connexion au serveur."); return; }

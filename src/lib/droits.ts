@@ -13,7 +13,7 @@ export const NIVEAUX: { key: Niveau; label: string; aide: string }[] = [
 ];
 export const RANG: Record<Niveau, number> = { aucun: 0, voir: 1, modifier: 2, tout: 3 };
 
-export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres" | "voirPrixAchat" | "retourSansControle" | "demandeTransfert" | "inventaireCaisse" | "flashStock" | "changerVendeur" | "factureTicket" | "devisCaisse" | "reservationCaisse" | "arrhesRembourser";
+export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres" | "voirPrixAchat" | "retourSansControle" | "demandeTransfert" | "inventaireCaisse" | "flashStock" | "changerVendeur" | "factureTicket" | "devisCaisse" | "devisConsulter" | "reservationCaisse" | "arrhesRembourser";
 export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "remises", label: "Faire des remises à la caisse" },
   { key: "corrections", label: "Corriger un ticket (client, vendeur, informations)" },
@@ -31,11 +31,12 @@ export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "changerVendeur", label: "Choisir un autre vendeur sur le ticket (nom du vendeur en haut de la caisse)" },
   { key: "factureTicket", label: "Établir ou rééditer une facture A4 à partir d'un ticket" },
   { key: "devisCaisse", label: "Établir un devis A4 depuis la caisse (bouton Devis / note)" },
+  { key: "devisConsulter", label: "Consulter les devis établis en caisse (réimprimer, transformer en vente)" },
   { key: "reservationCaisse", label: "Réserver des articles pour un client depuis la caisse (arrhes comprises)" },
   { key: "arrhesRembourser", label: "Rembourser ou conserver des arrhes (annulation, réservation expirée)" },
 ];
 /** Actions autorisées tant que le profil n'a rien décidé (ajoutées après la création des profils). */
-export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true, ventesAutres: true, voirPrixAchat: true, demandeTransfert: true, flashStock: true, changerVendeur: true, factureTicket: true, devisCaisse: true, reservationCaisse: true };
+export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true, ventesAutres: true, voirPrixAchat: true, demandeTransfert: true, flashStock: true, changerVendeur: true, factureTicket: true, devisCaisse: true, devisConsulter: true, reservationCaisse: true };
 
 export type Profil = {
   code: string;
