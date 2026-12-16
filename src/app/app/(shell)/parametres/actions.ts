@@ -4,7 +4,7 @@ import { lireAutres } from "@/lib/peripheriques-autres";
 
 import { etablissementDeCaisse } from "@/lib/depots-caisse";
 import { lireTouches } from "@/lib/touches";
-import { PARTIES_CAISSE, dupliquerParties, estPartie } from "@/lib/dupliquer-caisse";
+import { PARTIES_CAISSE, dupliquerParties, estPartie, partieActuelle } from "@/lib/dupliquer-caisse";
 import { etablissementsFor, prochainCodeDepot } from "@/lib/societe";
 
 import { randomUUID } from "node:crypto";
@@ -499,7 +499,7 @@ export async function dupliquerCaisse(f: FormData) {
   const s = structuredClone(tenant.settings);
   const list = caissesFor(s);
   const src = list.find((x) => x.code === str(f, "source"));
-  const parties = f.getAll("parties").map(String).filter(estPartie);
+  const parties = [...new Set(f.getAll("parties").map(String).filter(estPartie).map(partieActuelle))];
   const cibles = list.filter((x) => src && x.code !== src.code && f.getAll("cibles").map(String).includes(x.code));
   const retour = `/app/parametres/caisses/dupliquer?source=${encodeURIComponent(str(f, "source"))}`;
   if (!src || !parties.length || !cibles.length || !on(f, "confirme")) redirect(`${retour}&err=1`);
