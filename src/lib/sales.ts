@@ -5,6 +5,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
+import { reglage } from "./reglages-caisse";
 import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { prochainNumeroCaisse, enregistrerEmpreinteCaisse } from "./numerotation-caisse";
@@ -249,6 +250,10 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         where: and(eq(schema.customers.id, customerId), eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")),
       });
       if (!c) customerId = null;
+      else if (input.extra.livraison && caisse && reglage<boolean>(caisse.prefs, "livrerAdresse")) {
+        const pr = (c.profile ?? {}) as Record<string, string>;
+        if (!pr.address1) await tx.update(schema.customers).set({ profile: { ...pr, address1: input.extra.livraison } }).where(eq(schema.customers.id, c.id));
+      }
     }
 
     // Fidélité : points gagnés si un client est associé

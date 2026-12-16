@@ -139,7 +139,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       }))}
       customers={customers.map((c) => {
         const pr = (c.profile ?? {}) as Record<string, string>;
-        return { id: c.id, name: c.name, phone: c.phone, code: c.code, email: c.email, card: c.loyaltyCard, first: pr.firstName, last: pr.lastName, city: pr.city, mobile: pr.mobile, ...(promos.length ? { fidele: estFidele(c, RP) } : {}) };
+        return { id: c.id, name: c.name, phone: c.phone, code: c.code, email: c.email, card: c.loyaltyCard, first: pr.firstName, last: pr.lastName, city: pr.city, mobile: pr.mobile, adresse: [pr.address1, [pr.zip, pr.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined, ...(promos.length ? { fidele: estFidele(c, RP) } : {}) };
       })}
       searchRows={search.rows.filter((r) => sellableIds.has(r.id))}
       searchConf={search.conf}

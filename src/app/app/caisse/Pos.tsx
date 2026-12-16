@@ -56,7 +56,7 @@ type Product = {
   rl?: boolean;
   rp?: boolean;
 };
-type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; fidele?: boolean };
+type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; adresse?: string; fidele?: boolean };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string; vendeur?: string };
 type Payment = { method: string; amountCents: number; bon?: string };
 type Parked = { id?: string; at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string>; jour?: string; caisse?: string };
@@ -696,6 +696,13 @@ export default function Pos(props: {
       return;
     }
     if (extra.service === "Livraison" && !customerId && reglage<boolean>(PREFS, "livrerClient")) { setError("Une vente à livrer demande un client : choisis-le avant de valider."); return; }
+    let livraison = extra.livraison ?? "";
+    if (extra.service === "Livraison" && customerId && !livraison) {
+      const cl = props.customers.find((c) => c.id === customerId);
+      const a = window.prompt("Adresse de livraison", cl?.adresse ?? "");
+      if (a === null) return;
+      livraison = a.trim();
+    }
     if (PV.obligatoire && PV.entete && !vendeur) { setError("Choisis le vendeur du ticket : sa saisie est obligatoire sur cette caisse."); return; }
     if (PV.obligatoire && PV.ligne && lines.some((l) => !l.vendeur)) { setError("Chaque ligne doit avoir son vendeur : sa saisie est obligatoire sur cette caisse."); return; }
     startTransition(async () => {
@@ -714,7 +721,7 @@ export default function Pos(props: {
         customerId: customerId || null,
         caisseCode: caisse.code,
         ...(accord ? { accord: { email: accord.email, password: accord.password } } : {}),
-        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(devisId && props.devisInit?.ref ? { devis: props.devisInit.ref } : {}), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}), ...(resa ? { reservationId: resa.id } : {}) },
+        extra: { ...Object.fromEntries(Object.entries({ ...extra, ...(livraison ? { livraison } : {}) }).filter(([, v]) => v)), ...(devisId && props.devisInit?.ref ? { devis: props.devisInit.ref } : {}), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}), ...(resa ? { reservationId: resa.id } : {}) },
       }, links); } catch { if (resa) { setError("Connexion perdue : le retrait de la réservation n'a pas été enregistré."); return; } await venteHorsLigne(pays); return; }
       if (!r.ok) {
         setError(r.error);

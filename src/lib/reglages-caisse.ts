@@ -27,7 +27,7 @@ export const BLOCS: Bloc[] = [
   ] },
   { id: "livrer", onglet: "preferences", colonne: 0, titre: "Vente à livrer", champs: [
     { cle: "livrerClient", label: "Client obligatoire", type: "bool", def: true, reel: true },
-    { cle: "livrerAdresse", label: "Enregistrer l'adresse si vente à livrer", type: "bool", def: true },
+    { cle: "livrerAdresse", label: "Enregistrer l'adresse si vente à livrer", type: "bool", def: true, reel: true },
   ] },
   { id: "attente", onglet: "preferences", colonne: 1, titre: "Ticket en attente", champs: [
     { cle: "attenteActive", label: "Ticket en attente", type: "bool", def: true, reel: true },
