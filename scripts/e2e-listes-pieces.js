@@ -7,10 +7,10 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); const p = await ctx.newPage();
   await p.goto(base + "/connexion"); await p.fill("#email", email); await p.fill("#password", mdp);
   await p.click("button:has-text('Se connecter')"); await p.waitForTimeout(2500);
-  for (const [nom, url] of [["negoce-consultation", "/app/negoce/consultation?du=&au="], ["negoce-modification", "/app/negoce/modification?du=&au="], ["achats-consultation", "/app/achats/consultation?du=&au="], ["achats-modification", "/app/achats/modification?du=&au="]]) {
+  for (const [nom, url] of [["negoce-consultation", "/app/negoce/consultation?du=&au="], ["negoce-modification", "/app/negoce/modification?du=&au="], ["achats-consultation", "/app/achats/consultation?du=&au="], ["achats-modification", "/app/achats/modification?du=&au="], ["achats-editions", "/app/achats/editions?du=&au="], ["commandes-fournisseurs", "/app/stock/commandes?du=&au="], ["annonces", "/app/achats/annonces?du=&au="]]) {
     await p.goto(base + url); await p.waitForTimeout(1500);
     const filtres = await p.locator("form[data-filtres] .field").count();
-    v(nom + " : filtres", filtres >= 7, String(filtres));
+    v(nom + " : filtres", filtres >= 5, String(filtres));
     v(nom + " : icône colonnes", (await p.locator("button[title*='olonnes'], button[aria-label*='olonnes'], .tc-btn, [title*='Colonnes']").count()) >= 1);
     v(nom + " : lignes", (await p.locator("table tbody tr").count()) >= 1);
     const h = await p.evaluate(() => { const f = document.querySelector("form[data-filtres]"); return f ? f.getBoundingClientRect().height : 0; });

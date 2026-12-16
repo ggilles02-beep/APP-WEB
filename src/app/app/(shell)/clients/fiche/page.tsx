@@ -57,6 +57,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
         {c?.closed && <span className="badge" style={{ background: "#fee2e2", color: "#991b1b" }}>Fermé</span>}
         {c?.status === "prospect" && <span className="badge" style={{ background: "#fef3c7", color: "#92400e" }}>Prospect</span>}
         <span className="spacer" />
+        {c && <Link className="btn" href={`/app/ventes/garanties?statut=tous&client=${encodeURIComponent(c.name)}`}>Garanties</Link>}
         {c && <a className="btn" href={`/app/clients/export?id=${c.id}`}>⬇ Exporter ses données (RGPD)</a>}
         <Link className="btn hors-fenetre" href="/app/clients">← Fichier clients</Link>
       </div>

@@ -35,6 +35,7 @@ export async function PiecesListe({ mode: modeT, searchParams, apres }: { mode: 
   const sp = await searchParams;
   const mode: string = modeT;
   const M = MODES[modeT];
+  const dup = modeT === "duplication" ? true : (false as boolean);
   const [all, suppliers] = await Promise.all([piecesAchat(tenant.id), knownSuppliers(tenant.id)]);
   const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   // GYL 10 déc. : par défaut, les dates du filtre sont celles du jour ; « Tout afficher » les vide.
@@ -70,11 +71,11 @@ export async function PiecesListe({ mode: modeT, searchParams, apres }: { mode: 
     ...(mode === "modification" ? [{ cle: "actions", label: "Actions", groupe: "Pièce" }] : []),
   ];
   const initial = await colonnesInitiales(`tbl-achats-${mode}`, colonnes, ["piece", "numero", "date", "fournisseur", "bl", "lignes", "qte", "ht", "statut", ...(mode === "modification" ? ["actions"] : [])]);
-  const lignes: LigneT[] = (mode === "consultation" || mode === "modification") ? rows.map((p) => {
+  const lignes: LigneT[] = !dup ? rows.map((p) => {
     const st = p.type === "commande" ? ORDER_STATUS[p.status] ?? ORDER_STATUS.recue : { label: STATUTS[p.status] ?? p.status, color: "#344054" };
     const mod = mode === "modification" && p.modifiable && ecrire;
     return {
-      id: p.type + p.id, href: mode === "consultation" ? lecture(p) : apercu(p),
+      id: p.type + p.id, href: mode === "consultation" ? lecture(p) : mode === "editions" ? `/app/achats/imprimer?doc=${docImpression(p.type)}&id=${p.id}` : apercu(p),
       cells: { piece: NATURES[p.type], numero: p.ref, date: p.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }), fournisseur: p.supplier, bl: p.type === "reception" ? [p.orderRef, p.note && `BL ${p.note}`].filter(Boolean).join(" · ") || "—" : p.type === "annonce" ? p.orderRef ?? "—" : p.note ?? "",
         etab: p.etab, lignes: String(p.nb), qte: p.qty.toLocaleString("fr-FR"), ht: euros(p.montant), statut: p.type === "reception" ? "Entrée en stock" : st.label, actions: mode === "modification" && !mod ? "Non modifiable" : "" },
       brut: { qte: p.qty, ht: p.montant / 100 }, tons: { statut: st.color },
@@ -98,7 +99,7 @@ export async function PiecesListe({ mode: modeT, searchParams, apres }: { mode: 
         <div className="field"><label htmlFor="f-q">N° ou BL</label><input id="f-q" name="q" defaultValue={sp.q ?? ""} style={{ width: "8rem" }} /></div>
         <Link className="btn" href={`${M.base}?du=&au=`}>Tout afficher</Link>
       </form>
-      {(mode === "consultation" || mode === "modification") ? <ZoneAjustee><TableauColonnes tableId={`tbl-achats-${mode}`} colonnes={colonnes} lignes={lignes} initial={initial} lienCle="numero"
+      {!dup ? <ZoneAjustee><TableauColonnes tableId={`tbl-achats-${mode}`} colonnes={colonnes} lignes={lignes} initial={initial} lienCle="numero"
         pied={{ numero: `${rows.length} pièce${rows.length > 1 ? "s" : ""}`, qte: rows.reduce((t, p) => t + p.qty, 0).toLocaleString("fr-FR"), ht: euros(rows.reduce((t, p) => t + p.montant, 0)) }} vide="Aucune pièce d'achat." /></ZoneAjustee> : (
       <ZoneAjustee>
       <table className={`list an-liste pieces-table${mode === "duplication" ? " dup-table" : ""}`}>
