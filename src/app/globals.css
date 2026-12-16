@@ -3041,3 +3041,7 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .resa-liste .resa-act { display: flex; gap: .3rem; justify-content: flex-end; }
 .resa-liste tr.resa-exp { color: #9a3412; background: #fff7ed; }
 .pos-resa-bandeau { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 40; background: #e8f0fe; border: 1px solid #7aa2f7; border-radius: 8px; padding: .3rem .8rem; font-size: .9rem; }
+
+/* Exemplaires d'un document : un par page, à l'impression seulement */
+.dr-copie { display: none; }
+@media print { .dr-copie { display: block; break-before: page; } }

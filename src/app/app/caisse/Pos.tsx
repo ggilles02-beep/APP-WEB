@@ -1509,7 +1509,7 @@ export default function Pos(props: {
           </div>
         </div>
       )}
-      {apercu && <TicketPreview facture={props.peutFacture} id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
+      {apercu && <TicketPreview facture={props.peutFacture} modeleInitial={reglage<string>(PREFS, "editionDefaut") === "facture" ? "facture" : "ticket"} id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
       {apercuLocal && <TicketPreview id="" number={apercuLocal.data.numero} local={apercuLocal} imp={IMP} onClose={() => setApercuLocal(null)} />}
     </div>
   );

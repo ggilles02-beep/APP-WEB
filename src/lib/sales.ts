@@ -17,6 +17,15 @@ import { droitsDe, remiseMaxDe } from "./droits";
 import { exigence } from "./accord-remise";
 import { logEvent } from "./events";
 import { libellePaiement } from "./modes-paiement";
+import { garantieMoisDe, finGarantie } from "./garanties";
+
+/** Garantie figée sur la ligne vendue : durée, début (jour de la vente) et fin. */
+export function garantieLigne(profile: Record<string, unknown>, settings: TenantSettings, date: Date) {
+  const mois = garantieMoisDe(profile, settings);
+  if (!mois) return {};
+  const debut = date.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  return { garantieMois: mois, garantieDebut: debut, garantieFin: finGarantie(debut, mois) };
+}
 import { chargerPromos, estFidele, ligneP } from "./promotions-serveur";
 
 export const saleInput = z.object({
@@ -313,6 +322,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         totalCents: l.total,
         note: l.serie ? [l.note, `N° de série ${l.serie}`].filter(Boolean).join(" — ") : l.note,
         seller: l.vendeur,
+        ...garantieLigne(l.p.profile, settings, createdAt),
         promos: l.promos.length ? l.promos : null,
       })),
     );

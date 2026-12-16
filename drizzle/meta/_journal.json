@@ -344,6 +344,13 @@
       "when": 1798299600000,
       "tag": "0048_devis_origine",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798386000000,
+      "tag": "0049_garanties",
+      "breakpoints": true
     }
   ]
 }

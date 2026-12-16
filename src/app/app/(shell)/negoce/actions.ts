@@ -171,11 +171,11 @@ function prises(d: Doc, aff: Affect) {
   return { lines, nv, complet: nv.every((l) => (l.done ?? 0) >= l.qty) };
 }
 
-const CIBLE: Record<string, TypeDoc> = { devis_commande: "commande", proforma_commande: "commande", proforma_facture: "facture", commande_preparation: "preparation", preparations_livraison: "livraison", commande_livraison: "livraison", livraisons_facture: "facture", commande_facture: "facture", retours_avoir: "avoir" };
+const CIBLE: Record<string, TypeDoc> = { devis_commande: "commande", devis_facture: "facture", proforma_commande: "commande", proforma_facture: "facture", commande_preparation: "preparation", preparations_livraison: "livraison", commande_livraison: "livraison", livraisons_facture: "facture", commande_facture: "facture", retours_avoir: "avoir" };
 
 /** Pièces d'origine acceptées par chaque génération. */
 const sourcesOk = async (op: string, d: { type: string; status: string }) =>
-  ((op === "devis_commande" && d.type === "devis") || ((op === "proforma_commande" || op === "proforma_facture") && d.type === "proforma")) ? ["brouillon", "envoye", "accepte"].includes(d.status)
+  (((op === "devis_commande" || op === "devis_facture") && d.type === "devis") || ((op === "proforma_commande" || op === "proforma_facture") && d.type === "proforma")) ? ["brouillon", "envoye", "accepte"].includes(d.status)
   : op === "commande_preparation" || op === "commande_livraison" || op === "commande_facture" ? d.type === "commande" && ["en_cours", "partielle"].includes(d.status)
   : op === "preparations_livraison" ? d.type === "preparation" && d.status !== "livree"
   : op === "livraisons_facture" ? d.type === "livraison" && d.status === "livree"
@@ -187,12 +187,12 @@ async function genererPieces(tenant: { id: string }, user: { id: string; name: s
   const base = (d: Doc) => ({ tenantId: tenant.id, user, customerId: d.customerId, customerName: d.customerName, customerRef: d.customerRef, infos: d.infos, pied: d.pied.remisePct ? { remisePct: d.pied.remisePct } : undefined });
   const ok: Doc[] = [];
   for (const d of liste) if (await sourcesOk(op, d)) ok.push(d);
-  if (op === "devis_commande" || op === "proforma_commande" || op === "proforma_facture") {
+  if (op === "devis_commande" || op === "devis_facture" || op === "proforma_commande" || op === "proforma_facture") {
     for (const d of ok) {
       const p = prises(d, aff);
       if (!p.lines.length) continue;
-      crees.push(await creerDoc({ ...base(d), type: CIBLE[op], lines: p.lines, sourceIds: [d.id], note: d.note, stock: op === "proforma_facture" }));
-      await maj(d.id, { lines: p.nv, status: p.complet ? "transforme" : d.status });
+      crees.push(await creerDoc({ ...base(d), type: CIBLE[op], lines: p.lines, sourceIds: [d.id], note: d.note, stock: op === "proforma_facture" || op === "devis_facture" }));
+      await maj(d.id, { lines: p.nv, status: p.complet ? (op === "devis_facture" ? "facture" : "transforme") : d.status });
     }
   } else if (op === "commande_preparation" || op === "commande_livraison") {
     for (const d of ok) {
@@ -328,4 +328,20 @@ export async function enregistrerNatures(f: FormData) {
   await journal(tenant.id, user, `Natures de pièces négoce : ${choix.map((t) => TYPES[t].court).join(", ")}`);
   revalidatePath("/app", "layout");
   redirect("/app/parametres/natures?ok=1");
+}
+
+/** Génère la facture d'un devis (depuis la liste des devis, au poste de caisse comme au back office) : même génération que le négoce (facture liée au devis, numérotation des factures, sortie de stock à la facture). Le devis passe à « Facturé » : il ne peut plus être transformé en ticket. */
+export async function facturerDevis(f: FormData) {
+  const { user, tenant, d } = await requireUser();
+  const id = str(f, "id");
+  const retour = "/app/ventes/devis";
+  if (!d.gerant && !d.action("devisFacturer")) redirect(`${retour}?err=droit`);
+  if (!naturesActives(tenant.settings.company).includes("facture")) redirect(`${retour}?err=nature`);
+  const liste = await docs(tenant.id, [id]);
+  if (!liste.length || liste[0].type !== "devis" || !(await sourcesOk("devis_facture", liste[0]))) redirect(`${retour}?err=etat`);
+  const crees = await genererPieces(tenant, user, "devis_facture", liste, null);
+  if (!crees.length) redirect(`${retour}?err=vide`);
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Facture ${refDoc("facture", crees[0].number)} générée depuis le devis ${refDoc("devis", liste[0].number)}` });
+  revalidatePath("/app/ventes", "layout");
+  fini(`/app/caisse/devis/${crees[0].id}?retour=liste`);
 }

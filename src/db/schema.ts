@@ -204,6 +204,10 @@ export const saleLines = pgTable("sale_lines", {
   totalCents: integer("total_cents").notNull(),
   note: text("note"), // ex. « sans oignons »
   seller: text("seller"), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
+  /** Garantie figée à la vente (GYL 16 déc.) : durée de la fiche article (ou défaut de la société), dates de début et de fin AAAA-MM-JJ. */
+  garantieMois: integer("garantie_mois"),
+  garantieDebut: text("garantie_debut"),
+  garantieFin: text("garantie_fin"),
   /** Promotions appliquées (comprises dans discountCents) : [{id, n, nom, cents}]. */
   promos: jsonb("promos").$type<{ id: string; n: number; nom: string; cents: number }[]>(),
 });

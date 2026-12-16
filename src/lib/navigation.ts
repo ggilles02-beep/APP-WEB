@@ -76,6 +76,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             ...(m.planning ? [{ label: "Planning des rendez-vous", href: "/app/caisse/planning", icon: "planning" }] : []),
             { label: "Tickets", href: "/app/ventes", icon: "ticket" },
             { label: "Devis", href: "/app/ventes/devis", icon: "liste" },
+            { label: "Garanties", href: "/app/ventes/garanties", icon: "articles" },
             { label: "Lignes de tickets", href: "/app/ventes/lignes", icon: "lignes" },
             { label: "Articles vendus", href: "/app/ventes/articles", icon: "articles" },
           ],

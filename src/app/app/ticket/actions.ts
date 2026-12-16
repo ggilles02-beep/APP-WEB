@@ -1,16 +1,17 @@
 "use server";
+import { refTicket } from "@/lib/numerotation-caisse";
 import { requireUser } from "@/lib/auth";
 import { loadTicket, ticketText } from "@/lib/ticket";
 import { logEvent } from "@/lib/events";
 import { caissesFor } from "@/lib/metiers";
 
 /** Ticket en texte (imprimante directe ou e-mail). */
-export async function ticketTexte(id: string): Promise<{ ok: true; lines: string[]; email: string; number: number } | { ok: false; error: string }> {
+export async function ticketTexte(id: string): Promise<{ ok: true; lines: string[]; email: string; number: number; client: boolean; ref: string } | { ok: false; error: string }> {
   const { tenant } = await requireUser();
   const t = await loadTicket(tenant, id);
   if (!t) return { ok: false, error: "Ticket introuvable." };
   const largeur = t.caisse?.peripheriques?.imprimante?.largeur ?? 80;
-  return { ok: true, lines: ticketText(tenant, t, largeur === 58 ? 32 : 48), email: t.customer?.email ?? "", number: t.sale.number };
+  return { ok: true, lines: ticketText(tenant, t, largeur === 58 ? 32 : 48), email: t.customer?.email ?? "", number: t.sale.number, client: !!t.customer, ref: refTicket(t.sale) };
 }
 
 /** Ouverture du tiroir sans vente : réservée au gérant ou aux vendeurs qui en ont le droit, et journalisée. */

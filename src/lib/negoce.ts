@@ -30,7 +30,7 @@ export const STATUTS: Record<TypeDoc, Record<string, St>> = {
   avoir_stock: { a_rembourser: s("À rembourser ou imputer", "#92400e", "#fef3c7"), rembourse: s("Soldé", "#047857", "#d1fae5") },
   devis: {
     brouillon: s("Brouillon", "#475467", "#f2f4f7"), envoye: s("Envoyé", "#1d4ed8", "#dbeafe"), accepte: s("Accepté", "#047857", "#d1fae5"),
-    refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#5b21b6", "#ede9fe"), vendu: s("Transformé en vente", "#5b21b6", "#ede9fe"),
+    refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#5b21b6", "#ede9fe"), vendu: s("Transformé en vente", "#5b21b6", "#ede9fe"), facture: s("Facturé", "#5b21b6", "#ede9fe"),
   },
   commande: {
     en_cours: s("À livrer", "#1d4ed8", "#dbeafe"), en_preparation: s("En préparation", "#92400e", "#fef3c7"), partielle: s("Livrée en partie", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5"),

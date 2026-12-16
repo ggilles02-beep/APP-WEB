@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mail, Printer, X } from "lucide-react";
 import { ticketTexte } from "@/app/app/ticket/actions";
 import { imprimerTicket, type Impression } from "./impression";
@@ -10,11 +10,14 @@ import type { TicketData, MiseTicket } from "@/lib/tickets-modeles";
 export type TicketLocal = { data: TicketData; mise: MiseTicket; lignes: string[]; copies: number; etroit: boolean };
 
 /** Fenêtre d'aperçu du ticket, tel qu'il sera imprimé. */
-export function TicketPreview({ id, number, imp, onClose, email, local, facture }: { facture?: boolean; id: string; number?: number | string; imp: Impression | null; onClose: () => void; email?: string; local?: TicketLocal }) {
+export function TicketPreview({ id, number, imp, onClose, email, local, facture, modeleInitial }: { modeleInitial?: "ticket" | "facture"; facture?: boolean; id: string; number?: number | string; imp: Impression | null; onClose: () => void; email?: string; local?: TicketLocal }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const [modele, setModele] = useState<"ticket" | "facture">("ticket");
+  const [modele, setModele] = useState<"ticket" | "facture">(facture && modeleInitial === "facture" ? "facture" : "ticket");
+  // E-mail proposé seulement si le ticket a un client identifié.
+  const [aClient, setAClient] = useState(!!email);
+  useEffect(() => { if (local || !id) return; ticketTexte(id).then((r) => { if (r.ok) setAClient(r.client); }).catch(() => {}); }, [id, local]);
   const enFacture = modele === "facture" && !local;
   const printOff = imp ? !imp.prefs.printEnabled : false;
 
@@ -34,7 +37,8 @@ export function TicketPreview({ id, number, imp, onClose, email, local, facture 
     if (!r.ok) return setMsg(r.error);
     const to = email || r.email;
     const body = r.lines.map((l) => l.replace(/^[\^=*]+/, "")).join("\n");
-    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`Votre ticket N° ${r.number}`)}&body=${encodeURIComponent(body)}`;
+    const sujet = enFacture ? `Votre facture ${r.ref}` : `Votre ticket N° ${r.number}`;
+    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(body)}`;
   }
 
   return (
@@ -52,7 +56,7 @@ export function TicketPreview({ id, number, imp, onClose, email, local, facture 
           <button className="btn btn-primary" onClick={print} disabled={busy || (printOff && !enFacture)} title={printOff ? "Impression désactivée sur cette caisse" : undefined}>
             <Printer size={18} /> Imprimer{!enFacture && imp && imp.prefs.copies > 1 ? ` (${imp.prefs.copies} ex.)` : ""}
           </button>
-          {!local && !enFacture && <button className="btn" onClick={mail}><Mail size={18} /> Envoyer par e-mail</button>}
+          {!local && aClient && <button className="btn" onClick={mail}><Mail size={18} /> Envoyer par e-mail</button>}
           {!local && facture && (
             <select aria-label="Modèle d'édition" value={modele} onChange={(e) => setModele(e.target.value as "ticket" | "facture")} style={{ width: "auto" }}>
               <option value="ticket">Modèle ticket</option>

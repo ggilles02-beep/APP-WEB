@@ -11,15 +11,15 @@ import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauC
 import { colonnesInitiales } from "@/lib/stock-colonnes";
 import { estFrontOffice } from "@/lib/poste";
 
-type SP = { origine?: string; du?: string; au?: string; client?: string; vendeur?: string; caisse?: string; statut?: string; q?: string };
+type SP = { err?: string; origine?: string; du?: string; au?: string; client?: string; vendeur?: string; caisse?: string; statut?: string; q?: string };
 
 /** Statut vu de la caisse : en cours, accepté, transformé en vente (ou en commande), refusé, expiré (date de validité dépassée). */
 const STATUTS_VUE: Record<string, { label: string; ton?: string }> = {
   en_cours: { label: "En cours" }, accepte: { label: "Accepté", ton: "#047857" }, vendu: { label: "Transformé en vente", ton: "#5b21b6" },
-  transforme: { label: "Transformé en commande", ton: "#5b21b6" }, refuse: { label: "Refusé", ton: "#991b1b" }, expire: { label: "Expiré", ton: "#9a3412" },
+  transforme: { label: "Transformé en commande", ton: "#5b21b6" }, facture: { label: "Facturé", ton: "#5b21b6" }, refuse: { label: "Refusé", ton: "#991b1b" }, expire: { label: "Expiré", ton: "#9a3412" },
 };
 function statutVue(status: string, dueDate: string | null, auj: string) {
-  if (status === "vendu" || status === "transforme" || status === "refuse") return status;
+  if (status === "vendu" || status === "transforme" || status === "refuse" || status === "facture") return status;
   if (dueDate && dueDate < auj) return "expire";
   return status === "accepte" ? "accepte" : "en_cours";
 }
@@ -45,25 +45,27 @@ export default async function DevisConsultation({ searchParams }: { searchParams
     { cle: "numero", label: "N° devis", groupe: "Devis" }, { cle: "origine", label: "Origine", groupe: "Devis" }, { cle: "date", label: "Date", groupe: "Devis" }, { cle: "validite", label: "Valable jusqu'au", groupe: "Devis" },
     { cle: "client", label: "Client", groupe: "Devis" }, { cle: "vendeur", label: "Vendeur", groupe: "Devis" }, { cle: "caisse", label: "Caisse", groupe: "Devis" },
     { cle: "lignes", label: "Lignes", groupe: "Montants", num: true }, { cle: "ttc", label: "Montant TTC", groupe: "Montants", num: true, accent: true },
-    { cle: "statut", label: "Statut", groupe: "Devis" }, { cle: "actions", label: "Actions", groupe: "Devis" },
+    { cle: "statut", label: "Statut", groupe: "Devis" }, { cle: "actions", label: "Actions", groupe: "Devis" }, { cle: "facturer", label: "Facture", groupe: "Devis" },
   ];
-  const initial = await colonnesInitiales("tbl-devis-caisse", colonnes, ["numero", "origine", "date", "validite", "client", "vendeur", "caisse", "ttc", "statut", "actions"]);
+  const initial = await colonnesInitiales("tbl-devis-caisse", colonnes, ["numero", "origine", "date", "validite", "client", "vendeur", "caisse", "ttc", "statut", "actions", "facturer"]);
   const jj = (x?: string | null) => (x ? x.split("-").reverse().join("/") : "");
+  const peutFacturer = d.gerant || d.action("devisFacturer");
   const lignes: LigneT[] = rows.map((x) => {
     const sv = statutVue(x.status, x.dueDate, auj);
     const vendable = sv === "en_cours" || sv === "accepte";
     return {
       id: x.id, href: `/app/caisse/devis/${x.id}?retour=liste`,
-      cells: { numero: refDoc("devis", x.number), origine: origDe(x) === "caisse" ? "● Caisse" : "● Négoce", date: jj(x.date), validite: jj(x.dueDate), client: x.customerName, vendeur: x.createdBy, caisse: x.infos?.caisse ?? "", lignes: String(x.lines.length), ttc: euros(x.totalTtcCents), statut: STATUTS_VUE[sv].label, actions: "" },
+      cells: { numero: refDoc("devis", x.number), origine: origDe(x) === "caisse" ? "● Caisse" : "● Négoce", date: jj(x.date), validite: jj(x.dueDate), client: x.customerName, vendeur: x.createdBy, caisse: x.infos?.caisse ?? "", lignes: String(x.lines.length), ttc: euros(x.totalTtcCents), statut: STATUTS_VUE[sv].label, actions: "", facturer: "" },
       brut: { ttc: x.totalTtcCents / 100 },
       tons: { origine: origDe(x) === "caisse" ? "#4f46e5" : "#0f766e", ...(STATUTS_VUE[sv].ton ? { statut: STATUTS_VUE[sv].ton! } : {}) },
-      liens: { actions: vendable ? { href: `/app/caisse?devis=${x.id}`, label: "Transformer en vente", titre: "Ouvre la caisse avec le client et les lignes du devis" } : { href: `/app/caisse/devis/${x.id}?retour=liste`, label: "A4" } },
+      liens: { ...(vendable && peutFacturer ? { facturer: { href: `/app/ventes/devis/facturer?id=${x.id}`, label: "Générer la facture", titre: "Facture négoce liée au devis (sortie de stock à la facture)" } } : {}), actions: vendable ? { href: `/app/caisse?devis=${x.id}`, label: "Transformer en vente", titre: "Ouvre la caisse avec le client et les lignes du devis" } : { href: `/app/caisse/devis/${x.id}?retour=liste`, label: "A4" } },
     };
   });
   const total = rows.reduce((s, x) => s + x.totalTtcCents, 0);
   return (
     <>
       <h1>CONSULTATION DES DEVIS</h1>
+      {sp.err && <p className="error">{sp.err === "droit" ? "Tu n'as pas le droit de générer une facture." : sp.err === "nature" ? "La nature « Facture » n'est pas activée dans le négoce." : "Ce devis ne peut plus être facturé (déjà vendu, facturé, refusé ou expiré)."}</p>}
       <form data-filtres key={`${origine}|${du}|${au}|${sp.client}|${sp.vendeur}|${sp.caisse}|${sp.statut}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
         <div className="field"><label htmlFor="f-or">Origine</label><select id="f-or" name="origine" defaultValue={origine}><option value="">Toutes</option><option value="caisse">Caisse</option><option value="negoce">Négoce</option></select></div>
         <div className="field"><label htmlFor="f-du">Du</label><input id="f-du" type="date" name="du" defaultValue={du} /></div>

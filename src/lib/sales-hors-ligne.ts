@@ -1,3 +1,4 @@
+import { garantieLigne } from "./sales";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -68,7 +69,7 @@ export async function enregistrerVenteHorsLigne(tenantId: string, userId: string
     if (!day) return { ok: false as const, error: "Aucune journée ouverte sur cette caisse : ouvre-la pour recevoir les tickets", code: "journee" as const };
 
     // Écart de prix avec le fichier actuel : signalé, jamais corrigé.
-    const prods = await tx.select({ id: schema.products.id, price: schema.products.priceCents, stock: schema.products.stock }).from(schema.products).where(and(eq(schema.products.tenantId, tenantId), sql`${schema.products.id} IN (${sql.join(t.lines.map((l) => sql`${l.productId}`), sql`, `)})`));
+    const prods = await tx.select({ id: schema.products.id, price: schema.products.priceCents, stock: schema.products.stock, profile: schema.products.profile }).from(schema.products).where(and(eq(schema.products.tenantId, tenantId), sql`${schema.products.id} IN (${sql.join(t.lines.map((l) => sql`${l.productId}`), sql`, `)})`));
     const parId = new Map(prods.map((p) => [p.id, p]));
     if (parId.size !== new Set(t.lines.map((l) => l.productId)).size) return { ok: false as const, error: "Article inconnu dans ce ticket", code: "invalide" as const };
     const ecarts = t.lines.filter((l) => parId.get(l.productId)!.price !== l.unitPriceCents).length;
@@ -81,7 +82,7 @@ export async function enregistrerVenteHorsLigne(tenantId: string, userId: string
       hash, dayId: day.id, createdAt: new Date(t.createdAt),
     }).returning();
     await enregistrerEmpreinteCaisse(tx, tenantId, t.caisseCode, hash);
-    await tx.insert(schema.saleLines).values(t.lines.map((l) => ({ saleId: sale.id, productId: l.productId, label: l.label, quantity: l.quantity, unitPriceCents: l.unitPriceCents, vatRate: l.vatRate, discountCents: l.discountCents, totalCents: l.totalCents, note: l.note ?? null, promos: null })));
+    await tx.insert(schema.saleLines).values(t.lines.map((l) => ({ saleId: sale.id, productId: l.productId, label: l.label, quantity: l.quantity, unitPriceCents: l.unitPriceCents, vatRate: l.vatRate, discountCents: l.discountCents, totalCents: l.totalCents, note: l.note ?? null, promos: null, ...garantieLigne(parId.get(l.productId)?.profile ?? {}, settings, sale.createdAt) })));
     await tx.insert(schema.payments).values(t.payments.map((p) => ({ method: p.method, amountCents: p.amountCents, saleId: sale.id })));
     await tx.execute(sql`UPDATE caisse_compteurs SET last_number = ${t.number} WHERE tenant_id = ${tenantId} AND caisse = ${t.caisseCode}`);
 

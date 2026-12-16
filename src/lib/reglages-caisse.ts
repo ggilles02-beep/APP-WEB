@@ -129,6 +129,7 @@ export const BLOCS: Bloc[] = [
     { cle: "ticketFormat", label: "Format", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "a5", l: "A5" }, { v: "a4", l: "A4" }] },
     { cle: "ticketAutorises", label: "Modèles autorisés", type: "text", def: "" },
     { cle: "ticketDuplicata", label: "Duplicata dernier ticket uniquement", type: "bool", def: false },
+    { cle: "editionDefaut", label: "Modèle proposé après encaissement", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "facture", l: "Facture A4" }] },
   ] },
   { id: "facture", onglet: "ticket", colonne: 0, titre: "Facture", champs: [
     { cle: "factFormat", label: "Format", type: "select", def: "etat", options: [{ v: "etat", l: "État" }, { v: "a4", l: "A4" }, { v: "ticket", l: "Ticket" }] },
