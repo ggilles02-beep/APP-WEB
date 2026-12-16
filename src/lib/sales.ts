@@ -193,7 +193,23 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     const vat = lines.reduce((s, l) => s + vatPart(l.total, l.p.vatRate), 0);
 
     // 3. Paiements : seul l'espèces peut dépasser (rendu de monnaie)
+    // Retrait d'une réservation (GYL 16 déc.) : les arrhes déjà versées se déduisent par le règlement « arrhes » (ni espèces ni encaissement du jour : elles ont été encaissées par l'opération de versement).
+    const resaId = input.extra.reservationId && /^[0-9a-f-]{36}$/.test(input.extra.reservationId) ? input.extra.reservationId : "";
+    delete input.extra.reservationId;
+    let resaRetrait: { id: string; arrhes: number; utilise: number } | null = null;
+    const arrhesPay = input.payments.filter((p) => p.method === "arrhes").reduce((s, p) => s + p.amountCents, 0);
+    if (resaId) {
+      const [r] = await tx.select().from(schema.reservationsClients).where(and(eq(schema.reservationsClients.id, resaId), eq(schema.reservationsClients.tenantId, tenantId))).for("update");
+      if (!r) throw new Error("Réservation introuvable.");
+      if (r.status !== "active") throw new Error("Cette réservation n'est plus active (retirée, annulée ou expirée).");
+      const attendu = r.arrhesSort ? 0 : Math.min(r.arrhesCents, total);
+      if (arrhesPay > attendu) throw new Error("Les arrhes déduites dépassent les arrhes versées.");
+      if (arrhesPay < attendu) throw new Error(`Le client a versé ${(r.arrhesCents / 100).toFixed(2).replace(".", ",")} € d'arrhes : elles doivent être déduites du règlement.`);
+      resaRetrait = { id: r.id, arrhes: r.arrhesCents, utilise: arrhesPay };
+      input.extra = { ...input.extra, reservation: `R-${String(r.number).padStart(6, "0")}`, ...(arrhesPay ? { arrhes: String(arrhesPay) } : {}) };
+    } else if (arrhesPay) throw new Error("Règlement « arrhes » sans réservation.");
     for (const pay of input.payments) {
+      if (pay.method === "arrhes") continue;
       if (!settings.paymentMethods.includes(pay.method)) throw new Error("Moyen de paiement non autorisé");
       if (OC.complements.paiements.length && !OC.complements.paiements.includes(pay.method)) throw new Error("Moyen de paiement non accepté sur cette caisse");
     }
@@ -301,6 +317,10 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       })),
     );
     await tx.insert(schema.payments).values(payments.map((p) => ({ method: p.method, amountCents: p.amountCents, saleId: sale.id })));
+    if (resaRetrait) {
+      await tx.update(schema.reservationsClients).set({ status: "retiree", saleId: sale.id, arrhesSort: resaRetrait.arrhes > 0 ? "imputees" : null, updatedAt: new Date() }).where(eq(schema.reservationsClients.id, resaRetrait.id));
+      await logEvent({ tenantId, userId, userName: input.extra.vendeur ?? "", type: "reservation", message: `Réservation ${input.extra.reservation} retirée : ticket N° ${sale.number}${resaRetrait.utilise ? `, arrhes ${(resaRetrait.utilise / 100).toFixed(2).replace(".", ",")} € déduites` : ""}${resaRetrait.arrhes > resaRetrait.utilise ? ` (reste ${((resaRetrait.arrhes - resaRetrait.utilise) / 100).toFixed(2).replace(".", ",")} € d'arrhes à rembourser)` : ""}` });
+    }
     for (const l of lines) if (l.serie && suivis.has(l.p.id)) await deplacerNumeros(tx, tenantId, l.p.id, [l.serie], { statut: "vendu", saleId: sale.id, customerId }, evt("vente", `Ticket N° ${sale.number}`, undefined, "Vente en caisse"), true);
 
     if (settings.modules.stock) {

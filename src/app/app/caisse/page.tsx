@@ -11,13 +11,14 @@ import { FermerListes } from "@/components/FermerListes";
 import { caissesFor, optionsCaisse, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
+import { expirerReservations, reservesParProduit } from "@/lib/reservations";
 import { articlesSuivis, seriesActives } from "@/lib/series";
 import { flag } from "@/lib/articles";
 import { depotCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
-export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string }> }) {
+export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string }> }) {
   const { user, tenant, d } = await requireUser();
   const sp = await searchParams;
   const s = tenant.settings;
@@ -68,6 +69,11 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const tableCode = s.modules.salle && sp.table ? sp.table.slice(0, 20) : "";
   const tt = tableCode ? await db.query.tableTickets.findFirst({ where: and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, tableCode)) }) : undefined;
   const rdv = s.modules.planning && sp.rdv && /^[0-9a-f-]{36}$/.test(sp.rdv) ? await db.query.appointments.findFirst({ where: and(eq(schema.appointments.tenantId, tenant.id), eq(schema.appointments.id, sp.rdv)) }) : undefined;
+  // Réservations clients : stock réservé retiré du disponible ; un retrait (?resa=) charge la réservation et lui rend sa part.
+  await expirerReservations(tenant.id);
+  const resaId = sp.resa && /^[0-9a-f-]{36}$/.test(sp.resa) ? sp.resa : "";
+  const reserves = await reservesParProduit(tenant.id, resaId || undefined);
+  const resaCh = resaId ? await db.query.reservationsClients.findFirst({ where: and(eq(schema.reservationsClients.id, resaId), eq(schema.reservationsClients.tenantId, tenant.id), eq(schema.reservationsClients.status, "active")) }) : undefined;
   const message = s.dailyMessage?.active && s.dailyMessage.text ? s.dailyMessage.text : "";
 
   return (
@@ -75,7 +81,9 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
     <FermerListes />
     <Pos
       fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
-      key={tableCode || rdv?.id || "vente"}
+      key={tableCode || rdv?.id || resaCh?.id || "vente"}
+      resaInit={resaCh ? { id: resaCh.id, number: resaCh.number, customerId: resaCh.customerId, arrhesCents: resaCh.arrhesSort ? 0 : resaCh.arrhesCents, lines: resaCh.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, discountCents: l.discountCents })) } : null}
+      peutReserver={d.gerant || d.action("reservationCaisse")}
       tableInit={tableCode ? { code: tableCode, covers: tt?.covers ?? null, lines: tt?.lines ?? [], discountCents: tt?.discountCents ?? 0, customerId: tt?.customerId ?? null, extra: tt?.extra ?? {} } : null}
       rdvInit={rdv && rdv.status !== "termine" ? { id: rdv.id, productId: rdv.productId, customerId: rdv.customerId, prestataire: rdv.prestataire, label: `${rdv.start} · ${rdv.customerName || "client"} · ${rdv.prestation}` } : null}
       caisses={caisses}
@@ -106,7 +114,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
         priceCents: p.priceCents,
         vat: p.vatRate,
         categoryId: p.categoryId,
-        stock: p.stock,
+        stock: p.stock === null ? null : p.stock - (reserves.get(p.id) ?? 0),
         sku: p.sku,
         keywords: typeof p.profile.motsCles === "string" ? p.profile.motsCles : undefined,
         codes: typeof p.profile.autresCodes === "string" ? p.profile.autresCodes.split(/\s+/).filter(Boolean) : undefined,

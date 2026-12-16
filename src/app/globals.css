@@ -3024,3 +3024,20 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .pf-trois .pf-bloc .field.pf-ligne input[type=text], .pf-trois .pf-bloc .field.pf-ligne input:not([type]) { min-width: 0; }
 .pf-ticket .field.pf-ligne:not(.pf-sous) { margin-left: 0; }
 .in-frame main.dr-imprimer h1 { display: block; }
+
+/* Réservation client (GYL 16 déc.) */
+.resa-win { width: min(760px, 96vw); max-width: none; }
+.resa-onglets { display: flex; gap: .3rem; margin: .2rem 0 .6rem; }
+.resa-onglets button { padding: .3rem .7rem; border: 1px solid var(--border, #ccd); border-radius: 6px; background: #fff; cursor: pointer; }
+.resa-onglets button.on { background: #e8f0fe; border-color: #7aa2f7; font-weight: 600; }
+.resa-onglets button:disabled { opacity: .5; cursor: not-allowed; }
+.resa-res { margin: 0 0 .5rem; }
+.resa-champs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem .8rem; align-items: end; margin-bottom: .6rem; }
+.resa-champs .resa-note { grid-column: 1 / -1; }
+.resa-liste { max-height: 50vh; overflow: auto; }
+.resa-liste table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.resa-liste th, .resa-liste td { padding: .3rem .4rem; border-bottom: 1px solid #e5e7ee; text-align: left; white-space: nowrap; }
+.resa-liste .num { text-align: right; }
+.resa-liste .resa-act { display: flex; gap: .3rem; justify-content: flex-end; }
+.resa-liste tr.resa-exp { color: #9a3412; background: #fff7ed; }
+.pos-resa-bandeau { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 40; background: #e8f0fe; border: 1px solid #7aa2f7; border-radius: 8px; padding: .3rem .8rem; font-size: .9rem; }

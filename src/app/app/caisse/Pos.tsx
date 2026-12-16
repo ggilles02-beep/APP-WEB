@@ -4,6 +4,7 @@ import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions"
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createSale, creerDevisCaisse, verifierAccordRemise } from "./actions";
+import { annulerReservation, creerReservation, listerReservations, type ResaVue } from "./resa-client-actions";
 import { exigence, paliers } from "@/lib/accord-remise";
 import { donneesTicketLocal, enregistrerHorsLigne, envoyerFile, lignesTicketLocal, lireGabarit, rafraichirEtat, rafraichirGabarit, refLocale, toutesLesFiles } from "@/lib/hors-ligne-client";
 import type { TicketLocal } from "@/components/TicketPreview";
@@ -27,7 +28,7 @@ import {
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
   ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
-  UserPlus, Layers,
+  UserPlus, Layers, Bookmark,
 } from "lucide-react";
 import { FUNC_ICONS } from "./func-icons";
 import { usePaveReplie } from "@/components/usePaveReplie";
@@ -83,6 +84,10 @@ export default function Pos(props: {
   peutFacture?: boolean;
   /** Droit « devisCaisse » : devis A4 depuis le bouton Devis / note. */
   peutDevis?: boolean;
+  /** Droit « reservationCaisse » : réservation client avec arrhes. */
+  peutReserver?: boolean;
+  /** Réservation ouverte pour retrait : ses lignes remplissent le ticket, ses arrhes se déduisent du règlement. */
+  resaInit?: { id: string; number: number; customerId: string | null; arrhesCents: number; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
   message: string;
   poste: { name: string; caisseCode: string | null } | null;
   /** Codes des caisses dont la journée est ouverte (pas de vente sinon). */
@@ -198,15 +203,17 @@ export default function Pos(props: {
   const T = props.tableInit;
   const R = props.rdvInit;
   const initLines = (): Line[] => {
-    const src = T ? T.lines : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
+    const src = T ? T.lines : props.resaInit ? (props.resaInit.lines as { productId: string; quantity: number; discountCents: number; note?: string }[]) : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
     return src.flatMap((l, i) => { const product = props.products.find((p) => p.id === l.productId); return product ? [{ key: Date.now() + i, product, quantity: l.quantity, discountCents: l.discountCents, ...(l.note ? { note: l.note } : {}) }] : []; });
   };
   const [lines, setLines] = useState<Line[]>(initLines);
   const [selected, setSelected] = useState<number | null>(null);
   const [buffer, setBuffer] = useState("");
   const [globalDiscount, setGlobalDiscount] = useState(T?.discountCents ?? 0);
-  const [customerId, setCustomerId] = useState(T?.customerId ?? R?.customerId ?? SALE.defaultCustomerId);
+  const [customerId, setCustomerId] = useState(T?.customerId ?? R?.customerId ?? props.resaInit?.customerId ?? SALE.defaultCustomerId);
   const [rdvId, setRdvId] = useState(R?.id ?? "");
+  /** Réservation en cours de retrait : ses arrhes viennent en déduction (règlement « arrhes », sans espèces). */
+  const [resa, setResa] = useState(props.resaInit ?? null);
   // Fiche client ouverte en fenêtre au-dessus de la vente (création ou consultation).
   const router = useRouter();
   const [clientWin, setClientWin] = useState<{ href: string; title: string } | null>(null);
@@ -282,7 +289,7 @@ export default function Pos(props: {
         if (isResto) setExtra({ service: found.prefs.defaultService });
       }
     }
-    if (T || R) window.history.replaceState(null, "", "/app/caisse");
+    if (T || R || props.resaInit) window.history.replaceState(null, "", "/app/caisse");
     // Tickets en attente : en base, communs à tous les postes (repris depuis n'importe quelle caisse).
     lirePreference("caisse_attente").then((v) => {
       if (Array.isArray(v)) {
@@ -350,7 +357,9 @@ export default function Pos(props: {
   // La remise sur le total ne porte que sur les articles qui l'acceptent (comme au serveur).
   const eligibleSub = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length)).reduce((s, l) => s + lineNet(l), 0);
   const total = Math.max(0, subtotal - Math.min(globalDiscount, eligibleSub));
-  const payments: Payment[] = MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]), ...(m === "avoir" ? { bon: bonCode.trim() } : {}) }));
+  const arrhesDue = resa ? Math.min(resa.arrhesCents, total) : 0;
+  const avecArrhes = (l: Payment[]): Payment[] => (arrhesDue > 0 ? [{ method: "arrhes", amountCents: arrhesDue }, ...l.filter((p) => p.method !== "arrhes")] : l);
+  const payments: Payment[] = avecArrhes(MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]), ...(m === "avoir" ? { bon: bonCode.trim() } : {}) })));
   const paid = payments.reduce((s, p) => s + p.amountCents, 0);
   const due = Math.max(0, total - paid);
   const change = Math.max(0, paid - total);
@@ -502,15 +511,17 @@ export default function Pos(props: {
   function quickPay(method: string) {
     if (!lines.length) return;
     const n = takeBuffer();
-    const amount = n ? Math.round(n * 100) : total;
+    const aRegler = total - arrhesDue;
+    if (arrhesDue > 0 && aRegler <= 0) { validate([]); return; }
+    const amount = n ? Math.round(n * 100) : aRegler;
     // Un bon d'avoir se règle avec son numéro : la fenêtre de paiement le demande.
-    if (method === "avoir") { ouvrirPaiement({ [method]: enEuros(Math.min(amount, total)) }, method); return; }
-    if (amount < total) {
+    if (method === "avoir") { ouvrirPaiement({ [method]: enEuros(Math.min(amount, aRegler)) }, method); return; }
+    if (amount < aRegler) {
       const reste = MODES.find((m) => m !== method && m === RENDU) ?? MODES.find((m) => m !== method);
       ouvrirPaiement({ [method]: enEuros(amount) }, reste ?? method);
       return;
     }
-    if (amount > total && method !== RENDU) { setError(`Seul le mode « ${libellePaiement(settings, RENDU)} » peut dépasser le total.`); return; }
+    if (amount > aRegler && method !== RENDU) { setError(`Seul le mode « ${libellePaiement(settings, RENDU)} » peut dépasser le total.`); return; }
     validate([{ method, amountCents: amount }]);
   }
 
@@ -531,6 +542,7 @@ export default function Pos(props: {
     setError("");
     setExtra(isResto ? { service: PREFS.defaultService } : {});
     setRdvId("");
+    setResa(null);
   }
   const askReset = () => { if (!PREFS.confirmEmpty || window.confirm("Vider le ticket en cours ?")) reset(); };
 
@@ -597,7 +609,7 @@ export default function Pos(props: {
 
   function validate(direct?: Payment[]) {
     setError("");
-    const pays = direct ?? payments;
+    const pays = direct ? avecArrhes(direct) : payments;
     if (SALE.customerThresholdCents > 0 && total >= SALE.customerThresholdCents && !customerId) {
       setError(`Au-delà de ${euros(SALE.customerThresholdCents)}, il faut choisir un client sur cette caisse.`);
       return;
@@ -608,7 +620,10 @@ export default function Pos(props: {
     startTransition(async () => {
       const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined };
       // Hors connexion : le ticket est fait avec les prix de la copie locale et envoyé au retour du réseau.
-      if (typeof navigator !== "undefined" && !navigator.onLine) { await venteHorsLigne(pays); return; }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        if (resa) { setError("Le retrait d'une réservation demande la connexion au serveur."); return; }
+        await venteHorsLigne(pays); return;
+      }
       let r;
       try { r = await createSale({
         lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
@@ -617,8 +632,8 @@ export default function Pos(props: {
         customerId: customerId || null,
         caisseCode: caisse.code,
         ...(accord ? { accord: { email: accord.email, password: accord.password } } : {}),
-        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
-      }, links); } catch { await venteHorsLigne(pays); return; }
+        extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}), ...(resa ? { reservationId: resa.id } : {}) },
+      }, links); } catch { if (resa) { setError("Connexion perdue : le retrait de la réservation n'a pas été enregistré."); return; } await venteHorsLigne(pays); return; }
       if (!r.ok) {
         setError(r.error);
         return;
@@ -738,6 +753,52 @@ export default function Pos(props: {
   }
   const ouvrirOps = () => { setOpForm({ code: OPS[0]?.code ?? "", montant: "", reglement: OPS[0]?.mode ?? "", commentaire: "", err: "" }); setOpWin(true); };
 
+  // Réservation client avec arrhes (GYL 16 déc.) : le panier est mis de côté pour un client, rien n'est vendu avant le retrait.
+  const [resaWin, setResaWin] = useState<"" | "nouvelle" | "liste" | "recu">("");
+  const [resaForm, setResaForm] = useState({ retrait: "", arrhes: "", reglement: "especes", note: "", err: "" });
+  const [resaListe, setResaListe] = useState<ResaVue[]>([]);
+  const [resaBusy, setResaBusy] = useState(false);
+  const [resaAnnul, setResaAnnul] = useState("");
+  const [resaRecu, setResaRecu] = useState<{ number: number; client: string; retrait: string; total: number; arrhes: number; lignes: { nom: string; qty: number; net: number }[]; reglement: string } | null>(null);
+  const jourPlus = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const resaRef = (n: number) => `R-${String(n).padStart(6, "0")}`;
+  async function chargerReservations() { try { setResaListe(await listerReservations()); } catch { setResaListe([]); } }
+  const ouvrirReservation = () => {
+    setResaForm({ retrait: jourPlus(7), arrhes: "", reglement: MODES.includes("especes") ? "especes" : MODES[0] ?? "especes", note: "", err: "" });
+    setResaAnnul("");
+    chargerReservations();
+    setResaWin(lines.length && !resa ? "nouvelle" : "liste");
+  };
+  async function validerReservation() {
+    if (!customerId) return setResaForm({ ...resaForm, err: "Choisis un client (Sélectionner un client) pour réserver." });
+    const arrhes = parseEuros(resaForm.arrhes);
+    if (arrhes > total) return setResaForm({ ...resaForm, err: `Les arrhes ne peuvent pas dépasser le total (${euros(total)}).` });
+    setResaBusy(true);
+    // Remise sur le total répartie au prorata, comme à l'encaissement.
+    const elig = lines.filter((l) => l.product.rp !== false);
+    let reste = Math.min(globalDiscount, eligibleSub);
+    const nets = new Map<number, number>(lines.map((l) => [l.key, lineNet(l)]));
+    elig.forEach((l, i) => { const part = i === elig.length - 1 ? reste : Math.round((Math.min(globalDiscount, eligibleSub) * lineNet(l)) / (eligibleSub || 1)); const ap = Math.min(part, nets.get(l.key)!, reste); nets.set(l.key, nets.get(l.key)! - ap); reste -= ap; });
+    let r;
+    try { r = await creerReservation({ customerId, caisse: caisse.code, retraitLe: resaForm.retrait, arrhesCents: arrhes, reglement: resaForm.reglement, note: resaForm.note, lignes: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, netCents: nets.get(l.key)! })) }); }
+    catch { r = { ok: false as const, error: "Réservation impossible sans connexion au serveur." }; }
+    setResaBusy(false);
+    if (!r.ok) return setResaForm({ ...resaForm, err: r.error });
+    setResaRecu({ number: r.number, client: props.customers.find((c) => c.id === customerId)?.name ?? "", retrait: resaForm.retrait, total, arrhes, reglement: arrhes > 0 ? libellePaiement(settings, resaForm.reglement) : "", lignes: lines.map((l) => ({ nom: l.product.name, qty: l.quantity, net: nets.get(l.key)! })) });
+    reset();
+    setResaWin("recu");
+    if (arrhes > 0 && resaForm.reglement === "especes") ouvrirTiroir(IMP).catch(() => {});
+    router.refresh();
+  }
+  async function annulerResa(id: string, arrhes: "rembourser" | "garder") {
+    setResaBusy(true);
+    const r = await annulerReservation({ id, caisse: caisse.code, arrhes });
+    setResaBusy(false);
+    if (!r.ok) return setResaForm({ ...resaForm, err: r.error });
+    setResaForm({ ...resaForm, err: "" }); setResaAnnul("");
+    setFlash(arrhes === "rembourser" ? "Réservation annulée, arrhes remboursées (opération RA)." : "Réservation annulée.");
+    chargerReservations(); router.refresh();
+  }
   const payIcon = (m: string, size = 20) => (m === "especes" ? <Banknote size={size} /> : m === "cb" ? <CreditCard size={size} /> : <Wallet size={size} />);
   const scrollCats = (d: number) => catsRef.current?.scrollBy({ left: d * 240, behavior: "smooth" });
 
@@ -813,6 +874,7 @@ export default function Pos(props: {
         {aFermer && <Link href="/app/journee/fermeture" className="pos-bar-btn pos-bar-alerte" title={`Fermeture prévue à ${OPT.journees.heureFermeture}`}><Clock size={20} /><span>Fermer la journée</span></Link>}
         {majReglages && lines.length > 0 && <span className="pos-bar-maj" title="Réglages de la caisse modifiés : appliqués après ce ticket">Réglages à jour après ce ticket</span>}
         {OPS.length > 0 && !boutons.some((b) => b.type === "fonction" && b.key === "operations") && <button type="button" className="pos-bar-btn" title="Opérations de caisse" onClick={ouvrirOps}><Banknote size={20} /><span>Opérations</span></button>}
+        {props.peutReserver && !isResto && <button type="button" className="pos-bar-btn" title="Réserver des articles pour un client (arrhes possibles)" onClick={ouvrirReservation}><Bookmark size={20} /><span>Réservation</span></button>}
         {props.canSetup && OPT.gestion.parametrageCaisse && <button type="button" className="pos-bar-btn" title="Paramétrage de cette caisse" onClick={() => setReglagesWin({ href: `/app/parametres/caisses/fiche?code=${caisse.code}`, title: `Caisse ${caisse.label}` })}><Settings size={20} /><span>Réglages</span></button>}
         {settings.modules.salle && <Link href="/app/caisse/salle" className="pos-bar-btn pos-bar-mod" title="Plan de salle : tables libres et occupées"><Armchair size={20} /><span>Tables</span></Link>}
         {settings.modules.planning && <Link href="/app/caisse/planning" className="pos-bar-btn pos-bar-mod" title="Planning des rendez-vous"><CalendarClock size={20} /><span>Planning</span></Link>}
@@ -1218,6 +1280,7 @@ export default function Pos(props: {
             </div>
             <div className="pm-tot">
               <div><small>Total</small><b>{euros(total)}</b></div>
+              {arrhesDue > 0 && <div><small>Arrhes versées</small><b>{euros(arrhesDue)}</b></div>}
               <div><small>Réglé</small><b>{euros(paid)}</b></div>
               <div className={`rest ${due ? "" : "zero"}`}><small>Reste à payer</small><b>{euros(due)}</b></div>
               <div className={change ? "rendu" : ""}><small>Rendu</small><b>{euros(change)}</b></div>
@@ -1287,6 +1350,101 @@ export default function Pos(props: {
             {!isResto && props.peutDevis && modeleNote === "devis"
               ? <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".6rem" }} onClick={devisA4} disabled={devisBusy}><Printer size={18} /> Établir le devis A4</button>
               : <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".6rem" }} onClick={() => window.print()}><Printer size={18} /> Imprimer</button>}
+          </div>
+        </div>
+      )}
+
+      {resa && lines.length > 0 && (
+        <div className="pos-resa-bandeau" role="status">Retrait de la réservation <b>{resaRef(resa.number)}</b>{resa.arrhesCents > 0 ? <> · arrhes versées <b>{euros(resa.arrhesCents)}</b> à déduire</> : null}</div>
+      )}
+
+      {resaWin && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setResaWin("")}>
+          <div className="modal resa-win" role="dialog" aria-modal="true" aria-label="Réservation client">
+            <div className="modal-head no-print">
+              <h2>RÉSERVATION CLIENT</h2>
+              <button className="icon-btn" onClick={() => setResaWin("")} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            {resaWin !== "recu" && (
+              <div className="resa-onglets no-print">
+                <button type="button" className={resaWin === "nouvelle" ? "on" : ""} onClick={() => setResaWin("nouvelle")} disabled={!lines.length || !!resa}>Réserver ce ticket</button>
+                <button type="button" className={resaWin === "liste" ? "on" : ""} onClick={() => { setResaWin("liste"); chargerReservations(); }}>En cours ({resaListe.length})</button>
+              </div>
+            )}
+            {resaWin === "nouvelle" && (
+              <div>
+                <p className="resa-res"><b>{props.customers.find((c) => c.id === customerId)?.name ?? "Aucun client"}</b> · {itemCount} article{itemCount > 1 ? "s" : ""} · <b>{euros(total)}</b></p>
+                <div className="resa-champs">
+                  <div className="field"><label htmlFor="resa_date">Retrait avant le</label><input id="resa_date" type="date" min={jourPlus(0)} value={resaForm.retrait} onChange={(e) => setResaForm({ ...resaForm, retrait: e.target.value })} /></div>
+                  <div className="field"><label htmlFor="resa_arrhes">Arrhes versées (€)</label><input id="resa_arrhes" inputMode="decimal" placeholder="0,00" value={resaForm.arrhes} onChange={(e) => setResaForm({ ...resaForm, arrhes: e.target.value.replace(/[^0-9,.]/g, "") })} /></div>
+                  <div className="field"><label htmlFor="resa_reg">Règlement des arrhes</label>
+                    <select id="resa_reg" value={resaForm.reglement} onChange={(e) => setResaForm({ ...resaForm, reglement: e.target.value })} disabled={!parseEuros(resaForm.arrhes)}>
+                      {MODES.filter((m) => m !== "avoir").map((m) => <option key={m} value={m}>{libellePaiement(settings, m)}</option>)}
+                    </select>
+                  </div>
+                  <div className="field resa-note"><label htmlFor="resa_note">Note</label><input id="resa_note" maxLength={200} value={resaForm.note} onChange={(e) => setResaForm({ ...resaForm, note: e.target.value })} /></div>
+                </div>
+                {resaForm.err && <p className="error">{resaForm.err}</p>}
+                <div className="row"><button className="btn btn-primary" onClick={validerReservation} disabled={resaBusy}>{resaBusy ? "Enregistrement…" : "Enregistrer la réservation"}</button><button className="btn" onClick={() => setResaWin("")}>Fermer</button></div>
+              </div>
+            )}
+            {resaWin === "liste" && (
+              <div>
+                {resaForm.err && <p className="error">{resaForm.err}</p>}
+                {resaListe.length === 0 ? <p className="muted">Aucune réservation en cours.</p> : (
+                  <div className="resa-liste"><table><thead><tr><th>N°</th><th>Client</th><th>Retrait</th><th className="num">Total</th><th className="num">Arrhes</th><th></th></tr></thead><tbody>
+                    {resaListe.map((r) => {
+                      const expiree = r.status === "expiree";
+                      return (
+                        <tr key={r.id} className={expiree ? "resa-exp" : ""}>
+                          <td>{resaRef(r.number)}</td><td>{r.customerName}</td>
+                          <td>{r.retraitLe.split("-").reverse().join("/")}{expiree ? " · expirée" : r.retraitLe === jourPlus(0) ? " · aujourd'hui" : ""}</td>
+                          <td className="num">{euros(r.totalCents)}</td><td className="num">{r.arrhesCents ? euros(r.arrhesCents) : "—"}</td>
+                          <td className="resa-act">
+                            {resaAnnul === r.id ? (
+                              <>
+                                {r.arrhesCents > 0 && !r.arrhesSort ? <>
+                                  <button className="btn btn-sm" disabled={resaBusy} onClick={() => annulerResa(r.id, "rembourser")}>Rembourser les arrhes</button>
+                                  <button className="btn btn-sm" disabled={resaBusy} onClick={() => annulerResa(r.id, "garder")}>Les conserver</button>
+                                </> : <button className="btn btn-sm" disabled={resaBusy} onClick={() => annulerResa(r.id, "garder")}>Confirmer</button>}
+                                <button className="btn btn-sm" onClick={() => setResaAnnul("")}>Retour</button>
+                              </>
+                            ) : (
+                              <>
+                                {!expiree && <button className="btn btn-sm btn-primary" disabled={lines.length > 0} title={lines.length ? "Vide d'abord le ticket en cours" : "Charger la réservation pour le retrait"} onClick={() => router.push(`/app/caisse?resa=${r.id}`)}>Retirer</button>}
+                                <button className="btn btn-sm" onClick={() => setResaAnnul(r.id)}>{expiree ? "Régler les arrhes" : "Annuler"}</button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody></table></div>
+                )}
+              </div>
+            )}
+            {resaWin === "recu" && resaRecu && (
+              <div>
+                <div className="ticket note-print">
+                  <div className="c"><b>{props.shopName}</b><br />{now}</div>
+                  <hr />
+                  <div className="c"><b>RÉSERVATION {resaRef(resaRecu.number)}</b></div>
+                  <div>Client : {resaRecu.client}</div>
+                  <div>Retrait avant le {resaRecu.retrait.split("-").reverse().join("/")}</div>
+                  <hr />
+                  <table><tbody>{resaRecu.lignes.map((l, i) => <tr key={i}><td>{l.qty} × {l.nom}</td><td style={{ textAlign: "right" }}>{euros(l.net)}</td></tr>)}</tbody></table>
+                  <hr />
+                  <div style={{ display: "flex", justifyContent: "space-between" }}><b>TOTAL TTC</b><b>{euros(resaRecu.total)}</b></div>
+                  {resaRecu.arrhes > 0 && <>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}><span>Arrhes versées ({resaRecu.reglement})</span><span>{euros(resaRecu.arrhes)}</span></div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}><b>Reste à payer au retrait</b><b>{euros(resaRecu.total - resaRecu.arrhes)}</b></div>
+                  </>}
+                  <hr />
+                  <div className="c">Reçu de réservation — ce document n&apos;est pas un ticket de caisse</div>
+                </div>
+                <div className="row no-print" style={{ marginTop: ".6rem" }}><button className="btn btn-primary" onClick={() => window.print()}><Printer size={18} /> Imprimer le reçu</button><button className="btn" onClick={() => setResaWin("")}>Fermer</button></div>
+              </div>
+            )}
           </div>
         </div>
       )}

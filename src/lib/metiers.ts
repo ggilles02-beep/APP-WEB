@@ -221,6 +221,7 @@ export const PAYMENT_LABELS: Record<string, string> = {
   cheque: "Chèque",
   ticket_resto: "Titre-restaurant",
   avoir: "Avoir",
+  arrhes: "Arrhes déjà versées",
 };
 
 type MetierProfile = {

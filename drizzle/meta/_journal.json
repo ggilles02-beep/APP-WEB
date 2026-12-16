@@ -330,6 +330,13 @@
       "when": 1798126800000,
       "tag": "0046_vendeur_ligne",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798213200000,
+      "tag": "0047_reservations_clients",
+      "breakpoints": true
     }
   ]
 }

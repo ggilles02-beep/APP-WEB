@@ -293,6 +293,7 @@ export const operationsCaisse = pgTable(
     amountCents: integer("amount_cents").notNull(),
     commentaire: text("commentaire"),
     userName: text("user_name"),
+    reservationId: uuid("reservation_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("operations_caisse_day_idx").on(t.tenantId, t.dayId)],
@@ -520,6 +521,33 @@ export const reservationsTables = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("reservations_tables_tenant_day_idx").on(t.tenantId, t.day)],
+);
+
+/** Réservations d'articles par un client, avec arrhes éventuelles (GYL 16 déc.) : le stock réservé n'est plus disponible, rien n'est vendu avant le retrait. */
+export type ResaLigne = { productId: string; name: string; sku: string | null; quantity: number; discountCents: number };
+export const reservationsClients = pgTable(
+  "reservations_clients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    lines: jsonb("lines").$type<ResaLigne[]>().notNull().default([]),
+    totalCents: integer("total_cents").notNull().default(0),
+    arrhesCents: integer("arrhes_cents").notNull().default(0),
+    arrhesReglement: text("arrhes_reglement"),
+    arrhesSort: text("arrhes_sort"), // null (en cours) | imputees | gardees | remboursees
+    retraitLe: text("retrait_le").notNull(), // AAAA-MM-JJ
+    status: text("status").notNull().default("active"), // active | retiree | annulee | expiree
+    caisseCode: text("caisse_code"),
+    saleId: uuid("sale_id"),
+    note: text("note"),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("reservations_clients_num_idx").on(t.tenantId, t.number), index("reservations_clients_statut_idx").on(t.tenantId, t.status)],
 );
 
 // ---- Planning (services) : rendez-vous par prestataire ----
