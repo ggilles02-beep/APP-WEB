@@ -2,7 +2,8 @@ import { reglage } from "@/lib/reglages-caisse";
 import { refTicket } from "./numerotation-caisse";
 import { libellePaiement } from "./modes-paiement";
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { logEvent } from "./events";
 import { db, schema } from "@/db";
 import { getSaleDetail } from "./sale-detail";
 import { caissesFor, PAYMENT_LABELS, formatVat, ticketModelFor, type TenantSettings } from "./metiers";
@@ -13,7 +14,22 @@ import { socBool } from "./societe";
 type Tenant = { id: string; name: string; settings: TenantSettings };
 
 /** Vente, modèle de ticket de sa caisse et logo éventuel. */
-export async function loadTicket(tenant: Tenant, id: string) {
+/** Impressions du ticket journalisées (events type « ticket ») : la 1re est l'original, les suivantes des DUPLICATA. Le ticket et sa chaîne ne sont jamais modifiés. */
+const marqueImpression = (ref: string) => `Ticket ${ref} · impression n° `;
+export async function nbImpressions(tenantId: string, sale: Parameters<typeof refTicket>[0]) {
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.events).where(and(eq(schema.events.tenantId, tenantId), eq(schema.events.type, "ticket"), like(schema.events.message, `${marqueImpression(refTicket(sale))}%`)));
+  return n;
+}
+/** Journalise une impression du ticket et renvoie son rang (1 = original, 2 et plus = DUPLICATA). */
+export async function journaliserImpressionTicket(tenant: Tenant, user: { id: string; name: string }, sale: Parameters<typeof refTicket>[0]) {
+  const rang = (await nbImpressions(tenant.id, sale)) + 1;
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "ticket", message: `${marqueImpression(refTicket(sale))}${rang}${rang > 1 ? " (DUPLICATA)" : ""}` });
+  return rang;
+}
+/** Texte du marquage d'une réimpression (vide pour l'original). */
+export const texteDuplicata = (rang: number) => (rang > 1 ? `DUPLICATA n° ${rang} · ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : "");
+
+export async function loadTicket(tenant: Tenant, id: string, rang?: number) {
   const d = await getSaleDetail(tenant.id, id);
   if (!d) return null;
   const s = tenant.settings;
@@ -36,7 +52,10 @@ export async function loadTicket(tenant: Tenant, id: string) {
     codeClient: reglage<boolean>(caisse?.prefs, "optCodeClient") !== false, adresseClient: reglage<boolean>(caisse?.prefs, "optAdresseClient") !== false,
     codeArticle: reglage<boolean>(caisse?.prefs, "optCodeArticle") !== false, barresArticle: reglage<boolean>(caisse?.prefs, "optCodeBarresArticle") === true, libelleCourt: String(reglage(caisse?.prefs, "optLibelle")) === "court" };
   const reimpression = await reimpressionPermise(tenant, caisse?.prefs, d.sale);
-  return { ...d, caisse, model, logoUrl, aff, reimpression, refs, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
+  // Rang d'impression affiché : celui de l'impression en cours (rang) ou, en simple consultation, celui de la prochaine impression.
+  const rangAff = rang ?? (await nbImpressions(tenant.id, d.sale)) + 1;
+  const duplicata = texteDuplicata(rangAff);
+  return { ...d, caisse, model, logoUrl, aff, reimpression, duplicata, refs, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
 }
 
 /** Réglage « Duplicata dernier ticket uniquement » : la réimpression n'est offerte que pour le dernier ticket de la caisse (chaîne NF525 inchangée). */
@@ -88,6 +107,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   const out: string[] = [];
   out.push(`^=**${model.header || tenant.name}`);
   for (const l of shopLines(tenant.settings)) out.push(`^${l}`);
+  if (t.duplicata) out.push(`^=**${t.duplicata}`);
   out.push(sep, `Ticket N° ${refTicket(sale)}`, (t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })));
   if (model.showSeller && t.user) out.push(`Vendeur : ${t.user.name}`);
   const cl = clientLignes(t);

@@ -1,14 +1,14 @@
 "use server";
 import { refTicket } from "@/lib/numerotation-caisse";
 import { requireUser } from "@/lib/auth";
-import { loadTicket, ticketText } from "@/lib/ticket";
+import { loadTicket, ticketText, journaliserImpressionTicket } from "@/lib/ticket";
 import { logEvent } from "@/lib/events";
 import { caissesFor } from "@/lib/metiers";
 
 /** Ticket en texte (imprimante directe ou e-mail). */
-export async function ticketTexte(id: string): Promise<{ ok: true; lines: string[]; email: string; number: number; client: boolean; ref: string } | { ok: false; error: string }> {
+export async function ticketTexte(id: string, rang?: number): Promise<{ ok: true; lines: string[]; email: string; number: number; client: boolean; ref: string } | { ok: false; error: string }> {
   const { tenant } = await requireUser();
-  const t = await loadTicket(tenant, id);
+  const t = await loadTicket(tenant, id, rang);
   if (!t) return { ok: false, error: "Ticket introuvable." };
   const largeur = t.caisse?.peripheriques?.imprimante?.largeur ?? 80;
   return { ok: true, lines: ticketText(tenant, t, largeur === 58 ? 32 : 48), email: t.customer?.email ?? "", number: t.sale.number, client: !!t.customer, ref: refTicket(t.sale) };
@@ -21,4 +21,13 @@ export async function ouvertureTiroir(caisseCode: string): Promise<{ ok: boolean
   const c = caissesFor(tenant.settings).find((x) => x.code === caisseCode);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "tiroir", message: `Ouverture manuelle du tiroir-caisse, caisse ${c ? `${c.code} · ${c.label}` : caisseCode}` });
   return { ok: true };
+}
+
+/** Journalise une impression du ticket (original puis DUPLICATA) et renvoie son rang. */
+export async function journaliserImpression(id: string): Promise<{ ok: true; rang: number } | { ok: false; error: string }> {
+  const { tenant, user } = await requireUser();
+  const t = await loadTicket(tenant, id);
+  if (!t) return { ok: false, error: "Ticket introuvable." };
+  if (!t.reimpression) return { ok: false, error: "Réimpression réservée au dernier ticket." };
+  return { ok: true, rang: await journaliserImpressionTicket(tenant, user, t.sale) };
 }

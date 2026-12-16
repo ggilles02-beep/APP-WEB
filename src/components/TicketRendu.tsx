@@ -120,6 +120,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
     </table>
   );
   const out: ReactNode[] = [];
+  if (d.duplicata) out.push(<div key="duplicata" className="c ticket-duplicata" style={{ fontWeight: 800, fontSize: 14, border: "2px solid currentColor", padding: "2px 4px", margin: "0 0 6px" }}>{d.duplicata}</div>);
   groupes.forEach(({ g, blocs }, i) => {
     if (i > 0 && g !== "points" && g !== "empreinte") out.push(sep(i));
     if (g === "tete") out.push(<Fragment key={g + i}>{tete(blocs)}</Fragment>);

@@ -1,6 +1,6 @@
 "use client";
 // Impression du ticket et ouverture du tiroir-caisse selon les réglages de la caisse.
-import { ticketTexte } from "@/app/app/ticket/actions";
+import { ticketTexte, journaliserImpression } from "@/app/app/ticket/actions";
 import { envoyer, liaisonDirecte, ticketBytes, tiroirBytes } from "@/lib/escpos";
 import type { CaissePrefs, Peripheriques } from "@/lib/metiers";
 
@@ -16,14 +16,26 @@ export function tiroirAOuvrir(prefs: CaissePrefs, per: Peripheriques, methods: s
 export async function imprimerTicket(id: string, { prefs, per }: Impression, opts: { tiroir?: boolean; frame?: HTMLIFrameElement | null; local?: { lignes: string[]; navigateur: () => void } } = {}): Promise<string> {
   if (!prefs.printEnabled) return opts.tiroir ? ouvrirTiroir({ prefs, per }, true) : "L'impression est désactivée sur cette caisse.";
   try {
+    // Chaque impression est journalisée : 1re = original, suivantes = DUPLICATA (ticket hors connexion : pas de journal serveur).
+    let rang: number | undefined;
+    if (!opts.local && (liaisonDirecte(per.imprimante) || opts.frame?.contentWindow)) {
+      const j = await journaliserImpression(id);
+      if (!j.ok) return j.error;
+      rang = j.rang;
+    }
     if (liaisonDirecte(per.imprimante)) {
-      const r = opts.local ? { ok: true as const, lines: opts.local.lignes } : await ticketTexte(id);
+      const r = opts.local ? { ok: true as const, lines: opts.local.lignes } : await ticketTexte(id, rang);
       if (!r.ok) return r.error;
       await envoyer(per.imprimante, ticketBytes(r.lines, per.imprimante, { copies: prefs.copies, tiroir: opts.tiroir && per.tiroir.branchement === "imprimante" ? per.tiroir : null }));
       return "";
     }
     if (opts.local) opts.local.navigateur();
-    else if (opts.frame?.contentWindow) opts.frame.contentWindow.print();
+    else if (opts.frame?.contentWindow) {
+      const f = opts.frame;
+      // Recharge l'aperçu avec le rang de cette impression (DUPLICATA n° k) avant d'imprimer.
+      await new Promise<void>((ok) => { f.onload = () => ok(); f.src = `/app/ticket/${id}?apercu=1&rang=${rang}`; });
+      f.contentWindow?.print();
+    }
     else window.open(`/app/ticket/${id}?print=1`, "_blank");
     return ""; // le pilote de l'imprimante peut ouvrir le tiroir à l'impression
   } catch (e) {

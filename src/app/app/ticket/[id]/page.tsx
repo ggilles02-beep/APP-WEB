@@ -13,18 +13,18 @@ import { refTicket } from "@/lib/numerotation-caisse";
 
 // Ticket au format 80 mm (ou 58 mm), compatible avec les imprimantes thermiques (impression via le navigateur).
 // ?apercu=1 : affiché dans la fenêtre d'aperçu (sans bouton) ; ?print=1 : impression lancée à l'ouverture.
-export default async function TicketPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ apercu?: string; print?: string; mise?: string }> }) {
+export default async function TicketPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ apercu?: string; print?: string; mise?: string; rang?: string }> }) {
   const { tenant, d: droits } = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
-  const t = await loadTicket(tenant, id);
+  const t = await loadTicket(tenant, id, sp.rang ? Math.max(1, Number(sp.rang) || 1) : undefined);
   if (!t) notFound();
   const { sale, model, caisse } = t;
   const copies = Math.max(1, Math.min(5, caisse?.prefs.copies ?? 1));
 
   const mise = miseChoisie(tenant.settings.company, sp.mise ?? model.mise);
   const data: TicketData = {
-    header: model.header || tenant.name, shopLines: shopLines(tenant.settings), logoUrl: t.logoUrl, numero: refTicket(sale), numeroCode: sale.number,
+    header: model.header || tenant.name, duplicata: t.duplicata || undefined, shopLines: shopLines(tenant.settings), logoUrl: t.logoUrl, numero: refTicket(sale), numeroCode: sale.number,
     date: t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }),
     vendeur: model.showSeller && t.user ? t.user.name : undefined, client: model.showCustomer && clientLignes(t) ? [clientLignes(t)!.nom, clientLignes(t)!.adresse].filter(Boolean).join(" · ") : undefined,
     infos: extraLines(sale.extra),
@@ -49,7 +49,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
     <>
       {!sp.apercu && (
         <div className="no-print" style={{ textAlign: "center", marginTop: "1rem" }}>
-          {t.reimpression ? <PrintButton auto={sp.print === "1"} /> : <span className="muted">Réimpression réservée au dernier ticket</span>}
+          {t.reimpression ? <PrintButton auto={sp.print === "1"} id={id} /> : <span className="muted">Réimpression réservée au dernier ticket</span>}
           {droits.action("factureTicket") && <Link className="btn" href={`/app/ticket/${id}/facture`} style={{ marginLeft: ".4rem" }}>Facture A4</Link>}
           {mises.length > 1 && (
             <span style={{ marginLeft: ".6rem" }}>
