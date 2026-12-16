@@ -3045,3 +3045,5 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 /* Exemplaires d'un document : un par page, à l'impression seulement */
 .dr-copie { display: none; }
 @media print { .dr-copie { display: block; break-before: page; } }
+
+.pos-devis-ecarts { bottom: 44px; max-width: 92vw; background: #fff7ed; border-color: #f59e0b; }

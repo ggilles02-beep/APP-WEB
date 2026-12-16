@@ -2,7 +2,7 @@ import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { logEvent } from "@/lib/events";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { ligneHt, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
+import { ligneHt, lettreRevision, refDevis, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
 import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
 import { poste_ } from "./poste";
@@ -24,11 +24,11 @@ export default async function DevisCaisse({ params, searchParams }: { params: Pr
   const t = totaux(dc.lines, dc.pied);
   const { emetteur, logoUrl } = emetteurDe(tenant);
   const data: DocData = {
-    nature: dc.type as TypeDoc, numero: refDoc(dc.type as TypeDoc, dc.number), date: jj(dc.date) ?? "", echeance: jj(dc.dueDate),
+    nature: dc.type as TypeDoc, numero: refDevis(dc), date: jj(dc.date) ?? "", echeance: jj(dc.dueDate),
     emetteur, destinataire: { nom: dc.customerName, code: client?.code ?? undefined, adresse },
     lignes: dc.lines.map((l) => { const ht = ligneHt(l); return { code: l.sku ?? "", designation: l.name, qte: l.qty, puCents: l.priceCents, remisePct: l.remisePct, tvaRate: l.vatRate, htCents: ht, ttcCents: Math.round(ht * (1 + l.vatRate / 10000)) }; }),
     totaux: { htCents: t.ht, tvaCents: t.tva, ttcCents: t.ttc, parTaux: t.parTaux.map(([taux, x]) => ({ taux, baseCents: x.base, tvaCents: x.tva })) },
-    notes: [],
+    notes: dc.type === "devis" ? [...(dc.infos?.revision ? [`Révision ${lettreRevision(dc.infos.revision)}${dc.infos.versionDe ? ` — remplace le devis ${dc.infos.versionDe}` : " du devis"}.`] : []), ...(dc.infos?.remplacePar ? [`Ce devis est remplacé par ${dc.infos.remplacePar}.`] : [])] : [],
   };
   // Facture générée depuis un devis : réimpression = DUPLICATA journalisé (rang 2 et plus).
   if (dc.type === "facture") {

@@ -12,7 +12,7 @@ import { euros } from "@/lib/money";
 import { MODES_REGLEMENT, STOCK, TYPES, estType, modifiable, naturesActives, refDoc, statut, type TypeDoc } from "@/lib/negoce";
 import { aujourdhui, clientsNegoce, produitsNegoce, plusJours } from "@/lib/negoce-serveur";
 import { NegoceLines } from "@/components/NegoceLines";
-import { creerAcompte, enregistrerDoc, generer, traiter } from "../actions";
+import { creerAcompte, enregistrerDoc, generer, nouvelleVersionDevis, traiter } from "../actions";
 import { relancerFacture } from "../relances/actions";
 import { LIBELLE_RELANCE } from "@/lib/abonnements";
 
@@ -115,7 +115,8 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
         <div className="soc-actions" style={{ marginTop: "1rem", flexWrap: "wrap" }}>
           {d.type === "devis" && ["brouillon", "envoye", "accepte"].includes(d.status) && <>{aff("devis_commande", "Transformer en commande…")}{gen("devis_commande", "Tout transformer", "btn")}</>}
           {d.type === "proforma" && ["brouillon", "envoye"].includes(d.status) && <>{aff("proforma_commande", "Transformer en commande…")}{aff("proforma_facture", "Transformer en facture…", "btn")}</>}
-          {(d.type === "devis" || d.type === "proforma") && d.status === "brouillon" && lot("envoyer", "Marquer comme envoyé")}
+          {(d.type === "devis" || d.type === "proforma") && (d.status === "brouillon" || d.status === "a_renvoyer") && lot("envoyer", d.status === "a_renvoyer" ? "Marquer comme renvoyé" : "Marquer comme envoyé")}
+          {d.type === "devis" && !d.infos?.remplacePar && d.status !== "remplace" && !modifiable(d) && d.status !== "refuse" && (<form action={nouvelleVersionDevis}><input type="hidden" name="id" value={d.id} /><button className="btn">Nouvelle version</button></form>)}
           {d.type === "devis" && ["brouillon", "envoye"].includes(d.status) && lot("accepter", "Accepté par le client")}
           {(d.type === "devis" || d.type === "proforma") && ["brouillon", "envoye", "accepte"].includes(d.status) && lot("refuser", "Refusé", "btn btn-danger")}
           {d.type === "commande" && ["en_cours", "partielle"].includes(d.status) && (

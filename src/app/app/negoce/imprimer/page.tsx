@@ -4,7 +4,7 @@ import { euros } from "@/lib/money";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
-import { MODES_REGLEMENT, ligneHt, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
+import { MODES_REGLEMENT, lettreRevision, ligneHt, refDevis, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
 import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
 import { retourSur } from "@/lib/apercu";
@@ -32,10 +32,12 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
   if (t.acompte) notes.push(`Acompte versé : ${euros(t.acompte)} · Net à payer : ${euros(t.net)}.`);
   const ti = texteInfos(d.infos, (c) => etablissementsFor(tenant.settings).etablissements.find((e) => e.code === c)?.name);
   if (ti) notes.unshift(ti);
+  if (d.type === "devis" && d.infos?.revision) notes.push(`Révision ${lettreRevision(d.infos.revision)}${d.infos.versionDe ? ` — remplace le devis ${d.infos.versionDe}` : " du devis"}.`);
+  if (d.type === "devis" && d.infos?.remplacePar) notes.push(`Ce devis est remplacé par ${d.infos.remplacePar}.`);
   if (d.note) notes.push(`Remarque : ${d.note}`);
   const data: DocData = {
     nature: d.type as TypeDoc,
-    numero: refDoc(d.type, d.number),
+    numero: refDevis(d),
     date: jj(d.date) ?? "",
     echeance: jj(d.dueDate),
     reference: d.customerRef || undefined,

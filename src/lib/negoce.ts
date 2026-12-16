@@ -30,7 +30,7 @@ export const STATUTS: Record<TypeDoc, Record<string, St>> = {
   avoir_stock: { a_rembourser: s("À rembourser ou imputer", "#92400e", "#fef3c7"), rembourse: s("Soldé", "#047857", "#d1fae5") },
   devis: {
     brouillon: s("Brouillon", "#475467", "#f2f4f7"), envoye: s("Envoyé", "#1d4ed8", "#dbeafe"), accepte: s("Accepté", "#047857", "#d1fae5"),
-    refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#5b21b6", "#ede9fe"), vendu: s("Transformé en vente", "#5b21b6", "#ede9fe"), facture: s("Facturé", "#5b21b6", "#ede9fe"),
+    refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#5b21b6", "#ede9fe"), a_renvoyer: s("À renvoyer au client", "#9a3412", "#ffedd5"), remplace: s("Remplacé", "#475467", "#f2f4f7"), vendu: s("Transformé en vente", "#5b21b6", "#ede9fe"), facture: s("Facturé", "#5b21b6", "#ede9fe"),
   },
   commande: {
     en_cours: s("À livrer", "#1d4ed8", "#dbeafe"), en_preparation: s("En préparation", "#92400e", "#fef3c7"), partielle: s("Livrée en partie", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5"),
@@ -57,11 +57,15 @@ export const signe = (type: string) => (type === "avoir" || type === "avoir_stoc
 export const estAvoir = (type: string) => type === "avoir" || type === "avoir_stock";
 export const statut = (type: string, st: string): St => (estType(type) ? STATUTS[type][st] : undefined) ?? s(st, "#475467", "#f2f4f7");
 
+/** Révision d'un devis : 1 → A, 2 → B… (le numéro reste celui du devis). */
+export const lettreRevision = (n: number) => (n > 0 ? String.fromCharCode(64 + Math.min(26, n)) : "");
+export const refDevis = (d: { type: string; number: number; infos?: { revision?: number } | null }) => `${refDoc(d.type, d.number)}${d.type === "devis" && d.infos?.revision ? `-${lettreRevision(d.infos.revision)}` : ""}`;
 export const refDoc = (type: string, n: number) => `${estType(type) ? TYPES[type].prefixe : "?"}${String(n).padStart(5, "0")}`;
 
 /** Une pièce se modifie tant qu'elle n'a rien déclenché (pas de livraison, pas de facture). */
 export const modifiable = (d: { type: string; status: string; lines: NegoceLine[] }) =>
-  ((d.type === "devis" || d.type === "proforma") && (d.status === "brouillon" || d.status === "envoye" || d.status === "accepte") && d.lines.every((l) => !l.done)) ||
+  (d.type === "devis" && (d.status === "brouillon" || d.status === "envoye" || d.status === "a_renvoyer") && d.lines.every((l) => !l.done)) ||
+  (d.type === "proforma" && (d.status === "brouillon" || d.status === "envoye" || d.status === "accepte") && d.lines.every((l) => !l.done)) ||
   (d.type === "commande" && d.status === "en_cours" && d.lines.every((l) => !l.done));
 
 /** Montant HT d'une ligne (remise déduite). */

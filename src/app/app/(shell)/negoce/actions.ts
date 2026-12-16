@@ -13,7 +13,7 @@ import { requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { parseEuros } from "@/lib/money";
 import { lireGenerales } from "@/lib/conditions";
-import { MODES_REGLEMENT, TYPES, estType, ligneHt, modifiable, naturesActives, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
+import { MODES_REGLEMENT, TYPES, estType, lettreRevision, ligneHt, modifiable, naturesActives, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
 import { creerDoc, lireLignes, type Doc } from "@/lib/negoce-serveur";
 import type { NegoceLine } from "@/db/schema";
 import { lireAffectation } from "@/lib/affectation";
@@ -105,7 +105,23 @@ export async function enregistrerDoc(f: FormData) {
     if (!d) redirect("/app/negoce/consultation");
     if (!modifiable(d)) redirect(`/app/negoce/fiche?id=${id}&err=statut`);
     const t = totaux(lines, pied);
-    await maj(id, { ...champs, date: champs.date || d.date, lines: lines.map((l) => ({ ...l, done: 0 })), pied, totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc });
+    // Infos de la pièce conservées (origine, caisse, révision…) : le formulaire ne les porte pas.
+    let infos = { ...d.infos, ...champs.infos };
+    let statut = d.status;
+    if (d.type === "devis") {
+      // Révisions (GYL 16 déc.) : un devis déjà envoyé au client change de révision (A, B…) et repasse « à renvoyer » ; la modification est journalisée avant/après.
+      const rev = d.infos?.revision ?? 0;
+      const communique = d.status === "envoye" || d.status === "a_renvoyer";
+      if (communique) { infos = { ...infos, revision: rev + 1 }; statut = "a_renvoyer"; }
+      const eur = (c: number) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
+      const avant = new Map(d.lines.map((l) => [l.productId, l])), apres = new Map(lines.map((l) => [l.productId, l]));
+      const diff: string[] = [];
+      for (const [pid, n] of apres) { const a = avant.get(pid); if (!a) diff.push(`+ ${n.name} ×${n.qty}`); else if (a.qty !== n.qty || a.priceCents !== n.priceCents || (a.remisePct || 0) !== (n.remisePct || 0)) diff.push(`${n.name} : ${a.qty}×${eur(a.priceCents)}${a.remisePct ? ` -${a.remisePct}%` : ""} → ${n.qty}×${eur(n.priceCents)}${n.remisePct ? ` -${n.remisePct}%` : ""} HT`); }
+      for (const [pid, a] of avant) if (!apres.has(pid)) diff.push(`− ${a.name}`);
+      const echeance = (champs.dueDate ?? "") !== (d.dueDate ?? "") ? ` ; validité ${d.dueDate ?? "—"} → ${champs.dueDate ?? "—"}${d.dueDate && d.dueDate < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) ? " (devis expiré réactivé)" : ""}` : "";
+      await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Devis ${refDoc("devis", d.number)} modifié par ${user.name}${communique ? ` (révision ${lettreRevision(rev + 1)}, à renvoyer au client)` : ""} : total ${eur(d.totalTtcCents)} → ${eur(t.ttc)} TTC${diff.length ? ` ; ${diff.join(" ; ")}` : ""}${echeance}` });
+    }
+    await maj(id, { ...champs, infos, status: statut, date: champs.date || d.date, lines: lines.map((l) => ({ ...l, done: 0 })), pied, totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc });
     fini(fermer ? "/app/negoce/consultation" : `/app/negoce/fiche?id=${id}&ok=1`);
   }
   const [src] = depuisId ? await docs(tenant.id, [depuisId]) : [];
@@ -290,9 +306,9 @@ export async function traiter(f: FormData) {
   const liste = await docs(tenant.id, ids);
   if (!liste.length) redirect(`${back}${back.includes("?") ? "&" : "?"}err=vide`);
   const regles: Record<string, { types: TypeDoc[]; de: string[]; vers: string }> = {
-    envoyer: { types: ["devis", "proforma"], de: ["brouillon"], vers: "envoye" },
+    envoyer: { types: ["devis", "proforma"], de: ["brouillon", "a_renvoyer"], vers: "envoye" },
     accepter: { types: ["devis"], de: ["brouillon", "envoye"], vers: "accepte" },
-    refuser: { types: ["devis", "proforma"], de: ["brouillon", "envoye", "accepte"], vers: "refuse" },
+    refuser: { types: ["devis", "proforma"], de: ["brouillon", "envoye", "a_renvoyer", "accepte"], vers: "refuse" },
     annuler: { types: ["commande"], de: ["en_cours"], vers: "annulee" },
     solder: { types: ["commande"], de: ["partielle"], vers: "soldee" },
     preparee: { types: ["preparation"], de: ["a_preparer"], vers: "preparee" },
@@ -344,4 +360,22 @@ export async function facturerDevis(f: FormData) {
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Facture ${refDoc("facture", crees[0].number)} générée depuis le devis ${refDoc("devis", liste[0].number)}` });
   revalidatePath("/app/ventes", "layout");
   fini(`/app/caisse/devis/${crees[0].id}?retour=liste`);
+}
+
+/** Nouvelle version d'un devis accepté, facturé, vendu ou envoyé (GYL 16 déc.) : copie à la révision suivante, avec son propre numéro ; l'ancien devis est « Remplacé » (sauf s'il est déjà vendu, facturé ou transformé : son statut est conservé). */
+export async function nouvelleVersionDevis(f: FormData) {
+  const { user, tenant, d } = await requireUser();
+  const retour = "/app/ventes/devis";
+  const id = str(f, "id");
+  if (!d.gerant && !d.action("devisConsulter")) redirect(`${retour}?err=droit`);
+  const [src] = await docs(tenant.id, [id]);
+  if (!src || src.type !== "devis" || src.infos?.remplacePar || src.status === "remplace") redirect(`${retour}?err=etat`);
+  const rev = (src.infos?.revision ?? 0) + 1;
+  const nv = await creerDoc({ tenantId: tenant.id, user, type: "devis", customerId: src.customerId, customerName: src.customerName, customerRef: src.customerRef, date: undefined, dueDate: src.dueDate && src.dueDate >= new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) ? src.dueDate : undefined,
+    lines: src.lines.map((l) => ({ ...l, done: 0 })), sourceIds: [src.id], note: src.note, stock: false, pied: src.pied, infos: { ...src.infos, revision: rev, versionDe: refDoc("devis", src.number), remplacePar: undefined } });
+  const garde = ["vendu", "facture", "transforme", "refuse"].includes(src.status);
+  await maj(src.id, { status: garde ? src.status : "remplace", infos: { ...src.infos, remplacePar: refDoc("devis", nv.number) } });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Devis ${refDoc("devis", src.number)} remplacé par ${refDoc("devis", nv.number)} (révision ${lettreRevision(rev)}) — nouvelle version créée par ${user.name}` });
+  revalidatePath("/app/ventes", "layout");
+  fini(`/app/ventes/devis?ok=${encodeURIComponent(`Nouvelle version ${refDoc("devis", nv.number)} (révision ${lettreRevision(rev)}) créée`)}`);
 }

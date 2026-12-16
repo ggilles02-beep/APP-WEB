@@ -87,7 +87,7 @@ export default function Pos(props: {
   /** Droit « reservationCaisse » : réservation client avec arrhes. */
   peutReserver?: boolean;
   /** Devis transformé en vente : ses lignes et son client remplissent le ticket ; il passe à « Transformé en vente » à l'encaissement. */
-  devisInit?: { id: string; number: number; customerId: string | null; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
+  devisInit?: { id: string; number: number; customerId: string | null; ecarts?: string[]; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
   /** Réservation ouverte pour retrait : ses lignes remplissent le ticket, ses arrhes se déduisent du règlement. */
   resaInit?: { id: string; number: number; customerId: string | null; arrhesCents: number; lines: { productId: string; quantity: number; discountCents: number }[] } | null;
   message: string;
@@ -1358,6 +1358,7 @@ export default function Pos(props: {
         </div>
       )}
 
+      {devisId && props.devisInit?.ecarts?.length ? <div className="pos-resa-bandeau pos-devis-ecarts" role="status">Prix du devis différents du tarif du jour (le ticket suit le tarif du jour) : {props.devisInit.ecarts.join(" ; ")}</div> : null}
       {resa && lines.length > 0 && (
         <div className="pos-resa-bandeau" role="status">Retrait de la réservation <b>{resaRef(resa.number)}</b>{resa.arrhesCents > 0 ? <> · arrhes versées <b>{euros(resa.arrhesCents)}</b> à déduire</> : null}</div>
       )}
