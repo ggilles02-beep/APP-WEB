@@ -37,14 +37,22 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
     const der = groupes[groupes.length - 1];
     if (der && der.g === g) der.blocs.push(k); else groupes.push({ g, blocs: [k] });
   }
-  const sep = (i: number) => (m.separateur === "aucun" ? <div key={`s${i}`} style={{ height: 6 }} /> : <hr key={`s${i}`} style={m.separateur === "plein" ? { borderTopStyle: "solid" } : undefined} />);
+  const sep = (i: number) => {
+    if (m.separateur === "aucun") return <div key={`s${i}`} style={{ height: 8 }} />;
+    if (m.separateur === "etoiles") return <div key={`s${i}`} aria-hidden style={{ height: 12, margin: "3px 0", backgroundImage: `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='12'><text x='7' y='11' font-size='12' font-family='monospace' text-anchor='middle'>*</text></svg>")`, backgroundRepeat: "repeat-x", backgroundPosition: "center" }} />;
+    const st: React.CSSProperties | undefined = m.separateur === "plein" ? { borderTopStyle: "solid" } : m.separateur === "double" ? { borderTopStyle: "double", borderTopWidth: 4 } : m.separateur === "points" ? { borderTopStyle: "dotted", borderTopWidth: 2 } : undefined;
+    return <hr key={`s${i}`} style={st} />;
+  };
+  const nom = (txt: string) => m.enteteStyle === "inverse"
+    ? <div style={{ background: "#000", color: "#fff", fontWeight: 800, fontSize: 16, padding: "4px 6px", margin: "0 0 3px", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>{txt}</div>
+    : <b style={{ fontSize: m.enteteStyle === "grand" ? 19 : 15, letterSpacing: m.enteteStyle === "grand" ? "0.04em" : undefined }}>{txt}</b>;
   const tete = (b: BlocTicket[]) => (
     <div className={m.alignEntete === "centre" ? "c" : undefined}>
       {b.map((k) => (
         <Fragment key={k}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {k === "logo" && <img src={d.logoUrl!} alt="" className="ticket-logo" />}
-          {k === "entete" && <b style={{ fontSize: 15 }}>{d.header}</b>}
+          {k === "entete" && nom(d.header)}
           {k === "coordonnees" && <div style={{ fontSize: 11 }}>{d.shopLines.map((l, i) => <div key={i}>{l}</div>)}</div>}
           {k === "titre" && <div style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>{m.titre}</div>}
         </Fragment>
@@ -83,7 +91,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
                 {m.sansPrix && <><br /><small>Quantité : {l.qte.toLocaleString("fr-FR")}</small></>}
                 {!m.sansPrix && !m.remisesEnAvant && d.promoDetail && l.promos?.map((p, j) => <Fragment key={j}><br /><small>Promo {p.nom} −{euros(p.cents)}</small></Fragment>)}
                 {l.note && <><br /><small>  * {l.note}</small></>}
-                {dessin(l) && <div className="ticket-codebarres-ligne c" style={{ width: 190, margin: "3px auto 2px" }} dangerouslySetInnerHTML={{ __html: ean13Svg(l.barres!, 26) }} />}
+                {dessin(l) && <div className="ticket-codebarres-ligne c" style={{ width: "min(190px, 100%)", margin: "3px auto 2px" }} dangerouslySetInnerHTML={{ __html: ean13Svg(l.barres!, 26) }} />}
                 {l.garantie && <><br /><small>{l.garantie}</small></>}
               </td>
               {!m.sansPrix && (
@@ -103,7 +111,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
   const tot = (b: BlocTicket[]) => (
     <table>
       <tbody>
-        {b.includes("total") && <tr style={m.totalGrand ? { fontSize: "1.25em" } : undefined}><td><b>TOTAL TTC</b></td><td style={{ textAlign: "right" }}><b>{euros(d.totalCents)}</b></td></tr>}
+        {b.includes("total") && <tr style={{ ...(m.totalGrand ? { fontSize: "1.25em" } : {}), ...(m.totalCadre ? { outline: "2px solid currentColor", outlineOffset: -1 } : {}) }}><td style={m.totalCadre ? { padding: "4px 4px" } : undefined}><b>TOTAL TTC</b></td><td style={{ textAlign: "right", ...(m.totalCadre ? { padding: "4px 4px" } : {}) }}><b>{euros(d.totalCents)}</b></td></tr>}
         {b.includes("reglements") && d.reglements.map((p, i) => <tr key={i}><td>{p.label}</td><td style={{ textAlign: "right" }}>{euros(p.montantCents)}</td></tr>)}
       </tbody>
     </table>

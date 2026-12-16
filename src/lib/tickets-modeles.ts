@@ -37,7 +37,9 @@ export type MiseTicket = {
   remisesEnAvant?: boolean; // prix d'origine barré et remise sur sa propre ligne
   sansPrix: boolean; // ticket cadeau : ni prix ni total (n'est pas un justificatif)
   totalGrand: boolean;
-  separateur: "tirets" | "plein" | "aucun";
+  separateur: "tirets" | "plein" | "aucun" | "double" | "points" | "etoiles";
+  enteteStyle?: "normal" | "grand" | "inverse"; // nom de l'enseigne : normal, en grand, ou blanc sur fond noir
+  totalCadre?: boolean; // total encadré
   alignEntete: "centre" | "gauche";
   titre: string;
 };
@@ -50,6 +52,10 @@ export const MISES_FOURNIES: MiseTicket[] = [
   { ...base, id: "detaille", nom: "Détaillé avec TVA", fourni: true, police: "sans", taille: 12, totalGrand: true },
   { ...base, id: "restaurant", nom: "Restaurant (table, couverts)", fourni: true, police: "sans", totalGrand: true, ordre: ["logo", "entete", "coordonnees", "titre", "infos", "numero", "date", "vendeur", "client", "lignes", "total", "reglements", "tva", "points", "pied", "empreinte"] },
   { ...base, id: "promo", nom: "Avec remises et prix barrés", fourni: true, police: "sans", totalGrand: true, remisesEnAvant: true },
+  { ...base, id: "elegant", nom: "Élégant", fourni: true, police: "sans", enteteStyle: "grand", separateur: "double", totalCadre: true, totalGrand: true, titre: "TICKET DE CAISSE", masques: [] },
+  { ...base, id: "boutique", nom: "Boutique (enseigne en noir)", fourni: true, police: "sans", enteteStyle: "inverse", separateur: "points", totalGrand: true, remisesEnAvant: true, dessinBarres: true },
+  { ...base, id: "epure", nom: "Épuré", fourni: true, police: "sans", separateur: "aucun", taille: 11, masques: ["titre", "logo", "points", "empreinte"], detailLigne: true, totalGrand: true },
+  { ...base, id: "gala", nom: "Gala (étoiles)", fourni: true, enteteStyle: "grand", separateur: "etoiles", totalCadre: true, titre: "MERCI !", masques: [] },
   { ...base, id: "codebarres", nom: "Avec code-barres (dessin)", fourni: true, dessinBarres: true },
   { ...base, id: "cadeau", nom: "Ticket cadeau (sans prix)", fourni: true, sansPrix: true, titre: "TICKET CADEAU", masques: ["reglements", "points", "tva", "empreinte"] },
 ];
@@ -82,7 +88,8 @@ export function lireMise(x: unknown): MiseTicket | null {
     ordre,
     masques: Array.isArray(o.masques) ? o.masques.filter((k): k is BlocTicket => ORDRE_TICKET.includes(k as BlocTicket)) : [],
     detailLigne: o.detailLigne !== false, remisesEnAvant: !!o.remisesEnAvant, dessinBarres: !!o.dessinBarres, sansPrix: !!o.sansPrix, totalGrand: !!o.totalGrand,
-    separateur: o.separateur === "plein" || o.separateur === "aucun" ? o.separateur : "tirets",
+    separateur: (["plein", "aucun", "double", "points", "etoiles"] as const).find((x) => x === o.separateur) ?? "tirets",
+    enteteStyle: o.enteteStyle === "grand" || o.enteteStyle === "inverse" ? o.enteteStyle : "normal", totalCadre: !!o.totalCadre,
     alignEntete: o.alignEntete === "gauche" ? "gauche" : "centre",
     titre: typeof o.titre === "string" ? o.titre.slice(0, 40) : "",
   };
