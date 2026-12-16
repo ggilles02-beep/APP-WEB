@@ -1,11 +1,13 @@
 import { refTicket } from "./numerotation-caisse";
 import { libellePaiement } from "./modes-paiement";
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getSaleDetail } from "./sale-detail";
 import { caissesFor, PAYMENT_LABELS, formatVat, ticketModelFor, type TenantSettings } from "./metiers";
 import { euros } from "./money";
+import { conditionsGarantie, couper, libelleGarantie } from "./garanties";
+import { socBool } from "./societe";
 
 type Tenant = { id: string; name: string; settings: TenantSettings };
 
@@ -18,7 +20,13 @@ export async function loadTicket(tenant: Tenant, id: string) {
   const caisse = caissesFor(s).find((c) => (day ? c.code === day.caisseCode : c.label === d.sale.extra.caisse));
   const model = ticketModelFor(s, caisse);
   const logoUrl = model.showLogo && s.posLogo ? `/app/fichier/logo?v=${s.posLogo.version}` : null;
-  return { ...d, caisse, model, logoUrl };
+  // Garantie (GYL 16 déc.) : dates de fin sous les lignes garanties et conditions en pied (réglages Administration > Articles).
+  const ids = [...new Set(d.lines.filter((l) => l.garantieMois && l.productId).map((l) => l.productId!))];
+  const profils = new Map<string, Record<string, unknown>>();
+  if (ids.length) for (const p of await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true, profile: true } })) profils.set(p.id, p.profile);
+  const garantieTicket = socBool(s, "articles", "garantieTicket");
+  const conditions = garantieTicket ? conditionsGarantie(s, d.lines, profils) : [];
+  return { ...d, caisse, model, logoUrl, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
 }
 
 /** Coordonnées imprimées sous l'en-tête. */
@@ -58,6 +66,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
     out.push(sp(l.label, e(l.totalCents)));
     out.push(`  ${l.quantity.toLocaleString("fr-FR")} x ${e(l.unitPriceCents)}${l.discountCents > 0 ? ` (remise -${e(l.discountCents)})` : ""}`);
     if (l.note) out.push(`  * ${l.note}`);
+    if (t.garantieTicket) { const g = libelleGarantie(l); if (g) out.push(`  ${g}`); }
   }
   out.push(sep, "**" + sp("TOTAL TTC", e(sale.totalCents)));
   for (const p of t.payments) out.push(sp(libellePaiement(tenant.settings, p.method), e(p.amountCents)));
@@ -66,6 +75,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
     out.push(sep, sp("TVA          HT", "TVA"));
     for (const [rate, v] of Object.entries(t.vat)) out.push(sp(`${formatVat(Number(rate)).padEnd(8)} ${e(v.ht)}`, e(v.tva)));
   }
+  if (t.conditions.length) { out.push(sep); for (const c of t.conditions) for (const l of couper(c, width - 2)) out.push(`^${l}`); }
   out.push(sep);
   for (const l of (model.footer || "").split("\n")) if (l.trim()) out.push(`^${l}`);
   if (model.showHash) out.push(`^Empreinte : ${sale.hash.slice(0, 16)}`);

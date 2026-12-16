@@ -116,8 +116,9 @@ export function DocRendu({ c, d, logoUrl, apercu = false }: { c: DocConfig; d: D
       </div>
       </>)}
       {(c.ordre ?? ORDRE_DEFAUT).map((k) => <div key={k} className={`dr-b dr-b-${k}`} data-bloc-corps={k}>{blocs[k]}</div>)}
-      {(c.pied || c.numeroPage) && (
+      {(c.pied || c.numeroPage || d.mentions?.length) && (
         <footer className="dr-pied" style={{ borderColor: c.couleur }}>
+          {d.mentions?.length ? <div className="dr-mentions">{d.mentions.map((m, i) => <p key={i}>{m}</p>)}</div> : null}
           <span>{t(c.pied)}</span>
           {c.numeroPage && <span className="dr-numpage">{lib("page", L)} 1</span>}
         </footer>

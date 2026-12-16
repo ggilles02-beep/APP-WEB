@@ -8,6 +8,7 @@ import { libellePaiement } from "./modes-paiement";
 import { refTicket } from "./numerotation-caisse";
 import { vatPart } from "./money";
 import { logEvent } from "./events";
+import { libelleGarantie } from "./garanties";
 import type { TenantSettings } from "./metiers";
 
 type Tenant = { id: string; name: string; settings: TenantSettings };
@@ -44,14 +45,14 @@ export async function journaliserImpression(tenant: Tenant, user: { id: string; 
 }
 
 /** Données du modèle « Facture » à partir du ticket (prix TTC du ticket ramenés en HT par ligne ; totaux par taux de TVA). */
-export function donneesFactureTicket(tenant: Tenant, d: Detail, client: Client, rang: number): DocData {
+export function donneesFactureTicket(tenant: Tenant, d: Detail, client: Client, rang: number, conditions: string[] = []): DocData {
   const { emetteur } = emetteurDe(tenant as never);
   const jj = (x: Date) => x.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
   const c = coordonnees(client);
   const lignes = d.lines.map((l) => {
     const r = l.vatRate;
     const brut = l.unitPriceCents * l.quantity;
-    return { code: "", designation: l.label, qte: l.quantity, puCents: Math.round(l.unitPriceCents / (1 + r / 10000)), remisePct: brut > 0 && l.discountCents > 0 ? Math.round((l.discountCents / brut) * 10000) / 100 : undefined, tvaRate: r, htCents: l.totalCents - vatPart(l.totalCents, r), ttcCents: l.totalCents };
+    return { code: "", designation: l.label + (libelleGarantie(l) ? ` — ${libelleGarantie(l)}` : ""), qte: l.quantity, puCents: Math.round(l.unitPriceCents / (1 + r / 10000)), remisePct: brut > 0 && l.discountCents > 0 ? Math.round((l.discountCents / brut) * 10000) / 100 : undefined, tvaRate: r, htCents: l.totalCents - vatPart(l.totalCents, r), ttcCents: l.totalCents };
   });
   const parTaux = Object.entries(d.vat).map(([taux, x]) => ({ taux: Number(taux), baseCents: x.ht, tvaCents: x.tva }));
   const notes = [
@@ -67,5 +68,6 @@ export function donneesFactureTicket(tenant: Tenant, d: Detail, client: Client, 
     emetteur, destinataire: { nom: c.nom, code: client.code ?? undefined, adresse }, lignes,
     totaux: { htCents: parTaux.reduce((a, x) => a + x.baseCents, 0), tvaCents: parTaux.reduce((a, x) => a + x.tvaCents, 0), ttcCents: d.sale.totalCents, parTaux },
     notes,
+    mentions: conditions,
   };
 }

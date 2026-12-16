@@ -62,7 +62,7 @@ export default async function FactureDuTicket({ params, searchParams }: { params
   }
 
   const rang = await journaliserImpression(tenant, user, t.sale, client.name);
-  const data = donneesFactureTicket(tenant, t, client, rang);
+  const data = donneesFactureTicket(tenant, t, client, rang, t.conditionsA4);
   const modele = sp.modele ?? (reglage<string>(t.caisse?.prefs, "factModele") || undefined);
   const { logoUrl } = emetteurDe(tenant as never);
   return <>{sp.apercu && <style>{`.dr-barre{display:none!important}.dr-imprimer{padding-top:0!important}`}</style>}<DocImpression company={tenant.settings.company} nature="facture" data={data} logoUrl={logoUrl} modeleId={modele} gerant={d.gerant} retour={retour} exemplaires={Number(reglage<number>(t.caisse?.prefs, "factExemplaires")) || 1} format={reglage<string>(t.caisse?.prefs, "factFormat")} /></>;

@@ -115,6 +115,8 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "garantieMois", label: "Durée de garantie par défaut des articles sans durée propre (0 = aucune garantie)", type: "number", def: 0, suffix: "mois", applied: true },
           { key: "garantieAlerteJours", label: "Garanties qui expirent bientôt : délai d'alerte", type: "number", def: 30, suffix: "jours", applied: true },
           { key: "garantieTicket", label: "Imprimer la date de fin de garantie sur le ticket", type: "bool", def: true, applied: true },
+          { key: "garantieConditions", label: "Conditions de garantie imprimées en pied du ticket et de la facture (vide = texte par défaut)", type: "textarea", applied: true },
+          { key: "garantieMasquer", label: "Masquer les conditions de garantie (les dates restent imprimées)", type: "bool", def: false, applied: true },
         ],
       },
       { slug: "listes-articles", label: "Listes de choix (articles)", icon: "liste", kind: "page" },

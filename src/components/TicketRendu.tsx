@@ -82,6 +82,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
                 {m.sansPrix && <><br /><small>Quantité : {l.qte.toLocaleString("fr-FR")}</small></>}
                 {!m.sansPrix && !m.remisesEnAvant && d.promoDetail && l.promos?.map((p, j) => <Fragment key={j}><br /><small>Promo {p.nom} −{euros(p.cents)}</small></Fragment>)}
                 {l.note && <><br /><small>  * {l.note}</small></>}
+                {l.garantie && <><br /><small>{l.garantie}</small></>}
               </td>
               {!m.sansPrix && (
                 <td style={{ textAlign: "right" }}>
@@ -126,7 +127,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
     if (g === "tot") out.push(<Fragment key={g + i}>{tot(blocs)}{economie && <div style={{ fontWeight: 700 }}>Vous avez économisé {euros(remises)}</div>}</Fragment>);
     if (g === "points") out.push(<div key={g + i}>Points fidélité gagnés : {d.points}</div>);
     if (g === "tva") out.push(<Fragment key={g + i}>{tva}</Fragment>);
-    if (g === "pied") out.push(<div key={g + i} className="c" style={{ whiteSpace: "pre-line" }}>{d.pied}</div>);
+    if (g === "pied") out.push(<div key={g + i}>{d.conditions?.length ? <div style={{ fontSize: "0.8em", lineHeight: 1.25, margin: "4px 0", overflowWrap: "normal", wordBreak: "normal" }}>{d.conditions.map((c, j) => <p key={j} style={{ margin: "2px 0" }}>{c}</p>)}</div> : null}<div className="c" style={{ whiteSpace: "pre-line" }}>{d.pied}</div></div>);
     if (g === "empreinte") out.push(<div key={g + i} className="c" style={{ fontSize: 9, marginTop: 6, wordBreak: "break-all" }}>Empreinte : {d.empreinte}</div>);
   });
   // Code-barres du n° de ticket (retour client avec contrôle), sur tous les modèles.

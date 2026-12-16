@@ -873,6 +873,7 @@ export function ArticleForm({
               <T p={p} n="conditionnement" l="Conditionnement (quantité par colis)" />
               <T p={p} n="origine" l="Pays d'origine" />
               {metier === "detail" && <T p={p} n="garantie" l="Garantie (mois)" />}
+              {metier === "detail" && <T p={p} n="garantieTexte" l="Conditions de garantie propres à l'article" />}
               <T p={p} n="refFournisseur" l="Référence chez le fournisseur" />
               <T p={p} n="seuilAlerte" l="Seuil d'alerte de stock propre à l'article" ph="Celui de la société si vide" />
             </div>

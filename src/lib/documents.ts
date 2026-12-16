@@ -228,6 +228,8 @@ export type DocData = {
   lignes: DocLigne[];
   totaux?: { htCents: number; tvaCents: number; ttcCents: number; parTaux: { taux: number; baseCents: number; tvaCents: number }[] };
   notes: string[];
+  /** Mentions de bas de page (conditions de garantie…), au-dessus du pied du modèle. */
+  mentions?: string[];
 };
 
 const eur = (c: number, l: Langue) => (c / 100).toLocaleString(l === "en" ? "en-GB" : l === "es" ? "es-ES" : "fr-FR", { style: "currency", currency: "EUR" });

@@ -1,3 +1,4 @@
+import { libelleGarantie } from "@/lib/garanties";
 import { libellePaiement } from "@/lib/modes-paiement";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -31,12 +32,12 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
       // Promotions comprises dans discountCents : la remise affichée est la part manuelle.
       const promos = (l.promos ?? []).map((p) => ({ nom: p.nom, cents: p.cents }));
       const promo = promos.reduce((a, p) => a + p.cents, 0);
-      return { label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents - promo, totalCents: l.totalCents, note: l.note, ...(promos.length ? { promos } : {}) };
+      return { label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents - promo, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
     }),
     promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
     totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),
     points: sale.extra.points, tva: Object.entries(t.vat).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
-    pied: model.footer, empreinte: sale.hash.slice(0, 16),
+    conditions: t.conditions, pied: model.footer, empreinte: sale.hash.slice(0, 16),
     options: { showVatDetail: model.showVatDetail, showSeller: model.showSeller, showHash: model.showHash, showCustomer: model.showCustomer, showLogo: !!t.logoUrl },
   };
   const largeur = mise.largeur || (caisse?.peripheriques?.imprimante?.largeur ?? 80);
