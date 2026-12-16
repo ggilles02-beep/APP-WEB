@@ -59,7 +59,7 @@ export default async function GarantiesPage({ searchParams }: { searchParams: Pr
     <>
       <h1>GARANTIES</h1>
       <form data-filtres key={`${statut}|${sp.client}|${sp.du}|${sp.au}`} className="card row ach-filtres filtres-1l" style={{ alignItems: "center", marginBottom: ".5rem" }}>
-        <div className="field"><label htmlFor="g-st">Statut</label><select id="g-st" name="statut" defaultValue={statut}><option value="encours">En cours (sous garantie ou expire bientôt)</option><option value="ok">Sous garantie</option><option value="bientot">Expire bientôt ({alerte} j)</option><option value="expiree">Expirées</option><option value="tous">Toutes</option></select></div>
+        <div className="field"><label htmlFor="g-st">Statut</label><select id="g-st" name="statut" defaultValue={statut}><option value="encours">En cours</option><option value="ok">Sous garantie</option><option value="bientot">Expire bientôt ({alerte} j)</option><option value="expiree">Expirées</option><option value="tous">Toutes</option></select></div>
         <div className="field"><label htmlFor="g-cl">Client</label><RechercheAssistee type="client" id="g-cl" name="client" defaultValue={sp.client ?? ""} placeholder="Tous" ariaLabel="Client" /></div>
         <div className="field"><label htmlFor="g-du">Achat du</label><input id="g-du" type="date" name="du" defaultValue={sp.du ?? ""} /></div>
         <div className="field"><label htmlFor="g-au">Au</label><input id="g-au" type="date" name="au" defaultValue={sp.au ?? ""} /></div>
