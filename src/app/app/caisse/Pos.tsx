@@ -478,9 +478,28 @@ export default function Pos(props: {
     const d = v.trim().endsWith("%")
       ? Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100)
       : parseEuros(v);
-    const appliquer = () => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: Math.max(0, Math.min(d, gross)) } : l)));
+    // Fiche caisse > Gestion > Motifs de démarque : motif demandé (et obligatoire si réglé) quand une remise est saisie ; il est gardé dans la note de la ligne.
+    let motif = "";
+    if (reglage<boolean>(PREFS, "saisieDemarque") && d > 0) {
+      const liste = String(reglage(PREFS, "motifsAutorises") ?? "").split(/[;,\n]/).map((x) => x.trim()).filter(Boolean);
+      const defaut = reglage<boolean>(PREFS, "conserverMotif") ? dernierMotif.current : "";
+      const r = window.prompt(liste.length ? `Motif de démarque (numéro ou texte) :\n${liste.map((m, i) => `${i + 1} = ${m}`).join("\n")}` : "Motif de démarque", defaut);
+      if (r === null) return;
+      const t = r.trim();
+      motif = liste.length ? (liste[Number(t) - 1] ?? liste.find((m) => m.toLowerCase() === t.toLowerCase()) ?? "") : t;
+      if (t && liste.length && !motif) { setFlash("Motif de démarque non autorisé."); return; }
+      if (!motif && reglage<boolean>(PREFS, "demarqueObligatoire")) { setFlash("Motif de démarque obligatoire."); return; }
+      if (motif) dernierMotif.current = motif;
+    }
+    const sansMotif = (n?: string) => (n ?? "").split(" · ").filter((x) => !x.startsWith("Démarque : ")).join(" · ");
+    const appliquer = () => setLines((ls) => ls.map((l) => {
+      if (l.key !== key) return l;
+      const note = [sansMotif(l.note), d > 0 && motif ? `Démarque : ${motif}` : ""].filter(Boolean).join(" · ");
+      return { ...l, discountCents: Math.max(0, Math.min(d, gross)), note: note || undefined };
+    }));
     if (exiger(d, gross, maxPct, appliquer) === "ok") appliquer();
   }
+  const dernierMotif = useRef("");
   const offer = (key: number | null) => { if (key === null || promoBloque(key)) return; if (maxPct < 100 || !OPT.remise.offrir) { setFlash("Offrir un article n'est pas autorisé ici."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
 
   function lineNote(key: number) {

@@ -5,6 +5,8 @@ import { loadTicket, ticketText, journaliserImpressionTicket } from "@/lib/ticke
 import { logEvent } from "@/lib/events";
 import { caissesFor } from "@/lib/metiers";
 import { misesDe } from "@/lib/tickets-modeles";
+import { currentPoste } from "@/lib/poste";
+import { reglage } from "@/lib/reglages-caisse";
 
 /** Ticket en texte (imprimante directe ou e-mail). */
 export async function ticketTexte(id: string, rang?: number): Promise<{ ok: true; lines: string[]; email: string; number: number; client: boolean; ref: string } | { ok: false; error: string }> {
@@ -36,5 +38,10 @@ export async function journaliserImpression(id: string): Promise<{ ok: true; ran
 /** Tous les modèles de ticket (proposés et de l'entreprise) pour la liste de choix de l'aperçu. */
 export async function modelesTicket(): Promise<{ id: string; nom: string; fourni: boolean }[]> {
   const { tenant } = await requireUser();
-  return misesDe(tenant.settings.company).filter((m) => !m.sansPrix).map((m) => ({ id: m.id, nom: m.nom, fourni: !!m.fourni }));
+  // Fiche caisse > Ticket de caisse > Modèles autorisés : liste d'identifiants ou de noms séparés par des virgules (vide = tous).
+  const poste = await currentPoste(tenant.settings);
+  const caisses = caissesFor(tenant.settings);
+  const caisse = caisses.find((c) => c.code === poste?.caisseCode) ?? caisses[0];
+  const autorises = String(reglage(caisse?.prefs, "ticketAutorises") ?? "").split(/[;,\n]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return misesDe(tenant.settings.company).filter((m) => !m.sansPrix && (!autorises.length || autorises.includes(m.id.toLowerCase()) || autorises.includes(m.nom.toLowerCase()))).map((m) => ({ id: m.id, nom: m.nom, fourni: !!m.fourni }));
 }

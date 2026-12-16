@@ -127,7 +127,7 @@ export const BLOCS: Bloc[] = [
   ] },
   { id: "tkt", onglet: "ticket", colonne: 0, titre: "Ticket de caisse", champs: [
     { cle: "ticketFormat", label: "Format", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "a5", l: "A5" }, { v: "a4", l: "A4" }] },
-    { cle: "ticketAutorises", label: "Modèles autorisés", type: "text", def: "" },
+    { cle: "ticketAutorises", label: "Modèles autorisés", type: "text", def: "", reel: true },
     { cle: "ticketDuplicata", label: "Duplicata dernier ticket uniquement", type: "bool", def: false, reel: true },
     { cle: "editionDefaut", label: "Modèle proposé après encaissement", type: "select", def: "ticket", options: [{ v: "ticket", l: "Ticket" }, { v: "facture", l: "Facture A4" }], reel: true },
   ] },
@@ -172,10 +172,10 @@ export const BLOCS: Bloc[] = [
     { cle: "puGrille", label: "PU de la grille", type: "select", def: "brut", options: [{ v: "brut", l: "Prix brut" }, { v: "net", l: "Prix net" }] },
   ] },
   { id: "demarque", onglet: "gestion", colonne: 1, titre: "Motifs de démarque", champs: [
-    { cle: "saisieDemarque", label: "Saisie de la démarque", type: "bool", def: false },
-    { cle: "motifsAutorises", label: "Motifs autorisés", type: "text", def: "", dep: "saisieDemarque" },
-    { cle: "demarqueObligatoire", label: "Démarque obligatoire", type: "bool", def: false, dep: "saisieDemarque" },
-    { cle: "conserverMotif", label: "Conserver le motif des lignes", type: "bool", def: false, dep: "saisieDemarque" },
+    { cle: "saisieDemarque", label: "Saisie de la démarque", type: "bool", def: false, reel: true },
+    { cle: "motifsAutorises", label: "Motifs autorisés", type: "text", def: "", dep: "saisieDemarque", reel: true },
+    { cle: "demarqueObligatoire", label: "Démarque obligatoire", type: "bool", def: false, dep: "saisieDemarque", reel: true },
+    { cle: "conserverMotif", label: "Conserver le motif des lignes", type: "bool", def: false, dep: "saisieDemarque", reel: true },
   ] },
   { id: "seuils", onglet: "gestion", colonne: 1, titre: "% maximum autorisés", champs: [
     { cle: "seuil1", label: "Seuil n°1", type: "number", def: 100, max: 100, reel: true },
