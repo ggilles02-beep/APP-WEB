@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Mail, Printer, X } from "lucide-react";
+import { FileText, Mail, Printer, X } from "lucide-react";
 import { ticketTexte } from "@/app/app/ticket/actions";
 import { imprimerTicket, type Impression } from "./impression";
 import { TicketRendu, styleTicket } from "./TicketRendu";
@@ -50,6 +50,7 @@ export function TicketPreview({ id, number, imp, onClose, email, local }: { id: 
             <Printer size={18} /> Imprimer{imp && imp.prefs.copies > 1 ? ` (${imp.prefs.copies} ex.)` : ""}
           </button>
           {!local && <button className="btn" onClick={mail}><Mail size={18} /> Envoyer par e-mail</button>}
+          {!local && <a className="btn" href={`/app/ticket/${id}/facture`} target="_blank" rel="noreferrer"><FileText size={18} /> Facture A4</a>}
           <span className="spacer" />
           <button className="btn" onClick={onClose}>Fermer</button>
         </div>

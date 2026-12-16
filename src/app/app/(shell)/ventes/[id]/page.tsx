@@ -8,7 +8,7 @@ import { PAYMENT_LABELS, formatVat } from "@/lib/metiers";
 import { ApercuButton } from "@/components/ApercuButton";
 
 export default async function VenteDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { tenant } = await requireUser();
+  const { tenant, d: droits } = await requireUser();
   const { id } = await params;
   const d = await getSaleDetail(tenant.id, id);
   if (!d) notFound();
@@ -21,6 +21,7 @@ export default async function VenteDetail({ params }: { params: Promise<{ id: st
         <span className="spacer" />
         <ApercuButton id={sale.id} number={sale.number} />
         <a className="btn" href={`/app/ticket/${sale.id}?print=1`} target="_blank" rel="noreferrer">🖨 Imprimer</a>
+        {droits.action("factureTicket") && <a className="btn" href={`/app/ticket/${sale.id}/facture`} target="_blank" rel="noreferrer">Facture A4</a>}
         <Link className="btn" href="/app/ventes">← Toutes les ventes</Link>
       </div>
       <div className="card" style={{ marginBottom: "1rem" }}>

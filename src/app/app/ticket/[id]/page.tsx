@@ -13,7 +13,7 @@ import { refTicket } from "@/lib/numerotation-caisse";
 // Ticket au format 80 mm (ou 58 mm), compatible avec les imprimantes thermiques (impression via le navigateur).
 // ?apercu=1 : affiché dans la fenêtre d'aperçu (sans bouton) ; ?print=1 : impression lancée à l'ouverture.
 export default async function TicketPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ apercu?: string; print?: string; mise?: string }> }) {
-  const { tenant } = await requireUser();
+  const { tenant, d: droits } = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
   const t = await loadTicket(tenant, id);
@@ -49,6 +49,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
       {!sp.apercu && (
         <div className="no-print" style={{ textAlign: "center", marginTop: "1rem" }}>
           <PrintButton auto={sp.print === "1"} />
+          {droits.action("factureTicket") && <Link className="btn" href={`/app/ticket/${id}/facture`} style={{ marginLeft: ".4rem" }}>Facture A4</Link>}
           {mises.length > 1 && (
             <span style={{ marginLeft: ".6rem" }}>
               {mises.filter((x) => x.id === mise.id || x.sansPrix).map((x) => x.id === mise.id ? null : <Link key={x.id} className="btn" href={`?mise=${x.id}`} style={{ marginLeft: ".3rem" }}>{x.nom}</Link>)}
