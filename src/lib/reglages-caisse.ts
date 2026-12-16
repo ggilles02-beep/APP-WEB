@@ -48,14 +48,14 @@ export const BLOCS: Bloc[] = [
     { cle: "detailJournal", label: "Détail de la pièce au journal", type: "bool", def: false },
   ] },
   { id: "alertes", onglet: "journee", colonne: 1, titre: "Alertes", champs: [
-    { cle: "alCaissesOuvertes", label: "Caisses ouvertes", type: "bool", def: true },
-    { cle: "alAnnonces", label: "Annonces non validées", type: "bool", def: true },
-    { cle: "alDemandeTransfert", label: "Demande de transfert", type: "bool", def: false },
+    { cle: "alCaissesOuvertes", label: "Caisses ouvertes", type: "bool", def: true, reel: true },
+    { cle: "alAnnonces", label: "Annonces non validées", type: "bool", def: true, reel: true },
+    { cle: "alDemandeTransfert", label: "Demande de transfert", type: "bool", def: false, reel: true },
     { cle: "alChequesDiffres", label: "Chèques différés", type: "bool", def: false },
     { cle: "alPropTransfert", label: "Proposition de transfert", type: "bool", def: false },
     { cle: "alPropCommande", label: "Proposition de commande", type: "bool", def: false },
     { cle: "alPropAchat", label: "Proposition d'achat", type: "bool", def: false },
-    { cle: "alInventaire", label: "Inventaire", type: "bool", def: false },
+    { cle: "alInventaire", label: "Inventaire", type: "bool", def: false, reel: true },
   ] },
   { id: "controle", onglet: "journee", colonne: 1, titre: "Contrôle caisse", champs: [
     { cle: "controleCaisse", label: "Contrôle de la caisse", type: "bool", def: true, reel: true },

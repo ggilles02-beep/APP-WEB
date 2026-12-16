@@ -14,6 +14,7 @@ import { FourmiEuro } from "@/components/FourmiEuro";
 import { MENTION_VERSION } from "@/lib/version";
 import { socBool } from "@/lib/societe";
 import { delaiAlerte, lotsEnAlerte } from "@/lib/dlc";
+import { alertesAccueil } from "@/lib/alertes-accueil";
 
 const AFFICHER_RESUME = false;
 
@@ -33,6 +34,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   const dateLongue = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   // Alerte de péremption (GYL 10 déc.) : affichée seulement s'il y a des lots à écouler.
   const dlcAlerte = d.page("/app/stock/dlc") !== "aucun" ? await lotsEnAlerte(tenant.id, tenant.settings) : [];
+  const alertes = await alertesAccueil(tenant, (h) => d.page(h) !== "aucun");
   const avg = today.count ? Math.round(today.total / today.count) : 0;
 
   const quick = [
@@ -53,6 +55,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
           <p className="shop">{tenant.name} <span className="badge-beta">{MENTION_VERSION}</span></p>
           <p className="muted date">{dateLongue}</p>
           {dlcAlerte.length > 0 && <p><Link className="badge" style={{ background: "#fef3c7", color: "#92400e", padding: ".25rem .7rem" }} href="/app/stock/dlc">⚠ {dlcAlerte.length} lot(s) périmé(s) ou à moins de {delaiAlerte(tenant.settings)} jour(s) de leur date de péremption</Link></p>}
+          {alertes.map((a) => <p key={a.href}><Link className="badge" style={{ background: "#fef3c7", color: "#92400e", padding: ".25rem .7rem" }} href={a.href}>⚠ {a.texte}</Link></p>)}
           <p className="hint">{tr(lang, hour >= 18 ? "Bonsoir {n}, choisis un module." : "Bonjour {n}, choisis un module.", { n: firstName })}</p>
         </div>
         <nav className="mod-tiles mod-tiles-corner" aria-label="Modules">
