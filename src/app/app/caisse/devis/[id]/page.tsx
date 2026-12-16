@@ -1,0 +1,34 @@
+import { and, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { requireUser } from "@/lib/auth";
+import { ligneHt, refDoc, totaux, type TypeDoc } from "@/lib/negoce";
+import { emetteurDe, type DocData } from "@/lib/documents";
+import { DocImpression } from "@/components/DocImpression";
+import { poste_ } from "./poste";
+import { reglage } from "@/lib/reglages-caisse";
+
+const jj = (d?: string | null) => (d ? d.split("-").reverse().join("/") : undefined);
+
+/** Devis établi en caisse, mis en page A4 avec le modèle « Devis » (fiche caisse > Ticket de caisse > Devis). */
+export default async function DevisCaisse({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ modele?: string }> }) {
+  const { tenant, d: droits } = await requireUser();
+  const { id } = await params;
+  const sp = await searchParams;
+  if (!droits.gerant && !droits.action("devisCaisse")) return <main className="pa-page"><p className="error">Tu n&apos;as pas le droit d&apos;établir un devis depuis la caisse.</p></main>;
+  const dc = /^[0-9a-f-]{36}$/i.test(id) ? await db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, id), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")) }) : undefined;
+  if (!dc) return <main className="pa-page"><p>Devis introuvable.</p></main>;
+  const client = dc.customerId ? await db.query.customers.findFirst({ where: eq(schema.customers.id, dc.customerId) }) : undefined;
+  const pr = client?.profile ?? {};
+  const adresse = [pr.address1, pr.address2, [pr.zip, pr.city].filter(Boolean).join(" "), pr.country].filter((x): x is string => typeof x === "string" && !!x);
+  const t = totaux(dc.lines, dc.pied);
+  const { emetteur, logoUrl } = emetteurDe(tenant);
+  const data: DocData = {
+    nature: "devis" as TypeDoc, numero: refDoc("devis", dc.number), date: jj(dc.date) ?? "", echeance: jj(dc.dueDate),
+    emetteur, destinataire: { nom: dc.customerName, code: client?.code ?? undefined, adresse },
+    lignes: dc.lines.map((l) => { const ht = ligneHt(l); return { code: l.sku ?? "", designation: l.name, qte: l.qty, puCents: l.priceCents, remisePct: l.remisePct, tvaRate: l.vatRate, htCents: ht, ttcCents: Math.round(ht * (1 + l.vatRate / 10000)) }; }),
+    totaux: { htCents: t.ht, tvaCents: t.tva, ttcCents: t.ttc, parTaux: t.parTaux.map(([taux, x]) => ({ taux, baseCents: x.base, tvaCents: x.tva })) },
+    notes: [],
+  };
+  const modele = sp.modele ?? (await poste_(tenant.settings, (p) => reglage<string>(p, "devModele"))) ?? undefined;
+  return <DocImpression company={tenant.settings.company} nature="devis" data={data} logoUrl={logoUrl} modeleId={modele || undefined} gerant={droits.gerant} retour="/app/caisse" />;
+}

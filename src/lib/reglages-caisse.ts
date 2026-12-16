@@ -137,6 +137,11 @@ export const BLOCS: Bloc[] = [
     { cle: "factAutorises", label: "Modèles autorisés", type: "text", def: "" },
     { cle: "factChoixModele", label: "Choix du modèle de facture", type: "bool", def: false },
   ] },
+  { id: "devis", onglet: "ticket", colonne: 0, titre: "Devis", champs: [
+    { cle: "devFormat", label: "Format", type: "select", def: "a4", reel: true, options: [{ v: "a4", l: "A4" }, { v: "ticket", l: "Note (ticket)" }] },
+    { cle: "devModele", label: "Modèle", type: "select", def: "", modeles: "doc:devis", reel: true },
+    { cle: "devValidite", label: "Validité (jours)", type: "number", def: 30, max: 365, reel: true },
+  ] },
   { id: "optpres", onglet: "ticket", colonne: 1, titre: "Options de présentation", champs: [
     { cle: "optCodeBarresRef", label: "Code-barres référence interne", type: "bool", def: true },
     { cle: "optCodeClient", label: "Impression du code client", type: "bool", def: true },

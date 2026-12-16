@@ -85,6 +85,8 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       canDrawer={d.action("tiroir")}
       canFlash={d.gerant || d.action("flashStock")}
       peutChangerVendeur={d.gerant || d.action("changerVendeur")}
+      peutFacture={d.gerant || d.action("factureTicket")}
+      peutDevis={d.gerant || d.action("devisCaisse")}
       canSetup={user.role === "gerant"}
       maxDiscountPct={remiseMaxDe(d)}
       openCaisses={(await openDays(tenant.id)).map((d) => d.caisseCode)}

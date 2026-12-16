@@ -13,7 +13,7 @@ import { clientComplet, coordonnees, donneesFactureTicket, journaliserImpression
 import { preparerClientFacture } from "../../actions-facture";
 
 /** Ticket imprimé en facture A4 : même ticket, même numéro, modèle « Facture » (fiche caisse > Ticket de caisse > Facture). */
-export default async function FactureDuTicket({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ client?: string; q?: string; err?: string; modele?: string }> }) {
+export default async function FactureDuTicket({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ client?: string; q?: string; err?: string; modele?: string; apercu?: string }> }) {
   const { user, tenant, d } = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
@@ -40,10 +40,11 @@ export default async function FactureDuTicket({ params, searchParams }: { params
         </div>
         {sp.err && <p className="error">{sp.err}</p>}
         <form className="card row filtres" method="get" style={{ alignItems: "flex-end" }}>
+          {sp.apercu && <input type="hidden" name="apercu" value="1" />}
           <div className="field"><label htmlFor="fq">Client existant</label><RechercheAssistee type="client" name="q" id="fq" largeur="16rem" defaultValue={sp.q ?? ""} /></div>
         </form>
         <form className="card" action={preparerClientFacture} style={{ marginTop: ".5rem" }}>
-          <input type="hidden" name="sale" value={id} /><input type="hidden" name="client" value={client?.id ?? ""} />
+          <input type="hidden" name="sale" value={id} /><input type="hidden" name="apercu" value={sp.apercu ?? ""} /><input type="hidden" name="client" value={client?.id ?? ""} />
           <div className="form-grid">
             <div className="field"><label htmlFor="f-nom">Raison sociale ou nom</label><input id="f-nom" name="nom" defaultValue={k.nom} required /></div>
             <div className="field"><label htmlFor="f-a1">Adresse</label><input id="f-a1" name="adresse1" defaultValue={k.adresse1} required /></div>
@@ -64,5 +65,5 @@ export default async function FactureDuTicket({ params, searchParams }: { params
   const data = donneesFactureTicket(tenant, t, client, rang);
   const modele = sp.modele ?? (reglage<string>(t.caisse?.prefs, "factModele") || undefined);
   const { logoUrl } = emetteurDe(tenant as never);
-  return <DocImpression company={tenant.settings.company} nature="facture" data={data} logoUrl={logoUrl} modeleId={modele} gerant={d.gerant} retour={retour} />;
+  return <>{sp.apercu && <style>{`.dr-barre{display:none!important}.dr-imprimer{padding-top:0!important}`}</style>}<DocImpression company={tenant.settings.company} nature="facture" data={data} logoUrl={logoUrl} modeleId={modele} gerant={d.gerant} retour={retour} /></>;
 }

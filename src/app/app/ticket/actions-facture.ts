@@ -14,8 +14,9 @@ export async function preparerClientFacture(f: FormData) {
   const saleId = str(f, "sale");
   if (!d.action("factureTicket")) redirect(`/app/ticket/${saleId}?refus=facture`);
   const nom = str(f, "nom"), adresse1 = str(f, "adresse1"), zip = str(f, "zip", 10), city = str(f, "city", 60);
+  const ap = str(f, "apercu", 1) ? "&apercu=1" : "";
   const retour = `/app/ticket/${saleId}/facture`;
-  if (!nom || !adresse1 || !zip || !city) redirect(`${retour}?client=${str(f, "client", 40)}&err=${encodeURIComponent("Nom, adresse, code postal et ville sont obligatoires.")}`);
+  if (!nom || !adresse1 || !zip || !city) redirect(`${retour}?client=${str(f, "client", 40)}${ap}&err=${encodeURIComponent("Nom, adresse, code postal et ville sont obligatoires.")}`);
   const profil = { address1: adresse1, address2: str(f, "adresse2"), zip, city, country: str(f, "country", 60), nif: str(f, "tva", 30), siret: str(f, "siret", 20) };
   const id = str(f, "client", 40);
   let c = /^[0-9a-f-]{36}$/i.test(id) ? await db.query.customers.findFirst({ where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenant.id)) }) : undefined;
@@ -27,5 +28,5 @@ export async function preparerClientFacture(f: FormData) {
     [c] = await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: nom, kind: profil.nif || profil.siret ? "entreprise" : "particulier", profile: profil, createdBy: user.name }).returning();
     await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "facture", message: `Client « ${nom} » créé depuis une facture A4` });
   }
-  redirect(`${retour}?client=${c.id}`);
+  redirect(`${retour}?client=${c.id}${ap}`);
 }

@@ -301,6 +301,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .apercu-win { width: min(440px, 96vw); max-height: 94vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .apercu-head { display: flex; align-items: center; gap: .5rem; padding: .7rem 1rem; border-bottom: 1px solid var(--border); }
 .apercu-head h2 { margin: 0; font-size: 1.05rem; flex: 1; }
+.apercu-win.a4 { width: min(860px, 96vw); max-width: none; }
 .apercu-frame { flex: 1; min-height: 50vh; border: 0; background: #eef2f7; width: 100%; }
 .apercu-foot { display: flex; flex-wrap: wrap; gap: .5rem; padding: .7rem 1rem; border-top: 1px solid var(--border); }
 .apercu-foot .spacer { flex: 1; }
@@ -3022,3 +3023,4 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .shell main .tabs.fiche-tabs .tab { padding-left: .42rem; padding-right: .42rem; font-size: .84rem; white-space: nowrap; }
 .pf-trois .pf-bloc .field.pf-ligne input[type=text], .pf-trois .pf-bloc .field.pf-ligne input:not([type]) { min-width: 0; }
 .pf-ticket .field.pf-ligne:not(.pf-sous) { margin-left: 0; }
+.in-frame main.dr-imprimer h1 { display: block; }

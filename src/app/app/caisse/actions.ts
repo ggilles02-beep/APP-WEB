@@ -38,3 +38,36 @@ export async function verifierAccordRemise(email: string, password: string, pct:
   if (!ok) return { ok: false, error: `${u.name} n'a pas le droit d'accorder cette remise (${niveau === "gerant" ? "gérant" : "responsable"} demandé).` };
   return { ok: true, nom: u.name };
 }
+
+
+/** Devis A4 établi depuis la caisse (GYL 16 déc.) : pièce « devis » du négoce, avec sa propre numérotation ; ce n'est pas une vente (ni CA, ni stock). */
+export async function creerDevisCaisse(p: { customerId: string | null; lignes: { productId: string; quantity: number; netCents: number }[] }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const { user, tenant, d } = await requireUser();
+  if (!d.gerant && !d.action("devisCaisse")) return { ok: false, error: "Tu n'as pas le droit d'établir un devis depuis la caisse." };
+  if (!p.customerId) return { ok: false, error: "Choisis un client (Sélectionner un client) pour établir le devis A4." };
+  if (!p.lignes?.length) return { ok: false, error: "Aucune ligne." };
+  const client = await db.query.customers.findFirst({ where: and(eq(schema.customers.id, p.customerId), eq(schema.customers.tenantId, tenant.id)) });
+  if (!client) return { ok: false, error: "Client introuvable." };
+  const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id)) });
+  const par = new Map(prods.map((x) => [x.id, x]));
+  const { creerDoc, plusJours } = await import("@/lib/negoce-serveur");
+  const { currentPoste } = await import("@/lib/poste");
+  const { caissesFor } = await import("@/lib/metiers");
+  const { reglage } = await import("@/lib/reglages-caisse");
+  const { logEvent } = await import("@/lib/events");
+  const poste = await currentPoste(tenant.settings);
+  const caisse = caissesFor(tenant.settings).find((c) => c.code === poste?.caisseCode) ?? caissesFor(tenant.settings)[0];
+  const jours = Math.max(0, Math.min(365, Number(reglage<number>(caisse?.prefs, "devValidite")) || 30));
+  const lines = [];
+  for (const l of p.lignes) {
+    const pr = par.get(l.productId);
+    if (!pr || !(l.quantity > 0)) return { ok: false, error: "Article introuvable." };
+    const brut = pr.priceCents * l.quantity;
+    const ht = Math.round(pr.priceCents / (1 + pr.vatRate / 10000));
+    lines.push({ productId: pr.id, name: pr.name, sku: pr.sku, qty: l.quantity, priceCents: ht, vatRate: pr.vatRate, remisePct: brut > 0 ? Math.max(0, Math.round((1 - Math.max(0, l.netCents) / brut) * 1000000) / 10000) : 0 });
+  }
+  const date = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const doc = await creerDoc({ tenantId: tenant.id, user, type: "devis", customerId: client.id, customerName: client.name, date, dueDate: plusJours(date, jours), lines, stock: false, note: "Devis établi depuis la caisse" });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Devis A4 n° ${doc.number} établi depuis la caisse (${client.name})` });
+  return { ok: true, id: doc.id };
+}

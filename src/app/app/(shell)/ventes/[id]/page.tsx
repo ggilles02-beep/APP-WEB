@@ -19,7 +19,7 @@ export default async function VenteDetail({ params }: { params: Promise<{ id: st
       <div className="row">
         <h1>Ticket N° {sale.number}</h1>
         <span className="spacer" />
-        <ApercuButton id={sale.id} number={sale.number} />
+        <ApercuButton id={sale.id} number={sale.number} facture={droits.action("factureTicket")} />
         <a className="btn" href={`/app/ticket/${sale.id}?print=1`} target="_blank" rel="noreferrer">🖨 Imprimer</a>
         {droits.action("factureTicket") && <a className="btn" href={`/app/ticket/${sale.id}/facture`} target="_blank" rel="noreferrer">Facture A4</a>}
         <Link className="btn" href="/app/ventes">← Toutes les ventes</Link>

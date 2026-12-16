@@ -3,7 +3,7 @@
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { createSale, verifierAccordRemise } from "./actions";
+import { createSale, creerDevisCaisse, verifierAccordRemise } from "./actions";
 import { exigence, paliers } from "@/lib/accord-remise";
 import { donneesTicketLocal, enregistrerHorsLigne, envoyerFile, lignesTicketLocal, lireGabarit, rafraichirEtat, rafraichirGabarit, refLocale, toutesLesFiles } from "@/lib/hors-ligne-client";
 import type { TicketLocal } from "@/components/TicketPreview";
@@ -79,6 +79,10 @@ export default function Pos(props: {
   canFlash?: boolean;
   /** Droit « changerVendeur » : le nom du vendeur en haut de l'écran ouvre la liste des vendeurs. */
   peutChangerVendeur?: boolean;
+  /** Droit « factureTicket » : choix du modèle Facture A4 dans l'aperçu du ticket. */
+  peutFacture?: boolean;
+  /** Droit « devisCaisse » : devis A4 depuis le bouton Devis / note. */
+  peutDevis?: boolean;
   message: string;
   poste: { name: string; caisseCode: string | null } | null;
   /** Codes des caisses dont la journée est ouverte (pas de vente sinon). */
@@ -224,6 +228,24 @@ export default function Pos(props: {
   const [cartOpen, setCartOpen] = useState(false);
   const [padOpen, setPadOpen] = useState(false); // pavé numérique sur téléphone
   const [showNote, setShowNote] = useState(false);
+  const [modeleNote, setModeleNote] = useState<"note" | "devis">(reglage<string>(caisse.prefs, "devFormat") === "ticket" ? "note" : "devis");
+  const [devisBusy, setDevisBusy] = useState(false);
+  /** Devis A4 : pièce « devis » du négoce (numérotation propre) ; le panier n'est pas une vente. */
+  async function devisA4() {
+    if (!customerId) { setFlash("Choisis un client (Sélectionner un client) pour établir le devis A4."); return; }
+    setDevisBusy(true);
+    const w = window.open("about:blank", "_blank");
+    // Remise sur le total répartie au prorata, comme à l'encaissement.
+    const elig = lines.filter((l) => l.product.rp !== false);
+    const remise = Math.min(globalDiscount, eligibleSub);
+    let reste = remise;
+    const nets = new Map<number, number>(lines.map((l) => [l.key, lineNet(l)]));
+    elig.forEach((l, i) => { const part = i === elig.length - 1 ? reste : Math.round((remise * lineNet(l)) / (eligibleSub || 1)); const ap = Math.min(part, nets.get(l.key)!, reste); nets.set(l.key, nets.get(l.key)! - ap); reste -= ap; });
+    const r = await creerDevisCaisse({ customerId, lignes: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, netCents: nets.get(l.key)! })) });
+    setDevisBusy(false);
+    if (r.ok) { if (w) w.location.href = `/app/caisse/devis/${r.id}`; setShowNote(false); }
+    else { w?.close(); setFlash(r.error); }
+  }
   const [showParked, setShowParked] = useState(false);
   const [flashOpen, setFlashOpen] = useState(false);
   // Échap ferme les fenêtres de consultation (recherche, client, choix, note, tickets en attente) ; jamais le règlement ni la vente enregistrée.
@@ -1256,7 +1278,15 @@ export default function Pos(props: {
               <hr />
               <div className="c">Note provisoire — ce document n&apos;est pas un ticket de caisse</div>
             </div>
-            <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".8rem" }} onClick={() => window.print()}><Printer size={18} /> Imprimer</button>
+            {!isResto && props.peutDevis && (
+              <select className="no-print" aria-label="Modèle d'édition" value={modeleNote} onChange={(e) => setModeleNote(e.target.value as "note" | "devis")} style={{ width: "100%", marginTop: ".6rem" }}>
+                <option value="note">Modèle note (ticket)</option>
+                <option value="devis">Modèle devis A4</option>
+              </select>
+            )}
+            {!isResto && props.peutDevis && modeleNote === "devis"
+              ? <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".6rem" }} onClick={devisA4} disabled={devisBusy}><Printer size={18} /> Établir le devis A4</button>
+              : <button className="btn btn-primary btn-lg no-print" style={{ width: "100%", marginTop: ".6rem" }} onClick={() => window.print()}><Printer size={18} /> Imprimer</button>}
           </div>
         </div>
       )}
@@ -1317,7 +1347,7 @@ export default function Pos(props: {
           </div>
         </div>
       )}
-      {apercu && <TicketPreview id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
+      {apercu && <TicketPreview facture={props.peutFacture} id={apercu.id} number={apercu.number} imp={IMP} onClose={() => setApercu(null)} />}
       {apercuLocal && <TicketPreview id="" number={apercuLocal.data.numero} local={apercuLocal} imp={IMP} onClose={() => setApercuLocal(null)} />}
     </div>
   );

@@ -71,6 +71,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
     aucun: [{ v: "", l: "Aucun" }, ...ticketsMises],
     "doc:transfert": [...standard, ...modelesDe(docsR, "transfert").map((m) => ({ v: m.id, l: m.nom }))],
     "doc:achat_commande": [...standard, ...modelesDe(docsR, "achat_commande").map((m) => ({ v: m.id, l: m.nom }))],
+    "doc:devis": [...standard, ...modelesDe(docsR, "devis").map((m) => ({ v: m.id, l: m.nom }))],
     "doc:facture": [...standard, ...modelesDe(docsR, "facture").map((m) => ({ v: m.id, l: m.nom }))],
     "doc:reception": [...standard, ...modelesDe(docsR, "reception").map((m) => ({ v: m.id, l: m.nom }))],
   };
@@ -250,7 +251,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                   </div>
                 </>
               ) }} modeles={modelesImpression} />
-              <ReglagesBlocs onglet="ticket" prefs={P} ids={["facture"]} modeles={modelesImpression} />
+              <ReglagesBlocs onglet="ticket" prefs={P} ids={["facture", "devis"]} modeles={modelesImpression} />
             </div>
             <div className="pf-col">
               <ReglagesBlocs onglet="ticket" prefs={P} ids={["optpres"]} avant={{ optpres: (
