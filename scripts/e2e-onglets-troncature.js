@@ -9,7 +9,7 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
     await p.click("button:has-text('Se connecter')"); await p.waitForTimeout(2500);
     await p.goto(base + "/app/parametres/caisses"); await p.waitForTimeout(600);
     const href = await p.locator('a[href*="/caisses/fiche"]').first().getAttribute("href");
-    for (const tab of ["preferences", "gestion", "remise", "journee", "ticket", "impression", "miseenforme"]) {
+    for (const tab of ["preferences", "gestion", "journee", "ticket", "impression", "miseenforme"]) {
       await p.goto(base + href.replace(/tab=[a-z]+/, "") + (href.includes("?") ? "&" : "?") + "tab=" + tab); await p.waitForTimeout(700);
       const r = await p.evaluate(() => {
         const out = [];

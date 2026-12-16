@@ -25,16 +25,16 @@ const verdict = (nom, ok, detail = "") => { if (!ok) ko++; console.log(ok ? "ok"
   await caisse(); verdict("Ticket en attente coché : bouton Attente présent", (await p.locator('button:has-text("Attente")').count()) > 0);
 
   // 2. Remises (Remise)
-  await regler("remise", () => p.locator('input[name=rg_saisieRemises]').uncheck());
+  await regler("gestion", () => p.locator('input[name=rg_saisieRemises]').uncheck());
   await caisse(); await ajouter();
   verdict("Saisie des remises décochée : plus de bouton Remise", (await p.locator('button:has-text("Remise ligne"), button:has-text("Remise ticket")').count()) === 0);
-  await regler("remise", async () => { await p.locator('input[name=rg_saisieRemises]').check(); await p.locator('input[name=rg_remisePied]').uncheck(); });
+  await regler("gestion", async () => { await p.locator('input[name=rg_saisieRemises]').check(); await p.locator('input[name=rg_remisePied]').uncheck(); });
   await caisse(); await ajouter();
   const g = p.locator('button:has-text("Remise ticket")');
   reponse = "10%";
   await g.click().catch(() => {}); await p.waitForTimeout(800); const t = await p.locator("body").innerText(); reponse = "";
   verdict("Remise pied décochée : remise sur le ticket refusée", /pas le droit|limitée à 0/.test(t));
-  await regler("remise", () => p.locator('input[name=rg_remisePied]').check());
+  await regler("gestion", () => p.locator('input[name=rg_remisePied]').check());
 
   // 3. Afficher le stock (Gestion)
   await regler("gestion", () => p.locator('input[name=afficherStock]').uncheck());

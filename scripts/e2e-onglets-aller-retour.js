@@ -3,7 +3,7 @@
 // Usage : NODE_PATH="$(npm root -g):$PWD/node_modules" node scripts/e2e-onglets-aller-retour.js <email> <mot de passe> [url]
 const { chromium } = require("playwright");
 const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
-const ONGLETS = ["preferences", "gestion", "remise", "journee", "ticket", "impression", "miseenforme"]; // onglets ajoutés ou refaits le 15 déc.
+const ONGLETS = ["preferences", "gestion", "journee", "ticket", "impression", "miseenforme"]; // onglets ajoutés ou refaits le 15 déc.
 
 const lire = (p) => p.evaluate(() => {
   const f = [...document.querySelectorAll("form")].find((x) => x.querySelector("button.btn-primary") && /Enregistrer/.test(x.innerText));

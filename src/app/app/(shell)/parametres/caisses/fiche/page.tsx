@@ -25,8 +25,6 @@ const TABS: { key: string; label: string; later?: boolean }[] = [
   { key: "preferences", label: "Préférences" },
   { key: "ecran", label: "Écran de caisse" },
   { key: "gestion", label: "Gestion" },
-  { key: "remise", label: "Remise" },
-  { key: "retours", label: "Retours" },
   { key: "journee", label: "Journée" },
   { key: "miseenforme", label: "Mise en forme" },
   { key: "ticket", label: "Ticket de caisse" },
@@ -52,7 +50,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const c = caissesFor(tenant.settings).find((x) => x.code === sp.code);
   if (!c) notFound();
-  const ANCIENS: Record<string, string> = { journees: "journee", fin: "journee", fonds: "journee", complements: "gestion" };
+  const ANCIENS: Record<string, string> = { journees: "journee", fin: "journee", fonds: "journee", complements: "gestion", remise: "gestion", retours: "gestion" };
   const tab = TABS.find((t) => t.key === (ANCIENS[sp.onglet ?? ""] ?? sp.onglet)) ?? TABS[0];
   const clients = tenant.settings.modules.clients
     ? await db.query.customers.findMany({
@@ -298,8 +296,6 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                 </div>
                 <Check name="afficherStock" label="Afficher le stock sur les touches articles" checked={O.complements.afficherStock} />
               </section>
-            </div>
-            <div className="pf-col">
               <section className="pf-bloc">
                 <h3 className="se-sub">Accès</h3>
                 <div className="field pf-ligne" style={{ marginLeft: 0 }}>
@@ -308,14 +304,20 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
                 </div>
                 <Check name="parametrageCaisse" label="Paramétrage depuis la caisse" checked={O.gestion.parametrageCaisse} />
               </section>
+              <section className="pf-bloc">
+                <h3 className="se-sub">Retours</h3>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}>
+                  <label htmlFor="retourMode">Retour client</label>
+                  <select id="retourMode" name="retourMode" defaultValue={O.retours.mode}>
+                    <option value="controle">Avec contrôle</option>
+                    <option value="libre">Sans contrôle</option>
+                  </select>
+                </div>
+                <div className="field pf-ligne" style={{ marginLeft: 0 }}><label htmlFor="delaiJours">Délai (jours, 0 = illimité)</label><input id="delaiJours" name="delaiJours" type="number" min={0} max={3650} defaultValue={O.retours.delaiJours} /></div>
+              </section>
             </div>
-          </div>
-        )}
-
-        {tab.key === "remise" && (
-          <div className="pf-blocs">
             <div className="pf-col">
-              <ReglagesBlocs onglet="remise" prefs={P} ids={["remises"]} />
+              <ReglagesBlocs onglet="gestion" prefs={P} ids={["remises"]} />
               <section className="pf-bloc">
                 <h3 className="se-sub">Plafonds de la caisse</h3>
                 <div className="field pf-ligne" style={{ marginLeft: 0 }}><label htmlFor="ligneMaxPct">Maxi par ligne (%)</label><input id="ligneMaxPct" name="ligneMaxPct" type="number" min={0} max={100} step="0.5" defaultValue={O.remise.ligneMaxPct} /></div>
@@ -324,7 +326,7 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
               </section>
             </div>
             <div className="pf-col">
-              <ReglagesBlocs onglet="remise" prefs={P} ids={["demarque", "seuils"]} />
+              <ReglagesBlocs onglet="gestion" prefs={P} ids={["demarque", "seuils"]} />
             </div>
           </div>
         )}
@@ -344,19 +346,6 @@ export default async function FicheCaisse({ searchParams }: { searchParams: Prom
             </div>
             <div style={{ marginTop: ".6rem" }}><ReglagesBlocs onglet="impression" prefs={P} ids={["bons"]} modeles={modelesImpression} /></div>
           </>
-        )}
-
-        {tab.key === "retours" && (
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="retourMode">Retour client</label>
-              <select id="retourMode" name="retourMode" defaultValue={O.retours.mode}>
-                <option value="controle">Avec contrôle : ticket d&apos;origine scanné</option>
-                <option value="libre">Sans contrôle : retour libre</option>
-              </select>
-            </div>
-            <div className="field"><label htmlFor="delaiJours">Délai de retour (jours, 0 = illimité)</label><input id="delaiJours" name="delaiJours" type="number" min={0} max={3650} defaultValue={O.retours.delaiJours} /></div>
-          </div>
         )}
 
         {tab.key === "peripheriques" && <PeripheriquesForm caisse={`${c.code} · ${c.label}`} code={c.code} per={peripheriquesFor(c)} perso={modelesPerso(tenant.settings.company as Record<string, unknown> | undefined)} />}
