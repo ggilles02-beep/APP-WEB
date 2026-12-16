@@ -968,7 +968,6 @@ export default function Pos(props: {
         )}
         {aFermer && <Link href="/app/journee/fermeture" className="pos-bar-btn pos-bar-alerte" title={`Fermeture prévue à ${OPT.journees.heureFermeture}`}><Clock size={20} /><span>Fermer la journée</span></Link>}
         {majReglages && lines.length > 0 && <span className="pos-bar-maj" title="Réglages de la caisse modifiés : appliqués après ce ticket">Réglages à jour après ce ticket</span>}
-        {OPS.length > 0 && !boutons.some((b) => b.type === "fonction" && b.key === "operations") && <button type="button" className="pos-bar-btn" title="Opérations de caisse" onClick={ouvrirOps}><Banknote size={20} /><span>Opérations</span></button>}
         {props.peutReserver && !isResto && <button type="button" className="pos-bar-btn" title="Réserver des articles pour un client (arrhes possibles)" onClick={ouvrirReservation}><Bookmark size={20} /><span>Réservation</span></button>}
         {props.canSetup && OPT.gestion.parametrageCaisse && <button type="button" className="pos-bar-btn" title="Paramétrage de cette caisse" onClick={() => setReglagesWin({ href: `/app/parametres/caisses/fiche?code=${caisse.code}`, title: `Caisse ${caisse.label}` })}><Settings size={20} /><span>Réglages</span></button>}
         {settings.modules.salle && <Link href="/app/caisse/salle" className="pos-bar-btn pos-bar-mod" title="Plan de salle : tables libres et occupées"><Armchair size={20} /><span>Tables</span></Link>}
