@@ -19,16 +19,16 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
       await p.locator(".tk-pay button").first().click(); await p.waitForTimeout(3500);
     }
     const ids = sql(`select id from sales where tenant_id='${tenant}' and caisse='001' order by created_at desc limit 2`).split("\n");
-    maj('{"ticketDuplicata":false,"optRefArticle":"code"}');
+    maj('{"ticketDuplicata":false,"optCodeArticle":true}');
     await p.goto(base + `/app/ticket/${ids[1]}`); await p.waitForTimeout(1200);
     let t = await p.locator("body").innerText();
     v("duplicata off : impression possible", /Imprimer/i.test(t) && !/Réimpression réservée/.test(t));
-    v("réf. article imprimée", /réf\. AR/i.test(t));
-    maj('{"ticketDuplicata":true,"optRefArticle":"ref"}');
+    v("réf. article imprimée", /Code AR/.test(t));
+    maj('{"ticketDuplicata":true,"optCodeArticle":false}');
     await p.goto(base + `/app/ticket/${ids[1]}`); await p.waitForTimeout(1200);
     t = await p.locator("body").innerText();
     v("ancien ticket : réimpression refusée", /Réimpression réservée/.test(t));
-    v("réf. masquée si option autre", !/réf\. AR/i.test(t));
+    v("réf. masquée si option autre", !/Code AR/.test(t));
     await p.goto(base + `/app/ticket/${ids[0]}`); await p.waitForTimeout(1200);
     t = await p.locator("body").innerText();
     v("dernier ticket : impression possible", !/Réimpression réservée/.test(t));

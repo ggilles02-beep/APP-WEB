@@ -32,7 +32,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
       // Promotions comprises dans discountCents : la remise affichée est la part manuelle.
       const promos = (l.promos ?? []).map((p) => ({ nom: p.nom, cents: p.cents }));
       const promo = promos.reduce((a, p) => a + p.cents, 0);
-      return { label: libelleLigne(t, l).label + (libelleLigne(t, l).ref ? ` · réf. ${libelleLigne(t, l).ref}` : ""), qte: l.quantity, puCents: l.unitPriceCents, remiseCents: t.aff.remises ? l.discountCents - promo : 0, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
+      return { label: libelleLigne(t, l).label, code: libelleLigne(t, l).ref || undefined, barres: libelleLigne(t, l).barres || undefined, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: t.aff.remises ? l.discountCents - promo : 0, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
     }),
     promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
     totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),

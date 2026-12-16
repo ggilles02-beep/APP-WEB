@@ -148,7 +148,8 @@ export const BLOCS: Bloc[] = [
     { cle: "optCodeClient", label: "Impression du code client", type: "bool", def: true, reel: true },
     { cle: "optAdresseClient", label: "Impression de l'adresse du client", type: "bool", def: true, reel: true },
     { cle: "optDetailRemises", label: "Impression du détail des remises", type: "bool", def: true, reel: true },
-    { cle: "optRefArticle", label: "Référence article", type: "select", def: "code", options: [{ v: "code", l: "Code article" }, { v: "ref", l: "Réf. fournisseur" }, { v: "barres", l: "Code-barres" }], reel: true },
+    { cle: "optCodeArticle", label: "Impression du code article", type: "bool", def: true, reel: true },
+    { cle: "optCodeBarresArticle", label: "Impression du code-barres article", type: "bool", def: false, reel: true },
     { cle: "optLibelle", label: "Libellé article", type: "select", def: "libelle", options: [{ v: "libelle", l: "Libellé article" }, { v: "court", l: "Libellé court" }], reel: true },
   ] },
   { id: "langue", onglet: "ticket", colonne: 1, titre: "Langue d'impression", champs: [

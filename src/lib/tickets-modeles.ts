@@ -91,7 +91,7 @@ export type TicketData = {
   header: string; shopLines: string[]; logoUrl: string | null; numero: number | string; /** n° global du ticket (code-barres) : absent pour un ticket fait hors connexion. */ numeroCode?: number; date: string;
   vendeur?: string; client?: string; infos: string[];
   /** remiseCents : remise manuelle ; promos : promotions appliquées (en plus de remiseCents). */
-  lignes: { label: string; qte: number; puCents: number; remiseCents: number; totalCents: number; note?: string | null; garantie?: string; promos?: { nom: string; cents: number }[] }[];
+  lignes: { label: string; qte: number; puCents: number; remiseCents: number; totalCents: number; note?: string | null; code?: string; barres?: string; garantie?: string; promos?: { nom: string; cents: number }[] }[];
   /** Promotions (Paramètres › Commercial › Promotions) : nom sous l'article, total des économies. */
   promoDetail?: boolean; promoEconomie?: boolean;
   totalCents: number; reglements: { label: string; montantCents: number }[]; points?: string;

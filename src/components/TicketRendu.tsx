@@ -82,6 +82,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
                 {m.sansPrix && <><br /><small>Quantité : {l.qte.toLocaleString("fr-FR")}</small></>}
                 {!m.sansPrix && !m.remisesEnAvant && d.promoDetail && l.promos?.map((p, j) => <Fragment key={j}><br /><small>Promo {p.nom} −{euros(p.cents)}</small></Fragment>)}
                 {l.note && <><br /><small>  * {l.note}</small></>}
+                {(l.code || l.barres) && <><br /><small>{[l.code && `Code ${l.code}`, l.barres && `CB ${l.barres}`].filter(Boolean).join(" · ")}</small></>}
                 {l.garantie && <><br /><small>{l.garantie}</small></>}
               </td>
               {!m.sansPrix && (

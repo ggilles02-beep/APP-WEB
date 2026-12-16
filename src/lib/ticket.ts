@@ -27,14 +27,14 @@ export async function loadTicket(tenant: Tenant, id: string) {
   if (ids.length) for (const p of await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)), columns: { id: true, profile: true } })) profils.set(p.id, p.profile);
   // Code et libellé court des articles vendus (options d'impression « Référence article » et « Libellé article »).
   const tous = [...new Set(d.lines.map((l) => l.productId).filter((x): x is string => !!x))];
-  const refs = new Map<string, { sku: string; court: string }>();
-  if (tous.length) for (const p of await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, tous)), columns: { id: true, sku: true, profile: true } })) refs.set(p.id, { sku: p.sku ?? "", court: String(p.profile?.libelle2 ?? "").trim() });
+  const refs = new Map<string, { sku: string; court: string; barres: string }>();
+  if (tous.length) for (const p of await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, tous)), columns: { id: true, sku: true, profile: true } })) refs.set(p.id, { sku: p.sku ?? "", court: String(p.profile?.libelle2 ?? "").trim(), barres: String(p.profile?.codeBarre ?? "").trim() || String(p.profile?.autresCodes ?? "").trim().split(/[\s,;]+/)[0] || "" });
   const garantieTicket = socBool(s, "articles", "garantieTicket");
   const conditions = garantieTicket ? conditionsGarantie(s, d.lines, profils) : [];
   // Options d'impression de la fiche caisse (onglet Ticket de caisse) : heure, détail de TVA, détail des remises.
   const aff = { heure: reglage<boolean>(caisse?.prefs, "affHeure") !== false, taxes: reglage<boolean>(caisse?.prefs, "affTaxes") !== false, remises: reglage<boolean>(caisse?.prefs, "optDetailRemises") !== false,
     codeClient: reglage<boolean>(caisse?.prefs, "optCodeClient") !== false, adresseClient: reglage<boolean>(caisse?.prefs, "optAdresseClient") !== false,
-    refArticle: String(reglage(caisse?.prefs, "optRefArticle")) === "code", libelleCourt: String(reglage(caisse?.prefs, "optLibelle")) === "court" };
+    codeArticle: reglage<boolean>(caisse?.prefs, "optCodeArticle") !== false, barresArticle: reglage<boolean>(caisse?.prefs, "optCodeBarresArticle") === true, libelleCourt: String(reglage(caisse?.prefs, "optLibelle")) === "court" };
   const reimpression = await reimpressionPermise(tenant, caisse?.prefs, d.sale);
   return { ...d, caisse, model, logoUrl, aff, reimpression, refs, garantieTicket, conditions, conditionsA4: conditionsGarantie(s, d.lines, profils) };
 }
@@ -47,9 +47,9 @@ export async function reimpressionPermise(tenant: { id: string }, prefs: unknown
 }
 
 /** Libellé imprimé d'une ligne (court si l'option le demande et si l'article en a un) et ligne de référence. */
-export function libelleLigne(t: { aff: { libelleCourt: boolean; refArticle: boolean }; refs: Map<string, { sku: string; court: string }> }, l: { label: string; productId?: string | null }) {
+export function libelleLigne(t: { aff: { libelleCourt: boolean; codeArticle: boolean; barresArticle: boolean }; refs: Map<string, { sku: string; court: string; barres: string }> }, l: { label: string; productId?: string | null }) {
   const r = l.productId ? t.refs.get(l.productId) : undefined;
-  return { label: t.aff.libelleCourt && r?.court ? r.court : l.label, ref: t.aff.refArticle && r?.sku ? r.sku : "" };
+  return { label: t.aff.libelleCourt && r?.court ? r.court : l.label, ref: t.aff.codeArticle && r?.sku ? r.sku : "", barres: t.aff.barresArticle && r?.barres ? r.barres : "" };
 }
 /** Client du ticket : nom, code et adresse selon les options d'impression. */
 export function clientLignes(t: { aff: { codeClient: boolean; adresseClient: boolean }; customer?: { name: string; code?: string | null; profile?: Record<string, string> | null } | null }) {
@@ -96,7 +96,8 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   for (const l of t.lines) {
     const ll = libelleLigne(t, l);
     out.push(sp(ll.label, e(l.totalCents)));
-    if (ll.ref) out.push(`  Réf. ${ll.ref}`);
+    if (ll.ref) out.push(`  Code ${ll.ref}`);
+    if (ll.barres) out.push(`  Code-barres ${ll.barres}`);
     out.push(`  ${l.quantity.toLocaleString("fr-FR")} x ${e(l.unitPriceCents)}${l.discountCents > 0 && t.aff.remises ? ` (remise -${e(l.discountCents)})` : ""}`);
     if (l.note) out.push(`  * ${l.note}`);
     if (t.garantieTicket) { const g = libelleGarantie(l); if (g) out.push(`  ${g}`); }
