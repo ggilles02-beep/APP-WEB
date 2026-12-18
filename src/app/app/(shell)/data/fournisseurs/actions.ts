@@ -8,7 +8,9 @@ import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { type Fournisseur } from "@/lib/societe";
 import { messageDoublon, reglesDoublons, trouverDoublons } from "@/lib/doublons";
-import { enregistrerFournisseur, fournisseursDe, prochainCodeFournisseur } from "@/lib/tiers";
+import { enregistrerFournisseur, fournisseursDe } from "@/lib/tiers";
+import { codeAuxFinal, confFournisseur, prochainsCodesFournisseurs } from "@/lib/codes";
+import { comptesFor } from "@/lib/societe";
 
 const PROFIL = [
   "legalForm", "name2", "address1", "address2", "address3", "zip", "city", "country", "region", "website", "etablissement", "edi",
@@ -28,9 +30,15 @@ export async function saveFournisseur(f: FormData): Promise<{ error: string } | 
   const email = g("email", 120).toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "E-mail incorrect" };
   if (all.some((x) => x !== avant && x.name.toLowerCase() === name.toLowerCase())) return { error: `Un fournisseur s'appelle déjà « ${name} »` };
-  let code = (g("code", 12) || avant?.code || "").toUpperCase();
-  if (code && all.some((x) => x !== avant && x.code === code)) return { error: `Le code fournisseur ${code} existe déjà` };
-  if (!code) code = prochainCodeFournisseur(all);
+  // Code : automatique (préfixe + compteur, jamais vide) ou saisi à la main, selon Clients et fournisseurs.
+  const conf = confFournisseur(tenant.settings);
+  let code = avant?.code ?? "";
+  if (conf.auto) { if (!code) code = (await prochainsCodesFournisseurs(tenant.id, tenant.settings))[0]; }
+  else {
+    code = (g("code", 12) || avant?.code || "").toUpperCase();
+    if (!code) return { error: "Le code fournisseur est obligatoire (mode manuel)" };
+  }
+  if (all.some((x) => x !== avant && x.code === code)) return { error: `Le code fournisseur ${code} existe déjà` };
   const delai = g("delai");
   const fiche: Fournisseur & { id?: string } = {
     ...avant,
@@ -41,6 +49,11 @@ export async function saveFournisseur(f: FormData): Promise<{ error: string } | 
     closed: f.get("closed") === "on",
     marketing: f.get("marketing") === "on",
   };
+  // Code auxiliaire (comptabilité) : généré à partir du code, ou saisi en mode manuel ; conservé s'il existe déjà.
+  const auxAvant = avant?.profile?.codeAux ?? "";
+  const rAux = comptesFor(tenant.settings).auxAuto && auxAvant ? { aux: auxAvant } : await codeAuxFinal(tenant.id, tenant.settings, "fournisseur", code, g("codeAux", 15) || (comptesFor(tenant.settings).auxAuto ? "" : auxAvant), avant?.id);
+  if (rAux.error) return { error: rAux.error };
+  if (rAux.aux) fiche.profile = { ...fiche.profile, codeAux: rAux.aux };
   const regles = reglesDoublons(tenant.settings);
   if (regles.actif && f.get("doublonOk") !== "1") {
     const d = trouverDoublons({ id: avant?.code, nom: name, email, tel: fiche.phone, tel2: fiche.profile?.mobile, siret: fiche.profile?.siret },

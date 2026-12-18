@@ -21,7 +21,7 @@ import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
 const TEXTES = [
   "libelle2", "nature", "division", "commentaire", "rayon", "famille", "sousFamille", "saison", "marque", "collection", "taille", "couleur", "variantes",
   "supprimeLe", "etiquette", "fournisseur", "remplacement", "substitution", "motsCles", "unite", "categorieTarif",
-  "coefBase", "arrondi", "margeSur", "dureeDlc", "poids", "contenance", "conditionnement", "origine", "garantie", "garantieTexte", "refFournisseur",
+  "familleComptable", "coefBase", "arrondi", "margeSur", "dureeDlc", "poids", "contenance", "conditionnement", "origine", "garantie", "garantieTexte", "refFournisseur",
 ] as const;
 const NOMBRES = ["coef", "margeMin", "remiseMax", "qteRef", "seuilAlerte"] as const;
 

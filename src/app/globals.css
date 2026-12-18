@@ -3223,3 +3223,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 /* Listes de choix : rien ne dépasse à 1366 (indication serrée sous la liste) */
 .shell main .vt-grid.vt-serre .vt .hint { margin: .15rem 0 0; font-size: .74rem; line-height: 1.15; }
 .shell main .vt-grid.vt-serre .vt .vt-scroll { max-height: 92px; }
+
+/* Familles comptables : libellé lisible, comptes à largeur égale */
+.shell main .fc-table input[name="fc_label"] { min-width: 230px; width: 100%; }
+.shell main .fc-table input.fc-code { width: 96px; }
+.shell main .fc-table td, .shell main .fc-table th { white-space: nowrap; }

@@ -1,3 +1,4 @@
+import { famillesComptables } from "@/lib/familles-comptables";
 import { tvaDossier } from "@/lib/tva";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -98,6 +99,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         partagesNoms={partagesDe(s).map((g) => g.nom)}
         listes={listesArticlesFor(s)}
         sousFamilles={sousFamillesChoix(s)}
+        famillesCompta={(await famillesComptables(tenant.id, true)).map((f) => ({ code: f.code, label: f.label }))}
         categories={cats.map((c) => ({ id: c.id, name: c.name + (c.active ? "" : " (désactivée)") }))}
         productTypes={s.productTypes.map((t) => ({ key: t, label: PRODUCT_TYPES[t] }))}
         vatRates={s.vatRates.map((r) => ({ rate: r, label: formatVat(r) }))}

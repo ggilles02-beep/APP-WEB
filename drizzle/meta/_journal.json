@@ -421,6 +421,13 @@
       "when": 1798904463000,
       "tag": "0059_couleurs_categories_restaurees",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798990863000,
+      "tag": "0060_familles_comptables",
+      "breakpoints": true
     }
   ]
 }

@@ -50,7 +50,7 @@ function S({ p, n, l, opts, v }: { p: Record<string, string>; n: string; l: stri
 
 /** Fiche client : particulier ou entreprise, onglets Général / Informations (tous les champs sont envoyés). */
 export function ClientForm({
-  c, listes, commerciaux, etablissements, customFields, autoCode, nextCode, action,
+  c, listes, commerciaux, etablissements, customFields, autoCode, nextCode, auxAuto, nextAux, action,
 }: {
   c: ClientData | null;
   listes: Listes;
@@ -59,6 +59,8 @@ export function ClientForm({
   customFields: CustomField[];
   autoCode: boolean;
   nextCode?: string;
+  auxAuto: boolean;
+  nextAux?: string;
   action: (f: FormData) => Promise<{ error: string } | void>;
 }) {
   const [kind, setKind] = useState(c?.kind ?? "particulier");
@@ -77,6 +79,10 @@ export function ClientForm({
         <div className="field cf-code">
           <label htmlFor="f-code">Code client</label>
           <input id="f-code" name="code" defaultValue={c?.code ?? ""} readOnly={autoCode} required={!autoCode && !c} placeholder={autoCode ? `Automatique : ${nextCode ?? ""}` : "Saisi à la main, unique"} />
+        </div>
+        <div className="field cf-code">
+          <label htmlFor="f-aux">Code auxiliaire</label>
+          <input id="f-aux" name="codeAux" defaultValue={p.codeAux ?? ""} readOnly={auxAuto && !!p.codeAux} placeholder={auxAuto ? `Automatique : ${nextAux ?? ""}` : "Compte auxiliaire, unique"} maxLength={15} />
         </div>
         <div className="cf-kind" role="radiogroup" aria-label="Type de client">
           <label className={!pro ? "on" : ""}><input type="radio" name="kind" value="particulier" checked={!pro} onChange={() => setKind("particulier")} />Client particulier</label>

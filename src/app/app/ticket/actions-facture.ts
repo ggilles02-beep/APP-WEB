@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
-import { prochainsCodesClients } from "@/lib/codes";
+import { auxDepuisCode, auxPris, prochainsCodesClients } from "@/lib/codes";
 
 const str = (f: FormData, k: string, n = 120) => String(f.get(k) ?? "").trim().slice(0, n);
 
@@ -25,7 +25,9 @@ export async function preparerClientFacture(f: FormData) {
     await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "facture", message: `Coordonnées du client « ${nom} » complétées pour une facture A4` });
   } else {
     const [code] = await prochainsCodesClients(tenant.id, tenant.settings);
-    [c] = await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: nom, kind: profil.nif || profil.siret ? "entreprise" : "particulier", profile: profil, createdBy: user.name }).returning();
+    let aux = auxDepuisCode(tenant.settings, "client", code);
+    for (let i = 2; aux && await auxPris(tenant.id, "client", aux); i++) aux = (auxDepuisCode(tenant.settings, "client", code) + i).slice(0, 15);
+    [c] = await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: nom, kind: profil.nif || profil.siret ? "entreprise" : "particulier", profile: aux ? { ...profil, codeAux: aux } : profil, createdBy: user.name }).returning();
     await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "facture", message: `Client « ${nom} » créé depuis une facture A4` });
   }
   redirect(`${retour}?client=${c.id}${ap}`);

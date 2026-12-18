@@ -1,3 +1,4 @@
+import { famillesComptables, usageFamillesComptables } from "@/lib/familles-comptables";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
@@ -14,7 +15,7 @@ import {
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
 import { MasquesTable } from "@/components/MasquesTable";
-import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique } from "../actions";
+import { importData, saveComptes, saveFamillesComptables, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -42,6 +43,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   if (rub.kind === "form") body = <GenericForm rub={rub} s={s} />;
   else if (slug === "coordonnees") body = <Coordonnees s={s} name={tenant.name} />;
   else if (slug === "comptes") body = <ComptesForm s={s} />;
+  else if (slug === "familles-comptables") body = await FamillesComptablesPage({ tenantId: tenant.id, erreur: sp.erreur });
   else if (slug === "passation") body = <Passation s={s} />;
   else if (slug === "etablissements") body = <Etablissements s={s} />;
   else if (slug === "listes-clients") body = await Listes({ s, tenantId: tenant.id });
@@ -217,6 +219,15 @@ function ComptesForm({ s }: { s: TenantSettings }) {
         </tbody>
       </table>
         </section>
+      </div>
+      <h3>Comptes auxiliaires des clients et des fournisseurs</h3>
+      <div className="grid2">
+        <div className="field"><label>Compte collectif clients</label><Acc n="collectifClient" v={c.collectifClient} /></div>
+        <div className="field"><label>Compte collectif fournisseurs</label><Acc n="collectifFournisseur" v={c.collectifFournisseur} /></div>
+        <div className="field"><label>Préfixe auxiliaire clients</label><input name="auxPrefixeClient" defaultValue={c.auxPrefixeClient} className="acc" maxLength={6} /></div>
+        <div className="field"><label>Préfixe auxiliaire fournisseurs</label><input name="auxPrefixeFournisseur" defaultValue={c.auxPrefixeFournisseur} className="acc" maxLength={6} /></div>
+        <div className="field"><label>Longueur du code auxiliaire</label><input name="auxLongueur" type="number" min={3} max={10} defaultValue={c.auxLongueur} className="acc" /></div>
+        <label className="se-chk"><input type="checkbox" name="auxAuto" defaultChecked={c.auxAuto} /> Code auxiliaire automatique (sinon saisi à la main, unique)</label>
       </div>
       <h3>Écarts de caisse</h3>
       <div className="grid2">
@@ -558,5 +569,40 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
       </ZoneAjustee>
       <p className="muted" style={{ fontSize: ".85rem" }}>Les 300 derniers évènements sont affichés. Le journal ne peut être ni modifié ni effacé.</p>
     </>
+  );
+}
+
+// ---------- Familles comptables des articles ----------
+async function FamillesComptablesPage({ tenantId, erreur }: { tenantId: string; erreur?: string }) {
+  const fams = await famillesComptables(tenantId);
+  const usage = await usageFamillesComptables(tenantId);
+  const Acc = ({ n, v }: { n: string; v: string }) => <input name={n} defaultValue={v} className="acc" inputMode="numeric" maxLength={12} />;
+  const lignes = [...fams.map((f) => ({ f, id: f.id })), ...Array.from({ length: 2 }, () => ({ f: null as (typeof fams)[number] | null, id: "" }))];
+  return (
+    <form action={saveFamillesComptables} className="card dim-page pleine">
+      {erreur && <p className="err">{erreur}</p>}
+      <div className="table-wrap">
+        <table className="list soc-table fc-table">
+          <thead><tr><th>Code</th><th>Libellé</th><th>Compte de ventes</th><th>Compte d&apos;achats</th><th>TVA collectée</th><th>TVA déductible</th><th>Stock</th><th>Articles</th><th>Actif</th><th>Suppr.</th></tr></thead>
+          <tbody>
+            {lignes.map(({ f, id }, i) => (
+              <tr key={id || `n${i}`}>
+                <td><input type="hidden" name="fc_id" value={id} /><input name="fc_code" defaultValue={f?.code ?? ""} className="fc-code" maxLength={12} placeholder="Nouveau" /></td>
+                <td><input name="fc_label" defaultValue={f?.label ?? ""} maxLength={60} /></td>
+                <td><Acc n="fc_vente" v={f?.compteVente ?? ""} /></td>
+                <td><Acc n="fc_achat" v={f?.compteAchat ?? ""} /></td>
+                <td><Acc n="fc_tvav" v={f?.compteTvaVente ?? ""} /></td>
+                <td><Acc n="fc_tvaa" v={f?.compteTvaAchat ?? ""} /></td>
+                <td><Acc n="fc_stock" v={f?.compteStock ?? ""} /></td>
+                <td className="num">{f ? usage.get(f.code) ?? 0 : ""}</td>
+                <td><input type="checkbox" name={`fc_actif_${i}`} defaultChecked={f ? f.active : true} /></td>
+                <td>{f && <input type="checkbox" name={`fc_del_${i}`} disabled={(usage.get(f.code) ?? 0) > 0} title={(usage.get(f.code) ?? 0) > 0 ? "Des articles y sont rattachés" : "Supprimer"} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
   );
 }

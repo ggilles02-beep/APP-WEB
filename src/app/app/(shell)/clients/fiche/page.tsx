@@ -6,7 +6,8 @@ import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { DEFAULT_LOYALTY } from "@/lib/metiers";
 import { ClientForm } from "./ClientForm";
-import { prochainsCodesClients } from "@/lib/codes";
+import { auxDepuisCode, prochainsCodesClients } from "@/lib/codes";
+import { comptesFor } from "@/lib/societe";
 import { etablissementsFor, listesFor, soc } from "@/lib/societe";
 import { anonymizeCustomer, saveCustomerForm, utiliserRecompense } from "../actions";
 
@@ -99,6 +100,8 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
           customFields={tenant.settings.customerFields.filter((f) => f.key !== "carte_fidelite")}
           autoCode={soc(tenant.settings, "clients", "numerotation") !== false}
           nextCode={c ? undefined : (await prochainsCodesClients(tenant.id, tenant.settings))[0]}
+          auxAuto={comptesFor(tenant.settings).auxAuto}
+          nextAux={c ? undefined : auxDepuisCode(tenant.settings, "client", (await prochainsCodesClients(tenant.id, tenant.settings))[0])}
           action={saveCustomerForm}
         />
 

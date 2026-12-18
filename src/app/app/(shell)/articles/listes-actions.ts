@@ -5,7 +5,8 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { joinValue } from "@/lib/valeurs";
-import { enregistrerFournisseur, fournisseursDe, prochainCodeFournisseur } from "@/lib/tiers";
+import { enregistrerFournisseur, fournisseursDe } from "@/lib/tiers";
+import { codeAuxFinal, confFournisseur, prochainsCodesFournisseurs } from "@/lib/codes";
 import { LISTES_ARTICLES, MAX_DIMENSIONS, dimensionsFor, familleDe, grillesFor, listesArticlesItems, masquesFor, sousFamillesFor, valeurListe, type Fournisseur, type ListeArticleKey, type Masque } from "@/lib/societe";
 
 type Res = { ok: true; value: string } | { ok: false; error: string };
@@ -83,8 +84,12 @@ export async function creerFournisseur(data: { code: string; name: string; conta
   const all = await fournisseursDe(tenant.id);
   const same = all.find((x) => x.name.toLowerCase() === f.name.toLowerCase());
   if (same) return { ok: true, value: same.name };
-  if (f.code && all.some((x) => x.code === f.code)) return { ok: false, error: `Le code fournisseur ${f.code} existe déjà` };
-  if (!f.code) f.code = prochainCodeFournisseur(all);
+  if (confFournisseur(tenant.settings).auto) f.code = (await prochainsCodesFournisseurs(tenant.id, tenant.settings))[0];
+  else if (!f.code) return { ok: false, error: "Le code fournisseur est obligatoire (mode manuel)" };
+  if (all.some((x) => x.code === f.code)) return { ok: false, error: `Le code fournisseur ${f.code} existe déjà` };
+  const rAux = await codeAuxFinal(tenant.id, tenant.settings, "fournisseur", f.code, "");
+  if (rAux.error) return { ok: false, error: rAux.error };
+  if (rAux.aux) f.profile = { ...(f.profile ?? {}), codeAux: rAux.aux };
   await enregistrerFournisseur(tenant.id, f, user.name);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Fournisseur ${f.code} « ${f.name} » créé depuis la fiche article` });
   return { ok: true, value: f.name };

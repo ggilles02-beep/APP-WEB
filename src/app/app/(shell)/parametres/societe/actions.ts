@@ -17,8 +17,9 @@ import { parseEuros } from "@/lib/money";
 import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey, MAX_DIMENSIONS, grillesFor, masquesFor } from "@/lib/societe";
 import { exemplePretAPorter } from "@/lib/declinaisons";
 import { readValues, type ValueItem } from "@/lib/valeurs";
-import { confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
+import { codeAuxFinal, confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
 import type { TenantSettings } from "@/lib/metiers";
+import { usageFamillesComptables } from "@/lib/familles-comptables";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -80,6 +81,12 @@ export async function saveComptes(f: FormData) {
       ventes: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`v_${r}`)])),
       tva: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`t_${r}`)])),
       reglements: Object.fromEntries(s0.paymentMethods.map((m) => [m, acc(`r_${m}`)])),
+      auxAuto: f.get("auxAuto") === "on",
+      collectifClient: acc("collectifClient") || "411000",
+      collectifFournisseur: acc("collectifFournisseur") || "401000",
+      auxPrefixeClient: acc("auxPrefixeClient").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
+      auxPrefixeFournisseur: acc("auxPrefixeFournisseur").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
+      auxLongueur: Math.min(10, Math.max(3, Math.round(Number(str(f, "auxLongueur"))) || 6)),
     };
   });
 }
@@ -325,7 +332,9 @@ export async function importData(f: FormData) {
       const code = (r.code || "").slice(0, 20) || (codesCli ? codesCli.shift() ?? null : null);
       if (code && usedCli.has(code)) { rejet(i, v.name, `Code ${code} déjà utilisé`); continue; }
       if (code) usedCli.add(code);
-      await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null });
+      const rAux = await codeAuxFinal(tenant.id, tenant.settings, "client", code, (r.code_auxiliaire || r.auxiliaire || "").slice(0, 15));
+      if (rAux.error) { rejet(i, v.name, rAux.error); continue; }
+      await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null, profile: rAux.aux ? { codeAux: rAux.aux } : {} });
       created++; crees.push([i + 2, code ?? "", v.name]);
     }
   } else redirect(`${SOCIETE_BASE}/import`);
@@ -342,4 +351,61 @@ export async function importData(f: FormData) {
   });
   const retour = `${SOCIETE_BASE}/import?ok=1&crees=${created}&ignores=${skipped}&type=${kind}&rapport=${rapport}`;
   redirect(lienRapport(rapport, retour));
+}
+
+/** Familles comptables des articles : création, modification et suppression (refusée tant que des articles y sont rattachés). */
+export async function saveFamillesComptables(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const retour = `${SOCIETE_BASE}/familles-comptables`;
+  const T = schema.famillesComptables;
+  const ids = f.getAll("fc_id").map(String);
+  const net = (k: string, i: number, max: number) => String(f.getAll(k)[i] ?? "").trim().slice(0, max);
+  const compte = (k: string, i: number) => net(k, i, 12).replace(/\s/g, "");
+  const existantes = new Map((await db.select().from(T).where(eq(T.tenantId, tenant.id))).map((x) => [x.id, x]));
+  const usage = await usageFamillesComptables(tenant.id);
+  const vus = new Set<string>();
+  let faits = 0;
+  const erreurs: string[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const code = net("fc_code", i, 12).toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    const label = net("fc_label", i, 60);
+    const avant = id ? existantes.get(id) : undefined;
+    if (id && f.get(`fc_del_${i}`) === "on" && avant) {
+      if ((usage.get(avant.code) ?? 0) > 0) { erreurs.push(`${avant.code} : ${usage.get(avant.code)} article(s) y sont rattachés`); continue; }
+      await db.delete(T).where(and(eq(T.id, id), eq(T.tenantId, tenant.id)));
+      faits++; continue;
+    }
+    if (!id && !code && !label) continue;
+    if (!code || !label) { erreurs.push("Code et libellé obligatoires"); continue; }
+    if (vus.has(code)) { erreurs.push(`Code ${code} en double`); continue; }
+    vus.add(code);
+    const v = { code, label, compteVente: compte("fc_vente", i), compteAchat: compte("fc_achat", i), compteTvaVente: compte("fc_tvav", i), compteTvaAchat: compte("fc_tvaa", i), compteStock: compte("fc_stock", i), active: f.get(`fc_actif_${i}`) === "on" };
+    if (avant) {
+      if (avant.code !== code && (usage.get(avant.code) ?? 0) > 0) { erreurs.push(`${avant.code} : le code ne peut plus changer, des articles y sont rattachés`); continue; }
+      await db.update(T).set(v).where(and(eq(T.id, id), eq(T.tenantId, tenant.id)));
+    } else {
+      if ([...existantes.values()].some((x) => x.code === code)) { erreurs.push(`Le code ${code} existe déjà`); continue; }
+      await db.insert(T).values({ ...v, tenantId: tenant.id });
+    }
+    faits++;
+  }
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Familles comptables des articles : ${faits} ligne(s) enregistrée(s)` });
+  revalidatePath("/app", "layout");
+  redirect(`${retour}?${erreurs.length ? "erreur=" + encodeURIComponent(erreurs.join(" · ")) : "ok=1"}`);
+}
+
+/** Création rapide d'une famille comptable (depuis une fiche article ou une saisie). */
+export async function creerFamilleComptable(data: { code: string; label: string; compteVente?: string; compteAchat?: string }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  const { user, tenant } = await requireManager();
+  const code = data.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 12);
+  const label = data.label.trim().slice(0, 60);
+  if (!code || !label) return { ok: false, error: "Code et libellé obligatoires" };
+  const T = schema.famillesComptables;
+  const deja = await db.query.famillesComptables.findFirst({ where: and(eq(T.tenantId, tenant.id), eq(T.code, code)), columns: { id: true } });
+  if (deja) return { ok: false, error: `Le code ${code} existe déjà` };
+  await db.insert(T).values({ tenantId: tenant.id, code, label, compteVente: (data.compteVente ?? "").replace(/\s/g, "").slice(0, 12), compteAchat: (data.compteAchat ?? "").replace(/\s/g, "").slice(0, 12) });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Famille comptable ${code} « ${label} » créée` });
+  revalidatePath("/app", "layout");
+  return { ok: true, code };
 }
