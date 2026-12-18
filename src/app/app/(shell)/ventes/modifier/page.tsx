@@ -115,7 +115,7 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
               )
             )}
 
-            {action === "client" && <ClientForm saleId={sale.id} current={sale.customerId} tenantId={tenant.id} />}
+            {action === "client" && (sale.cancelsSaleId || cancelledBy ? <p className="muted">Ce ticket ne peut pas être corrigé.</p> : <ClientForm saleId={sale.id} current={sale.customerId} tenantId={tenant.id} />)}
 
             {action === "vendeur" && <VendeurForm saleId={sale.id} current={sale.userId} tenantId={tenant.id} disabled={!isManager} />}
 
@@ -140,23 +140,21 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
             )}
 
             {action === "reglement" && (
-              sale.closureId ? (
-                <p className="muted">La journée de ce ticket est clôturée : ses règlements ne sont plus modifiables.</p>
+              sale.cancelsSaleId || cancelledBy ? (
+                <p className="muted">Ce ticket ne peut pas être corrigé.</p>
               ) : (
-                <>
-                  <p className="muted">Corrige le moyen de paiement en cas d&apos;erreur de saisie (le montant ne change pas).</p>
+                <form action={modifierReglement}>
+                  <input type="hidden" name="saleId" value={sale.id} />
                   {d.payments.map((p) => (
-                    <form key={p.id} action={modifierReglement} className="row" style={{ marginBottom: ".5rem" }}>
-                      <input type="hidden" name="saleId" value={sale.id} />
-                      <input type="hidden" name="paymentId" value={p.id} />
+                    <div key={p.id} className="row" style={{ marginBottom: ".5rem" }}>
                       <b style={{ minWidth: 90 }}>{euros(p.amountCents)}</b>
-                      <select name="method" defaultValue={p.method} style={{ flex: 1 }}>
+                      <select name={`m_${p.id}`} defaultValue={p.method} style={{ flex: 1 }}>
                         {tenant.settings.paymentMethods.map((m) => <option key={m} value={m}>{libellePaiement(tenant.settings, m)}</option>)}
                       </select>
-                      <button className="btn btn-primary" disabled={!isManager}>Modifier</button>
-                    </form>
+                    </div>
                   ))}
-                </>
+                  <button className="btn btn-primary" disabled={!isManager}>Annuler et refaire le ticket</button>
+                </form>
               )
             )}
           </div>
@@ -179,7 +177,7 @@ async function ClientForm({ saleId, current, tenantId }: { saleId: string; curre
         </select>
       </div>
       <div className="row">
-        <button className="btn btn-primary">Rattacher</button>
+        <button className="btn btn-primary">Annuler et refaire le ticket</button>
         <Link href="/app/clients?edit=new">+ Créer un client</Link>
       </div>
     </form>

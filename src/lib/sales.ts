@@ -412,7 +412,13 @@ export async function openTotals(tenantId: string, dayId?: string) {
  * Le ticket d'origine n'est jamais modifié ni supprimé.
  */
 export async function cancelSale(tenantId: string, userId: string, saleId: string, reason: string, settings?: TenantSettings) {
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => cancelSaleTx(tx, tenantId, userId, saleId, reason, settings));
+}
+
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** Corps de l'annulation, rejouable dans la transaction d'un autre traitement (remplacement d'un ticket). */
+export async function cancelSaleTx(tx: Tx, tenantId: string, userId: string, saleId: string, reason: string, settings?: TenantSettings) {
+  {
     const original = await tx.query.sales.findFirst({
       where: and(eq(schema.sales.id, saleId), eq(schema.sales.tenantId, tenantId)),
     });
@@ -526,5 +532,5 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
       }
     }
     return sale;
-  });
+  }
 }

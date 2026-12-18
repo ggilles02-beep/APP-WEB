@@ -2,16 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { TenantSettings } from "@/lib/metiers";
 import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
 import { cancelSale } from "@/lib/sales";
+import { remplacerTicket } from "@/lib/remplacement";
 import { freeFields } from "@/lib/navigation";
 import { socStr } from "@/lib/societe";
 import { droitsDe } from "@/lib/droits";
 import { logEvent } from "@/lib/events";
-import { flag } from "@/lib/articles";
 
 // Ces modifications ne touchent ni aux montants ni aux articles (données fiscales inaltérables) :
 // seuls le client, le vendeur, les champs libres et le moyen de paiement (avant clôture) sont modifiables.
@@ -49,37 +49,21 @@ export async function annulerTicket(form: FormData) {
   back("annulation", sale.number, msg);
 }
 
+/** Le client fait partie de l'empreinte du ticket : le changer = annulation puis nouveau ticket (le ticket d'origine n'est jamais modifié). */
 export async function rattacherClient(form: FormData) {
   const ctx = await requireUser();
-  const { tenant } = ctx;
+  const { tenant, user } = ctx;
   const sale = await loadSale(ctx, String(form.get("saleId")), "client");
   const customerId = String(form.get("customerId") ?? "") || null;
-  if (customerId) {
-    const c = await db.query.customers.findFirst({
-      where: and(eq(schema.customers.id, customerId), eq(schema.customers.tenantId, tenant.id)),
-    });
-    if (!c) throw new Error("Client introuvable");
+  let msg: string, numero = sale.number;
+  try {
+    const r = await remplacerTicket({ tenantId: tenant.id, userId: user.id, userName: user.name, saleId: sale.id, settings: tenant.settings, motif: "changement de client", customerId });
+    msg = `Ticket N° ${sale.number} annulé par le ticket N° ${r.annulation.number}, remplacé par le ticket N° ${r.sale.number}`;
+    numero = r.sale.number;
+  } catch (e) {
+    redirect(`/app/ventes/modifier?action=client&ticket=${sale.number}&err=${encodeURIComponent((e as Error).message)}`);
   }
-  // Fidélité (confort de l'audit) : les points du ticket suivent le client — retirés à l'ancien, donnés au nouveau.
-  let points = 0;
-  if (customerId !== sale.customerId && !sale.cancelsSaleId) {
-    const ancien = Number(sale.extra.points ?? 0);
-    if (ancien > 0 && sale.customerId) await db.update(schema.customers).set({ loyaltyPoints: sql`greatest(0, ${schema.customers.loyaltyPoints} - ${ancien})` }).where(eq(schema.customers.id, sale.customerId));
-    const reglages = tenant.settings.loyalty;
-    if (customerId && reglages?.enabled) {
-      const lignes = await db.query.saleLines.findMany({ where: eq(schema.saleLines.saleId, sale.id) });
-      const prods = await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, lignes.map((l) => l.productId).filter((x): x is string => !!x))), columns: { id: true, profile: true } });
-      const fid = new Set(prods.filter((p) => flag(p.profile, "fidelite")).map((p) => p.id));
-      const base = lignes.filter((l) => l.productId && fid.has(l.productId)).reduce((x, l) => x + l.totalCents, 0);
-      points = Math.max(0, Math.floor((base / 100) * reglages.pointsPerEuro));
-      if (points > 0) await db.update(schema.customers).set({ loyaltyPoints: sql`${schema.customers.loyaltyPoints} + ${points}` }).where(eq(schema.customers.id, customerId));
-    }
-  }
-  const extra = { ...sale.extra };
-  if (points > 0) extra.points = String(points); else delete extra.points;
-  await db.update(schema.sales).set({ customerId, extra }).where(eq(schema.sales.id, sale.id));
-  await logEvent({ tenantId: tenant.id, userId: ctx.user.id, userName: ctx.user.name, type: "correction", message: `Ticket N° ${sale.number} : client ${sale.customerId ? "changé" : "rattaché"}${customerId ? "" : " (retiré)"}${points ? `, ${points} point(s) de fidélité` : ""}` });
-  back("client", sale.number, "Client enregistré");
+  back("client", numero, msg);
 }
 
 export async function changerVendeur(form: FormData) {
@@ -110,20 +94,19 @@ export async function modifierLibres(form: FormData) {
   back("libres", sale.number, "Informations enregistrées");
 }
 
+/** Les règlements font partie de l'empreinte du ticket : les corriger = annulation puis nouveau ticket, même après la clôture de la journée d'origine. */
 export async function modifierReglement(form: FormData) {
   const ctx = await requireManager();
   const { tenant, user } = ctx;
   const sale = await loadSale(ctx, String(form.get("saleId")), "reglement");
-  const jour = sale.dayId ? await db.query.days.findFirst({ where: eq(schema.days.id, sale.dayId) }) : undefined;
-  if (sale.closureId || (jour && jour.status !== "open")) {
-    redirect(`/app/ventes/modifier?action=reglement&ticket=${sale.number}&err=${encodeURIComponent("Journée déjà fermée : règlement non modifiable")}`);
+  const reglements = [...form.keys()].filter((k) => k.startsWith("m_")).map((k) => ({ id: k.slice(2), method: String(form.get(k)) }));
+  let msg: string, numero = sale.number;
+  try {
+    const r = await remplacerTicket({ tenantId: tenant.id, userId: user.id, userName: user.name, saleId: sale.id, settings: tenant.settings, motif: "correction de règlement", reglements });
+    msg = `Ticket N° ${sale.number} annulé par le ticket N° ${r.annulation.number}, remplacé par le ticket N° ${r.sale.number}`;
+    numero = r.sale.number;
+  } catch (e) {
+    redirect(`/app/ventes/modifier?action=reglement&ticket=${sale.number}&err=${encodeURIComponent((e as Error).message)}`);
   }
-  const method = String(form.get("method"));
-  if (!tenant.settings.paymentMethods.includes(method)) throw new Error("Moyen de paiement non autorisé");
-  const paymentId = String(form.get("paymentId"));
-  const avant = await db.query.payments.findFirst({ where: and(eq(schema.payments.id, paymentId), eq(schema.payments.saleId, sale.id)) });
-  if (!avant) throw new Error("Règlement introuvable");
-  await db.update(schema.payments).set({ method }).where(and(eq(schema.payments.id, paymentId), eq(schema.payments.saleId, sale.id)));
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "correction", message: `Ticket N° ${sale.number} : règlement ${avant.method} → ${method} (${(avant.amountCents / 100).toFixed(2)} €)` });
-  back("reglement", sale.number, "Règlement modifié");
+  back("reglement", numero, msg);
 }
