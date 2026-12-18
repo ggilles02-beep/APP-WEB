@@ -47,6 +47,16 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     await p.goto(base + "/app/parametres/societe/comptes"); await p.waitForTimeout(800);
     await p.fill("input[name=auxPrefixeClient]", "CL"); await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1800);
     v("préfixe auxiliaire enregistré", sql(`select settings->'company'->'comptes'->>'auxPrefixeClient' from tenants where id='${T}'`) === "CL");
+    // 5. Longueur des codes : borne, baisse refusée, agrandissement confirmé
+    await p.goto(base + "/app/parametres/societe/clients"); await p.waitForTimeout(800);
+    v("longueur : minimum = valeur actuelle (codes existants)", await p.locator("input[name=longueur]").getAttribute("min") === "6");
+    await p.evaluate(() => { const i = document.querySelector("input[name=longueur]"); i.removeAttribute("min"); i.value = "4"; });
+    await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1500);
+    v("baisse refusée", p.url().includes("longueur-baisse"));
+    await p.goto(base + "/app/parametres/societe/clients"); await p.fill("input[name=longueur]", "8"); await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1500);
+    v("agrandissement sans confirmation refusé", p.url().includes("longueur-confirm"));
+    await p.goto(base + "/app/parametres/societe/clients"); await p.fill("input[name=longueur]", "8"); await p.check("input[name=confirmLongueur]"); await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1800);
+    v("agrandissement confirmé", sql(`select settings->'company'->'clients'->>'longueur' from tenants where id='${T}'`) === "8");
   } finally {
     await b.close();
     sql(`delete from tenants where id='${T}'`);

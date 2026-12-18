@@ -1,3 +1,4 @@
+import { codesExistants } from "@/lib/codes";
 import { famillesComptables, usageFamillesComptables } from "@/lib/familles-comptables";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { libellePaiement } from "@/lib/modes-paiement";
@@ -40,7 +41,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   const s = tenant.settings;
 
   let body: React.ReactNode;
-  if (rub.kind === "form") body = <GenericForm rub={rub} s={s} />;
+  if (rub.kind === "form") body = <GenericForm rub={rub} s={s} exist={rub.slug === "clients" ? await codesExistants(tenant.id) : undefined} />;
   else if (slug === "coordonnees") body = <Coordonnees s={s} name={tenant.name} />;
   else if (slug === "comptes") body = <ComptesForm s={s} />;
   else if (slug === "familles-comptables") body = await FamillesComptablesPage({ tenantId: tenant.id, erreur: sp.erreur });
@@ -74,6 +75,9 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     email: "Un compte existe déjà avec cette adresse e-mail.",
     mdp: "Le nouveau mot de passe doit faire au moins 10 caractères.",
     fichier: "Choisis un fichier CSV.",
+    "longueur-borne": "La longueur d'un code doit être comprise entre 3 et 10 chiffres.",
+    "longueur-baisse": "Des codes existent déjà : leur longueur ne peut plus être réduite, seulement agrandie.",
+    "longueur-confirm": "Coche la confirmation pour agrandir la longueur des codes.",
     taille: "Fichier trop volumineux (2 Mo maximum).",
   };
   return (
@@ -98,7 +102,7 @@ function Applied({ f }: { f: SocField }) {
   if (f.hint) return <small>{f.hint}{!f.applied && " Bientôt pris en compte."}</small>;
   return f.applied ? null : <small>Bientôt pris en compte</small>;
 }
-function GenericForm({ rub, s }: { rub: SocRubrique; s: TenantSettings }) {
+function GenericForm({ rub, s, exist }: { rub: SocRubrique; s: TenantSettings; exist?: { client: number; fournisseur: number } }) {
   const fields = rub.fields ?? [];
   return (
     <form action={saveRubrique} className="card soc-card">
@@ -125,13 +129,16 @@ function GenericForm({ rub, s }: { rub: SocRubrique; s: TenantSettings }) {
               ) : f.type === "textarea" ? (
                 <textarea name={f.key} rows={4} defaultValue={String(v ?? "")} />
               ) : (
-                <input name={f.key} type={f.type === "number" ? "number" : f.type} step="any" defaultValue={v === undefined ? "" : String(v)} />
+                <input name={f.key} type={f.type === "number" ? "number" : f.type} step={f.key.startsWith("longueur") ? 1 : "any"} {...(f.key.startsWith("longueur") ? { min: exist && (f.key === "longueurF" ? exist.fournisseur : exist.client) > 0 ? Number(v ?? 0) || 3 : 3, max: 10 } : {})} defaultValue={v === undefined ? "" : String(v)} />
               )}
               <span className="soc-hint"><Applied f={f} /></span>
             </div>
           );
         })}
       </div>
+      {exist && (exist.client > 0 || exist.fournisseur > 0) && (
+        <label className="chk"><input type="checkbox" name="confirmLongueur" /><span>Je confirme l'agrandissement d'une longueur de code : {exist.client} code(s) client et {exist.fournisseur} code(s) fournisseur existent déjà, ils ne changent pas, et la longueur ne pourra plus diminuer.</span></label>
+      )}
       <button className="btn btn-primary">Enregistrer</button>
     </form>
   );

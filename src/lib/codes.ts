@@ -96,3 +96,12 @@ export async function codeAuxFinal(tenantId: string, s: TenantSettings, type: Ty
   for (let i = 2; await auxPris(tenantId, type, aux, exceptId); i++) aux = (base + String(i)).slice(0, 15);
   return { aux };
 }
+
+/** Nombre de codes déjà créés par type : au-delà de zéro, la longueur du code ne peut plus que grandir (jamais diminuer). */
+export async function codesExistants(tenantId: string): Promise<{ client: number; fournisseur: number }> {
+  const rows = await db.select({ type: schema.customers.type, n: sql<number>`count(*)::int` }).from(schema.customers)
+    .where(and(eq(schema.customers.tenantId, tenantId), sql`${schema.customers.code} is not null and ${schema.customers.code} <> ''`))
+    .groupBy(schema.customers.type);
+  const g = (t: string) => rows.find((r) => r.type === t)?.n ?? 0;
+  return { client: g("client"), fournisseur: g("fournisseur") };
+}

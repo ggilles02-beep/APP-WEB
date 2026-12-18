@@ -5,7 +5,7 @@ import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
 
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 
-import { etablissementsFor } from "@/lib/societe";
+import { etablissementsFor, soc } from "@/lib/societe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -17,7 +17,7 @@ import { parseEuros } from "@/lib/money";
 import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey, MAX_DIMENSIONS, grillesFor, masquesFor } from "@/lib/societe";
 import { exemplePretAPorter } from "@/lib/declinaisons";
 import { readValues, type ValueItem } from "@/lib/valeurs";
-import { codeAuxFinal, confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
+import { codesExistants, codeAuxFinal, confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
 import type { TenantSettings } from "@/lib/metiers";
 import { usageFamillesComptables } from "@/lib/familles-comptables";
 
@@ -39,6 +39,20 @@ export async function saveRubrique(f: FormData) {
   const slug = str(f, "slug");
   const found = findRubrique(slug);
   if (!found || found.rub.kind !== "form") redirect(SOCIETE_BASE + "/coordonnees");
+  if (slug === "clients") {
+    // Longueur des codes : entre 3 et 10 chiffres ; une fois des codes créés, elle ne peut qu'augmenter, avec confirmation.
+    const { tenant } = await requireManager();
+    const exist = await codesExistants(tenant.id);
+    let change = false;
+    for (const [cle, def, n] of [["longueur", 6, exist.client], ["longueurF", 4, exist.fournisseur]] as const) {
+      const v = Math.round(Number(str(f, cle).replace(",", ".")) || 0);
+      const cur = Math.round(Number(soc(tenant.settings, "clients", cle) ?? def)) || def;
+      if (v < 3 || v > 10) redirect(`${SOCIETE_BASE}/clients?err=longueur-borne`);
+      if (n > 0 && v < cur) redirect(`${SOCIETE_BASE}/clients?err=longueur-baisse`);
+      if (n > 0 && v > cur) change = true;
+    }
+    if (change && f.get("confirmLongueur") !== "on") redirect(`${SOCIETE_BASE}/clients?err=longueur-confirm`);
+  }
   await saveSettings(slug, found.rub.label, (s) => {
     const out: Record<string, string | number | boolean> = {};
     for (const fl of found.rub.fields ?? []) {
