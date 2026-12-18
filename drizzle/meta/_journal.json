@@ -414,6 +414,13 @@
       "when": 1798904403000,
       "tag": "0058_couleurs_palette",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798904463000,
+      "tag": "0059_couleurs_categories_restaurees",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ type Exec = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const STATUTS_SERIE: Record<string, { label: string; color: string; bg: string }> = {
   stock: { label: "En stock", color: "#047857", bg: "#d1fae5" },
   transit: { label: "En transit", color: "#92400e", bg: "#fef3c7" },
-  vendu: { label: "Vendu", color: "#0e3a5f", bg: "#dcebf7" },
+  vendu: { label: "Vendu", color: "#1d4ed8", bg: "#dbeafe" },
   sorti: { label: "Sorti du stock", color: "#6b7280", bg: "#f3f4f6" },
 };
 export const seriesActives = (s: TenantSettings) => s.modules?.series === true;

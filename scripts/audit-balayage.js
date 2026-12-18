@@ -24,7 +24,52 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
       const m = await p.evaluate(() => {
         const de = document.documentElement; const main = document.querySelector("main") || document.body;
         const coupes = [...main.querySelectorAll("label,th,button,h1,h2,h3,legend,span,a,td")].filter((e) => e.children.length === 0 && e.textContent.trim().length > 3 && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== "visible" && getComputedStyle(e).textOverflow === "ellipsis").length;
-        return { sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
+        // Éléments qui se recouvrent (GYL 18 déc.) : texte, champs ou boutons dont les rectangles visibles se superposent sans emboîtement.
+        const vis = (e) => {
+          let r = e.getBoundingClientRect(); let l = r.left, t = r.top, rr = r.right, bb = r.bottom;
+          for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+            const cs = getComputedStyle(a);
+            if (cs.display === "none") return null;
+            if (cs.overflow !== "visible" || cs.overflowX !== "visible" || cs.overflowY !== "visible") { const q = a.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); rr = Math.min(rr, q.right); bb = Math.min(bb, q.bottom); }
+          }
+          return rr - l > 3 && bb - t > 3 ? { l, t, r: rr, b: bb } : null;
+        };
+        const cand = [...main.querySelectorAll("input:not([type=hidden]),select,textarea,button,label,th,td,a,h1,h2,h3,legend,p,small")].filter((e) => {
+          const cs = getComputedStyle(e);
+          if (cs.visibility === "hidden") return false;
+          // menus déroulants, bulles et éléments flottants : volontairement superposés, ignorés
+          for (let a = e; a && a !== main; a = a.parentElement) { const c2 = getComputedStyle(a); if (c2.position === "absolute" || c2.position === "fixed" || c2.position === "sticky" || c2.opacity === "0" || c2.pointerEvents === "none" || a.hidden || a.tagName === "DETAILS" && !a.open && a !== e) return false; }
+          if (e.matches("label,td,th,a,p,small,h1,h2,h3,legend,button") && ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1) && !e.querySelector("input,select")) return false;
+          return true;
+        }).slice(0, 700);
+        const rects = cand.map((e) => ({ e, v: vis(e) })).filter((x) => x.v);
+        let chev = 0; let exemple = "";
+        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+          const A = rects[i], B = rects[j];
+          if (A.e.contains(B.e) || B.e.contains(A.e)) continue;
+          const w = Math.min(A.v.r, B.v.r) - Math.max(A.v.l, B.v.l), h = Math.min(A.v.b, B.v.b) - Math.max(A.v.t, B.v.t);
+          if (w > 4 && h > 4) { chev++; if (!exemple) exemple = (A.e.textContent || A.e.name || A.e.tagName).trim().slice(0, 25) + " × " + (B.e.textContent || B.e.name || B.e.tagName).trim().slice(0, 25); }
+        }
+        // Titre de section répétant l'en-tête de colonne du tableau qui le suit (ex. « Modules et rubriques » + « Module / rubrique »)
+        const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z]+/).filter((w) => w.length > 2).map((w) => w.replace(/s$/, "")).sort().join(" ");
+        let dblTitre = "";
+        for (const t of main.querySelectorAll("table")) {
+          const ths = [...t.querySelectorAll("th")].map((h) => norm(h.textContent || "")).filter(Boolean);
+          if (!ths.length) continue;
+          let prev = t.closest(".table-wrap, .vt-scroll, div") || t; let h = null;
+          for (let e = t, n = 0; e && n < 4 && !h; e = e.parentElement, n++) { let q = e.previousElementSibling; if (q && /^(H[1-4]|LEGEND)$|se-sub|se-h|vt-head/.test(q.tagName + " " + q.className) || (q && q.querySelector && q.querySelector(":scope > b, :scope > h2, :scope > h3"))) h = q; }
+          if (h) { const ht = norm((h.querySelector("b,h2,h3") || h).textContent || ""); if (ht && ths.includes(ht)) dblTitre = (h.textContent || "").trim().slice(0, 30); }
+        }
+        // Cartes de liste côte à côte (.vt-grid) : toutes de même largeur et de même hauteur par rangée
+        let inegal = "";
+        for (const g of main.querySelectorAll(".vt-grid")) {
+          const cs = [...g.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
+          if (cs.length > 1) { const w = cs.map((r) => Math.round(r.width)); if (Math.max(...w) - Math.min(...w) > 2) inegal = "largeurs " + w.join("/"); }
+        }
+        const mr = main.getBoundingClientRect(); const mw = mr.width;
+        const droite = Math.max(0, ...[...main.querySelectorAll("*")].map((e) => { const q = e.getBoundingClientRect(); return q.width > 0 ? q.right : 0; }));
+        const vide = mw > 1000 ? Math.round(mr.right - 32 - droite) : 0;
+        return { inegal, dblTitre, chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
       });
       const pbs = [];
       if (st >= 400) pbs.push("HTTP " + st);
@@ -32,6 +77,10 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
       if (erreurs.length) pbs.push("JS: " + erreurs[0]);
       if (m.sx > 4) pbs.push("débordement horizontal +" + m.sx);
       if (m.coupes > 0) pbs.push(m.coupes + " texte(s) coupé(s)");
+      if (m.dblTitre) pbs.push("titre répété dans l'en-tête du tableau : " + m.dblTitre);
+      if (m.inegal) pbs.push("cartes de liste inégales : " + m.inegal);
+      if (m.chev > 0) pbs.push(m.chev + " recouvrement(s) : " + m.exemple);
+      if (m.vide > 250) pbs.push("vide à droite " + m.vide + " px");
       if (m.sy > 40 && u.includes("caisse")) pbs.push("défilement vertical +" + m.sy);
       if (pbs.length) rapport.push([w, u, pbs.join(" ; ")]);
     }

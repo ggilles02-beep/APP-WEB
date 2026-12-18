@@ -24,7 +24,7 @@ export default async function TachesPlanifiees({ searchParams }: { searchParams:
       {sp.ok && <p className="ok">Enregistré.</p>}
       {sp.lance && <p className="ok">Tâche exécutée (voir le journal).</p>}
       {sp.err && ERR[sp.err] && <p className="error">{ERR[sp.err]}</p>}
-      <form action={ajouterTache} className="card row filtres-1l" style={{ alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".4rem" }}>
+      <form action={ajouterTache} className="card row tache-f" style={{ alignItems: "flex-end", flexWrap: "wrap", marginBottom: ".4rem" }}>
         <div className="field"><label htmlFor="t-n">Nom</label><input id="t-n" name="nom" maxLength={120} /></div>
         <div className="field"><label htmlFor="t-t">Tâche</label><select id="t-t" name="type" defaultValue="abonnements">{Object.entries(TYPES_TACHE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
         <div className="field"><label htmlFor="t-ti">Titre du rappel</label><input id="t-ti" name="titre" maxLength={160} /></div>

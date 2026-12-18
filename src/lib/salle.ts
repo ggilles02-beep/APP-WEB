@@ -23,7 +23,7 @@ export function planningFor(s: TenantSettings) {
 }
 
 export const RDV_STATUTS: Record<string, { label: string; bg: string; color: string }> = {
-  prevu: { label: "Prévu", bg: "#e0ecf8", color: "#0e3a5f" },
+  prevu: { label: "Prévu", bg: "#e0ecf8", color: "#0c3558" },
   arrive: { label: "Arrivé", bg: "#fef3c7", color: "#92400e" },
   termine: { label: "Encaissé", bg: "#d1fae5", color: "#047857" },
   absent: { label: "Absent", bg: "#fee2e2", color: "#b91c1c" },

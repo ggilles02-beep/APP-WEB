@@ -39,7 +39,7 @@ export default async function Doublons({ searchParams }: { searchParams: Promise
       <nav className="tabs">
         {(Object.keys(TYPES) as (keyof typeof TYPES)[]).map((k) => <Link key={k} href={`?type=${k}`} className={`tab ${k === type ? "on" : ""}`}>{TYPES[k]}</Link>)}
       </nav>
-      {!regles.actif && <p className="muted">Alerte à l&apos;enregistrement désactivée : <Link href="/app/parametres/societe/doublons">Paramètres › Société › Gestion des doublons</Link></p>}
+      {!regles.actif && <p className="muted">Alerte à l&apos;enregistrement désactivée : <Link href="/app/parametres/societe/clients?onglet=doublons">Paramètres › Société › Gestion des doublons</Link></p>}
       <ZoneAjustee>
         <table className="list doublons">
           <thead><tr><th>Fiches</th><th>Motif</th><th /></tr></thead>

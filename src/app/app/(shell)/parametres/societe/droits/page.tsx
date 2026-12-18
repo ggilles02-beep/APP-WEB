@@ -27,14 +27,14 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
   const nb = (code: string) => users.filter((u) => u.role !== "gerant" && (affect[u.id] ?? "VENDEUR") === code).length;
 
   return (
-    <div className="se-page dr-page">
+    <div className="se-page dr-droits">
       <div className="row"><h1>Droits et autorisations</h1></div>
       {sp.ok && <p className="ok">Enregistré.</p>}
       {sp.err && ERR[sp.err] && <p className="error">{ERR[sp.err]}</p>}
 
       <section className="card">
-        <h2 className="se-h">Profils</h2>
         <div className="dr-profils">
+          <b className="dr-titre">Profils</b>
           {profils.map((x) => (
             <Link key={x.code} href={`?profil=${encodeURIComponent(x.code)}`} className={`dr-profil${x.code === p.code ? " on" : ""}`}>
               {x.label} <small>{x.code === "GERANT" ? "tous les droits" : `${nb(x.code)} utilisateur${nb(x.code) > 1 ? "s" : ""}`}</small>
@@ -61,14 +61,15 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
         </div>
         <div className="dr-cols">
           <div>
-            <h3 className="se-sub">Modules et rubriques</h3>
             <GrilleDroits mods={cat} modules={p.modules} rubriques={p.rubriques} lecture={lecture} />
           </div>
           <div>
             <h3 className="se-sub">Actions sensibles</h3>
+            <div className="dr-actions">
             {ACTIONS.map((a) => (
               <label key={a.key} className="chk se-chk"><input type="checkbox" name={`a:${a.key}`} defaultChecked={(p.actions[a.key] ?? ACTIONS_OUI_PAR_DEFAUT[a.key]) === true} disabled={lecture} /><span>{a.label}</span></label>
             ))}
+            </div>
             <label className="dr-remise">Remise maximale
               <input name="remiseMax" inputMode="decimal" defaultValue={p.remiseMax} disabled={lecture} aria-label="Remise maximale en pourcentage" /> %
             </label>

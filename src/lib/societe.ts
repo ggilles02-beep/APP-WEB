@@ -318,6 +318,14 @@ export const SOCIETE_TREE: SocGroup[] = [
 ];
 
 export const SOCIETE_BASE = "/app/parametres/societe";
+/** Rubriques regroupées en onglets sous une rubrique parente (GYL 18 déc.). Les anciennes adresses redirigent vers le parent. */
+export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
+  defaut: [{ slug: "defaut", label: "Valeurs par défaut" }, { slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
+  clients: [{ slug: "clients", label: "Codes et délais" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
+  dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "passation", label: "Passation comptable" }],
+};
+export const PARENT_RUBRIQUE: Record<string, string> = Object.fromEntries(Object.entries(ONGLETS_RUBRIQUE).flatMap(([p, l]) => l.filter((o) => o.slug !== p).map((o) => [o.slug, p])));
+
 export function findRubrique(slug: string) {
   for (const g of SOCIETE_TREE) {
     const r = g.items.find((i) => i.slug === slug);
@@ -425,16 +433,18 @@ export function formatClient(s: TenantSettings, v: { name: string; email?: strin
 }
 
 // ---- Listes de choix de la fiche client (Paramètres société > Listes de choix) ----
+/** Régions de France : 13 métropolitaines puis 5 d'outre-mer (GYL 18 déc.). Complétées sans doublon dans les listes existantes. */
+export const REGIONS_FRANCE = ["Auvergne-Rhône-Alpes", "Bourgogne-Franche-Comté", "Bretagne", "Centre-Val de Loire", "Corse", "Grand Est", "Hauts-de-France", "Île-de-France", "Normandie", "Nouvelle-Aquitaine", "Occitanie", "Pays de la Loire", "Provence-Alpes-Côte d'Azur", "Guadeloupe", "Martinique", "Guyane", "La Réunion", "Mayotte"];
 export type ListeKey = "civilites" | "formes" | "pays" | "regions" | "nationalites" | "langues" | "zones" | "origines" | "secteurs";
 export const LISTES: Record<ListeKey, { label: string; def: string[] }> = {
   civilites: { label: "Civilités", def: ["M.", "Mme"] },
   formes: { label: "Formes juridiques", def: ["EI", "Micro-entreprise", "EURL", "SARL", "SAS", "SASU", "SA", "SCI", "SNC", "Association"] },
   pays: { label: "Pays", def: ["France", "Guadeloupe", "Martinique", "Guyane", "La Réunion", "Mayotte", "Belgique", "Suisse", "Luxembourg", "Allemagne", "Espagne", "Italie", "Royaume-Uni", "États-Unis", "Canada"] },
-  regions: { label: "Régions", def: [] },
+  regions: { label: "Régions", def: REGIONS_FRANCE },
   nationalites: { label: "Nationalités", def: ["Française", "Belge", "Suisse", "Allemande", "Espagnole", "Italienne", "Britannique", "Américaine"] },
   langues: { label: "Langues", def: ["Français", "Anglais", "Espagnol", "Allemand", "Italien", "Créole"] },
   zones: { label: "Zones", def: ["Centre-ville", "Agglomération", "Département", "Hors département"] },
-  origines: { label: "Origines (comment le client nous a connus)", def: ["Passage", "Bouche-à-oreille", "Recommandation", "Internet", "Réseaux sociaux", "Publicité", "Salon / événement"] },
+  origines: { label: "Origines du client", def: ["Passage", "Bouche-à-oreille", "Recommandation", "Internet", "Réseaux sociaux", "Publicité", "Salon / événement"] },
   secteurs: { label: "Secteurs d'activité", def: ["Commerce", "Restauration", "Hôtellerie", "Services", "Artisanat", "Industrie", "Santé", "Administration", "Association"] },
 };
 export function listesFor(s: TenantSettings): Record<ListeKey, string[]> {
@@ -444,7 +454,11 @@ export function listesFor(s: TenantSettings): Record<ListeKey, string[]> {
 export function listesItems(s: TenantSettings): Record<ListeKey, ValueItem[]> {
   const items = (s.company?.listesItems ?? {}) as Record<string, ValueItem[]>;
   const saved = (s.company?.listes ?? {}) as Partial<Record<ListeKey, string[]>>;
-  return Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, items[`c_${k}`] ?? (saved[k] ?? LISTES[k].def).map((v) => ({ code: "", label: v, active: true }))])) as Record<ListeKey, ValueItem[]>;
+  const out = Object.fromEntries((Object.keys(LISTES) as ListeKey[]).map((k) => [k, items[`c_${k}`] ?? (saved[k] ?? LISTES[k].def).map((v) => ({ code: "", label: v, active: true }))])) as Record<ListeKey, ValueItem[]>;
+  // Régions : les régions de France absentes sont ajoutées à la suite (sans toucher aux valeurs déjà saisies).
+  const deja = new Set(out.regions.map((x) => x.label.trim().toLowerCase()));
+  out.regions = [...out.regions, ...REGIONS_FRANCE.filter((r) => !deja.has(r.toLowerCase())).map((r) => ({ code: "", label: r, active: true }))];
+  return out;
 }
 
 // ---- Listes de choix de la fiche article (Paramètres société > Listes de choix (articles)) ----
@@ -462,7 +476,7 @@ export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: stri
   etiquettes: { label: "Modèles d'étiquettes", def: ["Étiquette standard", "Étiquette rayon"] },
   tarifs: { label: "Catégories de tarif", def: ["Tarif normal", "Promotion", "Déstockage"] },
   unites: { label: "Unités de facturation", def: ["Pièce", "Kg", "Litre", "Mètre", "Heure", "Lot"] },
-  valeursOptions: { label: "Valeurs des groupes d'options (restauration)", def: ["Saignant", "À point", "Bien cuit", "Poivre", "Roquefort", "Frites", "Salade", "Légumes"], hint: "Ex. Frites +1,50 (supplément après le +)" },
+  valeursOptions: { label: "Options de restauration", def: ["Saignant", "À point", "Bien cuit", "Poivre", "Roquefort", "Frites", "Salade", "Légumes"], hint: "Ex. Frites +1,50 (supplément après le +)" },
 };
 export function listesArticlesFor(s: TenantSettings): Record<ListeArticleKey, string[]> {
   const items = listesArticlesItems(s);

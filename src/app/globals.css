@@ -148,7 +148,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .crumb-mod { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; white-space: nowrap; }
 .crumbs .sep { color: #d0d5dd; }
 .topbar-date { font-size: .88rem; text-transform: capitalize; }
-.main { padding: 1.75rem 2rem 3rem; width: 100%; max-width: 1400px; }
+.main { padding: 1.75rem 2rem 3rem; width: 100%; max-width: none; }
 .tabbar { display: none; }
 
 /* ============ Accueil ============ */
@@ -663,13 +663,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---- Paramètres société ---- */
 .soc-path { margin: 0 0 .2rem; font-size: .85rem; }
-.soc-card { max-width: 900px; }
+.soc-card { max-width: none; }
 .soc-card h3 { margin: 1.4rem 0 .6rem; font-size: 1rem; }
 .soc-hint small { display: block; color: var(--muted); font-size: .78rem; margin-top: .25rem; }
 .soc-table input, .soc-table select { width: 100%; min-width: 90px; }
 .soc-table input.acc, .soc-card input.acc { max-width: 140px; font-variant-numeric: tabular-nums; }
 .soc-table td { padding: .35rem .4rem; }
-.soc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 1100px; }
+.soc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: none; }
 .soc-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
 .soc-exports { list-style: none; margin: 0; padding: 0; }
 .soc-exports li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-top: 1px solid var(--border); }
@@ -2955,9 +2955,9 @@ form.filtres-1l > .field { flex: 0 0 auto; }
 /* Droits et autorisations : le bloc du profil (grille + actions sensibles) a besoin d'environ 780 px ; il passe au-dessus des utilisateurs
    quand l'écran est trop étroit, au lieu de se superposer (GYL 15 déc.). */
 .dim-cols.dr-deux { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-.dr-deux .dr-cols { grid-template-columns: minmax(0, 1fr) 300px; }
+.dr-deux .dr-cols { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
 .dr-deux .dr-cols > div { min-width: 0; }
-@media (max-width: 1599px) {
+@media (max-width: 1899px) {
   .dim-cols.dr-deux { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -3125,3 +3125,101 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .tva-bloc .tva-table th, .tva-bloc .tva-table td { padding: .1rem .7rem .1rem 0; line-height: 1.2; }
 .tva-bloc .tva-table input { margin: 0; width: 15px; height: 15px; }
 .tva-bloc > small { display: block; margin-top: .15rem; }
+
+/* Droits : la grille ne déborde jamais sur les actions sensibles ; pleine largeur (GYL 18 déc.) */
+.dr-droits { width: 100%; }
+.dr-droits .dr-cols > div:first-child { overflow-x: auto; }
+.dr-droits table.dr-grille { width: 100%; }
+@media (max-width: 760px) { .dr-droits .dr-cols { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* Listes de choix clients serrées (GYL 18 déc.) : sur toute la largeur, lignes basses, sans retour à la ligne, défilement interne ajusté à l'écran */
+.vt-grid.vt-serre { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .6rem; }
+.vt-serre .vt-scroll { max-height: max(220px, calc((100vh - 250px) / 2)); }
+.vt-serre .vt-table th, .vt-serre .vt-table td { padding: .1rem .3rem; white-space: nowrap; }
+.vt-serre .vt-table input:not([type=checkbox]) { min-height: 26px; height: 26px; padding: .1rem .4rem; font-size: .82rem; }
+.vt-serre .vt-ord button { width: 22px; height: 22px; }
+.vt-serre .vt-head { margin-bottom: .2rem; }
+.vt-serre .vt-foot { margin-top: .3rem; }
+
+/* Pied du menu : identité sur une ligne, actions (affichage, langue, déconnexion) sur la suivante, rien de coupé ni superposé (GYL 18 déc.) */
+.sidebar .sb-user { flex-wrap: wrap; row-gap: .35rem; align-items: center; }
+.sidebar .sb-user > div:nth-child(2) { flex: 1 1 calc(100% - 52px); min-width: 0; }
+.sidebar .sb-user > div:nth-child(2) small { display: block; white-space: nowrap; }
+.sidebar .sb-user .sb-langue { flex: 1 1 auto; min-width: 0; }
+.sidebar .sb-user .sb-langue select { width: 100%; max-width: none; }
+/* Tuiles de l'accueil : descriptions entières, tuiles plus larges, toutes de même hauteur */
+.mod-tiles-corner { grid-template-columns: repeat(3, minmax(236px, 320px)); }
+.mod-tiles-corner .mod-tile small { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.mod-tiles-corner { grid-auto-rows: 1fr; }
+/* Tâches planifiées : les champs passent à la ligne au lieu de se recouvrir */
+.tache-f { display: flex; flex-wrap: wrap; gap: .4rem .6rem; }
+.tache-f .field { flex: 0 0 auto; min-width: 0; }
+.tache-f .field input:not([type=time]):not([type=number]) { min-width: 150px; }
+.tache-f .field select { min-width: 110px; }
+.tache-f .field input[type=time], .tache-f .field input[type=number] { width: 110px; }
+.tache-f .field label { white-space: nowrap; }
+
+/* Droits et autorisations : en-tête serré (GYL 18 déc.) */
+.dr-droits { gap: .35rem; }
+.dr-droits > .row { margin: 0; }
+.dr-droits > .row h1 { margin: 0; font-size: 1.15rem; line-height: 1.2; }
+.dr-droits .card { padding: .35rem .6rem; }
+.dr-droits .dr-profils { gap: .3rem; }
+.dr-droits .dr-titre { font-size: .9rem; color: #0e3a5f; margin-right: .3rem; }
+.dr-droits .dr-profil { padding: .1rem .55rem; font-size: .8rem; }
+.dr-droits .dr-nouveau input { width: 130px; }
+.dr-droits .se-actions { margin: 0 0 .2rem; gap: .5rem; }
+.dr-droits .se-actions .se-h { font-size: .9rem; }
+.dr-droits .se-sub { margin: 0 0 .1rem; line-height: 1.1; }
+.dr-droits .dr-cols { gap: .8rem; }
+.dr-droits table.dr-grille th { padding-top: .05rem; padding-bottom: .05rem; }
+.dr-droits .dr-actions { column-width: 330px; column-gap: 1rem; }
+.dr-droits .dr-actions .se-chk { break-inside: avoid; margin: 0 0 .05rem; }
+.dr-droits .dr-remise { margin-top: .25rem; }
+.dr-droits .dim-cols, .dim-cols.dr-deux { gap: .5rem; }
+
+/* Listes de choix clients : zones de liste serrées (GYL 18 déc.) */
+.shell main .vt-grid.vt-serre { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .5rem; align-items: start; }
+.shell main .vt-serre .vt { border: 1px solid var(--border); border-radius: 8px; padding: .3rem .45rem; display: grid; grid-template-columns: 1fr auto; column-gap: .4rem; align-items: center; }
+.shell main .vt-serre .vt-head { grid-column: 1 / -1; margin: 0 0 .15rem; }
+.shell main .vt-serre .vt-scroll { grid-column: 1 / -1; max-height: 126px; border: 1px solid var(--border); border-radius: 6px; }
+.shell main .vt-serre .vt-foot { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: .3rem; margin: .25rem 0 0; }
+.shell main .vt-serre .vt-foot .btn { min-height: 24px; height: 24px; padding: 0 .5rem; font-size: .78rem; white-space: nowrap; }
+.shell main .vt-serre .vt-paste { grid-column: 1 / -1; margin-top: .25rem; }
+.shell main .vt-serre table.list th, .shell main .vt-serre table.list td { padding: .08rem .3rem; line-height: 1.2; white-space: nowrap; }
+.shell main .vt-serre table.list th { font-size: .66rem; }
+.shell main .vt-serre .vt-table input:not([type=checkbox]):not([type=hidden]) { height: 22px; min-height: 0; padding: 0 .35rem; font-size: .8rem; border-radius: 4px; }
+.shell main .vt-serre .vt-table input[type=checkbox] { width: 14px; height: 14px; }
+.shell main .vt-serre .vt-ord button { width: 20px; height: 20px; margin-right: 1px; }
+.shell main .vt-serre .icon-btn { width: 22px; height: 22px; min-height: 0; padding: 0; }
+.shell main .vt-grid.vt-serre { align-items: stretch; }
+.shell main .vt-serre .vt-scroll { max-height: 104px; }
+.shell main .vt-serre .vt-head b { white-space: nowrap; }
+
+/* Droits : un seul intitulé « Module / rubrique » (en-tête de colonne) ; « Actions sensibles » aligné sur cet en-tête */
+.dr-droits .dr-cols > div:last-child > .se-sub { height: 26px; display: flex; align-items: center; margin: 0; padding-left: .2rem; background: #f9fafb; border: 1px solid var(--border); border-radius: 6px 6px 0 0; font-size: .7rem; }
+/* Grille à 12 pistes */
+
+/* Module affiché en haut : en majuscules comme les boutons du menu (GYL 18 déc.) */
+.crumb-mod { text-transform: uppercase; letter-spacing: .02em; font-size: .9rem; }
+
+/* Symbole Rivtek à la place de la lettre dans le carré du menu (maquette validée par GYL le 18 déc.) */
+.sb-logo { background: transparent; box-shadow: none; padding: 0; overflow: hidden; }
+.sb-logo img { width: 100%; height: 100%; display: block; border-radius: inherit; }
+
+/* Listes de choix clients : toutes les cartes à la même largeur et la même hauteur, grille régulière (GYL 18 déc.) */
+.shell main .vt-grid.vt-serre { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-rows: 1fr; gap: .45rem; align-items: stretch; }
+.shell main .vt-grid.vt-serre .vt, .shell main .vt-grid.vt-serre .vt:has(input) { grid-column: auto; grid-row: auto; order: 0; align-content: start; min-width: 0; }
+.shell main .vt-grid.vt-serre .vt .vt-scroll, .shell main .vt-grid.vt-serre .vt:has(input[name="regions__label"]) .vt-scroll { max-height: 92px; }
+.shell main .vt-grid.vt-serre .vt-head b { overflow: hidden; text-overflow: ellipsis; }
+.shell main .vt-grid.vt-serre .vt table.list { table-layout: fixed; width: 100%; }
+.shell main .vt-grid.vt-serre .vt table.list th:first-child, .shell main .vt-grid.vt-serre .vt table.list td:first-child { width: 42px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:nth-last-child(2), .shell main .vt-grid.vt-serre .vt table.list td:nth-last-child(2) { width: 34px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:last-child, .shell main .vt-grid.vt-serre .vt table.list td:last-child { width: 26px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:nth-child(2):nth-last-child(4), .shell main .vt-grid.vt-serre .vt table.list td:nth-child(2):nth-last-child(4) { width: 70px !important; }
+.shell main .vt-grid.vt-serre .vt-table input:not([type=checkbox]):not([type=hidden]) { font-size: .78rem; padding: 0 .25rem; }
+@media (max-width: 1000px) { .shell main .vt-grid.vt-serre { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; } }
+
+/* Listes de choix : rien ne dépasse à 1366 (indication serrée sous la liste) */
+.shell main .vt-grid.vt-serre .vt .hint { margin: .15rem 0 0; font-size: .74rem; line-height: 1.15; }
+.shell main .vt-grid.vt-serre .vt .vt-scroll { max-height: 92px; }
