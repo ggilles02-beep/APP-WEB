@@ -1,3 +1,4 @@
+import { tvaDossier } from "@/lib/tva";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, gte, sql } from "drizzle-orm";
@@ -100,7 +101,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         categories={cats.map((c) => ({ id: c.id, name: c.name + (c.active ? "" : " (désactivée)") }))}
         productTypes={s.productTypes.map((t) => ({ key: t, label: PRODUCT_TYPES[t] }))}
         vatRates={s.vatRates.map((r) => ({ rate: r, label: formatVat(r) }))}
-        defaultVat={Number(soc(s, "defaut", "tva")) || s.vatRates[0]}
+        defaultVat={tvaDossier(s)}
         suppliers={[...fourn].sort()}
         others={all.filter((x) => x.id !== p?.id && x.parentId !== p?.id).map((x) => ({ id: x.id, label: (x.sku ? `${x.sku} · ` : "") + x.name }))}
         customFields={s.productFields.filter((f) => !REPRIS.has(f.key))}
