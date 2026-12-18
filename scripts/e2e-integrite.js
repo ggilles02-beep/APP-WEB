@@ -25,5 +25,34 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   } finally { sql(`update sales set total_cents=${tot} where id='${s}'`); }
   await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
   v("remise en état : chaîne intacte", /Chaîne intacte/.test(await p.locator("body").innerText()));
+  // ticket en version 2 : règlement, client et arrondi dans l'empreinte
+  for (let i = 0; i < 3; i++) { await p.goto(base + "/app/journee/ouverture"); const bt = await p.$("button:has-text('Ouvrir la journée')"); if (!bt) break; await bt.click(); await p.waitForTimeout(1500); }
+  await p.goto(base + "/app/caisse"); await p.waitForTimeout(2000);
+  await p.locator('button.pos-product:has-text("Article auto")').first().click(); await p.waitForTimeout(400);
+  await p.locator("button:has-text('Espèces')").first().click(); await p.waitForTimeout(2500);
+  const s2 = sql(`select id from sales where tenant_id='${tenant}' and hash_version=2 order by created_at desc limit 1`);
+  v("nouveau ticket en version 2", !!s2);
+  await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+  v("chaîne intacte avec le ticket v2", /Chaîne intacte/.test(await p.locator("body").innerText()));
+  const pay = sql(`select id||':'||amount_cents||':'||method from payments where sale_id='${s2}' limit 1`).split(":");
+  try {
+    sql(`update payments set method='cb' where id='${pay[0]}'`);
+    await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+    v("règlement modifié en base : rupture détectée", /anomalie/.test(await p.locator("body").innerText()));
+  } finally { sql(`update payments set method='${pay[2]}' where id='${pay[0]}'`); }
+  try {
+    sql(`update sales set extra = extra || '{"arrondi":"-3"}'::jsonb where id='${s2}'`);
+    await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+    v("arrondi modifié en base : rupture détectée", /anomalie/.test(await p.locator("body").innerText()));
+  } finally { sql(`update sales set extra = extra - 'arrondi' where id='${s2}'`); }
+  await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+  v("remis en état : chaîne intacte", /Chaîne intacte/.test(await p.locator("body").innerText()));
+  // annulation d'un ticket v2 : le ticket d'annulation (règlements inversés) est chaîné et vérifiable
+  const n2 = sql(`select number from sales where id='${s2}'`);
+  await p.goto(base + `/app/ventes/modifier?action=annulation&ticket=${n2}`); await p.waitForTimeout(1500);
+  await p.locator("button:has-text('Annuler le ticket')").click(); await p.waitForTimeout(2500);
+  v("ticket d'annulation créé en version 2", sql(`select count(*) from sales where cancels_sale_id='${s2}' and hash_version=2`) === "1");
+  await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+  v("chaîne intacte avec l'annulation v2", /Chaîne intacte/.test(await p.locator("body").innerText()), (await p.locator("body").innerText()).match(/\d+ anomalie[^\n]*|Chaîne intacte[^\n]*/)?.[0]);
   console.log(ko ? ko + " KO" : "TOUT OK"); await b.close(); process.exit(ko ? 1 : 0);
 })();

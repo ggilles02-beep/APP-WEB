@@ -1,3 +1,4 @@
+import { corpsEmpreinte, type BaseEmpreinte, type ChampsV2 } from "./empreinte";
 import { garantieLigne } from "./sales";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -18,6 +19,7 @@ export const venteHorsLigne = z.object({
   number: z.number().int().positive(),
   prev: z.string().max(100),
   hash: z.string().length(64),
+  version: z.number().int().min(1).max(2).default(1), // formule d'empreinte (lib/empreinte.ts) ; absent = tickets en file d'avant la version 2
   createdAt: z.string().max(40),
   lines: z.array(z.object({
     productId: z.uuid(),
@@ -39,8 +41,8 @@ export const venteHorsLigne = z.object({
 export type VenteHorsLigne = z.infer<typeof venteHorsLigne>;
 
 /** Empreinte d'un ticket : même formule que la vente en ligne (voir lib/sales.ts). */
-export function empreinteTicket(p: { prev: string; tenantId: string; caisse: string; number: number; total: number; vat: number; at: string; lines: [string, number, number][] }) {
-  return createHash("sha256").update(JSON.stringify(p)).digest("hex");
+export function empreinteTicket(p: BaseEmpreinte, v2?: ChampsV2) {
+  return createHash("sha256").update(corpsEmpreinte(p, v2)).digest("hex");
 }
 
 export async function enregistrerVenteHorsLigne(tenantId: string, userId: string, settings: TenantSettings, raw: unknown): Promise<{ ok: true; id: string; number: number; deja: boolean; ecarts: number } | { ok: false; error: string; code: "sequence" | "invalide" | "journee" }> {
@@ -53,7 +55,8 @@ export async function enregistrerVenteHorsLigne(tenantId: string, userId: string
   // Arrondi des espèces décidé sur le poste (ticket fait foi) : borné à 50 centimes.
   const arrondi = Math.max(-50, Math.min(50, Math.round(Number(t.extra.arrondi) || 0)));
   if (t.payments.reduce((s, p) => s + p.amountCents, 0) < t.totalCents + arrondi) return { ok: false, error: "Montant payé insuffisant", code: "invalide" };
-  const hash = empreinteTicket({ prev: t.prev, tenantId, caisse: t.caisseCode, number: t.number, total: t.totalCents, vat: t.vatCents, at: new Date(t.createdAt).toISOString(), lines: t.lines.map((l) => [l.productId, l.quantity, l.totalCents]) });
+  const hash = empreinteTicket({ prev: t.prev, tenantId, caisse: t.caisseCode, number: t.number, total: t.totalCents, vat: t.vatCents, at: new Date(t.createdAt).toISOString(), lines: t.lines.map((l) => [l.productId, l.quantity, l.totalCents]) },
+    t.version >= 2 ? { customer: t.customerId ?? null, arrondi: Number(t.extra.arrondi) || 0, payments: t.payments.map((p) => [p.method, p.amountCents] as [string, number]) } : undefined);
   if (hash !== t.hash) return { ok: false, error: "Empreinte du ticket incorrecte", code: "invalide" };
 
   return db.transaction(async (tx) => {
@@ -79,7 +82,7 @@ export async function enregistrerVenteHorsLigne(tenantId: string, userId: string
 
     const [numero] = await tx.update(schema.tenants).set({ lastSaleNumber: sql`${schema.tenants.lastSaleNumber} + 1` }).where(eq(schema.tenants.id, tenantId)).returning({ number: schema.tenants.lastSaleNumber });
     const [sale] = await tx.insert(schema.sales).values({
-      tenantId, number: numero.number, caisse: t.caisseCode, caisseNumber: t.number, prevHash: t.prev, userId,
+      tenantId, number: numero.number, caisse: t.caisseCode, caisseNumber: t.number, prevHash: t.prev, hashVersion: t.version, userId,
       customerId: t.customerId ?? null, totalCents: t.totalCents, discountCents: t.lines.reduce((s, l) => s + l.discountCents, 0), vatCents: t.vatCents,
       extra: { ...t.extra, clientId: t.clientId, horsLigne: "true", ...(ecarts ? { ecartPrix: String(ecarts) } : {}), depot: depotCaisse(settings, caisse), etablissement: etablissementDeCaisse(settings, caisse) },
       hash, dayId: day.id, createdAt: new Date(t.createdAt),

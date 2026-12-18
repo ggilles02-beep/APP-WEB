@@ -3,11 +3,14 @@ import type { MiseTicket, TicketData } from "./tickets-modeles";
 import { formatVat } from "./metiers";
 import { vatPart } from "./money";
 import { ticketLignes } from "./ticket-lignes";
+import { corpsEmpreinte, VERSION_EMPREINTE, type BaseEmpreinte, type ChampsV2 } from "./empreinte";
 // Caisse coupée du serveur (GYL 14 déc.) : file locale des tickets, état de la chaîne par caisse (IndexedDB),
 // envoi dans l'ordre au retour du réseau. Le ticket de la caisse fait foi (jamais recalculé par le serveur).
 
 export type TicketHL = {
   clientId: string; caisseCode: string; number: number; prev: string; hash: string; createdAt: string;
+  /** Formule d'empreinte (lib/empreinte.ts) ; absent = ticket en file d'avant la version 2. */
+  version?: number;
   lines: { productId: string; label: string; quantity: number; unitPriceCents: number; vatRate: number; discountCents: number; totalCents: number; note?: string }[];
   payments: { method: string; amountCents: number }[];
   totalCents: number; vatCents: number; customerId: string | null; extra: Record<string, string>;
@@ -49,9 +52,9 @@ const ajouter = (t: TicketHL) => tx("file", "readwrite", (s) => s.put(t));
 const retirer = (id: string) => tx("file", "readwrite", (s) => s.delete(id));
 
 /** Empreinte : même formule que le serveur (lib/sales-hors-ligne.ts empreinteTicket). */
-export async function empreinte(p: { prev: string; tenantId: string; caisse: string; number: number; total: number; vat: number; at: string; lines: [string, number, number][] }) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(p)));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+export async function empreinte(b: BaseEmpreinte, v2?: ChampsV2) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(corpsEmpreinte(b, v2)));
+  return Array.from(new Uint8Array(buf)).map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
 /** Relit l'état de la chaîne sur le serveur (en ligne seulement) : à appeler au démarrage et après chaque vente en ligne. */
@@ -73,8 +76,9 @@ export async function enregistrerHorsLigne(caisse: string, t: Omit<TicketHL, "cl
   if (!etat) return { ok: false, error: "Caisse jamais connectée au serveur : une première connexion est nécessaire avant de vendre hors connexion." };
   const createdAt = new Date().toISOString();
   const number = etat.number + 1;
-  const hash = await empreinte({ prev: etat.hash, tenantId: etat.tenantId, caisse, number, total: t.totalCents, vat: t.vatCents, at: createdAt, lines: t.lines.map((l) => [l.productId, l.quantity, l.totalCents]) });
-  const ticket: TicketHL = { ...t, clientId: crypto.randomUUID(), caisseCode: caisse, number, prev: etat.hash, hash, createdAt };
+  const hash = await empreinte({ prev: etat.hash, tenantId: etat.tenantId, caisse, number, total: t.totalCents, vat: t.vatCents, at: createdAt, lines: t.lines.map((l) => [l.productId, l.quantity, l.totalCents]) },
+    { customer: t.customerId, arrondi: Number(t.extra.arrondi) || 0, payments: t.payments.map((p) => [p.method, p.amountCents] as [string, number]) });
+  const ticket: TicketHL = { ...t, version: VERSION_EMPREINTE, clientId: crypto.randomUUID(), caisseCode: caisse, number, prev: etat.hash, hash, createdAt };
   await ajouter(ticket);
   await ecrireEtat({ ...etat, number, hash });
   return { ok: true, ticket };

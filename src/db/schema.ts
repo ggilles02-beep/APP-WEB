@@ -170,6 +170,8 @@ export const sales = pgTable(
     caisse: text("caisse").notNull().default(""),
     caisseNumber: integer("caisse_number"),
     prevHash: text("prev_hash"),
+    // Formule de l'empreinte (lib/empreinte.ts) : 1 = d'origine, 2 = avec client, arrondi et règlements (18 déc. 2026).
+    hashVersion: integer("hash_version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

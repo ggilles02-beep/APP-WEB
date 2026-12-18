@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { corpsEmpreinte } from "./empreinte";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 
@@ -18,6 +19,13 @@ export async function controlerChaines(tenantId: string): Promise<{ caisses: Cai
       const a = lignes.get(l.saleId) ?? []; a.push(l); lignes.set(l.saleId, a);
     }
   }
+  const reglements = new Map<string, [string, number][]>();
+  const v2 = ventes.filter((v) => v.hashVersion >= 2).map((v) => v.id);
+  for (let i = 0; i < v2.length; i += 500) {
+    for (const p of await db.select().from(schema.payments).where(inArray(schema.payments.saleId, v2.slice(i, i + 500)))) {
+      const a = reglements.get(p.saleId) ?? []; a.push([p.method, p.amountCents]); reglements.set(p.saleId, a);
+    }
+  }
   const numeroDe = new Map(ventes.map((v) => [v.id, v.number]));
   const annules = ventes.filter((v) => v.cancelsSaleId && !numeroDe.has(v.cancelsSaleId)).map((v) => v.cancelsSaleId!);
   if (annules.length) for (const o of await db.select({ id: schema.sales.id, number: schema.sales.number }).from(schema.sales).where(inArray(schema.sales.id, annules))) numeroDe.set(o.id, o.number);
@@ -31,12 +39,10 @@ export async function controlerChaines(tenantId: string): Promise<{ caisses: Cai
     for (const v of vs) {
       const ref = `${caisse}-${String(v.caisseNumber).padStart(6, "0")}`;
       const ls = (lignes.get(v.id) ?? []).map((l) => [l.productId, l.quantity, l.totalCents]);
-      const corps = {
-        prev: v.prevHash ?? "", tenantId, caisse, number: v.caisseNumber, total: v.totalCents, vat: v.vatCents, at: v.createdAt.toISOString(),
-        ...(v.cancelsSaleId ? { cancels: numeroDe.get(v.cancelsSaleId) } : {}), lines: ls,
-      };
-      const calcule = createHash("sha256").update(JSON.stringify(corps)).digest("hex");
-      if (calcule !== v.hash) ruptures.push({ ticket: ref, numero: v.caisseNumber!, motif: "L'empreinte enregistrée ne correspond pas au contenu du ticket (total, TVA, date ou lignes modifiés ?)" });
+      const base = { prev: v.prevHash ?? "", tenantId, caisse, number: v.caisseNumber!, total: v.totalCents, vat: v.vatCents, at: v.createdAt.toISOString(), ...(v.cancelsSaleId ? { cancels: numeroDe.get(v.cancelsSaleId) } : {}), lines: ls as [string | null, number, number][] };
+      const corps = corpsEmpreinte(base, v.hashVersion >= 2 ? { customer: v.customerId, arrondi: Number(v.extra.arrondi) || 0, payments: reglements.get(v.id) ?? [] } : undefined);
+      const calcule = createHash("sha256").update(corps).digest("hex");
+      if (calcule !== v.hash) ruptures.push({ ticket: ref, numero: v.caisseNumber!, motif: v.hashVersion >= 2 ? "L'empreinte enregistrée ne correspond pas au contenu du ticket (total, TVA, date, lignes, règlements, client ou arrondi modifiés ?)" : "L'empreinte enregistrée ne correspond pas au contenu du ticket (total, TVA, date ou lignes modifiés ?)" });
       if (precedent) {
         if (v.caisseNumber! !== precedent.caisseNumber! + 1) ruptures.push({ ticket: ref, numero: v.caisseNumber!, motif: `Numéro manquant : ${precedent.caisseNumber! + 1} à ${v.caisseNumber! - 1}` });
         if ((v.prevHash ?? "") !== precedent.hash) ruptures.push({ ticket: ref, numero: v.caisseNumber!, motif: "Le ticket n'est pas lié à l'empreinte du ticket précédent" });

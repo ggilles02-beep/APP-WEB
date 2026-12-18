@@ -7,6 +7,7 @@ import { db, schema } from "@/db";
 import { vatPart } from "./money";
 import { reglage } from "./reglages-caisse";
 import { arrondiSur, pasCaisse } from "./arrondi";
+import { corpsEmpreinte, VERSION_EMPREINTE } from "./empreinte";
 import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { prochainNumeroCaisse, enregistrerEmpreinteCaisse } from "./numerotation-caisse";
@@ -294,18 +295,10 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     const sc = await prochainNumeroCaisse(tx, tenantId, codeCaisse);
     const createdAt = new Date();
     const hash = createHash("sha256")
-      .update(
-        JSON.stringify({
-          prev: sc.prev,
-          tenantId,
-          caisse: codeCaisse,
-          number: sc.n,
-          total,
-          vat,
-          at: createdAt.toISOString(),
-          lines: lines.map((l) => [l.p.id, l.qty, l.total]),
-        }),
-      )
+      .update(corpsEmpreinte(
+        { prev: sc.prev, tenantId, caisse: codeCaisse, number: sc.n, total, vat, at: createdAt.toISOString(), lines: lines.map((l) => [l.p.id, l.qty, l.total]) },
+        { customer: customerId, arrondi: Number(input.extra.arrondi) || 0, payments: payments.map((p) => [p.method, p.amountCents]) },
+      ))
       .digest("hex");
 
     const [sale] = await tx
@@ -316,6 +309,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         caisse: codeCaisse,
         caisseNumber: sc.n,
         prevHash: sc.prev,
+        hashVersion: VERSION_EMPREINTE,
         userId: vendeurEntete ?? userId,
         customerId,
         totalCents: total,
@@ -468,19 +462,10 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
     const total = -original.totalCents;
     const vat = -original.vatCents;
     const hash = createHash("sha256")
-      .update(
-        JSON.stringify({
-          prev: sc.prev,
-          tenantId,
-          caisse: codeCaisse,
-          number: sc.n,
-          total,
-          vat,
-          at: createdAt.toISOString(),
-          cancels: original.number,
-          lines: lines.map((l) => [l.productId, -l.quantity, -l.totalCents]),
-        }),
-      )
+      .update(corpsEmpreinte(
+        { prev: sc.prev, tenantId, caisse: codeCaisse, number: sc.n, total, vat, at: createdAt.toISOString(), cancels: original.number, lines: lines.map((l) => [l.productId, -l.quantity, -l.totalCents]) },
+        { customer: original.customerId, arrondi: Number(original.extra.arrondi) || 0, payments: pays.map((p) => [p.method, -p.amountCents]) },
+      ))
       .digest("hex");
 
     const [sale] = await tx
@@ -491,6 +476,7 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
         caisse: codeCaisse,
         caisseNumber: sc.n,
         prevHash: sc.prev,
+        hashVersion: VERSION_EMPREINTE,
         userId,
         customerId: original.customerId,
         cancelsSaleId: original.id,
