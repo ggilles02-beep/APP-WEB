@@ -21,6 +21,10 @@ GYL ajoute des règles au fil du travail : les reporter ici et dans la mémoire 
    - **écrire dans la mémoire du projet** ce qui a été fait et décidé.
 3. **À chaque arrêt de conversation** : faire un récapitulatif (fait, en cours, reste à faire,
    décisions attendues) et l'enregistrer dans la mémoire du projet.
+4. **Le travail ne s'arrête JAMAIS (règle de GYL, répétée le 18 déc.)** : on enchaîne les étapes sans
+   finir son tour et sans attendre. Un bilan court à chaque étape terminée, puis l'étape suivante
+   tout de suite. On ne s'arrête que sur une vraie décision qui appartient à GYL : poser la carte
+   de décision et continuer le reste en parallèle.
 
 ## 2. Ce qu'on ne fait jamais sans accord écrit de GYL
 
