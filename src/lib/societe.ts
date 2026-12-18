@@ -380,7 +380,11 @@ export function maxRemise(role: string, s: TenantSettings) {
 // ---- Comptes comptables ----
 export type Comptes = { ventes: Record<string, string>; tva: Record<string, string>; reglements: Record<string, string>; clientDivers: string; journal: string; ecartPlus: string; ecartMoins: string;
   /** Comptes auxiliaires des tiers : collectifs, génération automatique, préfixes et longueur. */
-  auxAuto: boolean; collectifClient: string; collectifFournisseur: string; auxPrefixeClient: string; auxPrefixeFournisseur: string; auxLongueur: number };
+  auxAuto: boolean; collectifClient: string; collectifFournisseur: string; auxPrefixeClient: string; auxPrefixeFournisseur: string; auxLongueur: number;
+  /** Nombre de chiffres des comptes généraux (6 à 10) ; les comptes plus courts sont complétés de zéros à droite. */
+  longueur: number };
+/** Complète un compte numérique de zéros à droite jusqu'à la longueur réglée (les codes non numériques restent tels quels). */
+export function padCompte(v: string, n: number): string { return /^\d+$/.test(v) && v.length < n ? v.padEnd(n, "0") : v; }
 const RATE_SALES: Record<number, [string, string]> = { 2000: ["707100", "445711"], 1000: ["707200", "445712"], 550: ["707300", "445713"], 210: ["707400", "445714"], 0: ["707900", ""] };
 const PAY_ACCOUNTS: Record<string, string> = { especes: "530000", cb: "511200", cheque: "511100", ticket_resto: "511300", avoir: "419100" };
 export function comptesFor(s: TenantSettings): Comptes {
@@ -393,15 +397,20 @@ export function comptesFor(s: TenantSettings): Comptes {
   }
   const reglements: Record<string, string> = {};
   for (const m of s.paymentMethods) reglements[m] = c.reglements?.[m] || PAY_ACCOUNTS[m] || "511000";
+  const L = Math.min(10, Math.max(6, Math.round(Number(c.longueur)) || 6));
+  const P = (v: string) => padCompte(v, L);
+  for (const k of Object.keys(ventes)) ventes[k] = P(ventes[k]);
+  for (const k of Object.keys(tva)) tva[k] = P(tva[k]);
+  for (const k of Object.keys(reglements)) reglements[k] = P(reglements[k]);
   return {
-    ventes, tva, reglements,
-    clientDivers: c.clientDivers || "411000",
+    ventes, tva, reglements, longueur: L,
+    clientDivers: P(c.clientDivers || "411000"),
     journal: c.journal || "VE",
-    ecartPlus: c.ecartPlus || "758000",
-    ecartMoins: c.ecartMoins || "658000",
+    ecartPlus: P(c.ecartPlus || "758000"),
+    ecartMoins: P(c.ecartMoins || "658000"),
     auxAuto: c.auxAuto !== false,
-    collectifClient: c.collectifClient || "411000",
-    collectifFournisseur: c.collectifFournisseur || "401000",
+    collectifClient: P(c.collectifClient || "411000"),
+    collectifFournisseur: P(c.collectifFournisseur || "401000"),
     auxPrefixeClient: c.auxPrefixeClient ?? "C",
     auxPrefixeFournisseur: c.auxPrefixeFournisseur ?? "F",
     auxLongueur: Math.min(10, Math.max(3, Number(c.auxLongueur) || 6)),

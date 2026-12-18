@@ -3228,3 +3228,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .fc-table input[name="fc_label"] { min-width: 230px; width: 100%; }
 .shell main .fc-table input.fc-code { width: 96px; }
 .shell main .fc-table td, .shell main .fc-table th { white-space: nowrap; }
+/* Familles comptables : tableau à largeur fixe, tient dans la carte à 1366 */
+.shell main .fc-table { table-layout: fixed; width: 100%; }
+.shell main .fc-table input[name="fc_label"] { min-width: 0; }
+.shell main .fc-table input.acc { width: 100%; min-width: 0; }
+.shell main .fc-table th:nth-child(1), .shell main .fc-table td:nth-child(1) { width: 110px; }
+.shell main .fc-table th:nth-child(n+3):nth-child(-n+6), .shell main .fc-table td:nth-child(n+3):nth-child(-n+6) { width: 108px; }
+.shell main .fc-table th:nth-child(7), .shell main .fc-table td:nth-child(7) { width: 70px; }
+.shell main .fc-table th:nth-child(8), .shell main .fc-table td:nth-child(8), .shell main .fc-table th:nth-child(9), .shell main .fc-table td:nth-child(9) { width: 58px; }
+.shell main .fc-table input.fc-code { width: 100%; }

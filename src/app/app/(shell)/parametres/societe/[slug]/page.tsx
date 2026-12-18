@@ -77,6 +77,10 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     fichier: "Choisis un fichier CSV.",
     "longueur-borne": "La longueur d'un code doit être comprise entre 3 et 10 chiffres.",
     "longueur-baisse": "Des codes existent déjà : leur longueur ne peut plus être réduite, seulement agrandie.",
+    "compte-borne": "La longueur des comptes doit être comprise entre 6 et 10 chiffres.",
+    "compte-baisse": "La longueur des comptes ne peut plus être réduite, seulement agrandie.",
+    "compte-confirm": "Coche la confirmation pour agrandir la longueur des comptes.",
+    "compte-long": "Un compte saisi dépasse la longueur des comptes réglée.",
     "longueur-confirm": "Coche la confirmation pour agrandir la longueur des codes.",
     taille: "Fichier trop volumineux (2 Mo maximum).",
   };
@@ -202,6 +206,8 @@ function ComptesForm({ s }: { s: TenantSettings }) {
   return (
     <form action={saveComptes} className="card dim-page">
       <div className="grid2">
+        <div className="field"><label>Nombre de chiffres des comptes (6 à 10, ne peut qu'augmenter)</label><input name="longueur" type="number" min={c.longueur} max={10} defaultValue={c.longueur} className="acc" /></div>
+        <label className="chk"><input type="checkbox" name="confirmLongueur" /><span>Je confirme l'agrandissement : tous les comptes (généraux et familles comptables) sont complétés de zéros à droite, et la longueur ne pourra plus diminuer.</span></label>
         <div className="field"><label>Code du journal des ventes</label><Acc n="journal" v={c.journal} /></div>
         <div className="field"><label>Compte client divers</label><Acc n="clientDivers" v={c.clientDivers} /></div>
       </div>
@@ -590,7 +596,7 @@ async function FamillesComptablesPage({ tenantId, erreur }: { tenantId: string; 
       {erreur && <p className="err">{erreur}</p>}
       <div className="table-wrap">
         <table className="list soc-table fc-table">
-          <thead><tr><th>Code</th><th>Libellé</th><th>Compte de ventes</th><th>Compte d&apos;achats</th><th>TVA collectée</th><th>TVA déductible</th><th>Stock</th><th>Articles</th><th>Actif</th><th>Suppr.</th></tr></thead>
+          <thead><tr><th>Code</th><th>Libellé</th><th>Ventes</th><th>Achats</th><th>TVA collectée</th><th>TVA déductible</th><th>Articles</th><th>Actif</th><th>Suppr.</th></tr></thead>
           <tbody>
             {lignes.map(({ f, id }, i) => (
               <tr key={id || `n${i}`}>
@@ -600,7 +606,6 @@ async function FamillesComptablesPage({ tenantId, erreur }: { tenantId: string; 
                 <td><Acc n="fc_achat" v={f?.compteAchat ?? ""} /></td>
                 <td><Acc n="fc_tvav" v={f?.compteTvaVente ?? ""} /></td>
                 <td><Acc n="fc_tvaa" v={f?.compteTvaAchat ?? ""} /></td>
-                <td><Acc n="fc_stock" v={f?.compteStock ?? ""} /></td>
                 <td className="num">{f ? usage.get(f.code) ?? 0 : ""}</td>
                 <td><input type="checkbox" name={`fc_actif_${i}`} defaultChecked={f ? f.active : true} /></td>
                 <td>{f && <input type="checkbox" name={`fc_del_${i}`} disabled={(usage.get(f.code) ?? 0) > 0} title={(usage.get(f.code) ?? 0) > 0 ? "Des articles y sont rattachés" : "Supprimer"} />}</td>

@@ -5,7 +5,7 @@ import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
 
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 
-import { etablissementsFor, soc } from "@/lib/societe";
+import { etablissementsFor, soc, comptesFor, padCompte } from "@/lib/societe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -85,10 +85,24 @@ export async function saveCoordonnees(f: FormData) {
 export async function saveComptes(f: FormData) {
   const { tenant } = await requireManager();
   const s0 = tenant.settings;
+  // Longueur des comptes : 6 à 10 chiffres ; une fois fixée elle ne peut qu'augmenter, avec confirmation.
+  const courante = comptesFor(s0).longueur;
+  const L = Math.round(Number(str(f, "longueur"))) || courante;
+  if (L < 6 || L > 10) redirect(`${SOCIETE_BASE}/comptes?err=compte-borne`);
+  if (L < courante) redirect(`${SOCIETE_BASE}/comptes?err=compte-baisse`);
+  if (L > courante && f.get("confirmLongueur") !== "on") redirect(`${SOCIETE_BASE}/comptes?err=compte-confirm`);
+  for (const [k, v] of f.entries()) if (/^(clientDivers|ecartPlus|ecartMoins|collectif.*|v_.*|t_.*|r_.*)$/.test(k) && /^\d+$/.test(String(v).trim()) && String(v).trim().length > L) redirect(`${SOCIETE_BASE}/comptes?err=compte-long`);
+  if (L > courante) {
+    // Les comptes des familles comptables sont complétés de zéros à droite.
+    const T = schema.famillesComptables;
+    for (const fam of await db.select().from(T).where(eq(T.tenantId, tenant.id)))
+      await db.update(T).set({ compteVente: padCompte(fam.compteVente ?? "", L), compteAchat: padCompte(fam.compteAchat ?? "", L), compteTvaVente: padCompte(fam.compteTvaVente ?? "", L), compteTvaAchat: padCompte(fam.compteTvaAchat ?? "", L), compteStock: padCompte(fam.compteStock ?? "", L) }).where(eq(T.id, fam.id));
+  }
   await saveSettings("comptes", "Comptes comptables", (s) => {
-    const acc = (k: string) => str(f, k).replace(/\s/g, "").slice(0, 12);
+    const acc = (k: string) => padCompte(str(f, k).replace(/\s/g, "").slice(0, 12), L);
     s.company!.comptes = {
-      journal: acc("journal").toUpperCase() || "VE",
+      longueur: L,
+      journal: str(f, "journal").replace(/\s/g, "").toUpperCase().slice(0, 12) || "VE",
       clientDivers: acc("clientDivers"),
       ecartPlus: acc("ecartPlus"),
       ecartMoins: acc("ecartMoins"),
@@ -374,7 +388,8 @@ export async function saveFamillesComptables(f: FormData) {
   const T = schema.famillesComptables;
   const ids = f.getAll("fc_id").map(String);
   const net = (k: string, i: number, max: number) => String(f.getAll(k)[i] ?? "").trim().slice(0, max);
-  const compte = (k: string, i: number) => net(k, i, 12).replace(/\s/g, "");
+  const longCompte = comptesFor(tenant.settings).longueur;
+  const compte = (k: string, i: number) => padCompte(net(k, i, 12).replace(/\s/g, ""), longCompte);
   const existantes = new Map((await db.select().from(T).where(eq(T.tenantId, tenant.id))).map((x) => [x.id, x]));
   const usage = await usageFamillesComptables(tenant.id);
   const vus = new Set<string>();
@@ -394,7 +409,7 @@ export async function saveFamillesComptables(f: FormData) {
     if (!code || !label) { erreurs.push("Code et libellé obligatoires"); continue; }
     if (vus.has(code)) { erreurs.push(`Code ${code} en double`); continue; }
     vus.add(code);
-    const v = { code, label, compteVente: compte("fc_vente", i), compteAchat: compte("fc_achat", i), compteTvaVente: compte("fc_tvav", i), compteTvaAchat: compte("fc_tvaa", i), compteStock: compte("fc_stock", i), active: f.get(`fc_actif_${i}`) === "on" };
+    const v = { code, label, compteVente: compte("fc_vente", i), compteAchat: compte("fc_achat", i), compteTvaVente: compte("fc_tvav", i), compteTvaAchat: compte("fc_tvaa", i), compteStock: f.getAll("fc_stock").length ? compte("fc_stock", i) : (avant?.compteStock ?? ""), active: f.get(`fc_actif_${i}`) === "on" };
     if (avant) {
       if (avant.code !== code && (usage.get(avant.code) ?? 0) > 0) { erreurs.push(`${avant.code} : le code ne peut plus changer, des articles y sont rattachés`); continue; }
       await db.update(T).set(v).where(and(eq(T.id, id), eq(T.tenantId, tenant.id)));

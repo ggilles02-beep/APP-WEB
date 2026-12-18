@@ -57,6 +57,18 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     v("agrandissement sans confirmation refusé", p.url().includes("longueur-confirm"));
     await p.goto(base + "/app/parametres/societe/clients"); await p.fill("input[name=longueur]", "8"); await p.check("input[name=confirmLongueur]"); await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1800);
     v("agrandissement confirmé", sql(`select settings->'company'->'clients'->>'longueur' from tenants where id='${T}'`) === "8");
+    // 6. Longueur des comptes comptables
+    await p.goto(base + "/app/parametres/societe/comptes"); await p.waitForTimeout(800);
+    v("comptes : minimum = 6", await p.locator("input[name=longueur]").getAttribute("min") === "6");
+    await p.fill("input[name=longueur]", "8"); await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1500);
+    v("comptes : agrandissement sans confirmation refusé", p.url().includes("compte-confirm"));
+    await p.goto(base + "/app/parametres/societe/comptes"); await p.fill("input[name=longueur]", "8"); await p.check("input[name=confirmLongueur]"); await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1800);
+    v("comptes : longueur 8 enregistrée", sql(`select settings->'company'->'comptes'->>'longueur' from tenants where id='${T}'`) === "8");
+    v("comptes : compte de ventes complété", sql(`select settings->'company'->'comptes'->'ventes'->>'2000' from tenants where id='${T}'`) === "70710000");
+    v("comptes : famille complétée", sql(`select compte_vente from familles_comptables where tenant_id='${T}' and code='SERV'`) === "70600000");
+    await p.goto(base + "/app/parametres/societe/comptes"); await p.waitForTimeout(800); await p.evaluate(() => { const i = document.querySelector("input[name=longueur]"); i.removeAttribute("min"); i.value = "7"; });
+    await p.click("button:has-text('Enregistrer')"); await p.waitForTimeout(1500);
+    v("comptes : baisse refusée", p.url().includes("compte-baisse"));
   } finally {
     await b.close();
     sql(`delete from tenants where id='${T}'`);
