@@ -1174,7 +1174,7 @@ export default function Pos(props: {
         <div className="pos-catbar">
           <button className="arrow" onClick={() => scrollCats(-1)} aria-label="Catégories précédentes"><ChevronLeft size={22} /></button>
           <div className="pos-cats" ref={catsRef}>
-            <button className={!cat ? "active" : ""} style={!cat ? { background: "#0c3558" } : {}} onClick={() => setCat(null)}>
+            <button className={!cat ? "active" : ""} style={!cat ? { background: "#0e3a5f" } : {}} onClick={() => setCat(null)}>
               Tout
             </button>
             {props.categories.map((c) => (

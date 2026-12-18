@@ -163,7 +163,7 @@ export function ApercuEcran(props: {
 
           <div className="pos-catbar">
             <div className="pos-cats">
-              <button type="button" className={!cat ? "active" : ""} style={!cat ? { background: "#0c3558" } : {}} onClick={() => setCat(null)}>Tout</button>
+              <button type="button" className={!cat ? "active" : ""} style={!cat ? { background: "#0e3a5f" } : {}} onClick={() => setCat(null)}>Tout</button>
               {props.categories.map((c) => (
                 <button type="button" key={c.id} className={cat === c.id ? "active" : ""} style={cat === c.id ? { background: c.color } : {}} onClick={() => setCat(c.id)}>
                   <span className="dot" style={{ background: c.color }} />{c.name}
@@ -197,7 +197,7 @@ export function ApercuEcran(props: {
             })}
             {boutons.length < 40 && (
               <button type="button" className="ec-pos-fplus" title="Nouveau bouton"
-                onClick={() => { setBoutons([...boutons, { type: "vide", label: "", color: "#0c3558", actif: true }]); setChoix({ quoi: "bouton", i: boutons.length }); }}>
+                onClick={() => { setBoutons([...boutons, { type: "vide", label: "", color: "#0e3a5f", actif: true }]); setChoix({ quoi: "bouton", i: boutons.length }); }}>
                 <Plus size={18} />
               </button>
             )}

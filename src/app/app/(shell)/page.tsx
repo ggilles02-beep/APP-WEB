@@ -83,7 +83,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
       <p className="section-title">Aujourd&apos;hui</p>
       <div className="kpis">
         <div className="card kpi">
-          <span className="bubble" style={{ "--mod": "#4f46e5" } as React.CSSProperties}><Icon name="ventes" size={24} /></span>
+          <span className="bubble" style={{ "--mod": "#0e3a5f" } as React.CSSProperties}><Icon name="ventes" size={24} /></span>
           <div><small>Chiffre d&apos;affaires du jour</small><b>{euros(today.total)}</b></div>
         </div>
         <div className="card kpi">

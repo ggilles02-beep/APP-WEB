@@ -75,7 +75,7 @@ function Fenetre({ type, depart, onChoix, onFermer }: { type: Type; depart: stri
             <thead><tr>{type === "client" && <th>Code</th>}<th>Nom</th>{type === "client" && <th>Ville</th>}</tr></thead>
             <tbody>
               {items.map((i, k) => (
-                <tr key={i.valeur + i.code} className="ligne-clic" style={k === cur ? { background: "#eef2ff" } : undefined} onClick={() => setCur(k)} onDoubleClick={() => onChoix(i.valeur)}>
+                <tr key={i.valeur + i.code} className="ligne-clic" style={k === cur ? { background: "#dcebf7" } : undefined} onClick={() => setCur(k)} onDoubleClick={() => onChoix(i.valeur)}>
                   {type === "client" && <td>{i.code}</td>}<td>{i.valeur}</td>{type === "client" && <td className="muted">{i.detail}</td>}
                 </tr>
               ))}

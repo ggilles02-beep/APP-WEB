@@ -151,7 +151,7 @@ export function TableauColonnes({ tableId, colonnes, lignes, initial, lienCle, v
   return (
     <>
     <div className="row" style={{ justifyContent: "flex-end", gap: ".4rem", marginBottom: ".3rem", alignItems: "center" }}>
-      {gauche && <span style={{ marginRight: "auto", fontWeight: 600, color: "#0c3558" }}>{gauche}</span>}
+      {gauche && <span style={{ marginRight: "auto", fontWeight: 600, color: "#0e3a5f" }}>{gauche}</span>}
       <ProfilsAffichage tableId={tableId} colonnes={vis} tri={tri} entete={entete} appliquer={(c) => { enregistrer(c.colonnes.filter((k) => colonnes.some((x) => x.cle === k))); setTri(c.tri); if (c.entete) changerEntete(c.entete as Entete); }} />
       <button type="button" className="btn" onClick={excel}>Excel</button>
       <button type="button" className="btn" onClick={() => window.print()}>Imprimer</button>

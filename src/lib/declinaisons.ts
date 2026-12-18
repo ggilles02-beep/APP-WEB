@@ -128,7 +128,7 @@ export async function exemplePretAPorter(tenantId: string, userId: string, by: s
   const exists = await db.query.products.findFirst({ where: and(eq(schema.products.tenantId, tenantId), eq(schema.products.sku, "PAP-TSHIRT")) });
   if (exists) return 0;
   let cat = await db.query.categories.findFirst({ where: and(eq(schema.categories.tenantId, tenantId), eq(schema.categories.name, "Prêt-à-porter")) });
-  if (!cat) [cat] = await db.insert(schema.categories).values({ tenantId, name: "Prêt-à-porter", color: "#0c3558", position: 99 }).returning();
+  if (!cat) [cat] = await db.insert(schema.categories).values({ tenantId, name: "Prêt-à-porter", color: "#0e3a5f", position: 99 }).returning();
   const refs = [
     { sku: "PAP-TSHIRT", name: "T-shirt col rond", price: 1990, cost: 650, famille: "Textile", masque: "VETEMENT", axes: [{ dim: 1, grille: "TAILLES", values: ["XS", "S", "M", "L", "XL", "XXL"] }, { dim: 2, grille: "COLORIS", values: ["Noir", "Blanc", "Bleu"] }] },
     { sku: "PAP-JEAN", name: "Jean coupe droite", price: 5990, cost: 2100, famille: "Textile", masque: "VETEMENT", axes: [{ dim: 1, grille: "TAILLES", values: ["S", "M", "L", "XL"] }, { dim: 2, grille: "COLORIS", values: ["Bleu", "Noir"] }] },
