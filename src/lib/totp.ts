@@ -31,4 +31,4 @@ export function verifierTotp(secret: string, code: string, at = Date.now()): boo
   return [-1, 0, 1].some((d) => { const a = Buffer.from(codeTotp(secret, at + d * 30000)), b = Buffer.from(c); return a.length === b.length && timingSafeEqual(a, b); });
 }
 
-export const uriTotp = (secret: string, compte: string, emetteur = "Caisse Pro") => `otpauth://totp/${encodeURIComponent(emetteur)}:${encodeURIComponent(compte)}?secret=${secret}&issuer=${encodeURIComponent(emetteur)}&digits=6&period=30`;
+export const uriTotp = (secret: string, compte: string, emetteur = "Rivtek Gestion") => `otpauth://totp/${encodeURIComponent(emetteur)}:${encodeURIComponent(compte)}?secret=${secret}&issuer=${encodeURIComponent(emetteur)}&digits=6&period=30`;

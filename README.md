@@ -1,4 +1,4 @@
-# Caisse Pro — logiciel de caisse et de gestion en ligne, configurable par métier
+# Rivtek Gestion — logiciel de caisse et de gestion en ligne, configurable par métier
 
 Application web (ordinateur ou tablette) destinée à être proposée à des commerçants.
 Chaque commerçant a son **espace séparé** et choisit son **métier** à l'inscription :
