@@ -15,7 +15,7 @@ export default async function FicheCategorie({ searchParams }: { searchParams: P
       <form action={c ? updateCategorie : createCategorie} className="card" style={{ maxWidth: 560 }}>
         {c && <input type="hidden" name="id" value={c.id} />}
         <div className="field"><label htmlFor="name">Nom</label><input id="name" name="name" defaultValue={c?.name} maxLength={40} required autoFocus /></div>
-        <div className="field"><label htmlFor="color">Couleur de l&apos;onglet en caisse</label><input id="color" name="color" type="color" defaultValue={c?.color ?? "#0891b2"} style={{ width: 80, padding: 2, height: 44 }} /></div>
+        <div className="field"><label htmlFor="color">Couleur de l&apos;onglet en caisse</label><input id="color" name="color" type="color" defaultValue={c?.color ?? "#0e3a5f"} style={{ width: 80, padding: 2, height: 44 }} /></div>
         {c && <label className="chk"><input type="checkbox" name="active" defaultChecked={c.active} /><span>Active (visible en caisse)</span></label>}
         <div className="soc-actions" style={{ marginTop: "1rem" }}>
           <button className="btn btn-primary">{c ? "Enregistrer" : "+ Créer"}</button>

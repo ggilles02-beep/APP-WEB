@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 
 export const STATUTS_AL: Record<string, { label: string; color: string; bg: string }> = {
-  annoncee: { label: "Annoncée", color: "#1d4ed8", bg: "#dbeafe" },
+  annoncee: { label: "Annoncée", color: "#0e3a5f", bg: "#dcebf7" },
   partielle: { label: "Partiellement reçue", color: "#92400e", bg: "#fef3c7" },
   recue: { label: "Reçue", color: "#047857", bg: "#d1fae5" },
   annulee: { label: "Annulée", color: "#991b1b", bg: "#fee2e2" },

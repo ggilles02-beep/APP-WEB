@@ -87,7 +87,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
           <div><small>Chiffre d&apos;affaires du jour</small><b>{euros(today.total)}</b></div>
         </div>
         <div className="card kpi">
-          <span className="bubble" style={{ "--mod": "#0891b2" } as React.CSSProperties}><Icon name="ticket" size={22} /></span>
+          <span className="bubble" style={{ "--mod": "#0e3a5f" } as React.CSSProperties}><Icon name="ticket" size={22} /></span>
           <div><small>Tickets</small><b>{today.count}</b></div>
         </div>
         <div className="card kpi">

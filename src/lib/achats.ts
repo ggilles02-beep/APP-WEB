@@ -11,14 +11,14 @@ import { db, schema } from "@/db";
 
 export const ORDER_STATUS: Record<string, { label: string; color: string; bg: string }> = {
   brouillon: { label: "Brouillon", color: "#475467", bg: "#f2f4f7" },
-  envoyee: { label: "Envoyée", color: "#1d4ed8", bg: "#dbeafe" },
+  envoyee: { label: "Envoyée", color: "#0e3a5f", bg: "#dcebf7" },
   partielle: { label: "Reçue en partie", color: "#92400e", bg: "#fef3c7" },
   recue: { label: "Reçue", color: "#047857", bg: "#d1fae5" },
   annulee: { label: "Annulée", color: "#991b1b", bg: "#fee2e2" },
-  soldee: { label: "Soldée", color: "#5b21b6", bg: "#ede9fe" },
+  soldee: { label: "Soldée", color: "#b4600f", bg: "#fde9d2" },
 };
 export const INV_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  en_cours: { label: "En cours", color: "#1d4ed8", bg: "#dbeafe" },
+  en_cours: { label: "En cours", color: "#0e3a5f", bg: "#dcebf7" },
   valide: { label: "Validé", color: "#047857", bg: "#d1fae5" },
   abandonne: { label: "Abandonné", color: "#475467", bg: "#f2f4f7" },
 };

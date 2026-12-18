@@ -16,8 +16,8 @@ type SP = { ok?: string; err?: string; origine?: string; du?: string; au?: strin
 
 /** Statut vu de la caisse : en cours, accepté, transformé en vente (ou en commande), refusé, expiré (date de validité dépassée). */
 const STATUTS_VUE: Record<string, { label: string; ton?: string }> = {
-  en_cours: { label: "En cours" }, accepte: { label: "Accepté", ton: "#047857" }, vendu: { label: "Transformé en vente", ton: "#5b21b6" },
-  transforme: { label: "Transformé en commande", ton: "#5b21b6" }, facture: { label: "Facturé", ton: "#5b21b6" }, a_renvoyer: { label: "À renvoyer", ton: "#9a3412" }, remplace: { label: "Remplacé", ton: "#475467" }, refuse: { label: "Refusé", ton: "#991b1b" }, expire: { label: "Expiré", ton: "#9a3412" },
+  en_cours: { label: "En cours" }, accepte: { label: "Accepté", ton: "#047857" }, vendu: { label: "Transformé en vente", ton: "#b4600f" },
+  transforme: { label: "Transformé en commande", ton: "#b4600f" }, facture: { label: "Facturé", ton: "#b4600f" }, a_renvoyer: { label: "À renvoyer", ton: "#9a3412" }, remplace: { label: "Remplacé", ton: "#475467" }, refuse: { label: "Refusé", ton: "#991b1b" }, expire: { label: "Expiré", ton: "#9a3412" },
 };
 function statutVue(status: string, dueDate: string | null, auj: string) {
   if (status === "vendu" || status === "transforme" || status === "refuse" || status === "facture" || status === "remplace") return status;
