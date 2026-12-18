@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Construit l'installateur Windows de test (CaisseWeb-Test-Setup.exe) depuis Linux.
 #   deploy/windows/construire.sh [dossier_de_sortie]
+# Avec APP_SEULE=1, prépare seulement l'application (pour le patch, voir construire-patch.sh).
 # Il faut : node 22+, npm, curl, python3, unzip, makensis (paquet « nsis »).
 # Avec CIBLE=linux, prépare seulement le même dossier pour Linux (essai du lanceur), sans installateur.
 set -euo pipefail
@@ -27,11 +28,9 @@ echo "== 1. Construction de l'application (Next.js autonome)"
 cp -r "$DEPOT" "$TRAVAIL/src"
 rm -rf "$TRAVAIL/src/.git" "$TRAVAIL/src/node_modules" "$TRAVAIL/src/.next" "$TRAVAIL/src/dist-windows"
 cd "$TRAVAIL/src"
-cat > next.config.ts <<'EOF'
-import type { NextConfig } from "next";
-const nextConfig: NextConfig = { output: "standalone" };
-export default nextConfig;
-EOF
+# Mode autonome ajouté à la config du dépôt (on garde ses en-têtes de sécurité).
+grep -q 'const nextConfig: NextConfig = {' next.config.ts
+sed -i 's/const nextConfig: NextConfig = {/const nextConfig: NextConfig = { output: "standalone",/' next.config.ts
 npm ci --no-audit --no-fund
 NEXT_TELEMETRY_DISABLED=1 npx next build
 cp -r .next/standalone "$STAGE/app"
@@ -55,6 +54,12 @@ if [ "$CIBLE" = win ]; then
   (cd "$TRAVAIL/dl" && npm pack "@img/sharp-win32-x64@$SHARP_V" >/dev/null && mkdir -p "$STAGE/app/node_modules/@img/sharp-win32-x64" && tar xzf img-sharp-win32-x64-*.tgz -C "$STAGE/app/node_modules/@img/sharp-win32-x64" --strip-components=1)
 else
   cp -r node_modules/@img/sharp-linux-x64 node_modules/@img/sharp-libvips-linux-x64 "$STAGE/app/node_modules/@img/" 2>/dev/null || true
+fi
+
+# APP_SEULE=1 : on s'arrête ici, le dossier « app » (et le lanceur) suffit pour un patch de mise à jour.
+if [ "${APP_SEULE:-0}" = 1 ]; then
+  rm -rf "$SORTIE/stage-app"; mv "$STAGE" "$SORTIE/stage-app"
+  echo "Dossier pour le patch : $SORTIE/stage-app"; exit 0
 fi
 
 echo "== 2. Node.js $NODE_VERSION et PostgreSQL ($PG_VERSION) pour $CIBLE"
