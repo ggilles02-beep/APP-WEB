@@ -1,7 +1,7 @@
 "use client";
 
 import { envoyer as envoyerEscpos, liaisonDirecte, ticketBytes } from "@/lib/escpos";
-import { arrondiSur, libelleArrondi, pasArrondi } from "@/lib/arrondi";
+import { arrondiSur, libelleArrondi, pasCaisse } from "@/lib/arrondi";
 import { libelleNb, type GroupeOptions } from "@/lib/groupes-options";
 import { dateFr } from "@/lib/dates";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
@@ -64,7 +64,7 @@ type Product = {
 };
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; adresse?: string; fidele?: boolean };
 type LigneInit = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number };
-type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; serie?: string; vendeur?: string };
+type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; maj?: number; env?: number; serie?: string; vendeur?: string };
 type Payment = { method: string; amountCents: number; bon?: string };
 type Parked = { id?: string; at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string>; jour?: string; caisse?: string };
 
@@ -444,7 +444,7 @@ export default function Pos(props: {
   const payments: Payment[] = avecArrhes(MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]), ...(m === "avoir" ? { bon: bonCode.trim() } : {}) })));
   const paid = payments.reduce((s, p) => s + p.amountCents, 0);
   // Arrondi des espèces (fiche caisse > Remises) : seule la part espèces est arrondie ; le total du ticket reste exact.
-  const PAS = pasArrondi(reglage<string>(PREFS, "arrondi"));
+  const PAS = pasCaisse(PREFS);
   const arrondiDe = (pays: Payment[]) => { const c = pays.filter((p) => p.method === RENDU).reduce((s, p) => s + p.amountCents, 0); return c > 0 ? arrondiSur(total - (pays.reduce((s, p) => s + p.amountCents, 0) - c), PAS) : 0; };
   // « Arrondir le montant remisé » : une remise saisie en % est arrondie au même pas que les espèces.
   const arrondiMontantRemise = (c: number) => (PAS > 0 && reglage<boolean>(PREFS, "arrondiRemise") === true ? Math.round(c / PAS) * PAS : c);
@@ -582,6 +582,19 @@ export default function Pos(props: {
     if (exiger(d, gross, maxPct, appliquer) === "ok") appliquer();
   }
   const dernierMotif = useRef("");
+  // Fiche caisse > Gestion > Remises > « Majoration de prix » : le prix unitaire d'une ligne peut être relevé (au plus 100 % du prix de l'article). 0 = retire la majoration.
+  const MAJ = reglage<boolean>(PREFS, "majoration") === true && !tableMode;
+  function lineMajoration(key: number | null) {
+    if (key === null) return;
+    const l0 = lines.find((l) => l.key === key);
+    if (!l0) return;
+    const base = l0.product.priceCents - (l0.maj ?? 0);
+    const v = window.prompt("Majoration du prix unitaire (en € ou en %, ex. 2 ou 10% ; 0 pour retirer)", l0.maj ? enEuros(l0.maj) : "");
+    if (v === null) return;
+    const m = v.trim().endsWith("%") ? Math.round((base * Number(v.replace("%", "").replace(",", "."))) / 100) : parseEuros(v);
+    if (!(m >= 0) || m > base) { setFlash("Majoration refusée : entre 0 et 100 % du prix de l'article."); return; }
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, product: { ...l.product, priceCents: base + m }, maj: m || undefined } : l)));
+  }
   const offer = (key: number | null) => { if (key === null || promoBloque(key)) return; if (maxPct < 100 || !OPT.remise.offrir) { setFlash("Offrir un article n'est pas autorisé ici."); return; } setLines((ls) => ls.map((l) => (l.key === key ? { ...l, discountCents: lineGross(l) } : l))); };
 
   function lineNote(key: number) {
@@ -796,7 +809,7 @@ export default function Pos(props: {
       }
       let r;
       try { r = await createSale({
-        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.opts ? { options: l.opts } : {}), ...(l.supp ? { supplementCents: l.supp } : {}), ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
+        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.opts ? { options: l.opts } : {}), ...(l.supp ? { supplementCents: l.supp } : {}), ...(l.maj ? { majorationCents: l.maj } : {}), ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
         discountCents: globalDiscount,
         payments: pays,
         customerId: customerId || null,
@@ -1252,7 +1265,7 @@ export default function Pos(props: {
                       {(promoLigne(l)?.promos ?? []).map((p) => <span key={p.id} className="disc promo"> · {p.nom} −{euros(p.cents)}</span>)}
                       {manuel > 0 && <span className="disc"> · {manuel >= gross - promoDe(l) ? "offert" : `remise ${euros(manuel)}`}</span>}
                     </small>
-                    {l.opts && <span className="note opts"><ChefHat size={13} /> {l.opts}{l.supp ? ` (+${euros(l.supp)})` : ""}</span>}{l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
+                    {l.maj ? <span className="note">Majoré de +{euros(l.maj)} / unité</span> : null}{l.opts && <span className="note opts"><ChefHat size={13} /> {l.opts}{l.supp ? ` (+${euros(l.supp)})` : ""}</span>}{l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
                   </span>
                   <b className="r">{euros(lineNet(l))}</b>
                   {selected === l.key && (
@@ -1305,6 +1318,7 @@ export default function Pos(props: {
             <button onClick={() => removeLine(selected)} disabled={!sel}><Ban size={17} />Annuler ligne</button>
             {B.keypad && <button onClick={setQtyFromBuffer} disabled={!sel || !buffer}><X size={17} />Quantité</button>}
             {B.discounts && <button onClick={() => lineDiscount(selected)} disabled={!sel}><Percent size={17} />Remise ligne</button>}
+            {B.discounts && MAJ && <button onClick={() => lineMajoration(selected)} disabled={!sel}><Plus size={17} />Majoration</button>}
             {B.discounts && <button onClick={askGlobalDiscount} disabled={!lines.length}><Percent size={17} />Remise ticket</button>}
             <button className="danger" onClick={askReset} disabled={!lines.length}><Trash2 size={17} />Vider</button>
           </div>

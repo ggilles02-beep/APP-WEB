@@ -15,7 +15,8 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   const prix0 = sql(`select string_agg(id || ':' || price_cents, ',') from products where tenant_id='${tenant}' and name = '${nom}'`);
   const t0 = new Date(Date.now() - 2000).toISOString();
   const avant = sql(`select coalesce(settings->'caisses'->0->'prefs'->'reglages'->>'arrondi','') from tenants where id='${tenant}'`);
-  const setPas = (val) => sql(`update tenants set settings = jsonb_set(settings, '{caisses,0,prefs,reglages}', coalesce(settings->'caisses'->0->'prefs'->'reglages','{}'::jsonb) || '{"arrondi":"${val}"}'::jsonb) where id='${tenant}'`);
+  const avantAct = sql(`select coalesce(settings->'caisses'->0->'prefs'->'reglages'->>'arrondiActif','') from tenants where id='${tenant}'`);
+  const setPas = (val) => sql(`update tenants set settings = jsonb_set(settings, '{caisses,0,prefs,reglages}', coalesce(settings->'caisses'->0->'prefs'->'reglages','{}'::jsonb) || '{"arrondi":"${val === "off" ? "5" : val}","arrondiActif":${val === "off" ? "false" : "true"}}'::jsonb) where id='${tenant}'`);
   const setPrix = (c) => sql(`update products set price_cents=${c} where tenant_id='${tenant}' and name='${nom}'`);
   const vendre = async (mode) => {
     await p.goto(base + "/app/caisse"); await p.waitForTimeout(2000);
@@ -39,10 +40,11 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     setPrix(998);
     r = await vendre("Espèces");
     v("9,98 € arrondi à 10,00 : écart +2, espèces 1000", r.total === 998 && r.extra === "2" && /especes:1000/.test(r.pay), JSON.stringify(r));
-    setPas("aucun");
+    setPas("off");
     r = await vendre("Espèces");
-    v("sans arrondi : rien ne change", r.total === 998 && r.extra === "" && /especes:998/.test(r.pay), JSON.stringify(r));
+    v("interrupteur désactivé : rien ne change", r.total === 998 && r.extra === "" && /especes:998/.test(r.pay), JSON.stringify(r));
   } finally {
+    sql(avantAct ? `update tenants set settings = jsonb_set(settings, '{caisses,0,prefs,reglages,arrondiActif}', '${avantAct}'::jsonb) where id='${tenant}'` : `update tenants set settings = settings #- '{caisses,0,prefs,reglages,arrondiActif}' where id='${tenant}'`);
     for (const e of prix0.split(',')) { const [i, c] = e.split(':'); sql(`update products set price_cents=${c} where id='${i}'`); }
     sql(avant ? `update tenants set settings = jsonb_set(settings, '{caisses,0,prefs,reglages,arrondi}', to_jsonb('${avant}'::text)) where id='${tenant}'` : `update tenants set settings = settings #- '{caisses,0,prefs,reglages,arrondi}' where id='${tenant}'`);
   }

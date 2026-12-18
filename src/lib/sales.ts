@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
 import { reglage } from "./reglages-caisse";
-import { arrondiSur, pasArrondi } from "./arrondi";
+import { arrondiSur, pasCaisse } from "./arrondi";
 import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { prochainNumeroCaisse, enregistrerEmpreinteCaisse } from "./numerotation-caisse";
@@ -41,6 +41,7 @@ export const saleInput = z.object({
         note: z.string().max(200).optional(),
         options: z.string().max(300).optional(), // choix des groupes d'options (bon cuisine)
         supplementCents: z.number().int().min(0).max(100000).optional(), // suppléments des options, par unité
+        majorationCents: z.number().int().min(0).max(10000000).optional(), // majoration du prix unitaire saisie en caisse (fiche caisse > Remises)
         serie: z.string().max(60).optional(),
         vendeur: z.uuid().optional(), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
       }),
@@ -105,7 +106,9 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       if (qty <= 0) throw new Error("Quantité invalide");
       const supp = l.supplementCents ?? 0;
       if (supp > 0 && supp > supplementMax(lireGroupes(p.profile.groupesOptions, partagesDe(settings)))) throw new Error(`« ${p.name} » : supplément d'options non valide`);
-      const prixU = p.priceCents + supp;
+      const maj = l.majorationCents ?? 0;
+      if (maj > 0 && (reglage<boolean>(caisse?.prefs, "majoration") !== true || maj > p.priceCents)) throw new Error(`« ${p.name} » : majoration de prix non autorisée`);
+      const prixU = p.priceCents + supp + maj;
       const gross = Math.round(prixU * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
@@ -235,7 +238,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     const modeRendu = caisse && settings.paymentMethods.includes(caisse.prefs.paiement.rendu) ? caisse.prefs.paiement.rendu : "especes";
     // Arrondi des espèces (fiche caisse > Remises) : sur la part espèces seulement ; le total du ticket reste exact.
     const especesBrut = input.payments.filter((p) => p.method === modeRendu).reduce((s, p) => s + p.amountCents, 0);
-    const arrondi = especesBrut > 0 ? arrondiSur(total - (paid - especesBrut), pasArrondi(reglage<string>(caisse?.prefs, "arrondi"))) : 0;
+    const arrondi = especesBrut > 0 ? arrondiSur(total - (paid - especesBrut), pasCaisse(caisse?.prefs)) : 0;
     if (arrondi) input.extra = { ...input.extra, arrondi: String(arrondi) };
     if (paid < total + arrondi) throw new Error("Le montant payé est insuffisant");
     let change = paid - total - arrondi;
