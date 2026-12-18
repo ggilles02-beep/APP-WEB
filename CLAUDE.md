@@ -25,6 +25,13 @@ GYL ajoute des règles au fil du travail : les reporter ici et dans la mémoire 
    finir son tour et sans attendre. Un bilan court à chaque étape terminée, puis l'étape suivante
    tout de suite. On ne s'arrête que sur une vraie décision qui appartient à GYL : poser la carte
    de décision et continuer le reste en parallèle.
+5. **Cohérence avant « terminé » (règle de GYL, 18 déc.)** : (a) relire la demande mot à mot et
+   vérifier chaque point ; (b) vérifier les libellés (onglets, titres, en-têtes, entrées de menu) :
+   ils disent ce que fait l'écran et sont identiques dans le menu, le guide, les tests et les autres
+   écrans ; (c) regarder soi-même les captures en 1366 et en 1920 avant de les annoncer, le test
+   automatique ne suffit pas ; (d) vérifier la cohérence entre écrans : mêmes noms, mêmes
+   emplacements, mêmes largeurs, mêmes icônes et couleurs. Ne jamais annoncer « rien de coupé » sans
+   l'avoir vu.
 
 ## 2. Ce qu'on ne fait jamais sans accord écrit de GYL
 
@@ -77,6 +84,9 @@ Pour tout écran, filtre, liste, fenêtre ou fiche créé ou modifié :
   unique). La **caisse (front office) ne crée ni ne modifie jamais d'article**, connectée ou non.
 - **Stock** : seules la réception et la facture fournisseur sans réception font entrer ; le retour
   fournisseur sort ; commande et annonce jamais. Facture issue d'une réception = pas de stock.
+- **Production, traiteur, fiches techniques (onglet Recette)** : visibles **uniquement pour les métiers de
+  la bouche** (restauration) : menus, tuiles, droits et fiches article masqués pour le détail et les
+  services ; activables dans Paramètres > Activité et modules, comme le planning et les tables.
 - Négoce : se comporte comme l'achat (consultation, modification, génération).
 - Front office = poste lié à **une seule caisse** ; sans caisse liée, le poste est un back office.
 - Base de test : seulement dans les espaces de démonstration (`demo-*@caisse.test`), données fictives.
