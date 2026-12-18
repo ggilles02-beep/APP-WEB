@@ -318,7 +318,7 @@ async function Listes({ s, tenantId }: { s: TenantSettings; tenantId: string }) 
 async function ListesArticles({ s, tenantId }: { s: TenantSettings; tenantId: string }) {
   const l = listesArticlesItems(s);
   const prods = await db.query.products.findMany({ where: eq(schema.products.tenantId, tenantId), columns: { profile: true } });
-  const champ: Record<ListeArticleKey, string> = { rayons: "rayon", familles: "famille", saisons: "saison", marques: "marque", collections: "collection", divisions: "division", tailles: "taille", couleurs: "couleur", etiquettes: "etiquette", tarifs: "categorieTarif", unites: "unite" };
+  const champ: Record<ListeArticleKey, string> = { rayons: "rayon", familles: "famille", saisons: "saison", marques: "marque", collections: "collection", divisions: "division", tailles: "taille", couleurs: "couleur", etiquettes: "etiquette", tarifs: "categorieTarif", unites: "unite", valeursOptions: "valeursOptions" };
   const used = (k: ListeArticleKey) => [...new Set(prods.map((p) => p.profile[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveListesArticles} className="card dim-page pleine">

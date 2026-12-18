@@ -3076,3 +3076,12 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .note-duo .note-btn { flex-direction: row; min-height: 0; padding: .25rem .6rem; gap: .35rem; font-size: .85rem; }
 .note-btn.cuisine-btn { background: #d97706; }
 .tk .cart-line .note.opts { background: #eff6ff; color: #1d4ed8; }
+.grp-ed-b { display: grid; gap: 4px; }
+.grp-ed-l { grid-template-columns: 180px 150px auto auto 150px auto auto; }
+.grp-part { grid-column: 1 / 6; }
+.grp-puces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.grp-puce { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid #b9d3ea; background: #eaf4fc; border-radius: 999px; white-space: nowrap; }
+.grp-puce input { width: 58px; padding: 1px 4px; font-size: .8rem; }
+.grp-puce button { border: 0; background: transparent; cursor: pointer; font-size: 1.1rem; line-height: 1; }
+.grp-nouv { display: inline-flex; gap: 4px; }
+.grp-nouv input { width: 250px; }

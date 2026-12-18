@@ -449,7 +449,7 @@ export function listesItems(s: TenantSettings): Record<ListeKey, ValueItem[]> {
 
 // ---- Listes de choix de la fiche article (Paramètres société > Listes de choix (articles)) ----
 // Rayon, famille et marque : « code - libellé » (le code est facultatif).
-export type ListeArticleKey = "rayons" | "familles" | "saisons" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites";
+export type ListeArticleKey = "rayons" | "familles" | "saisons" | "marques" | "collections" | "divisions" | "tailles" | "couleurs" | "etiquettes" | "tarifs" | "unites" | "valeursOptions";
 export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: string[]; hint?: string }> = {
   rayons: { label: "Rayons", def: [], hint: "Ex. 001 - Femme" },
   familles: { label: "Familles", def: [], hint: "Ex. 010 - Chaussures" },
@@ -462,6 +462,7 @@ export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: stri
   etiquettes: { label: "Modèles d'étiquettes", def: ["Étiquette standard", "Étiquette rayon"] },
   tarifs: { label: "Catégories de tarif", def: ["Tarif normal", "Promotion", "Déstockage"] },
   unites: { label: "Unités de facturation", def: ["Pièce", "Kg", "Litre", "Mètre", "Heure", "Lot"] },
+  valeursOptions: { label: "Valeurs des groupes d'options (restauration)", def: ["Saignant", "À point", "Bien cuit", "Poivre", "Roquefort", "Frites", "Salade", "Légumes"], hint: "Ex. Frites +1,50 (supplément après le +)" },
 };
 export function listesArticlesFor(s: TenantSettings): Record<ListeArticleKey, string[]> {
   const items = listesArticlesItems(s);

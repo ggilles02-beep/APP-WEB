@@ -61,6 +61,10 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     await p.keyboard.press("Escape");
     await p.goto(base + `/app/articles/fiche?id=${pid}`); await p.waitForTimeout(1500);
     v("éditeur de groupes (2 propres + 1 partagé)", await p.locator(".grp-ed-l").count() === 3 && await p.locator(".grp-part").count() === 1);
+    const avantP = await p.locator(".grp-ed-b").first().locator(".grp-puce").count();
+    v("liste déroulante des valeurs (bibliothèque)", await p.locator(".grp-ed-b").first().locator("select[aria-label='Ajouter une valeur'] option:has-text('Roquefort')").count() === 1);
+    await p.locator(".grp-ed-b").first().locator("select[aria-label='Ajouter une valeur']").selectOption("Poivre");
+    v("valeur choisie dans la liste ajoutée en puce", await p.locator(".grp-ed-b").first().locator(".grp-puce").count() === avantP + 1, avantP + "→");
     await p.locator(".grp-ed").scrollIntoViewIfNeeded();
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/groupes-options-fiche-1920.png" });
   } finally {
