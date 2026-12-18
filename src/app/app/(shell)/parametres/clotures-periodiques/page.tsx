@@ -27,7 +27,7 @@ export default async function CloturesPeriodiques() {
                 <td className="r">{euros(l.cloture ? l.cloture.totalCents : l.total)}</td>
                 <td className="r">{l.cloture ? euros(l.cloture.grandTotalCents) : "—"}</td>
                 <td>{l.statut === "faite" ? <span className="badge" style={{ background: "#dcfce7", color: "#166534" }}>Clôturée</span> : l.statut === "en_cours" ? <span className="muted">En cours</span> : l.statut === "bloquee" ? <span className="muted">{l.raison}</span> : <span className="badge" style={{ background: "#fef3c7", color: "#b45309" }}>À clôturer</span>}</td>
-                <td>{l.statut === "ouvrable" && <form action={cloturer}><input type="hidden" name="type" value={l.type} /><input type="hidden" name="periode" value={l.periode} /><button className="btn">Clôturer</button></form>}</td>
+                <td>{l.statut === "faite" && <a className="btn" href={`/app/archive-fiscale?type=${l.type}&periode=${l.periode}`}>Archive</a>}{l.statut === "ouvrable" && <form action={cloturer}><input type="hidden" name="type" value={l.type} /><input type="hidden" name="periode" value={l.periode} /><button className="btn">Clôturer</button></form>}</td>
               </tr>
             ))}
             {!aff.length && <tr><td colSpan={6} className="muted">Aucun ticket.</td></tr>}

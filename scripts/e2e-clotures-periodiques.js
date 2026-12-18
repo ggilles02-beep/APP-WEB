@@ -21,6 +21,13 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     await p.locator("tr:has-text('septembre 2026') button:has-text('Clôturer')").click(); await p.waitForTimeout(2000);
     t = await p.locator("body").innerText();
     v("septembre clôturé : total net 80,00 €, grand total 80,00 €", /septembre 2026\s+2\s+80,00[^\n]*80,00/.test(t), t.match(/septembre 2026[^\n]*/)?.[0]);
+    const rep = await p.request.get(base + "/app/archive-fiscale?type=mois&periode=2026-09");
+    const j = await rep.json(); const { manifeste, ...corps } = j;
+    const sha = require("crypto").createHash("sha256").update(JSON.stringify(corps)).digest("hex");
+    v("archive septembre : 2 tickets, 2 règlements, empreinte SHA-256 du manifeste exacte", rep.status() === 200 && corps.tickets.length === 2 && corps.reglements.length === 2 && manifeste.sha256 === sha, `${rep.status()} ${corps.tickets.length} ${manifeste.statut}`);
+    v("archive : grand total 80,00 € repris de la clôture", corps.cloture.grandTotalCents === 8000);
+    const refus = await p.request.get(base + "/app/archive-fiscale?type=mois&periode=2026-10");
+    v("archive d'une période non clôturée refusée (409)", refus.status() === 409);
     await p.locator("tr:has-text('octobre 2026') button:has-text('Clôturer')").click(); await p.waitForTimeout(2000);
     t = await p.locator("body").innerText();
     v("octobre : grand total perpétuel 130,00 €", /octobre 2026\s+1\s+50,00[^\n]*130,00/.test(t), t.match(/octobre 2026[^\n]*/)?.[0]);

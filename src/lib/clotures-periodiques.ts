@@ -85,3 +85,38 @@ export async function cloturerPeriode(tenantId: string, user: { name: string }, 
   });
   await logEvent({ tenantId, userId: null, userName: user.name, type: "cloture", message: `Clôture ${type === "mois" ? "mensuelle" : "annuelle"} ${periode} : ${dans.length} ticket(s), grand total ${(grand / 100).toFixed(2).replace(".", ",")} €` });
 }
+
+/** Archive fiscale d'une période clôturée : tickets, lignes, règlements, évènements et clôture, avec empreinte SHA-256 et, si la clé est configurée
+ *  (variable ARCHIVE_SIGNING_KEY, clé privée Ed25519 au format PEM), une signature. Sans clé, l'archive est marquée « non signée ». */
+export async function archivePeriode(tenantId: string, entreprise: string, type: "mois" | "annee", periode: string): Promise<string> {
+  const [cloture] = await db.select().from(schema.cloturesPeriodiques).where(and(eq(schema.cloturesPeriodiques.tenantId, tenantId), eq(schema.cloturesPeriodiques.type, type), eq(schema.cloturesPeriodiques.periode, periode)));
+  if (!cloture) throw new Error("Période non clôturée : clôture d'abord la période");
+  const dans = (d: Date) => (type === "mois" ? paris(d) === periode : paris(d).startsWith(periode));
+  const ventes = (await db.select().from(schema.sales).where(eq(schema.sales.tenantId, tenantId)).orderBy(asc(schema.sales.createdAt))).filter((v) => dans(v.createdAt));
+  const ids = ventes.map((v) => v.id);
+  const lignes: (typeof schema.saleLines.$inferSelect)[] = [], reglements: (typeof schema.payments.$inferSelect)[] = [];
+  for (let i = 0; i < ids.length; i += 500) {
+    lignes.push(...(await db.select().from(schema.saleLines).where(inArray(schema.saleLines.saleId, ids.slice(i, i + 500)))));
+    reglements.push(...(await db.select().from(schema.payments).where(inArray(schema.payments.saleId, ids.slice(i, i + 500)))));
+  }
+  const evenements = (await db.select().from(schema.events).where(eq(schema.events.tenantId, tenantId)).orderBy(asc(schema.events.createdAt))).filter((e) => dans(e.createdAt));
+  const corps = {
+    format: "archive-fiscale-v1", entreprise, type, periode,
+    cloture: { nbTickets: cloture.nbTickets, ventesCents: cloture.ventesCents, annulationsCents: cloture.annulationsCents, totalCents: cloture.totalCents, grandTotalCents: cloture.grandTotalCents, totaux: cloture.totals, prevHash: cloture.prevHash, hash: cloture.hash, creeLe: cloture.createdAt },
+    tickets: ventes.map((v) => ({ id: v.id, caisse: v.caisse, numeroCaisse: v.caisseNumber, numero: v.number, totalCents: v.totalCents, tvaCents: v.vatCents, creeLe: v.createdAt, empreinte: v.hash, empreintePrecedente: v.prevHash, versionEmpreinte: v.hashVersion, annule: v.cancelsSaleId, client: v.customerId, extra: v.extra })),
+    lignes: lignes.map((l) => ({ ticket: l.saleId, article: l.productId, libelle: l.label, quantite: l.quantity, prixUnitaireCents: l.unitPriceCents, tva: l.vatRate, remiseCents: l.discountCents, totalCents: l.totalCents })),
+    reglements: reglements.map((p) => ({ ticket: p.saleId, mode: p.method, montantCents: p.amountCents })),
+    evenements: evenements.map((e) => ({ seq: e.seq, type: e.type, par: e.userName, message: e.message, le: e.createdAt, empreinte: e.hash })),
+  };
+  const texte = JSON.stringify(corps);
+  const sha = createHash("sha256").update(texte).digest("hex");
+  let signature: string | null = null, clePublique: string | null = null;
+  const pem = process.env.ARCHIVE_SIGNING_KEY?.replace(/\\n/g, "\n");
+  if (pem) {
+    const { sign, createPrivateKey, createPublicKey } = await import("node:crypto");
+    const priv = createPrivateKey(pem);
+    signature = sign(null, Buffer.from(sha), priv).toString("base64");
+    clePublique = createPublicKey(priv).export({ type: "spki", format: "pem" }).toString();
+  }
+  return JSON.stringify({ manifeste: { sha256: sha, algorithme: signature ? "ed25519" : null, signature, clePublique, statut: signature ? "signée" : "non signée (clé de signature non configurée)", genereLe: new Date().toISOString() }, ...corps }, null, 1);
+}
