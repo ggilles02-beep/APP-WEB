@@ -63,7 +63,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       key: "encaissement",
       label: "Encaissement",
       icon: "caisse",
-      color: "#0e3a5f",
+      color: "#4f46e5",
       description: "Vendre, consulter les tickets, clôturer la journée",
       home: "/app/module/encaissement",
       sections: [
@@ -121,7 +121,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       key: "gestion",
       label: "Gestion",
       icon: "gestion",
-      color: "#0e3a5f",
+      color: "#0891b2",
       description: "Achats, vente détail et vente négoce",
       home: "/app/module/gestion",
       sections: [
@@ -239,7 +239,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           key: "crm",
           label: "CRM",
           icon: "prospects",
-          color: "#0e3a5f",
+          color: "#0d9488",
           description: "Contacts, fiche 360, pipeline, tâches et relances",
           home: "/app/module/crm",
           sections: [
@@ -264,7 +264,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           key: "stock",
           label: "Stock",
           icon: "stock",
-          color: "#0e3a5f",
+          color: "#d97706",
           description: "Disponibles, mouvements exceptionnels, transferts, inventaires et réassort",
           home: "/app/module/stock",
           sections: [
@@ -314,7 +314,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       key: "statistiques",
       label: "Statistiques",
       icon: "stats",
-      color: "#0e3a5f",
+      color: "#16a34a",
       description: "Chiffres de ventes, clients et stock",
       home: "/app/module/statistiques",
       sections: [
@@ -379,7 +379,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           key: "data",
           label: "Data",
           icon: "data",
-          color: "#0e3a5f",
+          color: "#0891b2",
           description: "Articles, clients, fournisseurs, import et export",
           home: "/app/module/data",
           managerOnly: true,
@@ -456,7 +456,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       key: "parametres",
       label: "Paramètres",
       icon: "parametres",
-      color: "#0e3a5f",
+      color: "#64748b",
       description: "Établissement, caisses, paiements, ticket",
       home: "/app/module/parametres",
       managerOnly: true,
@@ -546,7 +546,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       key: "administration",
       label: "Administration",
       icon: "general",
-      color: "#0e3a5f",
+      color: "#475569",
       description: "Société, droits, caisses connectées, sauvegardes",
       home: "/app/module/administration",
       managerOnly: true,
@@ -588,7 +588,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       const items: NavItem[] = [{ label: "Disponible magasin et central", href: "/app/stock/magasin", icon: "stock" }];
       if (peutDemander) items.push({ label: "Demande de transfert", href: "/app/stock/transferts/demande", icon: "nouveau" }, { label: "Mes demandes", href: "/app/stock/magasin/demandes", icon: "liste" });
       if (!d || d.gerant || d.action("inventaireCaisse")) items.push({ label: "Inventaires", href: "/app/stock/magasin/inventaires", icon: "liste" });
-      foStock = { key: "stock", label: "Stock", icon: "stock", color: "#0e3a5f", description: "Disponible magasin et central, demandes de transfert", home: "/app/module/stock", sections: [{ title: "Stock", icon: "stock", items }] } as NavModule;
+      foStock = { key: "stock", label: "Stock", icon: "stock", color: "#d97706", description: "Disponible magasin et central, demandes de transfert", home: "/app/module/stock", sections: [{ title: "Stock", icon: "stock", items }] } as NavModule;
     }
   } else if (d && settings.company?.encaissementBackOffice !== true) modules.splice(modules.findIndex((x) => x.key === "encaissement"), 1);
   const avecFo = (l: NavModule[]) => { if (!foStock) return l; const k = l.findIndex((x) => x.key === "parametres"); const r = [...l]; r.splice(k < 0 ? r.length : k, 0, foStock); return r; };

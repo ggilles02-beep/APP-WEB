@@ -3140,3 +3140,21 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .vt-serre .vt-ord button { width: 22px; height: 22px; }
 .vt-serre .vt-head { margin-bottom: .2rem; }
 .vt-serre .vt-foot { margin-top: .3rem; }
+
+/* Pied du menu : identité sur une ligne, actions (affichage, langue, déconnexion) sur la suivante, rien de coupé ni superposé (GYL 18 déc.) */
+.sidebar .sb-user { flex-wrap: wrap; row-gap: .35rem; align-items: center; }
+.sidebar .sb-user > div:nth-child(2) { flex: 1 1 calc(100% - 52px); min-width: 0; }
+.sidebar .sb-user > div:nth-child(2) small { display: block; white-space: nowrap; }
+.sidebar .sb-user .sb-langue { flex: 1 1 auto; min-width: 0; }
+.sidebar .sb-user .sb-langue select { width: 100%; max-width: none; }
+/* Tuiles de l'accueil : descriptions entières, tuiles plus larges, toutes de même hauteur */
+.mod-tiles-corner { grid-template-columns: repeat(3, minmax(236px, 320px)); }
+.mod-tiles-corner .mod-tile small { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.mod-tiles-corner { grid-auto-rows: 1fr; }
+/* Tâches planifiées : les champs passent à la ligne au lieu de se recouvrir */
+.tache-f { display: flex; flex-wrap: wrap; gap: .4rem .6rem; }
+.tache-f .field { flex: 0 0 auto; min-width: 0; }
+.tache-f .field input:not([type=time]):not([type=number]) { min-width: 150px; }
+.tache-f .field select { min-width: 110px; }
+.tache-f .field input[type=time], .tache-f .field input[type=number] { width: 110px; }
+.tache-f .field label { white-space: nowrap; }

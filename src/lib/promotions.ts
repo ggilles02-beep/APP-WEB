@@ -112,7 +112,7 @@ export function resumePromo(r: RegleP) {
 export function etatPromo(p: Pick<PromoDef, "actif" | "debut" | "fin">, jour: string): { k: "inactive" | "avenir" | "encours" | "terminee"; label: string; bg: string; fg: string } {
   if (!p.actif) return { k: "inactive", label: "Inactive", bg: "#f1f5f9", fg: "#64748b" };
   if (p.fin && p.fin < jour) return { k: "terminee", label: "Terminée", bg: "#fef2f2", fg: "#b91c1c" };
-  if (p.debut && p.debut > jour) return { k: "avenir", label: "À venir", bg: "#eff6ff", fg: "#0e3a5f" };
+  if (p.debut && p.debut > jour) return { k: "avenir", label: "À venir", bg: "#eff6ff", fg: "#1d4ed8" };
   return { k: "encours", label: "En cours", bg: "#ecfdf5", fg: "#047857" };
 }
 
