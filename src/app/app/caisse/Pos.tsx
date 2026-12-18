@@ -1702,14 +1702,14 @@ export default function Pos(props: {
 
       {showParked && (
         <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setShowParked(false)}>
-          <div className="modal">
+          <div className="modal" style={{ width: "min(680px, 94vw)", maxWidth: "none" }}>
             <div className="modal-head">
               <h2>Tickets en attente</h2>
               <button className="icon-btn" onClick={() => setShowParked(false)} aria-label="Fermer"><X size={22} /></button>
             </div>
             {(reglage<boolean>(PREFS, "attenteIdentifiant") || !!rechAttente) && parked.length > 0 && <div className="field"><label htmlFor="att-rech">Rechercher (heure, table, client)</label><input id="att-rech" value={rechAttente} onChange={(e) => setRechAttente(e.target.value)} autoFocus /></div>}
             {!parked.length && <p className="muted">Aucun ticket en attente.</p>}
-            <div className="pay-list">
+            <div className="pay-list att-liste">
               {parked.map((t, i) => ({ t, i })).filter(({ t }) => !rechAttente.trim() || `${t.at} ${t.extra.table ?? ""} ${props.customers.find((c) => c.id === t.customerId)?.name ?? ""}`.toLowerCase().includes(rechAttente.trim().toLowerCase())).map(({ t, i }) => {
                 const tot = t.lines.reduce((s, l) => s + Math.round(l.product.priceCents * l.quantity) - l.discountCents, 0) - t.globalDiscount;
                 return (
