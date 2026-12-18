@@ -49,8 +49,8 @@ export function SignupForm({ initialMetier }: { initialMetier: string }) {
           </div>
         </div>
         <div className="field">
-          <label htmlFor="password">Mot de passe (8 caractères minimum)</label>
-          <input id="password" name="password" type="password" required minLength={8} />
+          <label htmlFor="password">Mot de passe (10 caractères minimum)</label>
+          <input id="password" name="password" type="password" required minLength={10} />
         </div>
         <label className="row" style={{ fontWeight: 400 }}>
           <input type="checkbox" name="demo" defaultChecked /> Ajouter des articles d&apos;exemple pour tester

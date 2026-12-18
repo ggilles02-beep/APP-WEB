@@ -58,9 +58,9 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else notFound();
 
   const errors: Record<string, string> = {
-    champs: "Nom, e-mail et mot de passe (8 caractères minimum) sont obligatoires.",
+    champs: "Nom, e-mail et mot de passe (10 caractères minimum) sont obligatoires.",
     email: "Un compte existe déjà avec cette adresse e-mail.",
-    mdp: "Le nouveau mot de passe doit faire au moins 8 caractères.",
+    mdp: "Le nouveau mot de passe doit faire au moins 10 caractères.",
     fichier: "Choisis un fichier CSV.",
     taille: "Fichier trop volumineux (2 Mo maximum).",
   };

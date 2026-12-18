@@ -22,7 +22,7 @@ const signupSchema = z.object({
   activite: z.string().optional(),
   name: z.string().trim().min(2, "Ton nom est trop court"),
   email: z.email("Adresse e-mail invalide"),
-  password: z.string().min(8, "Le mot de passe doit faire au moins 8 caractères"),
+  password: z.string().min(10, "Le mot de passe doit faire au moins 10 caractères"),
 });
 
 export async function signup(_prev: FormState, form: FormData): Promise<FormState> {

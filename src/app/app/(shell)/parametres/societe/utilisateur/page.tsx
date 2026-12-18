@@ -27,7 +27,7 @@ export default async function FicheUtilisateur({ searchParams }: { searchParams:
           </div>
           <div className="field">
             <label>{m ? "Nouveau mot de passe" : "Mot de passe"}</label>
-            <input name="password" type="password" minLength={8} required={!m} placeholder={m ? "Inchangé" : "8 caractères min."} autoComplete="new-password" />
+            <input name="password" type="password" minLength={10} required={!m} placeholder={m ? "Inchangé" : "10 caractères min."} autoComplete="new-password" />
           </div>
         </div>
         {m && <label className="chk"><input type="checkbox" name="active" defaultChecked={m.active} disabled={self} /><span>Compte actif{self && <small>Tu ne peux pas désactiver ton propre compte.</small>}</span></label>}

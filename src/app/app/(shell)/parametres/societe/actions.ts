@@ -200,7 +200,7 @@ export async function addUser(f: FormData) {
   const email = str(f, "email").toLowerCase();
   const name = str(f, "name");
   const password = String(f.get("password") ?? "");
-  if (!email || !name || password.length < 8) redirect(`${SOCIETE_BASE}/utilisateurs?err=champs`);
+  if (!email || !name || password.length < 10) redirect(`${SOCIETE_BASE}/utilisateurs?err=champs`);
   const exists = await db.query.users.findFirst({ where: eq(schema.users.email, email) });
   if (exists) redirect(`${SOCIETE_BASE}/utilisateurs?err=email`);
   const role = f.get("role") === "gerant" ? "gerant" : "vendeur";
@@ -219,7 +219,7 @@ export async function updateUser(f: FormData) {
   const role = self ? target.role : f.get("role") === "gerant" ? "gerant" : "vendeur";
   const active = self ? true : f.get("active") === "on";
   const password = String(f.get("password") ?? "");
-  if (password && password.length < 8) redirect(`${SOCIETE_BASE}/utilisateurs?err=mdp`);
+  if (password && password.length < 10) redirect(`${SOCIETE_BASE}/utilisateurs?err=mdp`);
   await db
     .update(schema.users)
     .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) })
