@@ -365,6 +365,34 @@
       "when": 1798558800000,
       "tag": "0051_options_lignes",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798645200000,
+      "tag": "0052_clotures_periodiques",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798731600000,
+      "tag": "0053_empreinte_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798818000000,
+      "tag": "0054_journal_chaine",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798904400000,
+      "tag": "0055_double_authentification",
+      "breakpoints": true
     }
   ]
 }

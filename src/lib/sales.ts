@@ -6,6 +6,8 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
 import { reglage } from "./reglages-caisse";
+import { arrondiSur, pasCaisse } from "./arrondi";
+import { corpsEmpreinte, VERSION_EMPREINTE } from "./empreinte";
 import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { prochainNumeroCaisse, enregistrerEmpreinteCaisse } from "./numerotation-caisse";
@@ -40,6 +42,7 @@ export const saleInput = z.object({
         note: z.string().max(200).optional(),
         options: z.string().max(300).optional(), // choix des groupes d'options (bon cuisine)
         supplementCents: z.number().int().min(0).max(100000).optional(), // suppléments des options, par unité
+        majorationCents: z.number().int().min(0).max(10000000).optional(), // majoration du prix unitaire saisie en caisse (fiche caisse > Remises)
         serie: z.string().max(60).optional(),
         vendeur: z.uuid().optional(), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
       }),
@@ -104,7 +107,9 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       if (qty <= 0) throw new Error("Quantité invalide");
       const supp = l.supplementCents ?? 0;
       if (supp > 0 && supp > supplementMax(lireGroupes(p.profile.groupesOptions, partagesDe(settings)))) throw new Error(`« ${p.name} » : supplément d'options non valide`);
-      const prixU = p.priceCents + supp;
+      const maj = l.majorationCents ?? 0;
+      if (maj > 0 && (reglage<boolean>(caisse?.prefs, "majoration") !== true || maj > p.priceCents)) throw new Error(`« ${p.name} » : majoration de prix non autorisée`);
+      const prixU = p.priceCents + supp + maj;
       const gross = Math.round(prixU * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
@@ -161,7 +166,8 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
 
     // 2. Remise globale répartie au prorata (pour un calcul de TVA juste),
     //    seulement sur les articles « remisables en pied de ticket ».
-    const eligible = lines.filter((l) => flag(l.p.profile, "remisablePied") && (reglages.remiseManuelle || !l.promos.length));
+    const surRemisees = reglage<boolean>(caisse?.prefs, "remisePiedSurRemisees") !== false; // fiche caisse > Remises : sinon les lignes déjà remisées à la main sont exclues
+    const eligible = lines.filter((l) => flag(l.p.profile, "remisablePied") && (reglages.remiseManuelle || !l.promos.length) && (surRemisees || l.discount === 0));
     const subtotal = eligible.reduce((s, l) => s + l.total, 0);
     if (input.discountCents > 0 && !eligible.length) throw new Error("Aucun article de ce ticket n'accepte de remise sur le total");
     const globalDiscount = Math.min(input.discountCents, subtotal);
@@ -230,10 +236,14 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       if (OC.complements.paiements.length && !OC.complements.paiements.includes(pay.method)) throw new Error("Moyen de paiement non accepté sur cette caisse");
     }
     const paid = input.payments.reduce((s, p) => s + p.amountCents, 0);
-    if (paid < total) throw new Error("Le montant payé est insuffisant");
-    let change = paid - total;
     // Mode de règlement qui peut dépasser le total (rendu de monnaie) : espèces par défaut, réglable dans la fiche caisse (Préférences).
     const modeRendu = caisse && settings.paymentMethods.includes(caisse.prefs.paiement.rendu) ? caisse.prefs.paiement.rendu : "especes";
+    // Arrondi des espèces (fiche caisse > Remises) : sur la part espèces seulement ; le total du ticket reste exact.
+    const especesBrut = input.payments.filter((p) => p.method === modeRendu).reduce((s, p) => s + p.amountCents, 0);
+    const arrondi = especesBrut > 0 ? arrondiSur(total - (paid - especesBrut), pasCaisse(caisse?.prefs)) : 0;
+    if (arrondi) input.extra = { ...input.extra, arrondi: String(arrondi) };
+    if (paid < total + arrondi) throw new Error("Le montant payé est insuffisant");
+    let change = paid - total - arrondi;
     const nonCash = input.payments.filter((p) => p.method !== modeRendu).reduce((s, p) => s + p.amountCents, 0);
     if (nonCash > total) throw new Error(`Seul un paiement « ${libellePaiement(settings, modeRendu)} » peut dépasser le total`);
     const payments = input.payments.map((p) => {
@@ -285,18 +295,10 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     const sc = await prochainNumeroCaisse(tx, tenantId, codeCaisse);
     const createdAt = new Date();
     const hash = createHash("sha256")
-      .update(
-        JSON.stringify({
-          prev: sc.prev,
-          tenantId,
-          caisse: codeCaisse,
-          number: sc.n,
-          total,
-          vat,
-          at: createdAt.toISOString(),
-          lines: lines.map((l) => [l.p.id, l.qty, l.total]),
-        }),
-      )
+      .update(corpsEmpreinte(
+        { prev: sc.prev, tenantId, caisse: codeCaisse, number: sc.n, total, vat, at: createdAt.toISOString(), lines: lines.map((l) => [l.p.id, l.qty, l.total]) },
+        { customer: customerId, arrondi: Number(input.extra.arrondi) || 0, payments: payments.map((p) => [p.method, p.amountCents]) },
+      ))
       .digest("hex");
 
     const [sale] = await tx
@@ -307,6 +309,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         caisse: codeCaisse,
         caisseNumber: sc.n,
         prevHash: sc.prev,
+        hashVersion: VERSION_EMPREINTE,
         userId: vendeurEntete ?? userId,
         customerId,
         totalCents: total,
@@ -459,19 +462,10 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
     const total = -original.totalCents;
     const vat = -original.vatCents;
     const hash = createHash("sha256")
-      .update(
-        JSON.stringify({
-          prev: sc.prev,
-          tenantId,
-          caisse: codeCaisse,
-          number: sc.n,
-          total,
-          vat,
-          at: createdAt.toISOString(),
-          cancels: original.number,
-          lines: lines.map((l) => [l.productId, -l.quantity, -l.totalCents]),
-        }),
-      )
+      .update(corpsEmpreinte(
+        { prev: sc.prev, tenantId, caisse: codeCaisse, number: sc.n, total, vat, at: createdAt.toISOString(), cancels: original.number, lines: lines.map((l) => [l.productId, -l.quantity, -l.totalCents]) },
+        { customer: original.customerId, arrondi: Number(original.extra.arrondi) || 0, payments: pays.map((p) => [p.method, -p.amountCents]) },
+      ))
       .digest("hex");
 
     const [sale] = await tx
@@ -482,6 +476,7 @@ export async function cancelSale(tenantId: string, userId: string, saleId: strin
         caisse: codeCaisse,
         caisseNumber: sc.n,
         prevHash: sc.prev,
+        hashVersion: VERSION_EMPREINTE,
         userId,
         customerId: original.customerId,
         cancelsSaleId: original.id,

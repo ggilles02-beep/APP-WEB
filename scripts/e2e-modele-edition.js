@@ -14,7 +14,7 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   sql(`delete from events where tenant_id='${tenant}' and type='facture' and message like 'Facture A4 · ticket %'`);
   await p.goto(`${base}/app/ventes/${s}`); await p.waitForTimeout(800);
   await p.click("button:has-text('Aperçu')"); await p.waitForTimeout(1500);
-  v("aperçu : liste de choix du modèle (ticket par défaut)", (await p.locator('select[aria-label="Modèle d\'édition"]').inputValue()) === "ticket");
+  v("aperçu : liste de choix du modèle (ticket par défaut)", (await p.locator('select[aria-label="Modèle d\'édition"]').inputValue()) === "m:");
   await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/apercu-ticket-modele-1366.png" });
   await p.selectOption('select[aria-label="Modèle d\'édition"]', "facture"); await p.waitForTimeout(2500);
   const fr = p.frameLocator("iframe.apercu-frame");

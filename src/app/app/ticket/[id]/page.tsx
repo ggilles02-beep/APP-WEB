@@ -36,7 +36,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
       return { label: libelleLigne(t, l).label, code: libelleLigne(t, l).ref || undefined, barres: libelleLigne(t, l).barres || (mise.dessinBarres && l.productId ? t.refs.get(l.productId)?.barres : "") || undefined, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: t.aff.remises ? l.discountCents - promo : 0, totalCents: l.totalCents, note: l.note, ...(t.garantieTicket && libelleGarantie(l) ? { garantie: libelleGarantie(l) } : {}), ...(promos.length ? { promos } : {}) };
     }),
     promoDetail: reglagesPromo(tenant.settings.company).ticketDetail, promoEconomie: reglagesPromo(tenant.settings.company).ticketEconomie,
-    totalCents: sale.totalCents, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),
+    totalCents: sale.totalCents, arrondiCents: Number(sale.extra.arrondi) || undefined, reglements: t.payments.map((p) => ({ label: libellePaiement(tenant.settings, p.method), montantCents: p.amountCents })),
     points: sale.extra.points, tva: Object.entries(t.vat).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
     conditions: t.conditions, pied: [model.footer, ...["msgL1", "msgL2", "msgL3"].map((k) => String(reglage(t.caisse?.prefs, k) ?? "").trim())].filter(Boolean).join("\n"), empreinte: sale.hash.slice(0, 16),
     options: { showVatDetail: model.showVatDetail && t.aff.taxes, showSeller: model.showSeller, showHash: model.showHash, showCustomer: model.showCustomer, showLogo: !!t.logoUrl },

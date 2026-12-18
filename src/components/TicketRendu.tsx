@@ -112,6 +112,7 @@ export function TicketRendu({ m, d }: { m: MiseTicket; d: TicketData }) {
     <table>
       <tbody>
         {b.includes("total") && <tr style={{ ...(m.totalGrand ? { fontSize: "1.25em" } : {}), ...(m.totalCadre ? { outline: "2px solid currentColor", outlineOffset: -1 } : {}) }}><td style={m.totalCadre ? { padding: "4px 4px" } : undefined}><b>TOTAL TTC</b></td><td style={{ textAlign: "right", ...(m.totalCadre ? { padding: "4px 4px" } : {}) }}><b>{euros(d.totalCents)}</b></td></tr>}
+        {b.includes("total") && !!d.arrondiCents && <tr><td>Arrondi espèces</td><td style={{ textAlign: "right" }}>{d.arrondiCents > 0 ? "+" : "−"}{euros(Math.abs(d.arrondiCents))}</td></tr>}
         {b.includes("reglements") && d.reglements.map((p, i) => <tr key={i}><td>{p.label}</td><td style={{ textAlign: "right" }}>{euros(p.montantCents)}</td></tr>)}
       </tbody>
     </table>

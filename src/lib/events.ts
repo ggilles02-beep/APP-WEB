@@ -1,5 +1,5 @@
 import "server-only";
-import { db, schema } from "@/db";
+import { ajouterEvenement } from "./journal";
 
 export const EVENT_TYPES: Record<string, string> = {
   connexion: "Connexion",
@@ -20,17 +20,7 @@ export const EVENT_TYPES: Record<string, string> = {
   attente: "Ticket en attente",
 };
 
-/** Ajoute une ligne au journal des évènements. Ne bloque jamais l'action en cas d'erreur. */
+/** Ajoute une ligne au journal des évènements (chaîné, voir lib/journal.ts). Ne bloque jamais l'action en cas d'erreur. */
 export async function logEvent(e: { tenantId: string; userId?: string | null; userName?: string; type: string; message: string }) {
-  try {
-    await db.insert(schema.events).values({
-      tenantId: e.tenantId,
-      userId: e.userId ?? null,
-      userName: e.userName ?? "",
-      type: e.type,
-      message: e.message.slice(0, 500),
-    });
-  } catch (err) {
-    console.error("Journal des évènements :", err);
-  }
+  await ajouterEvenement(e);
 }

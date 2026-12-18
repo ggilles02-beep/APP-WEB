@@ -5,6 +5,7 @@ import {
   uuid,
   text,
   integer,
+  bigint,
   boolean,
   timestamp,
   jsonb,
@@ -41,6 +42,9 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     role: text("role").notNull().default("vendeur"), // gerant | vendeur
     active: boolean("active").notNull().default(true),
+    // Double authentification (TOTP, lib/totp.ts) : facultative, par utilisateur.
+    totpSecret: text("totp_secret"),
+    totpActif: boolean("totp_actif").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],
@@ -169,6 +173,8 @@ export const sales = pgTable(
     caisse: text("caisse").notNull().default(""),
     caisseNumber: integer("caisse_number"),
     prevHash: text("prev_hash"),
+    // Formule de l'empreinte (lib/empreinte.ts) : 1 = d'origine, 2 = avec client, arrondi et règlements (18 déc. 2026).
+    hashVersion: integer("hash_version").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -176,6 +182,28 @@ export const sales = pgTable(
     uniqueIndex("sales_tenant_caisse_number_idx").on(t.tenantId, t.caisse, t.caisseNumber),
     index("sales_tenant_closure_idx").on(t.tenantId, t.closureId),
   ],
+);
+
+// Clôtures périodiques NF525 (mensuelles et annuelles) : totaux de la période, grand total perpétuel, chaînées entre elles par type.
+export const cloturesPeriodiques = pgTable(
+  "clotures_periodiques",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // mois | annee
+    periode: text("periode").notNull(), // AAAA-MM ou AAAA
+    nbTickets: integer("nb_tickets").notNull(),
+    ventesCents: bigint("ventes_cents", { mode: "number" }).notNull(),
+    annulationsCents: bigint("annulations_cents", { mode: "number" }).notNull(),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    grandTotalCents: bigint("grand_total_cents", { mode: "number" }).notNull(),
+    totals: jsonb("totals").$type<{ byPayment: Record<string, number>; byVat: Record<string, { ht: number; tva: number; ttc: number }> }>().notNull(),
+    prevHash: text("prev_hash").notNull().default(""),
+    hash: text("hash").notNull(),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("clotures_periodiques_periode_idx").on(t.tenantId, t.type, t.periode)],
 );
 
 // Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
@@ -261,9 +289,20 @@ export const events = pgTable(
     type: text("type").notNull(), // connexion | parametres | equipe | import | export | cloture | annulation
     message: text("message").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Chaîne NF525 du journal (lib/journal.ts) : vide pour les évènements d'avant le 18 déc. 2026.
+    seq: integer("seq"),
+    prevHash: text("prev_hash"),
+    hash: text("hash"),
   },
   (t) => [index("events_tenant_idx").on(t.tenantId, t.createdAt)],
 );
+
+// Compteur et dernière empreinte du journal des évènements (une chaîne par commerce).
+export const journalChaine = pgTable("journal_chaine", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => tenants.id, { onDelete: "cascade" }),
+  lastNumber: integer("last_number").notNull().default(0),
+  lastHash: text("last_hash").notNull().default(""),
+});
 
 // Journées de caisse : ouverture (fonds de départ) puis fermeture (comptage, écart, Z).
 /** Postes connectés (caisses et bornes de prix) : dernier signal reçu (Administration › Caisses connectées). */

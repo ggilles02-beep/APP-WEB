@@ -90,7 +90,7 @@ export function shopLines(s: TenantSettings): string[] {
 }
 
 // « etablissement » (GYL 10 déc.) sert aux listes par magasin, pas au ticket imprimé.
-const HIDDEN = new Set(["points", "etablissement"]);
+const HIDDEN = new Set(["points", "etablissement", "arrondi"]);
 export const extraLines = (extra: Record<string, string>) =>
   Object.entries(extra).filter(([k]) => !HIDDEN.has(k)).map(([k, v]) => `${k.charAt(0).toUpperCase() + k.slice(1)} : ${v}`);
 
@@ -123,6 +123,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
     if (t.garantieTicket) { const g = libelleGarantie(l); if (g) out.push(`  ${g}`); }
   }
   out.push(sep, "**" + sp("TOTAL TTC", e(sale.totalCents)));
+  if (Number(sale.extra.arrondi)) out.push(sp("Arrondi espèces", `${Number(sale.extra.arrondi) > 0 ? "+" : "-"}${e(Math.abs(Number(sale.extra.arrondi)))}`));
   for (const p of t.payments) out.push(sp(libellePaiement(tenant.settings, p.method), e(p.amountCents)));
   if (sale.extra.points) out.push(`Points fidélité gagnés : ${sale.extra.points}`);
   if (model.showVatDetail && t.aff.taxes) {

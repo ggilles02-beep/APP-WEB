@@ -2108,7 +2108,7 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .pos-grid.size-l { --rowh: 96px; }
 .pos-grid.size-xs .pos-product { min-height: 44px; padding: .3rem .4rem .25rem; gap: .1rem; }
 .pos-grid.size-s .pos-product { min-height: 52px; padding: .35rem .45rem .3rem; gap: .15rem; }
-.pos-grid.size-s .pos-product .name, .pos-grid.size-xs .pos-product .name { -webkit-line-clamp: 1; line-height: 1.15; }
+.pos-grid.size-s .pos-product .name, .pos-grid.size-xs .pos-product .name { -webkit-line-clamp: 2; line-height: 1.12; word-break: break-word; }
 .pos-grid.size-s .pos-product .price { font-size: .88rem; }
 .pos-grid.lignes-fixes { flex: none; grid-auto-rows: var(--rowh); padding-bottom: 0; height: calc(var(--lignes) * var(--rowh) + (var(--lignes) - 1) * .35rem); row-gap: .35rem; }
 .pos-grid.lignes-fixes .pos-product, .pos-grid.lignes-fixes > * { min-height: 0; height: var(--rowh); overflow: hidden; }
@@ -3087,3 +3087,14 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .grp-nouv input { width: 250px; }
 .grp-ed-l { grid-template-columns: 180px 150px 100px 100px 150px 90px 44px; justify-content: start; }
 .grp-part { grid-column: 1 / 6; }
+.list tr.tk-detail td { padding-top: 0; font-size: .85em; border-top: 0; }
+
+/* Balayage 18 déc. : noms de fichiers et messages de journal longs (Sauvegardes, Restauration) : retour à la ligne au lieu d'être coupés. */
+.rt-fic { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; word-break: break-all; }
+.rt-msg { white-space: normal; word-break: break-word; max-width: 46rem; }
+.sv-histo td.rt-fic, .rt-liste td.rt-fic, td.rt-msg { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; word-break: break-all; }
+td.rt-msg { text-overflow: clip !important; white-space: normal !important; overflow: visible !important; }
+.pp-boutons { padding-right: 90px; } /* la fourmi d'aide (70 px, fixe en bas à droite) ne doit pas cacher Valider ni Fermer */
+/* Tickets en attente : « Reprendre » et « Bon provisoire » restent sur une ligne ; le texte de gauche passe à la ligne si besoin. */
+.att-liste .row > span:first-child { min-width: 0; flex: 0 1 auto; }
+.att-liste .row .btn, .att-liste .row b { white-space: nowrap; flex-shrink: 0; }
