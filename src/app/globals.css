@@ -148,7 +148,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .crumb-mod { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; white-space: nowrap; }
 .crumbs .sep { color: #d0d5dd; }
 .topbar-date { font-size: .88rem; text-transform: capitalize; }
-.main { padding: 1.75rem 2rem 3rem; width: 100%; max-width: 1400px; }
+.main { padding: 1.75rem 2rem 3rem; width: 100%; max-width: none; }
 .tabbar { display: none; }
 
 /* ============ Accueil ============ */
@@ -663,13 +663,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---- Paramètres société ---- */
 .soc-path { margin: 0 0 .2rem; font-size: .85rem; }
-.soc-card { max-width: 900px; }
+.soc-card { max-width: none; }
 .soc-card h3 { margin: 1.4rem 0 .6rem; font-size: 1rem; }
 .soc-hint small { display: block; color: var(--muted); font-size: .78rem; margin-top: .25rem; }
 .soc-table input, .soc-table select { width: 100%; min-width: 90px; }
 .soc-table input.acc, .soc-card input.acc { max-width: 140px; font-variant-numeric: tabular-nums; }
 .soc-table td { padding: .35rem .4rem; }
-.soc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 1100px; }
+.soc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: none; }
 .soc-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
 .soc-exports { list-style: none; margin: 0; padding: 0; }
 .soc-exports li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-top: 1px solid var(--border); }
@@ -2955,9 +2955,9 @@ form.filtres-1l > .field { flex: 0 0 auto; }
 /* Droits et autorisations : le bloc du profil (grille + actions sensibles) a besoin d'environ 780 px ; il passe au-dessus des utilisateurs
    quand l'écran est trop étroit, au lieu de se superposer (GYL 15 déc.). */
 .dim-cols.dr-deux { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-.dr-deux .dr-cols { grid-template-columns: minmax(0, 1fr) 300px; }
+.dr-deux .dr-cols { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
 .dr-deux .dr-cols > div { min-width: 0; }
-@media (max-width: 1599px) {
+@media (max-width: 1899px) {
   .dim-cols.dr-deux { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -3125,3 +3125,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .tva-bloc .tva-table th, .tva-bloc .tva-table td { padding: .1rem .7rem .1rem 0; line-height: 1.2; }
 .tva-bloc .tva-table input { margin: 0; width: 15px; height: 15px; }
 .tva-bloc > small { display: block; margin-top: .15rem; }
+
+/* Droits : la grille ne déborde jamais sur les actions sensibles ; pleine largeur (GYL 18 déc.) */
+.dr-droits { width: 100%; }
+.dr-droits .dr-cols > div:first-child { overflow-x: auto; }
+.dr-droits table.dr-grille { width: 100%; }
+@media (max-width: 760px) { .dr-droits .dr-cols { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* Listes de choix clients serrées (GYL 18 déc.) : sur toute la largeur, lignes basses, sans retour à la ligne, défilement interne ajusté à l'écran */
+.vt-grid.vt-serre { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .6rem; }
+.vt-serre .vt-scroll { max-height: max(220px, calc((100vh - 250px) / 2)); }
+.vt-serre .vt-table th, .vt-serre .vt-table td { padding: .1rem .3rem; white-space: nowrap; }
+.vt-serre .vt-table input:not([type=checkbox]) { min-height: 26px; height: 26px; padding: .1rem .4rem; font-size: .82rem; }
+.vt-serre .vt-ord button { width: 22px; height: 22px; }
+.vt-serre .vt-head { margin-bottom: .2rem; }
+.vt-serre .vt-foot { margin-top: .3rem; }

@@ -35,7 +35,7 @@ export default async function Liaisons({ searchParams }: { searchParams: Promise
         {prog ? <span className="muted">Programmé : le 2 de chaque mois, dans le dossier d&apos;échange — <Link href="/app/parametres/societe/echanges">Échanges de données</Link></span>
           : <form action={programmerEcritures}><button className="btn">Programmer le 2 de chaque mois</button></form>}
       </div>
-      <p className="muted" style={{ marginTop: ".4rem" }}>Comptes, TVA et journal : <Link href="/app/parametres/societe/comptes">Comptes comptables</Link></p>
+      <p className="muted" style={{ marginTop: ".4rem" }}>Comptes, TVA et journal : <Link href="/app/parametres/societe/dossier?onglet=comptes">Comptes comptables</Link></p>
     </>
   );
 }

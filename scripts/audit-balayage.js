@@ -24,7 +24,36 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
       const m = await p.evaluate(() => {
         const de = document.documentElement; const main = document.querySelector("main") || document.body;
         const coupes = [...main.querySelectorAll("label,th,button,h1,h2,h3,legend,span,a,td")].filter((e) => e.children.length === 0 && e.textContent.trim().length > 3 && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== "visible" && getComputedStyle(e).textOverflow === "ellipsis").length;
-        return { sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
+        // Éléments qui se recouvrent (GYL 18 déc.) : texte, champs ou boutons dont les rectangles visibles se superposent sans emboîtement.
+        const vis = (e) => {
+          let r = e.getBoundingClientRect(); let l = r.left, t = r.top, rr = r.right, bb = r.bottom;
+          for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+            const cs = getComputedStyle(a);
+            if (cs.display === "none") return null;
+            if (cs.overflow !== "visible" || cs.overflowX !== "visible" || cs.overflowY !== "visible") { const q = a.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); rr = Math.min(rr, q.right); bb = Math.min(bb, q.bottom); }
+          }
+          return rr - l > 3 && bb - t > 3 ? { l, t, r: rr, b: bb } : null;
+        };
+        const cand = [...main.querySelectorAll("input:not([type=hidden]),select,textarea,button,label,th,td,a,h1,h2,h3,legend,p,small")].filter((e) => {
+          const cs = getComputedStyle(e);
+          if (cs.visibility === "hidden") return false;
+          // menus déroulants, bulles et éléments flottants : volontairement superposés, ignorés
+          for (let a = e; a && a !== main; a = a.parentElement) { const c2 = getComputedStyle(a); if (c2.position === "absolute" || c2.position === "fixed" || c2.position === "sticky" || c2.opacity === "0" || c2.pointerEvents === "none" || a.hidden || a.tagName === "DETAILS" && !a.open && a !== e) return false; }
+          if (e.matches("label,td,th,a,p,small,h1,h2,h3,legend,button") && ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1) && !e.querySelector("input,select")) return false;
+          return true;
+        }).slice(0, 700);
+        const rects = cand.map((e) => ({ e, v: vis(e) })).filter((x) => x.v);
+        let chev = 0; let exemple = "";
+        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+          const A = rects[i], B = rects[j];
+          if (A.e.contains(B.e) || B.e.contains(A.e)) continue;
+          const w = Math.min(A.v.r, B.v.r) - Math.max(A.v.l, B.v.l), h = Math.min(A.v.b, B.v.b) - Math.max(A.v.t, B.v.t);
+          if (w > 4 && h > 4) { chev++; if (!exemple) exemple = (A.e.textContent || A.e.name || A.e.tagName).trim().slice(0, 25) + " × " + (B.e.textContent || B.e.name || B.e.tagName).trim().slice(0, 25); }
+        }
+        const mr = main.getBoundingClientRect(); const mw = mr.width;
+        const droite = Math.max(0, ...[...main.querySelectorAll("*")].map((e) => { const q = e.getBoundingClientRect(); return q.width > 0 ? q.right : 0; }));
+        const vide = mw > 1000 ? Math.round(mr.right - 32 - droite) : 0;
+        return { chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
       });
       const pbs = [];
       if (st >= 400) pbs.push("HTTP " + st);
@@ -32,6 +61,8 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
       if (erreurs.length) pbs.push("JS: " + erreurs[0]);
       if (m.sx > 4) pbs.push("débordement horizontal +" + m.sx);
       if (m.coupes > 0) pbs.push(m.coupes + " texte(s) coupé(s)");
+      if (m.chev > 0) pbs.push(m.chev + " recouvrement(s) : " + m.exemple);
+      if (m.vide > 250) pbs.push("vide à droite " + m.vide + " px");
       if (m.sy > 40 && u.includes("caisse")) pbs.push("défilement vertical +" + m.sy);
       if (pbs.length) rapport.push([w, u, pbs.join(" ; ")]);
     }

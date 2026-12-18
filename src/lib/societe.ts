@@ -318,6 +318,14 @@ export const SOCIETE_TREE: SocGroup[] = [
 ];
 
 export const SOCIETE_BASE = "/app/parametres/societe";
+/** Rubriques regroupées en onglets sous une rubrique parente (GYL 18 déc.). Les anciennes adresses redirigent vers le parent. */
+export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
+  defaut: [{ slug: "defaut", label: "Valeurs par défaut" }, { slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
+  clients: [{ slug: "clients", label: "Codes et délais" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "formatage", label: "Formatage des zones clients" }],
+  dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "passation", label: "Passation comptable" }],
+};
+export const PARENT_RUBRIQUE: Record<string, string> = Object.fromEntries(Object.entries(ONGLETS_RUBRIQUE).flatMap(([p, l]) => l.filter((o) => o.slug !== p).map((o) => [o.slug, p])));
+
 export function findRubrique(slug: string) {
   for (const g of SOCIETE_TREE) {
     const r = g.items.find((i) => i.slug === slug);

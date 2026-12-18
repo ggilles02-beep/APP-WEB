@@ -9,7 +9,7 @@ import { EVENT_TYPES } from "@/lib/events";
 import { PAYMENT_LABELS, type TenantSettings } from "@/lib/metiers";
 import { todayParis } from "@/lib/encaissements";
 import {
-  LISTES, LISTES_ARTICLES, LISTES_PARAM_ARTICLES, SOCIETE_BASE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
+  LISTES, LISTES_ARTICLES, LISTES_PARAM_ARTICLES, SOCIETE_BASE, ONGLETS_RUBRIQUE, PARENT_RUBRIQUE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
   type SocField, type SocRubrique,
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
@@ -20,12 +20,22 @@ type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
 
 export default async function SocietePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<SP> }) {
-  const { slug } = await params;
+  const { slug: slugUrl } = await params;
   const sp = await searchParams;
+  const parent = PARENT_RUBRIQUE[slugUrl];
+  if (parent) {
+    const q = new URLSearchParams(Object.entries(sp).filter(([, v]) => v !== undefined) as [string, string][]);
+    q.set("onglet", slugUrl);
+    redirect(`${SOCIETE_BASE}/${parent}?${q.toString()}`);
+  }
+  const onglets = ONGLETS_RUBRIQUE[slugUrl];
+  const slug = onglets?.some((o) => o.slug === sp.onglet) ? (sp.onglet as string) : slugUrl;
   const { user, tenant } = await requireManager();
   const found = findRubrique(slug);
   if (!found || found.rub.kind === "soon") notFound();
-  const { group, rub } = found;
+  const { group } = found;
+  const rub = found.rub;
+  const rubTitre = findRubrique(slugUrl)?.rub ?? rub;
   const s = tenant.settings;
 
   let body: React.ReactNode;
@@ -67,7 +77,12 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   return (
     <>
       <p className="muted soc-path">Paramètres société › {group.label}</p>
-      <h1>{rub.label}</h1>
+      <h1>{rubTitre.label}</h1>
+      {onglets && (
+        <div className="tabs">
+          {onglets.map((o) => <Link key={o.slug} href={`${SOCIETE_BASE}/${slugUrl}?onglet=${o.slug}`} className={`tab${o.slug === slug ? " on" : ""}`}>{o.label}</Link>)}
+        </div>
+      )}
       {sp.ok && slug !== "import" && <p className="ok">✅ Enregistré</p>}
       {sp.err && errors[sp.err] && <p className="error">{errors[sp.err]}</p>}
       {sp.doublon && <p className="error">Doublon possible : même nom que {sp.doublon}.</p>}
@@ -305,7 +320,7 @@ async function Listes({ s, tenantId }: { s: TenantSettings; tenantId: string }) 
   const used = (k: ListeKey) => [...new Set(custs.map((c) => (c.profile as Record<string, unknown>)?.[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveListes} className="card dim-page pleine">
-      <div className="vt-grid pleine-zone">
+      <div className="vt-grid pleine-zone vt-serre">
         {(Object.keys(LISTES) as ListeKey[]).map((k) => (
           <ValuesTable key={k} name={k} title={LISTES[k].label} initial={l[k]} used={used(k)} withCode={false} />
         ))}

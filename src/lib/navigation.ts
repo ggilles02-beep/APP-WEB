@@ -1,6 +1,6 @@
 // Organisation des menus du back-office : 5 modules, chacun avec des sections repliables.
 import type { TenantSettings } from "./metiers";
-import { SOCIETE_BASE, SOCIETE_TREE, socBool } from "./societe";
+import { PARENT_RUBRIQUE, SOCIETE_BASE, SOCIETE_TREE, socBool } from "./societe";
 import type { Droits } from "./droits";
 
 /** Une rubrique du menu ; avec children, c'est un dossier repliable (arbre des paramètres société). */
@@ -561,7 +561,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             label: g.label,
             icon: g.icon,
             href: `#dossier-${g.key}`,
-            children: g.items.filter((r) => !DANS_DATA.has(r.slug) && !DANS_ARTICLES.has(r.slug)).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
+            children: g.items.filter((r) => !DANS_DATA.has(r.slug) && !DANS_ARTICLES.has(r.slug) && !PARENT_RUBRIQUE[r.slug]).map((r) => (r.kind === "soon" ? soon(r.label, r.icon) : { label: r.label, icon: r.icon, href: `${SOCIETE_BASE}/${r.slug}` })),
           })),
             { label: "Caisses connectées", href: "/app/parametres/caisses-connectees", icon: "caisse" },
             { label: "Sauvegardes", href: "/app/parametres/sauvegardes", icon: "export" },

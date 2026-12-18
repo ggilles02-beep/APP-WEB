@@ -27,7 +27,7 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
   const nb = (code: string) => users.filter((u) => u.role !== "gerant" && (affect[u.id] ?? "VENDEUR") === code).length;
 
   return (
-    <div className="se-page dr-page">
+    <div className="se-page dr-droits">
       <div className="row"><h1>Droits et autorisations</h1></div>
       {sp.ok && <p className="ok">Enregistré.</p>}
       {sp.err && ERR[sp.err] && <p className="error">{ERR[sp.err]}</p>}
