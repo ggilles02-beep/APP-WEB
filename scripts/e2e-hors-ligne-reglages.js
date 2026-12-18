@@ -32,6 +32,9 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     const id = sql(`select id from sales where tenant_id='${tenant}' and created_at > '${t0}' order by created_at desc limit 1`);
     v("synchronisée : une vente en base", !!id);
     if (id) {
+      await p.goto(base + "/app/ventes"); await p.waitForTimeout(1500);
+      v("consultation des tickets : repère « Hors connexion · écart de prix »", (await p.locator("text=Hors connexion · écart de prix").count()) > 0);
+      await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/ventes-hors-connexion-1366.png" });
       v("total 10,97 (9,97 + 1,00), ticket fait foi", sql(`select total_cents from sales where id='${id}'`) === "1097", sql(`select total_cents from sales where id='${id}'`));
       v("arrondi espèces −2 et reçu 10,95", sql(`select coalesce(extra->>'arrondi','') from sales where id='${id}'`) === "-2" && /especes:1095/.test(sql(`select string_agg(method||':'||amount_cents,',') from payments where sale_id='${id}'`)), sql(`select coalesce(extra->>'arrondi','') || ' ' || coalesce(string_agg(method||':'||amount_cents,','),'') from sales s left join payments p on p.sale_id=s.id where s.id='${id}' group by s.id`));
     }
