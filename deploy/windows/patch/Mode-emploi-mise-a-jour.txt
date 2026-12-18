@@ -6,7 +6,7 @@ installée avec CaisseWeb-Demo-Setup.exe (setup du 18 décembre au matin, quand 
 logiciel s'appelait encore « Caisse web »). Il ne réinstalle rien : les ventes, articles,
 clients et espaces de démonstration sont gardés. Le logiciel s'appelle maintenant
 Rivtek Gestion : les raccourcis « Caisse web » du bureau et du menu Démarrer sont
-remplacés par des raccourcis « Rivtek Gestion ». Le dossier des données ne change pas.
+remplacés par « Rivtek Backoffice » et « Rivtek Front Office ». Le dossier des données ne change pas.
 
 Ce qu'apporte la mise à jour : arrondi des espèces, majoration de prix, réglages des
 remises, chaîne NF525 version 2 et clôtures mensuelles/annuelles, contrôle d'intégrité,
@@ -24,7 +24,7 @@ retour, nouveau nom Rivtek Gestion, corrections d'alignement.
     3) remplace le programme,
     4) met les tables à jour (données gardées).
 - Compter une à deux minutes. Rien ne s'ouvre à la fin : relancer avec l'icône
-  « Rivtek Gestion - Back office » du bureau. Le logiciel s'ouvre maintenant dans sa propre
+  « Rivtek Backoffice » du bureau. Le logiciel s'ouvre maintenant dans sa propre
   fenêtre, sans navigateur (pas de barre d'adresse ni d'onglets).
 
 2. SI ÇA ÉCHOUE

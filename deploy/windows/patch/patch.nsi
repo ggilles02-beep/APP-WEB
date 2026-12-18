@@ -44,7 +44,7 @@ ShowInstDetails show
 !define MUI_WELCOMEPAGE_TITLE "Mettre à jour Rivtek Gestion (démo)"
 !define MUI_WELCOMEPAGE_TEXT "Cet assistant met à jour la démonstration déjà installée sur ce poste (Rivtek Gestion, ou « Caisse web » avant son renommage), vers la version : ${LIBELLE}.$\r$\n$\r$\nLes données sont conservées (ventes, articles, clients, espaces). Avant de changer quoi que ce soit, le programme et la base sont sauvegardés : si la mise à jour échoue, l'ancienne version est remise toute seule, et le raccourci « Revenir à la version d'avant la mise à jour » permet d'y revenir plus tard.$\r$\n$\r$\nLe logiciel sera arrêté pendant la mise à jour (une à deux minutes)."
 ; Rien n'est lancé à la fin (demande GYL 18 déc.) : démarrage seulement par les raccourcis.
-!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est à jour. Les données sont conservées.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Gestion - Back office » ou « Rivtek Gestion - Caisse » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre."
+!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est à jour. Les données sont conservées.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Backoffice » ou « Rivtek Front Office » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
