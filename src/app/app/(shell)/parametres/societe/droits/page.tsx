@@ -61,7 +61,6 @@ export default async function DroitsPage({ searchParams }: { searchParams: Promi
         </div>
         <div className="dr-cols">
           <div>
-            <h3 className="se-sub">Modules et rubriques</h3>
             <GrilleDroits mods={cat} modules={p.modules} rubriques={p.rubriques} lecture={lecture} />
           </div>
           <div>

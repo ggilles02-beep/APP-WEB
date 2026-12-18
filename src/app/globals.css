@@ -3197,3 +3197,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .vt-grid.vt-serre { align-items: stretch; }
 .shell main .vt-serre .vt-scroll { max-height: 104px; }
 .shell main .vt-serre .vt-head b { white-space: nowrap; }
+
+/* Droits : un seul intitulé « Module / rubrique » (en-tête de colonne) ; « Actions sensibles » aligné sur cet en-tête */
+.dr-droits .dr-cols > div:last-child > .se-sub { height: 26px; display: flex; align-items: center; margin: 0; padding-left: .2rem; background: #f9fafb; border: 1px solid var(--border); border-radius: 6px 6px 0 0; font-size: .7rem; }
