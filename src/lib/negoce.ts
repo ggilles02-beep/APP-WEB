@@ -21,20 +21,20 @@ type St = { label: string; color: string; bg: string };
 const s = (label: string, color: string, bg: string): St => ({ label, color, bg });
 export const STATUTS: Record<TypeDoc, Record<string, St>> = {
   proforma: {
-    brouillon: s("Brouillon", "#475467", "#f2f4f7"), envoye: s("Envoyée", "#1d4ed8", "#dbeafe"), refuse: s("Refusée", "#991b1b", "#fee2e2"), transforme: s("Transformée", "#5b21b6", "#ede9fe"),
+    brouillon: s("Brouillon", "#475467", "#f2f4f7"), envoye: s("Envoyée", "#0e3a5f", "#dcebf7"), refuse: s("Refusée", "#991b1b", "#fee2e2"), transforme: s("Transformée", "#b4600f", "#fde9d2"),
   },
-  preparation: { a_preparer: s("À préparer", "#1d4ed8", "#dbeafe"), preparee: s("Préparée", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5") },
-  acompte: { a_regler: s("À régler", "#92400e", "#fef3c7"), reglee: s("Réglée", "#047857", "#d1fae5"), deduit: s("Déduit de la facture", "#5b21b6", "#ede9fe") },
+  preparation: { a_preparer: s("À préparer", "#0e3a5f", "#dcebf7"), preparee: s("Préparée", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5") },
+  acompte: { a_regler: s("À régler", "#92400e", "#fef3c7"), reglee: s("Réglée", "#047857", "#d1fae5"), deduit: s("Déduit de la facture", "#b4600f", "#fde9d2") },
   retour: { recu: s("À créditer", "#92400e", "#fef3c7"), credite: s("Crédité", "#047857", "#d1fae5") },
   avoir: { a_rembourser: s("À rembourser ou imputer", "#92400e", "#fef3c7"), rembourse: s("Soldé", "#047857", "#d1fae5") },
   avoir_stock: { a_rembourser: s("À rembourser ou imputer", "#92400e", "#fef3c7"), rembourse: s("Soldé", "#047857", "#d1fae5") },
   devis: {
-    brouillon: s("Brouillon", "#475467", "#f2f4f7"), envoye: s("Envoyé", "#1d4ed8", "#dbeafe"), accepte: s("Accepté", "#047857", "#d1fae5"),
-    refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#5b21b6", "#ede9fe"), a_renvoyer: s("À renvoyer au client", "#9a3412", "#ffedd5"), remplace: s("Remplacé", "#475467", "#f2f4f7"), vendu: s("Transformé en vente", "#5b21b6", "#ede9fe"), facture: s("Facturé", "#5b21b6", "#ede9fe"),
+    brouillon: s("Brouillon", "#475467", "#f2f4f7"), envoye: s("Envoyé", "#0e3a5f", "#dcebf7"), accepte: s("Accepté", "#047857", "#d1fae5"),
+    refuse: s("Refusé", "#991b1b", "#fee2e2"), transforme: s("Transformé en commande", "#b4600f", "#fde9d2"), a_renvoyer: s("À renvoyer au client", "#9a3412", "#ffedd5"), remplace: s("Remplacé", "#475467", "#f2f4f7"), vendu: s("Transformé en vente", "#b4600f", "#fde9d2"), facture: s("Facturé", "#b4600f", "#fde9d2"),
   },
   commande: {
-    en_cours: s("À livrer", "#1d4ed8", "#dbeafe"), en_preparation: s("En préparation", "#92400e", "#fef3c7"), partielle: s("Livrée en partie", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5"),
-    facturee: s("Facturée", "#5b21b6", "#ede9fe"), soldee: s("Soldée", "#475467", "#f2f4f7"), annulee: s("Annulée", "#991b1b", "#fee2e2"),
+    en_cours: s("À livrer", "#0e3a5f", "#dcebf7"), en_preparation: s("En préparation", "#92400e", "#fef3c7"), partielle: s("Livrée en partie", "#92400e", "#fef3c7"), livree: s("Livrée", "#047857", "#d1fae5"),
+    facturee: s("Facturée", "#b4600f", "#fde9d2"), soldee: s("Soldée", "#475467", "#f2f4f7"), annulee: s("Annulée", "#991b1b", "#fee2e2"),
   },
   livraison: { livree: s("À facturer", "#92400e", "#fef3c7"), facturee: s("Facturée", "#047857", "#d1fae5") },
   facture: { a_regler: s("À régler", "#92400e", "#fef3c7"), reglee: s("Réglée", "#047857", "#d1fae5") },

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { caissesFor, type TenantSettings } from "./metiers";
 import { currentPoste } from "./poste";
@@ -32,6 +32,11 @@ export async function alertesAccueil(tenant: { id: string; settings: TenantSetti
   if (on("alInventaire") && droit("/app/stock/inventaires")) {
     const n = (await db.select({ id: schema.inventories.id }).from(schema.inventories).where(and(eq(schema.inventories.tenantId, tenant.id), eq(schema.inventories.status, "en_cours")))).length;
     if (n) out.push({ href: "/app/stock/inventaires", texte: `${n} inventaire(s) en cours` });
+  }
+  if (on("alEcartsPrix") && droit("/app/ventes")) {
+    const depuis = new Date(Date.now() - 7 * 86400000);
+    const n = (await db.select({ id: schema.sales.id }).from(schema.sales).where(and(eq(schema.sales.tenantId, tenant.id), gte(schema.sales.createdAt, depuis), sql`${schema.sales.extra} ->> 'ecartPrix' is not null`))).length;
+    if (n) out.push({ href: "/app/ventes", texte: `${n} ticket(s) vendu(s) hors connexion avec un écart de prix, sur 7 jours` });
   }
   return out;
 }

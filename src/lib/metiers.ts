@@ -255,7 +255,7 @@ export const METIERS: Record<string, MetierProfile> = {
     demo: [
       {
         category: "Vêtements",
-        color: "#6366f1",
+        color: "#0e3a5f",
         products: [
           { name: "T-shirt coton", price: 1990, vat: 2000, attributes: { taille: "M", couleur: "Blanc" } },
           { name: "Jean slim", price: 4990, vat: 2000, attributes: { taille: "40", couleur: "Bleu" } },
@@ -264,7 +264,7 @@ export const METIERS: Record<string, MetierProfile> = {
       },
       {
         category: "Accessoires",
-        color: "#f59e0b",
+        color: "#f28c28",
         products: [
           { name: "Casquette", price: 1500, vat: 2000 },
           { name: "Ceinture cuir", price: 2900, vat: 2000 },
@@ -272,7 +272,7 @@ export const METIERS: Record<string, MetierProfile> = {
       },
       {
         category: "Épicerie fine",
-        color: "#10b981",
+        color: "#3f6f9a",
         products: [
           { name: "Café en grains", price: 2400, vat: 550, type: "poids" },
           { name: "Confiture artisanale", price: 650, vat: 550 },
@@ -301,7 +301,7 @@ export const METIERS: Record<string, MetierProfile> = {
     demo: [
       {
         category: "Plats",
-        color: "#ef4444",
+        color: "#f5b36b",
         products: [
           { name: "Burger maison", price: 1450, vat: 1000, attributes: { poste: "Cuisine", allergenes: "Gluten, lait" } },
           { name: "Salade César", price: 1250, vat: 1000, attributes: { poste: "Cuisine" } },
@@ -310,7 +310,7 @@ export const METIERS: Record<string, MetierProfile> = {
       },
       {
         category: "Boissons",
-        color: "#3b82f6",
+        color: "#8fb3d3",
         products: [
           { name: "Café", price: 180, vat: 1000, attributes: { poste: "Bar" } },
           { name: "Soda 33 cl", price: 350, vat: 1000, attributes: { poste: "Bar" } },
@@ -319,7 +319,7 @@ export const METIERS: Record<string, MetierProfile> = {
       },
       {
         category: "Desserts",
-        color: "#ec4899",
+        color: "#0e3a5f",
         products: [
           { name: "Tiramisu", price: 650, vat: 1000 },
           { name: "Crème brûlée", price: 600, vat: 1000 },
@@ -347,7 +347,7 @@ export const METIERS: Record<string, MetierProfile> = {
     demo: [
       {
         category: "Prestations",
-        color: "#8b5cf6",
+        color: "#f28c28",
         products: [
           { name: "Coupe femme", price: 3500, vat: 2000, type: "prestation", attributes: { duree: 45 } },
           { name: "Coupe homme", price: 2200, vat: 2000, type: "prestation", attributes: { duree: 30 } },
@@ -356,7 +356,7 @@ export const METIERS: Record<string, MetierProfile> = {
       },
       {
         category: "Produits",
-        color: "#14b8a6",
+        color: "#3f6f9a",
         products: [
           { name: "Shampoing 250 ml", price: 1800, vat: 2000 },
           { name: "Soin réparateur", price: 2400, vat: 2000 },

@@ -56,6 +56,7 @@ export const BLOCS: Bloc[] = [
     { cle: "alPropCommande", label: "Proposition de commande", type: "bool", def: false },
     { cle: "alPropAchat", label: "Proposition d'achat", type: "bool", def: false },
     { cle: "alInventaire", label: "Inventaire", type: "bool", def: false, reel: true },
+    { cle: "alEcartsPrix", label: "Écarts de prix de ventes hors connexion", type: "bool", def: true, reel: true },
   ] },
   { id: "controle", onglet: "journee", colonne: 1, titre: "Contrôle caisse", champs: [
     { cle: "controleCaisse", label: "Contrôle de la caisse", type: "bool", def: true, reel: true },

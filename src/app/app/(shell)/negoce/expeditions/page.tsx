@@ -10,7 +10,7 @@ import { changerExpedition, creerExpedition } from "./actions";
 const fr = (d?: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const STATUTS: Record<string, { label: string; color: string; bg: string }> = {
   a_preparer: { label: "À expédier", color: "#92400e", bg: "#fef3c7" },
-  expediee: { label: "Expédiée", color: "#1d4ed8", bg: "#dbeafe" },
+  expediee: { label: "Expédiée", color: "#0e3a5f", bg: "#dcebf7" },
   livree: { label: "Livrée", color: "#047857", bg: "#d1fae5" },
 };
 const VUES: Record<string, string> = { ouvertes: "En cours", a_preparer: "À expédier", expediee: "Expédiées", livree: "Livrées", toutes: "Toutes" };
