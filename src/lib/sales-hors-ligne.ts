@@ -50,7 +50,9 @@ export async function enregistrerVenteHorsLigne(tenantId: string, userId: string
   const caisse = caissesFor(settings).find((c) => c.code === t.caisseCode);
   if (!caisse) return { ok: false, error: "Caisse inconnue", code: "invalide" };
   if (t.lines.reduce((s, l) => s + l.totalCents, 0) !== t.totalCents) return { ok: false, error: "Total du ticket incohérent", code: "invalide" };
-  if (t.payments.reduce((s, p) => s + p.amountCents, 0) < t.totalCents) return { ok: false, error: "Montant payé insuffisant", code: "invalide" };
+  // Arrondi des espèces décidé sur le poste (ticket fait foi) : borné à 50 centimes.
+  const arrondi = Math.max(-50, Math.min(50, Math.round(Number(t.extra.arrondi) || 0)));
+  if (t.payments.reduce((s, p) => s + p.amountCents, 0) < t.totalCents + arrondi) return { ok: false, error: "Montant payé insuffisant", code: "invalide" };
   const hash = empreinteTicket({ prev: t.prev, tenantId, caisse: t.caisseCode, number: t.number, total: t.totalCents, vat: t.vatCents, at: new Date(t.createdAt).toISOString(), lines: t.lines.map((l) => [l.productId, l.quantity, l.totalCents]) });
   if (hash !== t.hash) return { ok: false, error: "Empreinte du ticket incorrecte", code: "invalide" };
 

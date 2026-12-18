@@ -109,7 +109,7 @@ export async function rafraichirGabarit(caisse: string): Promise<void> {
 }
 export const lireGabarit = (caisse: string) => tx<Gabarit | undefined>("etat", "readonly", (s) => s.get(`gabarit:${caisse}`) as IDBRequest<Gabarit | undefined>);
 
-const MASQUES = new Set(["points", "etablissement", "clientId", "horsLigne", "ecartPrix"]);
+const MASQUES = new Set(["points", "etablissement", "clientId", "horsLigne", "ecartPrix", "arrondi"]);
 
 /** Données du ticket telles que l'écran du ticket les attend, à partir du ticket de la file et du gabarit gardé. */
 export function donneesTicketLocal(t: TicketHL, g: Gabarit): TicketData {
@@ -126,7 +126,7 @@ export function donneesTicketLocal(t: TicketHL, g: Gabarit): TicketData {
     infos: Object.entries(t.extra).filter(([k]) => !MASQUES.has(k)).map(([k, v]) => `${k.charAt(0).toUpperCase() + k.slice(1)} : ${v}`),
     lignes: t.lines.map((l) => ({ label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents, totalCents: l.totalCents, note: l.note })),
     promoDetail: g.promoDetail, promoEconomie: g.promoEconomie,
-    totalCents: t.totalCents, reglements: t.payments.map((p) => ({ label: g.labels[p.method] ?? p.method, montantCents: p.amountCents })),
+    totalCents: t.totalCents, arrondiCents: Number(t.extra.arrondi) || undefined, reglements: t.payments.map((p) => ({ label: g.labels[p.method] ?? p.method, montantCents: p.amountCents })),
     tva: Object.entries(tva).map(([rate, v]) => ({ taux: formatVat(Number(rate)), ht: v.ht, tva: v.tva })),
     pied: g.pied, empreinte: t.hash.slice(0, 16), options: g.options,
   };

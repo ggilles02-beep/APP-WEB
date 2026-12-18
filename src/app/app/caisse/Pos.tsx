@@ -1,6 +1,7 @@
 "use client";
 
 import { envoyer as envoyerEscpos, liaisonDirecte, ticketBytes } from "@/lib/escpos";
+import { arrondiSur, libelleArrondi, pasArrondi } from "@/lib/arrondi";
 import { libelleNb, type GroupeOptions } from "@/lib/groupes-options";
 import { dateFr } from "@/lib/dates";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
@@ -442,8 +443,14 @@ export default function Pos(props: {
   const avecArrhes = (l: Payment[]): Payment[] => (arrhesDue > 0 ? [{ method: "arrhes", amountCents: arrhesDue }, ...l.filter((p) => p.method !== "arrhes")] : l);
   const payments: Payment[] = avecArrhes(MODES.filter((m) => parseEuros(montants[m]) > 0).map((m) => ({ method: m, amountCents: parseEuros(montants[m]), ...(m === "avoir" ? { bon: bonCode.trim() } : {}) })));
   const paid = payments.reduce((s, p) => s + p.amountCents, 0);
-  const due = Math.max(0, total - paid);
-  const change = Math.max(0, paid - total);
+  // Arrondi des espèces (fiche caisse > Remises) : seule la part espèces est arrondie ; le total du ticket reste exact.
+  const PAS = pasArrondi(reglage<string>(PREFS, "arrondi"));
+  const arrondiDe = (pays: Payment[]) => { const c = pays.filter((p) => p.method === RENDU).reduce((s, p) => s + p.amountCents, 0); return c > 0 ? arrondiSur(total - (pays.reduce((s, p) => s + p.amountCents, 0) - c), PAS) : 0; };
+  // « Arrondir le montant remisé » : une remise saisie en % est arrondie au même pas que les espèces.
+  const arrondiMontantRemise = (c: number) => (PAS > 0 && reglage<boolean>(PREFS, "arrondiRemise") === true ? Math.round(c / PAS) * PAS : c);
+  const arrondi = arrondiDe(payments);
+  const due = Math.max(0, total + arrondi - paid);
+  const change = Math.max(0, paid - total - arrondi);
   const itemCount = lines.reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
   const qtyInCart = (id: string) => lines.filter((l) => l.product.id === id || l.product.parentId === id).reduce((n, l) => n + (l.product.type === "poids" ? 1 : l.quantity), 0);
   const sel = lines.find((l) => l.key === selected) ?? null;
@@ -551,7 +558,7 @@ export default function Pos(props: {
     if (!l0) return;
     const gross = lineGross(l0);
     const d = v.trim().endsWith("%")
-      ? Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100)
+      ? arrondiMontantRemise(Math.round((gross * Number(v.replace("%", "").replace(",", "."))) / 100))
       : parseEuros(v);
     // Fiche caisse > Gestion > Motifs de démarque : motif demandé (et obligatoire si réglé) quand une remise est saisie ; il est gardé dans la note de la ligne.
     let motif = "";
@@ -589,7 +596,7 @@ export default function Pos(props: {
     if (v === null) return;
     if (eligibleSub <= 0) { setFlash("Aucun article de ce ticket n'accepte de remise sur le total."); return; }
     const d = v.trim().endsWith("%")
-      ? Math.round((eligibleSub * Number(v.replace("%", "").replace(",", "."))) / 100)
+      ? arrondiMontantRemise(Math.round((eligibleSub * Number(v.replace("%", "").replace(",", "."))) / 100))
       : parseEuros(v);
     const appliquer = () => setGlobalDiscount(Math.max(0, Math.min(d, eligibleSub)));
     if (exiger(d, eligibleSub, maxPctT, appliquer) === "ok") appliquer();
@@ -607,7 +614,8 @@ export default function Pos(props: {
   function resteSur(m: string) {
     const deja = parseEuros(montants[m]);
     const autres = paid - deja;
-    const r = Math.max(0, total - autres);
+    const r0 = Math.max(0, total - autres);
+    const r = m === RENDU ? r0 + arrondiSur(r0, PAS) : r0;
     setMontants({ ...montants, [m]: r ? enEuros(r) : "" });
     setModeActif(m);
     setRemplace(m);
@@ -627,15 +635,16 @@ export default function Pos(props: {
     const n = takeBuffer();
     const aRegler = total - arrhesDue;
     if (arrhesDue > 0 && aRegler <= 0) { validate([]); return; }
-    const amount = n ? Math.round(n * 100) : aRegler;
+    const duEsp = aRegler + (method === RENDU ? arrondiSur(aRegler, PAS) : 0);
+    const amount = n ? Math.round(n * 100) : duEsp;
     // Un bon d'avoir se règle avec son numéro : la fenêtre de paiement le demande.
     if (method === "avoir") { ouvrirPaiement({ [method]: enEuros(Math.min(amount, aRegler)) }, method); return; }
-    if (amount < aRegler) {
+    if (amount < duEsp) {
       const reste = MODES.find((m) => m !== method && m === RENDU) ?? MODES.find((m) => m !== method);
       ouvrirPaiement({ [method]: enEuros(amount) }, reste ?? method);
       return;
     }
-    if (amount > aRegler && method !== RENDU) { setError(`Seul le mode « ${libellePaiement(settings, RENDU)} » peut dépasser le total.`); return; }
+    if (amount > duEsp && method !== RENDU) { setError(`Seul le mode « ${libellePaiement(settings, RENDU)} » peut dépasser le total.`); return; }
     validate([{ method, amountCents: amount }]);
   }
 
@@ -734,14 +743,15 @@ export default function Pos(props: {
     });
     const vat = lignes.reduce((s, l) => s + Math.round(l.totalCents - l.totalCents / (1 + l.vatRate / 10000)), 0);
     // Seules les espèces peuvent dépasser le total (rendu) : le règlement espèces est ramené au net.
-    let rendu = pays.reduce((s, p) => s + p.amountCents, 0) - total;
+    const arr = arrondiDe(pays);
+    let rendu = pays.reduce((s, p) => s + p.amountCents, 0) - total - arr;
     const reglements = pays.map((p) => { if (p.method === RENDU && rendu > 0) { const garde = Math.max(0, p.amountCents - rendu); rendu -= p.amountCents - garde; return { method: p.method, amountCents: garde }; } return { method: p.method, amountCents: p.amountCents }; }).filter((p) => p.amountCents > 0);
     const r = await enregistrerHorsLigne(caisse.code, {
       lines: lignes, payments: reglements, totalCents: total, vatCents: vat, customerId: customerId || null, clientNom: props.customers.find((c) => c.id === customerId)?.name,
-      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)),  ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
+      extra: { ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), ...(arr ? { arrondi: String(arr) } : {}), ...((PV.entete || vendeur !== props.meId) && vendeur ? { vendeur } : {}), ...(props.caisses.length > 1 || caisse.label !== "Caisse 1" ? { caisse: caisse.label } : {}) },
     });
     if (!r.ok) { setError(r.error); return; }
-    const monnaie = pays.reduce((s, p) => s + p.amountCents, 0) - total;
+    const monnaie = pays.reduce((s, p) => s + p.amountCents, 0) - total - arr;
     reset();
     setFlash(`Ticket ${refLocale(r.ticket)} enregistré hors connexion (envoi au retour du réseau).`);
     // Aperçu et impression : le ticket est refait sur le poste avec le gabarit gardé (en-tête, mise en page, libellés).
@@ -1450,6 +1460,7 @@ export default function Pos(props: {
             </div>
             <div className="pm-tot">
               <div><small>Total</small><b>{euros(total)}</b></div>
+              {arrondi !== 0 && <div><small>Arrondi espèces</small><b>{libelleArrondi(arrondi)}</b></div>}
               {arrhesDue > 0 && <div><small>Arrhes versées</small><b>{euros(arrhesDue)}</b></div>}
               <div><small>Réglé</small><b>{euros(paid)}</b></div>
               <div className={`rest ${due ? "" : "zero"}`}><small>Reste à payer</small><b>{euros(due)}</b></div>

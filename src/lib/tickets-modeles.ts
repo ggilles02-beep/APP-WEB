@@ -107,7 +107,7 @@ export type TicketData = {
   lignes: { label: string; qte: number; puCents: number; remiseCents: number; totalCents: number; note?: string | null; code?: string; barres?: string; garantie?: string; promos?: { nom: string; cents: number }[] }[];
   /** Promotions (Paramètres › Commercial › Promotions) : nom sous l'article, total des économies. */
   promoDetail?: boolean; promoEconomie?: boolean;
-  totalCents: number; reglements: { label: string; montantCents: number }[]; points?: string;
+  totalCents: number; /** Arrondi des espèces (centimes, + ou −) : le total reste exact. */ arrondiCents?: number; reglements: { label: string; montantCents: number }[]; points?: string;
   tva: { taux: string; ht: number; tva: number }[]; pied: string; empreinte: string; /** Conditions de garantie, en pied. */ conditions?: string[];
   options: { showVatDetail: boolean; showSeller: boolean; showHash: boolean; showCustomer: boolean; showLogo: boolean };
 };

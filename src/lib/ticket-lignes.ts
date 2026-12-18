@@ -24,6 +24,7 @@ export function ticketLignes(d: TicketData, width = 48): string[] {
     if (l.note) out.push(`  * ${l.note}`);
   }
   out.push(sep, "**" + sp("TOTAL TTC", e(d.totalCents)));
+  if (d.arrondiCents) out.push(sp("Arrondi espèces", `${d.arrondiCents > 0 ? "+" : "-"}${e(Math.abs(d.arrondiCents))}`));
   for (const p of d.reglements) out.push(sp(p.label, e(p.montantCents)));
   if (d.points) out.push(`Points fidélité gagnés : ${d.points}`);
   if (d.options.showVatDetail) {

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { vatPart } from "./money";
 import { reglage } from "./reglages-caisse";
+import { arrondiSur, pasArrondi } from "./arrondi";
 import { caissesFor, optionsCaisse, type TenantSettings } from "./metiers";
 import { depotCaisse } from "./depots-caisse";
 import { prochainNumeroCaisse, enregistrerEmpreinteCaisse } from "./numerotation-caisse";
@@ -230,10 +231,14 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       if (OC.complements.paiements.length && !OC.complements.paiements.includes(pay.method)) throw new Error("Moyen de paiement non accepté sur cette caisse");
     }
     const paid = input.payments.reduce((s, p) => s + p.amountCents, 0);
-    if (paid < total) throw new Error("Le montant payé est insuffisant");
-    let change = paid - total;
     // Mode de règlement qui peut dépasser le total (rendu de monnaie) : espèces par défaut, réglable dans la fiche caisse (Préférences).
     const modeRendu = caisse && settings.paymentMethods.includes(caisse.prefs.paiement.rendu) ? caisse.prefs.paiement.rendu : "especes";
+    // Arrondi des espèces (fiche caisse > Remises) : sur la part espèces seulement ; le total du ticket reste exact.
+    const especesBrut = input.payments.filter((p) => p.method === modeRendu).reduce((s, p) => s + p.amountCents, 0);
+    const arrondi = especesBrut > 0 ? arrondiSur(total - (paid - especesBrut), pasArrondi(reglage<string>(caisse?.prefs, "arrondi"))) : 0;
+    if (arrondi) input.extra = { ...input.extra, arrondi: String(arrondi) };
+    if (paid < total + arrondi) throw new Error("Le montant payé est insuffisant");
+    let change = paid - total - arrondi;
     const nonCash = input.payments.filter((p) => p.method !== modeRendu).reduce((s, p) => s + p.amountCents, 0);
     if (nonCash > total) throw new Error(`Seul un paiement « ${libellePaiement(settings, modeRendu)} » peut dépasser le total`);
     const payments = input.payments.map((p) => {
