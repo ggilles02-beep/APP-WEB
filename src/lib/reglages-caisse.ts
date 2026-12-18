@@ -163,14 +163,14 @@ export const BLOCS: Bloc[] = [
   ] },
   { id: "remises", onglet: "gestion", colonne: 0, titre: "Gestion des remises", champs: [
     { cle: "saisieRemises", label: "Saisie des remises", type: "bool", def: true, reel: true },
-    { cle: "affichageRemises", label: "Affichage des remises", type: "bool", def: true },
+    { cle: "affichageRemises", label: "Affichage des remises", type: "bool", def: true, reel: true },
     { cle: "majoration", label: "Majoration de prix", type: "bool", def: false, reel: true },
     { cle: "remisePied", label: "Activation de la remise pied", type: "bool", def: true, reel: true },
-    { cle: "remisePiedLignes", label: "Remise pied sur lignes remisées", type: "bool", def: false, dep: "remisePied" },
+    { cle: "remisePiedSurRemisees", label: "Remise pied sur lignes remisées", type: "bool", def: true, dep: "remisePied", reel: true },
     { cle: "arrondiActif", label: "Arrondi des espèces", type: "bool", def: false, reel: true },
     { cle: "arrondi", label: "Arrondi au plus proche de", type: "select", def: "5", reel: true, dep: "arrondiActif", options: [{ v: "aucun", l: "Aucun" }, { v: "5", l: "Aux 5 centimes" }, { v: "10", l: "Aux 10 centimes" }, { v: "100", l: "À l'euro" }] },
     { cle: "arrondiRemise", label: "Arrondir le montant remisé", type: "bool", def: false, reel: true, dep: "arrondiActif" },
-    { cle: "puGrille", label: "PU de la grille", type: "select", def: "brut", options: [{ v: "brut", l: "Prix brut" }, { v: "net", l: "Prix net" }] },
+    { cle: "puGrille", label: "PU de la grille", type: "select", def: "brut", reel: true, options: [{ v: "brut", l: "Prix brut" }, { v: "net", l: "Prix net" }] },
   ] },
   { id: "demarque", onglet: "gestion", colonne: 1, titre: "Motifs de démarque", champs: [
     { cle: "saisieDemarque", label: "Saisie de la démarque", type: "bool", def: false, reel: true },

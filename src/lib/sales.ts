@@ -165,7 +165,8 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
 
     // 2. Remise globale répartie au prorata (pour un calcul de TVA juste),
     //    seulement sur les articles « remisables en pied de ticket ».
-    const eligible = lines.filter((l) => flag(l.p.profile, "remisablePied") && (reglages.remiseManuelle || !l.promos.length));
+    const surRemisees = reglage<boolean>(caisse?.prefs, "remisePiedSurRemisees") !== false; // fiche caisse > Remises : sinon les lignes déjà remisées à la main sont exclues
+    const eligible = lines.filter((l) => flag(l.p.profile, "remisablePied") && (reglages.remiseManuelle || !l.promos.length) && (surRemisees || l.discount === 0));
     const subtotal = eligible.reduce((s, l) => s + l.total, 0);
     if (input.discountCents > 0 && !eligible.length) throw new Error("Aucun article de ce ticket n'accepte de remise sur le total");
     const globalDiscount = Math.min(input.discountCents, subtotal);

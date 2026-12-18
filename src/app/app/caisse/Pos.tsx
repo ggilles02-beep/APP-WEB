@@ -311,7 +311,7 @@ export default function Pos(props: {
     setDevisBusy(true);
     const w = window.open("about:blank", "_blank");
     // Remise sur le total répartie au prorata, comme à l'encaissement.
-    const elig = lines.filter((l) => l.product.rp !== false);
+    const elig = lines.filter((l) => l.product.rp !== false && piedOk(l));
     const remise = Math.min(globalDiscount, eligibleSub);
     let reste = remise;
     const nets = new Map<number, number>(lines.map((l) => [l.key, lineNet(l)]));
@@ -437,7 +437,9 @@ export default function Pos(props: {
   const lineNet = (l: Line) => lineGross(l) - promoDe(l) - manuelDe(l);
   const subtotal = lines.reduce((s, l) => s + lineNet(l), 0);
   // La remise sur le total ne porte que sur les articles qui l'acceptent (comme au serveur).
-  const eligibleSub = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length)).reduce((s, l) => s + lineNet(l), 0);
+  const piedSurRemisees = reglage<boolean>(PREFS, "remisePiedSurRemisees") !== false;
+  const piedOk = (l: Line) => piedSurRemisees || manuelDe(l) === 0;
+  const eligibleSub = lines.filter((l) => l.product.rp !== false && piedOk(l) && (RP.remiseManuelle || !promoLigne(l)?.promos.length)).reduce((s, l) => s + lineNet(l), 0);
   const total = Math.max(0, subtotal - Math.min(globalDiscount, eligibleSub));
   const arrhesDue = resa ? Math.min(resa.arrhesCents, total) : 0;
   const avecArrhes = (l: Payment[]): Payment[] => (arrhesDue > 0 ? [{ method: "arrhes", amountCents: arrhesDue }, ...l.filter((p) => p.method !== "arrhes")] : l);
@@ -582,6 +584,8 @@ export default function Pos(props: {
     if (exiger(d, gross, maxPct, appliquer) === "ok") appliquer();
   }
   const dernierMotif = useRef("");
+  const AFF_REM = reglage<boolean>(PREFS, "affichageRemises") !== false; // fiche caisse > Remises : affichage des remises dans le panier
+  const PU_NET = reglage<string>(PREFS, "puGrille") === "net"; // PU de la grille : prix net de remise ou prix brut
   // Fiche caisse > Gestion > Remises > « Majoration de prix » : le prix unitaire d'une ligne peut être relevé (au plus 100 % du prix de l'article). 0 = retire la majoration.
   const MAJ = reglage<boolean>(PREFS, "majoration") === true && !tableMode;
   function lineMajoration(key: number | null) {
@@ -739,7 +743,7 @@ export default function Pos(props: {
     if (pays.some((p) => p.method === "avoir")) { setError("Le règlement par bon d'avoir demande le serveur : indisponible hors connexion."); return; }
     if (lines.some((l) => l.product.serie)) { setError("Article à numéro de série : vente impossible hors connexion."); return; }
     // Remise sur le total répartie au prorata des lignes qui l'acceptent, comme au serveur.
-    const elig = lines.filter((l) => l.product.rp !== false && (RP.remiseManuelle || !promoLigne(l)?.promos.length));
+    const elig = lines.filter((l) => l.product.rp !== false && piedOk(l) && (RP.remiseManuelle || !promoLigne(l)?.promos.length));
     const remise = Math.min(globalDiscount, eligibleSub);
     let reste = remise;
     const totaux = new Map<number, number>();
@@ -964,7 +968,7 @@ export default function Pos(props: {
     if (arrhes > total) return setResaForm({ ...resaForm, err: `Les arrhes ne peuvent pas dépasser le total (${euros(total)}).` });
     setResaBusy(true);
     // Remise sur le total répartie au prorata, comme à l'encaissement.
-    const elig = lines.filter((l) => l.product.rp !== false);
+    const elig = lines.filter((l) => l.product.rp !== false && piedOk(l));
     let reste = Math.min(globalDiscount, eligibleSub);
     const nets = new Map<number, number>(lines.map((l) => [l.key, lineNet(l)]));
     elig.forEach((l, i) => { const part = i === elig.length - 1 ? reste : Math.round((Math.min(globalDiscount, eligibleSub) * lineNet(l)) / (eligibleSub || 1)); const ap = Math.min(part, nets.get(l.key)!, reste); nets.set(l.key, nets.get(l.key)! - ap); reste -= ap; });
@@ -1261,9 +1265,9 @@ export default function Pos(props: {
                   <span className="a">
                     <b>{libelleLigne(l.product)}</b>
                     <small>
-                      {SALE.showBasePrice && <>{euros(l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}</>}
-                      {(promoLigne(l)?.promos ?? []).map((p) => <span key={p.id} className="disc promo"> · {p.nom} −{euros(p.cents)}</span>)}
-                      {manuel > 0 && <span className="disc"> · {manuel >= gross - promoDe(l) ? "offert" : `remise ${euros(manuel)}`}</span>}
+                      {SALE.showBasePrice && <>{euros(PU_NET ? Math.round(lineNet(l) / (l.quantity || 1)) : l.product.priceCents)}{l.product.type === "poids" ? "/kg" : ""}</>}
+                      {AFF_REM && (promoLigne(l)?.promos ?? []).map((p) => <span key={p.id} className="disc promo"> · {p.nom} −{euros(p.cents)}</span>)}
+                      {AFF_REM && manuel > 0 && <span className="disc"> · {manuel >= gross - promoDe(l) ? "offert" : `remise ${euros(manuel)}`}</span>}
                     </small>
                     {l.maj ? <span className="note">Majoré de +{euros(l.maj)} / unité</span> : null}{l.opts && <span className="note opts"><ChefHat size={13} /> {l.opts}{l.supp ? ` (+${euros(l.supp)})` : ""}</span>}{l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
                   </span>
