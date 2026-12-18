@@ -56,8 +56,9 @@ export default async function RetourCaisse({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
           <div className="row filtres" style={{ alignItems: "flex-end", marginTop: ".6rem" }}>
+            <div className="field"><label htmlFor="rt-rb">Remboursement</label><select id="rt-rb" name="remboursement" defaultValue="bon"><option value="bon">Bon d&apos;avoir</option>{(d.gerant || d.action("retourEspeces")) && <option value="especes">Espèces</option>}</select></div>
             <div className="field"><label htmlFor="rt-motif">Motif</label><input id="rt-motif" name="motif" /></div>
-            <button className="btn btn-primary">Enregistrer le retour (bon d&apos;avoir)</button>
+            <button className="btn btn-primary">Enregistrer le retour</button>
           </div>
         </form>
       )}
@@ -76,8 +77,9 @@ export default async function RetourCaisse({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
           <div className="row filtres" style={{ alignItems: "flex-end", marginTop: ".6rem" }}>
+            <div className="field"><label htmlFor="rt-rb2">Remboursement</label><select id="rt-rb2" name="remboursement" defaultValue="bon"><option value="bon">Bon d&apos;avoir</option>{(d.gerant || d.action("retourEspeces")) && <option value="especes">Espèces</option>}</select></div>
             <div className="field"><label htmlFor="rt-motif2">Motif</label><input id="rt-motif2" name="motif" /></div>
-            <button className="btn btn-primary">Enregistrer le retour (bon d&apos;avoir)</button>
+            <button className="btn btn-primary">Enregistrer le retour</button>
           </div>
         </form>
       )}
@@ -85,8 +87,8 @@ export default async function RetourCaisse({ searchParams }: { searchParams: Pro
         <div className="card">
           <b>Derniers retours</b>
           <table>
-            <thead><tr><th>N°</th><th>Date</th><th>Ticket</th><th>Mode</th><th className="num">Montant</th><th>Bon d&apos;avoir</th><th>Par</th></tr></thead>
-            <tbody>{derniers.map((r) => <tr key={r.id}><td>RC{String(r.number).padStart(5, "0")}</td><td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td><td>{r.saleNumber ?? "—"}</td><td>{r.mode === "libre" ? "sans contrôle" : "avec contrôle"}</td><td className="num">{euros(r.totalCents)}</td><td>{r.bonCode}</td><td>{r.userName}</td></tr>)}</tbody>
+            <thead><tr><th>N°</th><th>Date</th><th>Ticket</th><th>Mode</th><th className="num">Montant</th><th>Remboursement</th><th>Par</th></tr></thead>
+            <tbody>{derniers.map((r) => <tr key={r.id}><td>RC{String(r.number).padStart(5, "0")}</td><td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td><td>{r.saleNumber ?? "—"}</td><td>{r.mode === "libre" ? "sans contrôle" : "avec contrôle"}</td><td className="num">{euros(r.totalCents)}</td><td>{r.remboursement === "especes" ? "Espèces" : r.bonCode}</td><td>{r.userName}</td></tr>)}</tbody>
           </table>
         </div>
       )}
