@@ -1,9 +1,10 @@
-// Lanceur de l'installation Windows de test (caisse web sur un seul poste).
+// Lanceur de l'installation Windows de démonstration (caisse web sur un seul poste).
 // Démarre la base PostgreSQL embarquée et l'application, puis ouvre le navigateur.
 //
 //   node lanceur.mjs                 back office dans le navigateur par défaut
 //   node lanceur.mjs --caisse        écran de caisse (front office) en plein écran, fenêtre Edge à part
 //   node lanceur.mjs --arreter       arrête l'application et la base
+//   node lanceur.mjs --reinitialiser efface toutes les données et recrée les 3 espaces de démonstration
 //
 // Dossiers : le programme est à côté de ce fichier (node, pgsql, app) ; les données sont dans
 // %LOCALAPPDATA%\CaisseWebTest (ou CAISSE_DONNEES), et ne sont pas touchées par une mise à jour.
@@ -25,7 +26,8 @@ const BASE = path.join(DONNEES, "base");
 const JOURNAUX = path.join(DONNEES, "journaux");
 const NODE = process.execPath;
 const args = process.argv.slice(2);
-const MODE = args.includes("--arreter") ? "arreter" : args.includes("--caisse") ? "caisse" : "backoffice";
+const MODE = args.includes("--arreter") ? "arreter" : args.includes("--reinitialiser") ? "reinitialiser" : args.includes("--caisse") ? "caisse" : "backoffice";
+const CONFIRME = args.includes("--oui");
 const SANS_NAVIGATEUR = args.includes("--sans-navigateur") || process.env.CAISSE_SANS_NAVIGATEUR === "1";
 
 fs.mkdirSync(JOURNAUX, { recursive: true });
@@ -52,7 +54,8 @@ fs.writeFileSync(FICHIER_CONF, JSON.stringify(conf, null, 2));
 
 const URL_APP = `http://localhost:${conf.portApp}`;
 const DATABASE_URL = `postgres://caisse:${conf.motDePasseBase}@127.0.0.1:${conf.portBase}/caisse`;
-const PAGE = MODE === "caisse" ? "/app/caisse" : "/app";
+// Caisse : lien direct du front office (après connexion, choix de la caisse de ce poste la première fois).
+const PAGE = MODE === "caisse" ? "/caisse" : "/app";
 
 function appRepond(timeout = 1500) {
   return new Promise((ok) => {
@@ -101,8 +104,7 @@ function lancer(cmd, a, opts = {}) {
   return r;
 }
 
-// ---- Arrêt demandé par le raccourci « Arrêter » ou la désinstallation ----
-if (MODE === "arreter") {
+async function demanderArret() {
   await new Promise((ok) => {
     const req = http.get({ host: "127.0.0.1", port: conf.portControle, path: "/arreter", timeout: 3000 }, (r) => { r.resume(); r.on("end", ok); });
     req.on("error", ok);
@@ -111,8 +113,37 @@ if (MODE === "arreter") {
   await pause(1500);
   // Base restée allumée (lanceur fermé brutalement) : on l'arrête aussi.
   if (fs.existsSync(path.join(BASE, "postmaster.pid"))) lancer(path.join(PG_BIN, "pg_ctl" + EXE), ["stop", "-D", BASE, "-m", "fast", "-w"]);
+}
+
+// ---- Arrêt demandé par le raccourci « Arrêter » ou la désinstallation ----
+if (MODE === "arreter") {
+  await demanderArret();
   dire("Caisse web arrêtée.");
   process.exit(0);
+}
+
+// ---- Réinitialiser la démo : tout effacer (base, poste de caisse) puis recréer les espaces de démonstration ----
+if (MODE === "reinitialiser") {
+  if (!CONFIRME) {
+    const readline = await import("node:readline/promises");
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    console.log("");
+    console.log("RÉINITIALISER LA DÉMONSTRATION");
+    console.log("Toutes les données de ce poste seront effacées (ventes, articles, clients, espaces créés à la main),");
+    console.log("puis les 3 espaces de démonstration seront recréés comme au premier jour.");
+    const r = (await rl.question("Taper O puis Entrée pour confirmer (autre touche = annuler) : ")).trim().toLowerCase();
+    rl.close();
+    if (r !== "o" && r !== "oui") { dire("Réinitialisation annulée : rien n'a été effacé."); await pause(1500); process.exit(0); }
+  }
+  dire("Réinitialisation de la démonstration : arrêt de la caisse web…");
+  await demanderArret();
+  for (const d of [BASE, path.join(DONNEES, "profil-caisse"), path.join(DONNEES, "demo-creee")]) {
+    for (let i = 0; i < 10; i++) {
+      try { fs.rmSync(d, { recursive: true, force: true }); break; } catch { await pause(1000); }
+    }
+  }
+  if (fs.existsSync(BASE)) { dire(`ERREUR : le dossier ${BASE} est encore utilisé. Fermer la caisse web puis recommencer.`); if (WIN) spawnSync("cmd", ["/c", "pause"], { stdio: "inherit" }); process.exit(1); }
+  dire("Données effacées. Recréation de la démonstration…");
 }
 
 // ---- Un seul lanceur à la fois : le port de contrôle sert de verrou ----
@@ -149,7 +180,7 @@ function arreter(code) {
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () => arreter(0));
 
 async function demarrer() {
-  if (WIN) process.title = "Caisse web (test) - garder cette fenêtre ouverte";
+  if (WIN) process.title = "Caisse web (démo) - garder cette fenêtre ouverte";
   dire(`Données : ${DONNEES}`);
 
   // 1. Base : création au premier lancement.
@@ -221,9 +252,10 @@ async function demarrer() {
 
   dire("");
   dire("Caisse web prête.");
-  dire(`  Back office : ${URL_APP}/app       Caisse : ${URL_APP}/app/caisse`);
+  dire(`  Back office : ${URL_APP}/app       Caisse : ${URL_APP}/caisse`);
   dire("  Comptes de démo (mot de passe demo1234) : demo-detail@caisse.test, demo-resto@caisse.test, demo-services@caisse.test");
   dire("  Pour tout arrêter : fermer cette fenêtre ou le raccourci « Arrêter la caisse web ».");
+  dire("  Pour repartir de zéro : menu Démarrer > Caisse web (démo) > « Réinitialiser la démonstration ».");
   ouvrirNavigateur();
 }
 
