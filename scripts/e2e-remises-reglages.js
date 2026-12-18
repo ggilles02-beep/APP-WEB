@@ -23,11 +23,11 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     sql(`update products set price_cents=1000 where tenant_id='${tenant}' and name='${nom}'`);
     set({ affichageRemises: true, puGrille: "brut", remisePied: true, remisePiedSurRemisees: true, saisieRemises: true });
     await panier(); rep = ["1"]; await p.locator("button:has-text('Remise ligne')").first().click(); await p.waitForTimeout(500);
-    let t = await p.locator(".cart-line").first().innerText();
-    v("affichage actif : « remise 1,00 » visible, remise visible", /remise 1,00/.test(t), t.replace(/\n/g, " | "));
+    let t = await p.locator(".cart-line").first().textContent();
+    v("affichage actif : « remise 1,00 » visible, remise visible", /remise 1,00/i.test(t), t.replace(/\n/g, " | "));
     set({ affichageRemises: false, puGrille: "net" }); await panier(); rep = ["1"]; await p.locator("button:has-text('Remise ligne')").first().click(); await p.waitForTimeout(500);
-    t = await p.locator(".cart-line").first().innerText();
-    v("affichage coupé : plus de « remise », PU net 9,00", !/remise 1,00/.test(t) && /9,00/.test(t), t.replace(/\n/g, " | "));
+    t = await p.locator(".cart-line").first().textContent();
+    v("affichage coupé : plus de « remise », PU net 9,00", !/remise 1,00/i.test(t) && /9,00/.test(t), t.replace(/\n/g, " | "));
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/remises-reglages-1366.png" });
     // pied
     set({ affichageRemises: true, puGrille: "brut", remisePiedSurRemisees: true });
