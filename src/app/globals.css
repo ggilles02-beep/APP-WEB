@@ -3118,3 +3118,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .tva-table th:first-child { text-align: left; color: #475467; font-weight: 500; }
 .tva-table thead th { border-bottom: 1px solid #e4e7ec; }
 .tva-table input { accent-color: #0e3a5f; }
+/* TVA serrée : titre au-dessus, grille collée à gauche, lignes basses */
+.compact main .grid2 > .tva-bloc, .tva-bloc { display: block; grid-column: 1 / -1; }
+.tva-bloc > label { display: block; margin: 0 0 .1rem; }
+.tva-bloc .tva-table { margin: 0; }
+.tva-bloc .tva-table th, .tva-bloc .tva-table td { padding: .1rem .7rem .1rem 0; line-height: 1.2; }
+.tva-bloc .tva-table input { margin: 0; width: 15px; height: 15px; }
+.tva-bloc > small { display: block; margin-top: .15rem; }

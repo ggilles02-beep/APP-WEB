@@ -407,6 +407,13 @@
       "when": 1798904402000,
       "tag": "0057_protection_ventes",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798904403000,
+      "tag": "0058_couleurs_palette",
+      "breakpoints": true
     }
   ]
 }
