@@ -3218,3 +3218,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .vt-grid.vt-serre .vt:has(input[name="nationalites__label"]) { order: 6; }
 .shell main .vt-grid.vt-serre .vt table.list th:first-child, .shell main .vt-grid.vt-serre .vt table.list td:first-child { width: 56px; padding-left: .2rem; }
 @media (max-width: 1000px) { .shell main .vt-grid.vt-serre .vt, .shell main .vt-grid.vt-serre .vt:has(input) { grid-column: auto; grid-row: auto; } }
+
+/* Module affiché en haut : en majuscules comme les boutons du menu (GYL 18 déc.) */
+.crumb-mod { text-transform: uppercase; letter-spacing: .02em; font-size: .9rem; }
