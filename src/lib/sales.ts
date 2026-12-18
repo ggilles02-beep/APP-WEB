@@ -27,6 +27,7 @@ export function garantieLigne(profile: Record<string, unknown>, settings: Tenant
   const debut = date.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   return { garantieMois: mois, garantieDebut: debut, garantieFin: finGarantie(debut, mois) };
 }
+import { lireGroupes, partagesDe, supplementMax } from "./groupes-options";
 import { chargerPromos, estFidele, ligneP } from "./promotions-serveur";
 
 export const saleInput = z.object({
@@ -37,6 +38,8 @@ export const saleInput = z.object({
         quantity: z.number().positive().max(100000),
         discountCents: z.number().int().min(0).default(0),
         note: z.string().max(200).optional(),
+        options: z.string().max(300).optional(), // choix des groupes d'options (bon cuisine)
+        supplementCents: z.number().int().min(0).max(100000).optional(), // suppléments des options, par unité
         serie: z.string().max(60).optional(),
         vendeur: z.uuid().optional(), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
       }),
@@ -99,10 +102,13 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       if (p.type !== "poids" && !Number.isInteger(l.quantity)) throw new Error(`« ${p.name} » se vend à l'unité : la quantité ${String(l.quantity).replace(".", ",")} n'est pas acceptée.`);
       const qty = p.type === "poids" ? Math.round(l.quantity * 1000) / 1000 : l.quantity;
       if (qty <= 0) throw new Error("Quantité invalide");
-      const gross = Math.round(p.priceCents * qty);
+      const supp = l.supplementCents ?? 0;
+      if (supp > 0 && supp > supplementMax(lireGroupes(p.profile.groupesOptions, partagesDe(settings)))) throw new Error(`« ${p.name} » : supplément d'options non valide`);
+      const prixU = p.priceCents + supp;
+      const gross = Math.round(prixU * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
-      return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, serie: l.serie?.trim().toUpperCase() || null, vendeur: l.vendeur && vendeursOk.has(l.vendeur) ? vendeursOk.get(l.vendeur)! : null };
+      return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, options: l.options?.trim() || null, prixU, serie: l.serie?.trim().toUpperCase() || null, vendeur: l.vendeur && vendeursOk.has(l.vendeur) ? vendeursOk.get(l.vendeur)! : null };
     });
 
     // V7 de l'audit : « Vente sans stock : bloquer » est aussi contrôlé ici, sur le stock du dépôt de la caisse.
@@ -321,11 +327,12 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
         productId: l.p.id,
         label: l.p.name,
         quantity: l.qty,
-        unitPriceCents: l.p.priceCents,
+        unitPriceCents: l.prixU,
         vatRate: l.p.vatRate,
         discountCents: l.discount + l.promo,
         totalCents: l.total,
         note: l.serie ? [l.note, `N° de série ${l.serie}`].filter(Boolean).join(" — ") : l.note,
+        options: l.options,
         seller: l.vendeur,
         ...garantieLigne(l.p.profile, settings, createdAt),
         promos: l.promos.length ? l.promos : null,

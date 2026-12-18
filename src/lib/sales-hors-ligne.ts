@@ -28,6 +28,7 @@ export const venteHorsLigne = z.object({
     discountCents: z.number().int().min(0).default(0),
     totalCents: z.number().int(),
     note: z.string().max(200).optional(),
+    options: z.string().max(300).optional(),
   })).min(1),
   payments: z.array(z.object({ method: z.string(), amountCents: z.number().int().positive() })).min(1),
   totalCents: z.number().int(),
@@ -82,7 +83,7 @@ export async function enregistrerVenteHorsLigne(tenantId: string, userId: string
       hash, dayId: day.id, createdAt: new Date(t.createdAt),
     }).returning();
     await enregistrerEmpreinteCaisse(tx, tenantId, t.caisseCode, hash);
-    await tx.insert(schema.saleLines).values(t.lines.map((l) => ({ saleId: sale.id, productId: l.productId, label: l.label, quantity: l.quantity, unitPriceCents: l.unitPriceCents, vatRate: l.vatRate, discountCents: l.discountCents, totalCents: l.totalCents, note: l.note ?? null, promos: null, ...garantieLigne(parId.get(l.productId)?.profile ?? {}, settings, sale.createdAt) })));
+    await tx.insert(schema.saleLines).values(t.lines.map((l) => ({ saleId: sale.id, productId: l.productId, label: l.label, quantity: l.quantity, unitPriceCents: l.unitPriceCents, vatRate: l.vatRate, discountCents: l.discountCents, totalCents: l.totalCents, note: l.note ?? null, options: l.options ?? null, promos: null, ...garantieLigne(parId.get(l.productId)?.profile ?? {}, settings, sale.createdAt) })));
     await tx.insert(schema.payments).values(t.payments.map((p) => ({ method: p.method, amountCents: p.amountCents, saleId: sale.id })));
     await tx.execute(sql`UPDATE caisse_compteurs SET last_number = ${t.number} WHERE tenant_id = ${tenantId} AND caisse = ${t.caisseCode}`);
 

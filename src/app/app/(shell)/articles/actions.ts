@@ -13,7 +13,7 @@ import { readCustomFields } from "@/lib/custom-fields";
 import { dimensionsFor, grillesFor, masquesFor, socBool } from "@/lib/societe";
 import { confArticle, prochainsCodesArticles } from "@/lib/codes";
 import { combinaisons, genererDeclinaisons, lireAxes, propager, type Axe } from "@/lib/declinaisons";
-import { lireGroupes } from "@/lib/groupes-options";
+import { nettoyerGroupes } from "@/lib/groupes-options";
 import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
 
 // Champs texte de la fiche article enregistrés dans products.profile.
@@ -45,7 +45,7 @@ export async function saveProduct(form: FormData) {
   // Fiche détaillée : on garde les valeurs calculées (dernier prix d'achat, PMP) déjà connues.
   const profile: Record<string, string | boolean | number | null> = {};
   for (const k of ["dernierAchatCents", "pmpCents", "dernierRevientCents", "revientDate", "revientRef", "revientDetail"]) if (before?.profile[k] != null) profile[k] = before.profile[k];
-  { const g = lireGroupes(txt("groupesOptions")); if (g.length) profile.groupesOptions = JSON.stringify(g); }
+  { const g = nettoyerGroupes(txt("groupesOptions")); if (g.length) profile.groupesOptions = JSON.stringify(g); }
   for (const k of TEXTES) { const v = txt(k).slice(0, k === "commentaire" ? 1000 : 200); if (v) profile[k] = v; }
   for (const k of NOMBRES) { const v = txt(k).replace(",", "."); if (v !== "" && Number.isFinite(Number(v))) profile[k] = Number(v); }
   for (const c of CASES) if (c.key !== "tenuStock") profile[c.key] = form.get(c.key) === "on";

@@ -7,7 +7,7 @@ import { codesLibres, lireReferences, type Reference } from "@/lib/referencement
 import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerSousFamille, creerValeurListe } from "../listes-actions";
 import type { SousFamilleChoix } from "@/lib/societe";
 import { ALERTE_COMBINAISONS, MAX_COMBINAISONS } from "@/lib/societe";
-import { lireGroupes, type GroupeOptions } from "@/lib/groupes-options";
+import { lireChoix, lireGroupes, texteDesChoix } from "@/lib/groupes-options";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 import { ARRONDIS, BARCODE_TYPES, CASES, NATURES, eanInterne, eanValide, htFromTtc, marge, prixCalcule, type ArticleProfile } from "@/lib/articles";
@@ -45,24 +45,46 @@ const parse = (v: string) => {
 const pct = (n: number | null) => (n == null ? "—" : `${n.toFixed(1).replace(".", ",")} %`);
 const str = (p: ArticleProfile, k: string) => (p[k] == null ? "" : String(p[k]));
 
-function GroupesEditeur({ initial }: { initial: GroupeOptions[] }) {
-  const [g, setG] = useState<GroupeOptions[]>(initial);
-  const maj = (i: number, patch: Partial<GroupeOptions>) => setG((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+type GrpEd = { partage?: string; nom: string; texte: string; min: number; max: number; poste?: string };
+function GroupesEditeur({ initial, partages }: { initial: unknown; partages: string[] }) {
+  const [g, setG] = useState<GrpEd[]>(() => {
+    let v: unknown = initial; if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = []; } }
+    return (Array.isArray(v) ? v : []).flatMap((x: Record<string, unknown>): GrpEd[] => {
+      if (typeof x?.partage === "string") return [{ partage: x.partage, nom: x.partage, texte: "", min: 1, max: 1 }];
+      const [n] = lireGroupes([x]); return n ? [{ nom: n.nom, texte: texteDesChoix(n.choix), min: n.min, max: n.max, poste: n.poste }] : [];
+    });
+  });
+  const maj = (i: number, patch: Partial<GrpEd>) => setG((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+  const json = JSON.stringify(g.map((x) => (x.partage ? { partage: x.partage } : { nom: x.nom, choix: lireChoix(x.texte), min: x.min, max: x.max, poste: x.poste || undefined })));
+  const nb = (v: number, f: (n: number) => void, label: string) => <input type="number" min={0} max={30} aria-label={label} title={label} style={{ width: 54 }} value={v} onChange={(e) => f(Math.max(0, Number(e.target.value) || 0))} />;
   return (
     <div className="wide grp-ed" style={{ gridColumn: "1 / -1" }}>
-      <input type="hidden" name="groupesOptions" value={JSON.stringify(g.map((x) => ({ ...x, choix: x.choix.filter((c) => c.trim()) })))} />
+      <input type="hidden" name="groupesOptions" value={json} />
       <b>Groupes d&apos;options à la vente</b>
       {g.map((x, i) => (
         <div key={i} className="grp-ed-l">
-          <input aria-label="Nom du groupe" placeholder="Cuisson" value={x.nom} onChange={(e) => maj(i, { nom: e.target.value })} />
-          <input aria-label="Choix" placeholder="Saignant, À point, Bien cuit" value={x.choix.join(", ")} onChange={(e) => maj(i, { choix: e.target.value.split(",").map((c) => c.replace(/^\s+/, "")) })} />
-          <label><input type="checkbox" checked={x.obligatoire} onChange={(e) => maj(i, { obligatoire: e.target.checked })} /> Obligatoire</label>
-          <label><input type="checkbox" checked={x.multiple} onChange={(e) => maj(i, { multiple: e.target.checked })} /> Plusieurs choix</label>
+          {x.partage ? <span className="grp-part"><b>{x.partage}</b> · groupe partagé (Administration › Articles)</span> : (<>
+            <input aria-label="Nom du groupe" placeholder="Cuisson" value={x.nom} onChange={(e) => maj(i, { nom: e.target.value })} />
+            <input aria-label="Choix" placeholder="Saignant, À point, Frites +1,50" value={x.texte} onChange={(e) => maj(i, { texte: e.target.value })} />
+            <label>Min {nb(x.min, (n) => maj(i, { min: n, max: Math.max(x.max, n) }), "Nombre minimal de choix (0 = facultatif)")}</label>
+            <label>Max {nb(x.max, (n) => maj(i, { max: Math.max(1, n), min: Math.min(x.min, Math.max(1, n)) }), "Nombre maximal de choix")}</label>
+            <select aria-label="Imprimé sur" title="Poste de préparation (imprimante) où ce groupe s'imprime" value={x.poste ?? ""} onChange={(e) => maj(i, { poste: e.target.value })}>
+              <option value="">Poste de l&apos;article</option><option value="Cuisine">Cuisine</option><option value="Bar">Bar</option>
+            </select>
+          </>)}
           <button type="button" className="btn" onClick={() => setG((y) => [...y.slice(0, i), ...y.slice(i + 1)])}>Retirer</button>
           <button type="button" className="btn" disabled={i === 0} onClick={() => setG((y) => { const c = [...y]; [c[i - 1], c[i]] = [c[i], c[i - 1]]; return c; })}>↑</button>
         </div>
       ))}
-      <div><button type="button" className="btn" onClick={() => setG((y) => [...y, { nom: "", obligatoire: true, multiple: false, choix: [] }])}>+ Ajouter un groupe</button></div>
+      <div className="grp-ed-add">
+        <button type="button" className="btn" onClick={() => setG((y) => [...y, { nom: "", texte: "", min: 1, max: 1 }])}>+ Ajouter un groupe</button>
+        {partages.filter((n) => !g.some((x) => x.partage === n)).length > 0 && (
+          <select aria-label="Ajouter un groupe partagé" value="" onChange={(e) => e.target.value && setG((y) => [...y, { partage: e.target.value, nom: e.target.value, texte: "", min: 1, max: 1 }])}>
+            <option value="">+ Groupe partagé…</option>
+            {partages.filter((n) => !g.some((x) => x.partage === n)).map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        )}
+      </div>
     </div>
   );
 }
@@ -483,11 +505,12 @@ function Referencement({ initial, libres, principal, setPrincipal }: { initial: 
 }
 
 export function ArticleForm({
-  a, metier, listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
+  a, metier, partagesNoms = [], listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
   autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general", sousFamilles = [],
 }: {
   a: ArticleData | null;
   metier: string;
+  partagesNoms?: string[];
   listes: Listes;
   categories: { id: string; name: string }[];
   productTypes: { key: string; label: string }[];
@@ -666,7 +689,7 @@ export function ArticleForm({
           {metier === "restauration" ? (
             <div className="cf-grid">
               <T p={p} n="variantes" l="Variantes proposées (séparées par des virgules)" wide ph="Ex. Saignant, À point, Bien cuit" />
-              <GroupesEditeur initial={lireGroupes(p.groupesOptions)} />
+              <GroupesEditeur initial={p.groupesOptions} partages={partagesNoms} />
               <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour choisir l&apos;option à la vente, active les dimensions : <a href="/app/parametres/societe/dimensions" target="_top">Dimensions et grilles →</a></p>
             </div>
           ) : metier === "services" ? (

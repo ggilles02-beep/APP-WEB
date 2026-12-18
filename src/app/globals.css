@@ -3064,3 +3064,15 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .grp-pied { display: flex; gap: 8px; justify-content: flex-end; padding: 0 12px 12px; }
 .grp-ed { display: grid; gap: 6px; }
 .grp-ed-l { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto auto auto; gap: 6px; align-items: center; }
+.grp-ed-l { grid-template-columns: 180px minmax(0, 1fr) auto auto 150px auto auto; }
+.grp-ed-l label { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.grp-part { grid-column: 1 / 6; }
+.grp-ed-add { display: flex; gap: 8px; align-items: center; }
+.grp-c small { display: block; font-weight: 400; opacity: .75; }
+.bon-cuisine h3 { text-align: center; margin: 0 0 4px; font-size: 1.1em; letter-spacing: .05em; }
+.bon-cuisine .bon-opt { padding-left: 14px; font-weight: 600; }
+.bon-cuisine .bon-sec { page-break-after: always; }
+.note-duo { display: grid; gap: .3rem; align-content: stretch; }
+.note-duo .note-btn { flex-direction: row; min-height: 0; padding: .25rem .6rem; gap: .35rem; font-size: .85rem; }
+.note-btn.cuisine-btn { background: #d97706; }
+.tk .cart-line .note.opts { background: #eff6ff; color: #1d4ed8; }

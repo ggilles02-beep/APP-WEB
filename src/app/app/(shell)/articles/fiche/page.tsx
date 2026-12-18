@@ -9,6 +9,7 @@ import { dimensionsFor, grillesFor, masquesFor, listesArticlesFor, soc, socBool,
 import { prochainEan } from "@/lib/declinaisons";
 import { prochainsCodesArticles } from "@/lib/codes";
 import { enVente } from "@/lib/articles";
+import { partagesDe } from "@/lib/groupes-options";
 import { saveProductForm } from "../actions";
 import { ArticleForm, type ArticleData } from "./ArticleForm";
 
@@ -93,6 +94,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
       <ArticleForm
         a={a}
         metier={tenant.metier}
+        partagesNoms={partagesDe(s).map((g) => g.nom)}
         listes={listesArticlesFor(s)}
         sousFamilles={sousFamillesChoix(s)}
         categories={cats.map((c) => ({ id: c.id, name: c.name + (c.active ? "" : " (désactivée)") }))}

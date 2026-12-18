@@ -1,6 +1,7 @@
 "use client";
 
-import { texteChoix, type GroupeOptions } from "@/lib/groupes-options";
+import { envoyer as envoyerEscpos, liaisonDirecte, ticketBytes } from "@/lib/escpos";
+import { libelleNb, type GroupeOptions } from "@/lib/groupes-options";
 import { dateFr } from "@/lib/dates";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import Link from "next/link";
@@ -31,6 +32,7 @@ import {
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
   ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
   UserPlus, Layers, Bookmark,
+  ChefHat,
 } from "lucide-react";
 import { FUNC_ICONS } from "./func-icons";
 import { usePaveReplie } from "@/components/usePaveReplie";
@@ -57,9 +59,11 @@ type Product = {
   rl?: boolean;
   rp?: boolean;
   groupes?: GroupeOptions[];
+  poste?: string;
 };
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; adresse?: string; fidele?: boolean };
-type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string; vendeur?: string };
+type LigneInit = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number };
+type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; serie?: string; vendeur?: string };
 type Payment = { method: string; amountCents: number; bon?: string };
 type Parked = { id?: string; at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string>; jour?: string; caisse?: string };
 
@@ -113,7 +117,7 @@ export default function Pos(props: {
   searchConf: SearchConf;
   staff: string[];
   /** Ticket en cours d'une table ouverte depuis le plan de salle. */
-  tableInit?: { code: string; covers: number | null; lines: { productId: string; quantity: number; discountCents: number; note?: string }[]; discountCents: number; customerId: string | null; extra: Record<string, string> } | null;
+  tableInit?: { code: string; covers: number | null; lines: LigneInit[]; discountCents: number; customerId: string | null; extra: Record<string, string> } | null;
   /** Rendez-vous du planning à encaisser. */
   rdvInit?: { id: string; productId: string | null; customerId: string | null; prestataire: string; label: string } | null;
   /** Aperçu en taille réelle depuis le paramétrage (GYL 11 déc.) : code de la caisse, réglages non enregistrés lus dans sessionStorage, rien n'est enregistré. */
@@ -212,8 +216,8 @@ export default function Pos(props: {
   const T = props.tableInit;
   const R = props.rdvInit;
   const initLines = (): Line[] => {
-    const src = T ? T.lines : props.devisInit ? (props.devisInit.lines as { productId: string; quantity: number; discountCents: number; note?: string }[]) : props.resaInit ? (props.resaInit.lines as { productId: string; quantity: number; discountCents: number; note?: string }[]) : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
-    return src.flatMap((l, i) => { const product = props.products.find((p) => p.id === l.productId); return product ? [{ key: Date.now() + i, product, quantity: l.quantity, discountCents: l.discountCents, ...(l.note ? { note: l.note } : {}) }] : []; });
+    const src = T ? T.lines : props.devisInit ? (props.devisInit.lines as LigneInit[]) : props.resaInit ? (props.resaInit.lines as LigneInit[]) : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
+    return src.flatMap((l, i) => { const base = props.products.find((p) => p.id === l.productId); const product = base && l.supp ? { ...base, priceCents: base.priceCents + l.supp } : base; return product ? [{ key: Date.now() + i, product, quantity: l.quantity, discountCents: l.discountCents, ...(l.note ? { note: l.note } : {}), ...(l.opts ? { opts: l.opts } : {}), ...(l.supp ? { supp: l.supp } : {}), ...(l.env ? { env: l.env } : {}) }] : []; });
   };
   const [lines, setLines] = useState<Line[]>(initLines);
   const [selected, setSelected] = useState<number | null>(null);
@@ -234,10 +238,61 @@ export default function Pos(props: {
   );
   const tableMode = !!settings.modules.salle && !!extra.table;
   const [tableBusy, setTableBusy] = useState(false);
+  // Bon cuisine / bar : les lignes pas encore envoyées, par poste de préparation ; le bon ne montre ni prix ni TTC.
+  const [bonWin, setBonWin] = useState<{ tout: boolean } | null>(null);
+  const apresBon = useRef<null | "plan" | "addition">(null);
+  const nonEnvoyees = lines.filter((l) => l.quantity > (l.env ?? 0));
+  /** Imprimante d'un poste : périphérique « Imprimante ticket » de la caisse dont l'usage est Bons cuisine / Bons bar. */
+  function imprimantePoste(poste: string): { nom: string; imp: Peripheriques["imprimante"] | null } {
+    const d = (caisse.per.autres ?? []).find((x) => x.type === "imprimante" && x.r.usage === poste.toLowerCase());
+    if (!d) return { nom: "imprimante du système", imp: null };
+    const imp = { connexion: String(d.r.connexion ?? "systeme") as Peripheriques["imprimante"]["connexion"], nom: d.nom, adresse: String(d.r.adresse ?? ""), largeur: (Number(d.r.largeur) === 58 ? 58 : 80) as 58 | 80, charset: String(d.r.charset ?? "pc858") as Peripheriques["imprimante"]["charset"], coupe: d.r.coupe !== false, vitesse: 9600 };
+    return { nom: d.nom || String(d.r.modele ?? "") || "imprimante", imp };
+  }
+  /** Bon par poste : l'article va sur le poste de l'article, chaque groupe d'options sur le poste choisi pour le groupe. */
+  function postesBon(tout: boolean) {
+    const m = new Map<string, { l: Line; qte: number; segs: string[] }[]>();
+    const poser = (poste: string, e: { l: Line; qte: number; segs: string[] }) => m.set(poste, [...(m.get(poste) ?? []), e]);
+    for (const l of lines) {
+      const qte = tout ? l.quantity : l.quantity - (l.env ?? 0);
+      if (qte <= 0) continue;
+      const posteArt = l.product.poste === "Bar" ? "Bar" : "Cuisine";
+      const parPoste = new Map<string, string[]>();
+      for (const seg of (l.opts ?? "").split(" · ").filter(Boolean)) {
+        const g = l.product.groupes?.find((x) => seg.startsWith(`${x.nom} : `));
+        const dest = g?.poste ?? posteArt;
+        parPoste.set(dest, [...(parPoste.get(dest) ?? []), seg]);
+      }
+      poser(posteArt, { l, qte, segs: parPoste.get(posteArt) ?? [] });
+      for (const [dest, segs] of parPoste) if (dest !== posteArt) poser(dest, { l, qte, segs });
+    }
+    return [...m.entries()];
+  }
+  const [bonMasque, setBonMasque] = useState<string[]>([]);
+  async function imprimerBon() {
+    const secs = postesBon(!!bonWin?.tout);
+    const systeme: string[] = [];
+    for (const [poste, items] of secs) {
+      const { imp } = imprimantePoste(poste);
+      if (imp && liaisonDirecte(imp)) {
+        const txt = [`^=BON ${poste.toUpperCase()}`, `^${now}${extra.table ? ` - Table ${extra.table}` : ""}${extra.service ? ` - ${extra.service}` : ""}`, nomVendeur, "", ...items.flatMap(({ l, qte, segs }) => [`**${l.product.type === "poids" ? `${qte} kg` : `${qte} x`} ${l.product.name}`, ...segs.map((x) => `   ${x}`), ...(l.note ? [`   > ${l.note}`] : [])])];
+        try { await envoyerEscpos(imp, ticketBytes(txt, imp)); } catch (e) { setFlash(`Bon ${poste.toLowerCase()} : ${e instanceof Error ? e.message : "envoi impossible"}`); systeme.push(poste); }
+      } else systeme.push(poste);
+    }
+    if (systeme.length) { setBonMasque(secs.map(([p]) => p).filter((p) => !systeme.includes(p))); await new Promise((r) => setTimeout(r, 60)); window.print(); setBonMasque([]); }
+    setLines((ls) => ls.map((l) => ({ ...l, env: l.quantity })));
+    setBonWin(null);
+  }
+  useEffect(() => {
+    if (apresBon.current && !bonWin) { const t = apresBon.current; apresBon.current = null; void envoyerTable(t); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, bonWin]);
   /** Range le ticket sur sa table (le serveur garde la commande) puis revient au plan de salle ou ouvre l'addition. */
-  async function envoyerTable(then: "plan" | "addition") {
+  async function envoyerTable(then: "plan" | "addition", sansBon = false) {
+    // Réglage de caisse « Imprimer le ticket cuisine » : le bon des nouvelles lignes est proposé avant de ranger la table.
+    if (!sansBon && PREFS.printKitchen && isResto && nonEnvoyees.length) { apresBon.current = then; setBonWin({ tout: false }); return; }
     setTableBusy(true);
-    const r = await saveTableTicket({ table: extra.table, covers: T?.covers ?? null, lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note })), discountCents: globalDiscount, customerId: customerId || null, extra });
+    const r = await saveTableTicket({ table: extra.table, covers: T?.covers ?? null, lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, opts: l.opts, supp: l.supp, env: l.env })), discountCents: globalDiscount, customerId: customerId || null, extra });
     setTableBusy(false);
     if (!r.ok) { setError(r.error); return; }
     if (then === "addition") { window.open(`/app/caisse/salle/addition?table=${encodeURIComponent(extra.table)}`, "_blank"); return; }
@@ -400,8 +455,8 @@ export default function Pos(props: {
     return v > 0 ? v : null;
   };
 
-  function add(p: Product, noteGroupes?: string) {
-    if (p.groupes?.length && noteGroupes === undefined) { setGrpWin({ p, i: 0, sel: [] }); return; }
+  function add(p: Product, og?: { opts: string; supp: number }) {
+    if (p.groupes?.length && og === undefined) { setGrpWin({ p, i: 0, sel: [] }); return; }
     if (p.priceCents === 0 && SALE.zeroPriceControl !== "aucun") {
       if (SALE.zeroPriceControl === "bloquer") { setFlash(`« ${p.name} » a un prix à zéro : vente bloquée sur cette caisse.`); return; }
       if (!window.confirm(`« ${p.name} » a un prix à zéro. L'ajouter quand même ?`)) return;
@@ -438,11 +493,11 @@ export default function Pos(props: {
       if (!window.confirm(`« ${p.name} » : stock insuffisant (${p.stock}). L'ajouter quand même ?`)) return;
     }
     setLines((ls) => {
-      const i = SALE.autoNewLine || noteGroupes ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
+      const i = SALE.autoNewLine || og ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
       if (i >= 0) { setSelected(ls[i].key); return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + q } : l)); }
       const key = Date.now();
       setSelected(key);
-      return [...ls, { key, product: p, quantity: q, discountCents: 0, ...(noteGroupes ? { note: noteGroupes } : {}), vendeur: vendeurLigne(ls) }];
+      return [...ls, { key, product: og?.supp ? { ...p, priceCents: p.priceCents + og.supp } : p, quantity: q, discountCents: 0, ...(og?.opts ? { opts: og.opts } : {}), ...(og?.supp ? { supp: og.supp } : {}), vendeur: vendeurLigne(ls) }];
     });
   }
   // Groupes d'options (restauration) : une fenêtre par groupe, dans l'ordre, puis la ligne reçoit les choix en note.
@@ -452,10 +507,11 @@ export default function Pos(props: {
     const gs = grpWin.p.groupes ?? [];
     const sel = [...grpWin.sel, choisis];
     if (grpWin.i + 1 < gs.length) { setGrpWin({ ...grpWin, i: grpWin.i + 1, sel }); return; }
-    const note = gs.map((g, k) => (sel[k]?.length ? texteChoix(g, sel[k]) : "")).filter(Boolean).join(" · ");
+    const opts = gs.map((g, k) => (sel[k]?.length ? `${g.nom} : ${sel[k].join(", ")}` : "")).filter(Boolean).join(" · ");
+    const supp = gs.reduce((t, g, k) => t + (sel[k] ?? []).reduce((a, n) => a + (g.choix.find((c) => c.nom === n)?.supp ?? 0), 0), 0);
     const p = grpWin.p;
     setGrpWin(null);
-    add(p, note);
+    add(p, { opts, supp });
   }
 
   function changeQty(key: number, delta: number) {
@@ -674,7 +730,7 @@ export default function Pos(props: {
     });
     const lignes = lines.map((l) => {
       const t = totaux.get(l.key)!;
-      return { productId: l.product.id, label: l.product.name, quantity: l.quantity, unitPriceCents: l.product.priceCents, vatRate: l.product.vat ?? 0, discountCents: lineGross(l) - t, totalCents: t, ...(l.note ? { note: l.note } : {}) };
+      return { productId: l.product.id, label: l.product.name, quantity: l.quantity, unitPriceCents: l.product.priceCents, vatRate: l.product.vat ?? 0, discountCents: lineGross(l) - t, totalCents: t, ...(l.note ? { note: l.note } : {}), ...(l.opts ? { options: l.opts } : {}) };
     });
     const vat = lignes.reduce((s, l) => s + Math.round(l.totalCents - l.totalCents / (1 + l.vatRate / 10000)), 0);
     // Seules les espèces peuvent dépasser le total (rendu) : le règlement espèces est ramené au net.
@@ -730,7 +786,7 @@ export default function Pos(props: {
       }
       let r;
       try { r = await createSale({
-        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
+        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.opts ? { options: l.opts } : {}), ...(l.supp ? { supplementCents: l.supp } : {}), ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
         discountCents: globalDiscount,
         payments: pays,
         customerId: customerId || null,
@@ -1186,7 +1242,7 @@ export default function Pos(props: {
                       {(promoLigne(l)?.promos ?? []).map((p) => <span key={p.id} className="disc promo"> · {p.nom} −{euros(p.cents)}</span>)}
                       {manuel > 0 && <span className="disc"> · {manuel >= gross - promoDe(l) ? "offert" : `remise ${euros(manuel)}`}</span>}
                     </small>
-                    {l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
+                    {l.opts && <span className="note opts"><ChefHat size={13} /> {l.opts}{l.supp ? ` (+${euros(l.supp)})` : ""}</span>}{l.note && <span className="note"><NotebookPen size={13} /> {l.note}</span>}{l.serie && <span className="note">N° de série {l.serie}</span>}
                   </span>
                   <b className="r">{euros(lineNet(l))}</b>
                   {selected === l.key && (
@@ -1222,7 +1278,12 @@ export default function Pos(props: {
         <div className="tk-totals">
           <div className="box"><small>Total{promoRes.totalCents > 0 ? ` (promos −${euros(promoRes.totalCents)})` : ""}{globalDiscount > 0 ? ` (remise −${euros(Math.min(globalDiscount, eligibleSub))})` : ""}</small><b>{euros(total)}</b></div>
           <div className="box due"><small>À payer · {itemCount} art.</small><b>{euros(total)}</b></div>
-          {B.note && <button className="note-btn" onClick={() => setShowNote(true)} disabled={!lines.length}><Printer size={20} />{isResto ? "Note" : "Devis / note"}</button>}
+          {isResto ? (
+            <div className="note-duo">
+              {B.note && <button className="note-btn" onClick={() => setShowNote(true)} disabled={!lines.length}><Printer size={18} />Note</button>}
+              <button className="note-btn cuisine-btn" onClick={() => setBonWin({ tout: nonEnvoyees.length === 0 })} disabled={!lines.length} title="Envoyer les nouvelles lignes en cuisine ou au bar"><ChefHat size={18} />Cuisine{nonEnvoyees.length ? ` (${nonEnvoyees.length})` : ""}</button>
+            </div>
+          ) : B.note && <button className="note-btn" onClick={() => setShowNote(true)} disabled={!lines.length}><Printer size={20} />Devis / note</button>}
         </div>
 
         <div className={`tk-pad${padOpen ? " pad-open" : ""}`}>
@@ -1430,6 +1491,39 @@ export default function Pos(props: {
         </div>
       )}
 
+      {bonWin && (
+        <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && (apresBon.current = null, setBonWin(null))}>
+          <div className="modal">
+            <div className="modal-head no-print">
+              <h2>Bon cuisine{bonWin.tout ? " · tout réimprimer" : ""}</h2>
+              <button className="icon-btn" onClick={() => { apresBon.current = null; setBonWin(null); }} aria-label="Fermer"><X size={22} /></button>
+            </div>
+            <div className="note-print bon-cuisine">
+              {postesBon(bonWin.tout).map(([poste, items]) => (
+                <div key={poste} className={`ticket bon-sec${bonMasque.includes(poste) ? " no-print" : ""}`}>
+                  <h3>BON {poste.toUpperCase()}</h3>
+                  <div className="c no-print"><small>→ {imprimantePoste(poste).nom}</small></div>
+                  <div className="c">{now}{extra.table ? ` · Table ${extra.table}` : ""}{T?.covers ? ` · ${T.covers} couv.` : ""}{extra.service ? ` · ${extra.service}` : ""}<br />{nomVendeur}</div>
+                  <hr />
+                  {items.map(({ l, qte, segs }, k) => (
+                    <div key={`${l.key}-${k}`} style={{ marginBottom: 6 }}>
+                      <b>{l.product.type === "poids" ? `${qte} kg` : `${qte} ×`} {l.product.name}</b>
+                      {segs.map((o) => <div key={o} className="bon-opt">{o}</div>)}
+                      {l.note && (l.product.poste === "Bar" ? "Bar" : "Cuisine") === poste && <div className="bon-opt">» {l.note}</div>}
+                    </div>
+                  ))}
+                </div>
+              ))}
+              {!postesBon(bonWin.tout).length && <p className="muted no-print">Aucune nouvelle ligne à envoyer.</p>}
+            </div>
+            <div className="grp-pied no-print">
+              {!bonWin.tout && <button type="button" className="btn" onClick={() => setBonWin({ tout: true })}>Tout réimprimer</button>}
+              <button type="button" className="btn" onClick={() => { const t = apresBon.current; apresBon.current = null; setBonWin(null); if (t) void envoyerTable(t, true); }}>{apresBon.current ? "Ranger sans bon" : "Fermer"}</button>
+              <button type="button" className="btn primary" disabled={!postesBon(bonWin.tout).length} onClick={() => void imprimerBon()}>Imprimer le bon</button>
+            </div>
+          </div>
+        </div>
+      )}
       {grpWin && <GroupeFenetre key={grpWin.i} p={grpWin.p} i={grpWin.i} onOk={grpValider} onCancel={() => setGrpWin(null)} onBack={grpWin.i > 0 ? () => setGrpWin({ ...grpWin, i: grpWin.i - 1, sel: grpWin.sel.slice(0, -1) }) : undefined} />}
       {showNote && (
         <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setShowNote(false)}>
@@ -1641,20 +1735,20 @@ function GroupeFenetre({ p, i, onOk, onCancel, onBack }: { p: { name: string; gr
   const [sel, setSel] = useState<string[]>([]);
   if (!g) return null;
   const bascule = (c: string) => {
-    if (!g.multiple) { if (!g.obligatoire && sel[0] === c) setSel([]); else if (g.obligatoire) onOk([c]); else onOk([c]); return; }
-    setSel((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]));
+    if (g.max === 1) { onOk([c]); return; }
+    setSel((x) => (x.includes(c) ? x.filter((y) => y !== c) : x.length < g.max ? [...x, c] : x));
   };
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="modal grp-fen">
-        <div className="modal-head"><h2>{p.name} · {g.nom} <small>({i + 1}/{gs.length})</small></h2><button className="icon-btn" onClick={onCancel} aria-label="Fermer"><X size={22} /></button></div>
+        <div className="modal-head"><h2>{p.name} · {g.nom} <small>({i + 1}/{gs.length}{g.max > 1 || g.min === 0 ? ` · ${libelleNb(g)}` : ""})</small></h2><button className="icon-btn" onClick={onCancel} aria-label="Fermer"><X size={22} /></button></div>
         <div className="grp-choix">
-          {g.choix.map((c) => <button key={c} type="button" className={`grp-c ${sel.includes(c) ? "on" : ""}`} onClick={() => bascule(c)}>{c}</button>)}
+          {g.choix.map((c) => <button key={c.nom} type="button" className={`grp-c ${sel.includes(c.nom) ? "on" : ""}`} disabled={g.max > 1 && !sel.includes(c.nom) && sel.length >= g.max} onClick={() => bascule(c.nom)}>{c.nom}{c.supp ? <small>+{euros(c.supp)}</small> : null}</button>)}
         </div>
         <div className="grp-pied">
           {onBack && <button type="button" className="btn" onClick={onBack}>Précédent</button>}
-          {!g.obligatoire && <button type="button" className="btn" onClick={() => onOk([])}>Sans</button>}
-          {g.multiple && <button type="button" className="btn primary" disabled={g.obligatoire && !sel.length} onClick={() => onOk(sel)}>Valider</button>}
+          {g.min === 0 && <button type="button" className="btn" onClick={() => onOk([])}>Sans</button>}
+          {g.max > 1 && <button type="button" className="btn primary" disabled={sel.length < g.min} onClick={() => onOk(sel)}>Valider{sel.length ? ` (${sel.length})` : ""}</button>}
         </div>
       </div>
     </div>

@@ -116,6 +116,7 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "garantieAlerteJours", label: "Garanties qui expirent bientôt : délai d'alerte", type: "number", def: 30, suffix: "jours", applied: true },
           { key: "garantieTicket", label: "Imprimer la date de fin de garantie sur le ticket", type: "bool", def: true, applied: true },
           { key: "garantieConditions", label: "Conditions de garantie imprimées en pied du ticket et de la facture (vide = texte par défaut)", type: "textarea", applied: true },
+          { key: "groupesPartages", label: "Groupes d'options partagés (restauration) : une ligne par groupe, « Accompagnement : Frites +1,50, Salade, Légumes ; choix 2 » (ou min 1 ; max 3 ; facultatif ; bar), supplément « +1,50 »", type: "textarea", applied: true },
           { key: "garantieMasquer", label: "Masquer les conditions de garantie (les dates restent imprimées)", type: "bool", def: false, applied: true },
         ],
       },

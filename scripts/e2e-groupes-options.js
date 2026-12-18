@@ -12,7 +12,13 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   const tenant = sql("select tenant_id from users where email='" + email + "'");
   const pid = sql(`select id from products where tenant_id='${tenant}' and name='Burger maison' limit 1`);
   const avant = sql(`select coalesce(profile->>'groupesOptions','') from products where id='${pid}'`);
-  const G = JSON.stringify([{ nom: "Cuisson", obligatoire: true, multiple: false, choix: ["Saignant", "À point", "Bien cuit"] }, { nom: "Sauce", obligatoire: false, multiple: false, choix: ["Poivre", "Roquefort"] }, { nom: "Accompagnement", obligatoire: true, multiple: true, choix: ["Frites", "Salade", "Légumes"] }]);
+  const G = JSON.stringify([{ nom: "Cuisson", min: 1, max: 1, choix: [{ nom: "Saignant", supp: 0 }, { nom: "À point", supp: 0 }, { nom: "Bien cuit", supp: 0 }] }, { partage: "Sauce" }, { nom: "Accompagnement", min: 1, max: 2, choix: [{ nom: "Frites", supp: 0 }, { nom: "Salade", supp: 0 }, { nom: "Légumes", supp: 0 }] }]);
+  const setPart = (t) => sql(`update tenants set settings = jsonb_set(settings, '{company,articles,groupesPartages}', to_jsonb('${t}'::text), true) where id='${tenant}'`);
+  const partAvant = sql(`select coalesce(settings->'company'->'articles'->>'groupesPartages','') from tenants where id='${tenant}'`);
+  sql(`update tenants set settings = jsonb_set(settings, '{company}', coalesce(settings->'company','{}'::jsonb), true) where id='${tenant}'`);
+  sql(`update tenants set settings = jsonb_set(settings, '{company,articles}', coalesce(settings->'company'->'articles','{}'::jsonb), true) where id='${tenant}'`);
+  setPart("Sauce : Poivre +1,50, Roquefort ; facultatif ; bar");
+  sql(`update tenants set settings = jsonb_set(settings, '{caisses,0,peripheriques}', coalesce(settings->'caisses'->0->'peripheriques','{}'::jsonb) || '{"autres":[{"id":"b1","type":"imprimante","nom":"Imprimante bar","r":{"usage":"bar","connexion":"systeme"}},{"id":"c1","type":"imprimante","nom":"Imprimante cuisine","r":{"usage":"cuisine","connexion":"systeme"}}]}'::jsonb) where id='${tenant}'`);
   sql(`update products set profile = coalesce(profile,'{}'::jsonb) || jsonb_build_object('groupesOptions','${G}'::text) where id='${pid}'`);
   try {
     for (let i = 0; i < 3; i++) { await p.goto(base + "/app/journee/ouverture"); const bt = await p.$("button:has-text('Ouvrir la journée')"); if (!bt) break; await bt.click(); await p.waitForTimeout(1500); }
@@ -21,27 +27,46 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     v("fenêtre Cuisson", await p.locator(".grp-fen h2:has-text('Cuisson')").count() === 1);
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/groupes-options-1-1366.png" });
     await p.locator(".grp-c:has-text('À point')").click(); await p.waitForTimeout(400);
-    v("fenêtre Sauce ensuite", await p.locator(".grp-fen h2:has-text('Sauce')").count() === 1);
-    await p.locator("button:has-text('Sans')").click(); await p.waitForTimeout(400);
-    v("fenêtre Accompagnement", await p.locator(".grp-fen h2:has-text('Accompagnement')").count() === 1);
+    v("groupe partagé Sauce ensuite, supplément affiché", await p.locator(".grp-fen h2:has-text('Sauce')").count() === 1 && await p.locator(".grp-c:has-text('Poivre') small").count() === 1);
+    await p.locator(".grp-c:has-text('Poivre')").click(); await p.waitForTimeout(400);
+    v("fenêtre Accompagnement (1 à 2 choix)", await p.locator(".grp-fen h2:has-text('Accompagnement')").count() === 1 && /1 à 2 choix/.test(await p.locator(".grp-fen h2").innerText()));
     v("Valider bloqué sans choix", await p.locator(".grp-pied button.primary").isDisabled());
     await p.locator(".grp-c:has-text('Frites')").click(); await p.locator(".grp-c:has-text('Salade')").click();
+    v("3e choix refusé (maximum 2)", await p.locator(".grp-c:has-text('Légumes')").isDisabled());
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/groupes-options-3-1366.png" });
     await p.locator(".grp-pied button.primary").click(); await p.waitForTimeout(600);
     v("fenêtres fermées", await p.locator(".grp-fen").count() === 0);
-    await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/groupes-options-ligne-1366.png" });
+    v("ligne à 16,00 € (14,50 + 1,50)", /16,00/.test(await p.locator(".tk").first().innerText()));
+    await p.locator("button.cuisine-btn").click(); await p.waitForTimeout(500);
+    const bon = await p.locator(".bon-cuisine").innerText();
+    const cuis = await p.locator(".bon-sec:has(h3:has-text('BON CUISINE'))").innerText();
+    const bar = await p.locator(".bon-sec:has(h3:has-text('BON BAR'))").innerText();
+    v("bon cuisine : cuisson + accompagnement sur l'imprimante cuisine, sans prix", /Cuisson : À point/.test(cuis) && /Accompagnement : Frites, Salade/.test(cuis) && !/Sauce/.test(cuis) && /Imprimante cuisine/.test(cuis) && !/€/.test(bon), bon.replace(/\n/g, " | "));
+    v("bon bar : la sauce seule sur l'imprimante bar", /Sauce : Poivre/.test(bar) && !/Cuisson/.test(bar) && /Imprimante bar/.test(bar) && /Burger maison/.test(bar));
+    await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/groupes-options-bon-1366.png" });
+    await p.evaluate(() => { window.print = () => {}; });
+    await p.locator(".grp-pied button.primary:has-text('Imprimer')").click(); await p.waitForTimeout(500);
+    v("lignes marquées envoyées (bouton sans compteur)", !/Cuisine \(\d/.test(await p.locator("button.cuisine-btn").innerText()));
     await p.locator('button:has-text("Espèces")').first().click(); await p.waitForTimeout(2500);
-    const n = sql(`select string_agg(sl.note, ' | ') from sale_lines sl join sales s on s.id=sl.sale_id where s.tenant_id='${tenant}' and sl.product_id='${pid}' and s.created_at > now() - interval '2 minutes'`);
-    v("choix notés sur la ligne vendue", /Cuisson : À point/.test(n) && /Accompagnement : Frites, Salade/.test(n) && !/Sauce/.test(n), n);
+    const row = sql(`select sl.options || '#' || coalesce(sl.note,'') || '#' || sl.unit_price_cents || '#' || sl.total_cents from sale_lines sl join sales s on s.id=sl.sale_id where s.tenant_id='${tenant}' and sl.product_id='${pid}' and s.created_at > now() - interval '2 minutes' order by s.created_at desc limit 1`);
+    v("options enregistrées à part, note vide, prix avec supplément", /Cuisson : À point · Sauce : Poivre · Accompagnement : Frites, Salade##1600#1600/.test(row), row);
+    const sid = sql(`select s.id from sales s join sale_lines sl on sl.sale_id=s.id where s.tenant_id='${tenant}' and sl.product_id='${pid}' order by s.created_at desc limit 1`);
+    await p.goto(base + `/app/ticket/${sid}`); await p.waitForTimeout(1500);
+    const tk = await p.locator("body").innerText();
+    v("ticket client sans les options", /Burger maison/.test(tk) && !/Cuisson|Accompagnement|Poivre/.test(tk));
     await p.setViewportSize({ width: 1920, height: 1080 });
     await p.goto(base + "/app/caisse"); await p.waitForTimeout(1800);
     await p.locator('button:has-text("Burger maison")').first().click(); await p.waitForTimeout(500);
     await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/groupes-options-1-1920.png" });
     await p.keyboard.press("Escape");
     await p.goto(base + `/app/articles/fiche?id=${pid}`); await p.waitForTimeout(1500);
-    v("éditeur de groupes dans la fiche article", await p.locator(".grp-ed-l").count() === 3);
+    v("éditeur de groupes (2 propres + 1 partagé)", await p.locator(".grp-ed-l").count() === 3 && await p.locator(".grp-part").count() === 1);
+    await p.locator(".grp-ed").scrollIntoViewIfNeeded();
+    await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/groupes-options-fiche-1920.png" });
   } finally {
     sql(avant ? `update products set profile = profile || jsonb_build_object('groupesOptions','${avant.replace(/'/g, "''")}'::text) where id='${pid}'` : `update products set profile = profile - 'groupesOptions' where id='${pid}'`);
+    sql(`update tenants set settings = jsonb_set(settings, '{caisses,0,peripheriques}', (settings->'caisses'->0->'peripheriques') - 'autres') where id='${tenant}'`);
+    sql(partAvant ? `update tenants set settings = jsonb_set(settings, '{company,articles,groupesPartages}', to_jsonb('${partAvant.replace(/'/g, "''")}'::text)) where id='${tenant}'` : `update tenants set settings = settings #- '{company,articles,groupesPartages}' where id='${tenant}'`);
   }
   console.log(ko ? ko + " KO" : "TOUT OK"); await b.close(); process.exit(ko ? 1 : 0);
 })();

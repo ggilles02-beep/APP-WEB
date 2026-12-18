@@ -203,6 +203,8 @@ export const saleLines = pgTable("sale_lines", {
   discountCents: integer("discount_cents").notNull().default(0),
   totalCents: integer("total_cents").notNull(),
   note: text("note"), // ex. « sans oignons »
+  /** Choix des groupes d'options (restauration) : bon cuisine seulement, jamais sur le ticket client. */
+  options: text("options"),
   seller: text("seller"), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
   /** Garantie figée à la vente (GYL 16 déc.) : durée de la fiche article (ou défaut de la société), dates de début et de fin AAAA-MM-JJ. */
   garantieMois: integer("garantie_mois"),
