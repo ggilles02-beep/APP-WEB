@@ -11,17 +11,18 @@
   RMDir /r "$SMPROGRAMS\Caisse web (démo)"
   Delete "$DESKTOP\Rivtek Gestion - Back office.lnk"
   Delete "$DESKTOP\Rivtek Gestion - Caisse.lnk"
-  Delete "$DESKTOP\Rivtek Backoffice.lnk"
+  Delete "$DESKTOP\Rivtek Back Office.lnk"
   Delete "$DESKTOP\Rivtek Front Office.lnk"
+  Delete "$DESKTOP\Rivtek Backoffice.lnk"
   RMDir /r "${MENU}"
 !macroend
 
 !macro CreerRaccourcis
   !insertmacro RetirerRaccourcis
-  CreateShortCut "$DESKTOP\Rivtek Backoffice.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED "" "Ouvre le back office de Rivtek Gestion"
+  CreateShortCut "$DESKTOP\Rivtek Back Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED "" "Ouvre le back office de Rivtek Gestion"
   CreateShortCut "$DESKTOP\Rivtek Front Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED "" "Ouvre le front office (écran de caisse) de Rivtek Gestion"
   CreateDirectory "${MENU}"
-  CreateShortCut "${MENU}\Rivtek Backoffice.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "${MENU}\Rivtek Back Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "${MENU}\Rivtek Front Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "${MENU}\Rivtek Front Office (mode kiosque).lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse --kiosque' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "${MENU}\Arrêter Rivtek Gestion.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --arreter' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED

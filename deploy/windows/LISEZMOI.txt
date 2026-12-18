@@ -9,12 +9,12 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
 - Double-cliquer sur RivtekGestion-Demo-Setup.exe. Pas besoin d'être administrateur.
 - Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »
   puis « Exécuter quand même » (le programme n'est pas encore signé).
-- L'installation ne lance rien : démarrer ensuite avec l'icône « Rivtek Backoffice »
+- L'installation ne lance rien : démarrer ensuite avec l'icône « Rivtek Back Office »
   du bureau. Le premier démarrage prend environ une minute (création de la base et des
   espaces de démonstration).
 
 2. DÉMARRER UNE DÉMO
-- Bureau > « Rivtek Backoffice » : ouvre le back office dans sa propre fenêtre
+- Bureau > « Rivtek Back Office » : ouvre le back office dans sa propre fenêtre
   (sans barre d'adresse ni onglets ; F11 pour le plein écran).
 - Bureau > « Rivtek Front Office » : ouvre l'écran de caisse dans sa propre fenêtre, comme
   un second poste. La première fois : se connecter, choisir la caisse, « Ouvrir la caisse ».
