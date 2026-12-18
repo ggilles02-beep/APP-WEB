@@ -3085,3 +3085,5 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .grp-puce button { border: 0; background: transparent; cursor: pointer; font-size: 1.1rem; line-height: 1; }
 .grp-nouv { display: inline-flex; gap: 4px; }
 .grp-nouv input { width: 250px; }
+.grp-ed-l { grid-template-columns: 180px 150px 100px 100px 150px 90px 44px; justify-content: start; }
+.grp-part { grid-column: 1 / 6; }

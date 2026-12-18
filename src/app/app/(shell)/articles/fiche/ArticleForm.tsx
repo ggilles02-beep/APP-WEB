@@ -77,7 +77,6 @@ function GroupesEditeur({ initial, partages, valeurs, canCreate }: { initial: un
   return (
     <div className="wide grp-ed" style={{ gridColumn: "1 / -1" }}>
       <input type="hidden" name="groupesOptions" value={json} />
-      <b>Groupes d&apos;options à la vente</b>
       {g.map((x, i) => (
         <div key={i} className="grp-ed-b">
           <div className="grp-ed-l">
@@ -698,9 +697,15 @@ export function ArticleForm({
           </div>
         </div>
 
+        {metier === "restauration" && (
+          <fieldset className="af-dims">
+            <legend>Groupes d&apos;options</legend>
+            <GroupesEditeur initial={p.groupesOptions} partages={partagesNoms} valeurs={listes.valeursOptions ?? []} canCreate={canCreate} />
+          </fieldset>
+        )}
         {dims.actif ? (
           <fieldset className="af-dims">
-            <legend>{metier === "restauration" ? "Options (article générique)" : metier === "services" ? "Durées (article générique)" : "Article simple ou générique (dimensions)"}</legend>
+            <legend>{metier === "restauration" ? "Déclinaisons (article générique)" : metier === "services" ? "Durées (article générique)" : "Article simple ou générique (dimensions)"}</legend>
             <a className="af-dimlink" href="/app/parametres/societe/dimensions" target="_top">⚙ Gérer les dimensions, grilles et masques</a>
             {variants.length > 0 ? (
               <div className="row">
@@ -718,15 +723,9 @@ export function ArticleForm({
           </fieldset>
         ) : (
         <fieldset className="af-dims">
-          <legend>{metier === "restauration" ? "Options et variantes" : metier === "services" ? "Durée" : "Dimensions"}</legend>
+          <legend>{metier === "restauration" ? "Déclinaisons" : metier === "services" ? "Durée" : "Dimensions"}</legend>
           <a className="af-dimlink" href="/app/parametres/societe/dimensions" target="_top">⚙ Activer les dimensions (tailles, couleurs, options…)</a>
-          {metier === "restauration" ? (
-            <div className="cf-grid">
-              <T p={p} n="variantes" l="Variantes proposées (séparées par des virgules)" wide ph="Ex. Saignant, À point, Bien cuit" />
-              <GroupesEditeur initial={p.groupesOptions} partages={partagesNoms} valeurs={listes.valeursOptions ?? []} canCreate={canCreate} />
-              <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour choisir l&apos;option à la vente, active les dimensions : <a href="/app/parametres/societe/dimensions" target="_top">Dimensions et grilles →</a></p>
-            </div>
-          ) : metier === "services" ? (
+          {metier === "restauration" ? null : metier === "services" ? (
             <div className="cf-grid">
               <div className="field"><label htmlFor="a-duree">Durée de la prestation (minutes)</label><input id="a-duree" name="duree" inputMode="numeric" defaultValue={String(a?.attributes.duree ?? str(p, "duree"))} /></div>
               <Soon>Prise de rendez-vous selon la durée.</Soon>
