@@ -70,8 +70,8 @@ export function ValuesTable({ name, title, initial, used = [], withCode = true, 
         </div>
       )}
       <div className="vt-foot">
-        <button type="button" className="btn btn-sm" onClick={add}><Plus size={15} /> Ajouter une valeur</button>
-        {paste === null && <button type="button" className="btn btn-sm" onClick={() => setPaste("")}><ClipboardPaste size={15} /> Coller une liste</button>}
+        <button type="button" className="btn btn-sm" onClick={add}><Plus size={15} /> Ajouter<span className="vt-long"> une valeur</span></button>
+        {paste === null && <button type="button" className="btn btn-sm" onClick={() => setPaste("")}><ClipboardPaste size={15} /> Coller<span className="vt-long"> une liste</span></button>}
       </div>
       {hint && <p className="hint">{hint}</p>}
     </div>

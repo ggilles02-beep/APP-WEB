@@ -3200,3 +3200,21 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 
 /* Droits : un seul intitulé « Module / rubrique » (en-tête de colonne) ; « Actions sensibles » aligné sur cet en-tête */
 .dr-droits .dr-cols > div:last-child > .se-sub { height: 26px; display: flex; align-items: center; margin: 0; padding-left: .2rem; background: #f9fafb; border: 1px solid var(--border); border-radius: 6px 6px 0 0; font-size: .7rem; }
+.shell main .vt-serre .vt-scroll { max-height: 80px; }
+/* Grille à 12 pistes */
+.shell main .vt-grid.vt-serre { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: dense; }
+@media (max-width: 1000px) { .shell main .vt-grid.vt-serre { grid-template-columns: minmax(0, 1fr); } }
+/* Disposition définitive des listes de choix clients : 3 cartes sur 4 pistes ; Régions sur 8 pistes et 2 lignes ; rien de coupé */
+.shell main .vt-grid.vt-serre { gap: .45rem; }
+.shell main .vt-grid.vt-serre .vt { grid-column: span 4; grid-row: auto; order: 7; }
+.shell main .vt-grid.vt-serre .vt .vt-long { display: inline; }
+.shell main .vt-grid.vt-serre .vt .vt-scroll { max-height: 54px; }
+.shell main .vt-grid.vt-serre .vt:has(input[name="formes__label"]) { order: 1; }
+.shell main .vt-grid.vt-serre .vt:has(input[name="pays__label"]) { order: 2; }
+.shell main .vt-grid.vt-serre .vt:has(input[name="secteurs__label"]) { order: 3; }
+.shell main .vt-grid.vt-serre .vt:has(input[name="regions__label"]) { order: 4; grid-column: span 8; grid-row: span 2; align-content: start; }
+.shell main .vt-grid.vt-serre .vt:has(input[name="regions__label"]) .vt-scroll { max-height: 232px; }
+.shell main .vt-grid.vt-serre .vt:has(input[name="civilites__label"]) { order: 5; }
+.shell main .vt-grid.vt-serre .vt:has(input[name="nationalites__label"]) { order: 6; }
+.shell main .vt-grid.vt-serre .vt table.list th:first-child, .shell main .vt-grid.vt-serre .vt table.list td:first-child { width: 56px; padding-left: .2rem; }
+@media (max-width: 1000px) { .shell main .vt-grid.vt-serre .vt, .shell main .vt-grid.vt-serre .vt:has(input) { grid-column: auto; grid-row: auto; } }
