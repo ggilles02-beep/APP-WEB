@@ -1,12 +1,14 @@
 import { refTicket } from "@/lib/numerotation-caisse";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { Fragment } from "react";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { betweenDays } from "@/lib/periode";
 import { caissesFor } from "@/lib/metiers";
+import { reglage } from "@/lib/reglages-caisse";
 import { etablissementsFor } from "@/lib/societe";
 import { etabVente } from "@/lib/ventes-etab";
 import { perimetreVentes } from "@/lib/ventes-perimetre";
@@ -81,6 +83,14 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
     .filter((r) => !vendeur || r.sellerId === vendeur)
     .filter((r) => !clientQ || (clientQ === "-" ? !r.customerId : norm(`${r.customerCode ?? ""} ${r.customer ?? ""}`).includes(clientQ)))
     .filter((r) => !q || norm(`${r.number} ${refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })} ${r.customer ?? ""} ${r.seller ?? ""}`).includes(q));
+  // Fiche caisse > Journée > « Détail de la pièce au journal » (une caisse suffit) : les articles de chaque ticket sous sa ligne.
+  const detail = vue === "tickets" && caisses.some((c) => reglage<boolean>(c.prefs, "detailJournal") === true);
+  const articlesDe = new Map<string, string>();
+  if (detail && lignes.length) {
+    const ids = lignes.slice(0, 2000).map((r) => r.id);
+    const ls = await db.select({ saleId: schema.saleLines.saleId, label: schema.saleLines.label, qty: schema.saleLines.quantity }).from(schema.saleLines).where(inArray(schema.saleLines.saleId, ids));
+    for (const l of ls) articlesDe.set(l.saleId, [articlesDe.get(l.saleId), `${Number(l.qty).toLocaleString("fr-FR")} × ${l.label}`].filter(Boolean).join(" · "));
+  }
   const cancelled = new Set(rows.map((r) => r.cancels).filter(Boolean));
   const nomEtab = (c: string) => etablissements.find((e) => e.code === c)?.name ?? c;
   const nomCaisse = (c: string) => caisses.find((x) => x.code === c)?.label ?? c;
@@ -140,7 +150,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
             </thead>
             <tbody>
               {lignes.slice(0, 2000).map((r) => (
-                <tr key={r.id}>
+                <Fragment key={r.id}>
+                <tr>
                   <td><Link href={`/app/ventes/${r.id}`}>N° {refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })}</Link>{facturesA4.has(refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })) && <span className="badge" style={{ marginLeft: 6 }} title="Facture A4 éditée pour ce ticket">Facture A4</span>}</td>
                   <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
                   {plusieurs && <td>{nomEtab(r.etab)}</td>}
@@ -156,6 +167,8 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
                   <td className="num">{r.remise ? euros(r.remise) : ""}</td>
                   <td className="num">{euros(r.total)}</td>
                 </tr>
+                {detail && <tr className="tk-detail"><td colSpan={(plusieurs ? 6 : 5) + (clients ? 1 : 0) + 3} className="muted">{articlesDe.get(r.id) ?? "—"}</td></tr>}
+                </Fragment>
               ))}
               {!lignes.length && <tr><td colSpan={10} className="muted">Aucun ticket sur la période.</td></tr>}
             </tbody>

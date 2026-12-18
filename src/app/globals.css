@@ -3087,3 +3087,4 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .grp-nouv input { width: 250px; }
 .grp-ed-l { grid-template-columns: 180px 150px 100px 100px 150px 90px 44px; justify-content: start; }
 .grp-part { grid-column: 1 / 6; }
+.list tr.tk-detail td { padding-top: 0; font-size: .85em; border-top: 0; }

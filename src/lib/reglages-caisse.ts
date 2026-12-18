@@ -45,7 +45,7 @@ export const BLOCS: Bloc[] = [
     { cle: "razChrono", label: "Chrono réf. interne", type: "select", def: "systematique", options: [{ v: "systematique", l: "Systématique" }, { v: "jamais", l: "Jamais" }, { v: "demande", l: "À la demande" }] },
     { cle: "remiseBanque", label: "Remise en banque", type: "bool", def: false },
     { cle: "deconnexionFin", label: "Déconnexion en fin de journée", type: "bool", def: false, reel: true },
-    { cle: "detailJournal", label: "Détail de la pièce au journal", type: "bool", def: false },
+    { cle: "detailJournal", label: "Détail de la pièce au journal", type: "bool", def: false, reel: true },
   ] },
   { id: "alertes", onglet: "journee", colonne: 1, titre: "Alertes", champs: [
     { cle: "alCaissesOuvertes", label: "Caisses ouvertes", type: "bool", def: true, reel: true },
