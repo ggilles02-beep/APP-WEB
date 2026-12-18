@@ -50,10 +50,20 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
           const w = Math.min(A.v.r, B.v.r) - Math.max(A.v.l, B.v.l), h = Math.min(A.v.b, B.v.b) - Math.max(A.v.t, B.v.t);
           if (w > 4 && h > 4) { chev++; if (!exemple) exemple = (A.e.textContent || A.e.name || A.e.tagName).trim().slice(0, 25) + " × " + (B.e.textContent || B.e.name || B.e.tagName).trim().slice(0, 25); }
         }
+        // Titre de section répétant l'en-tête de colonne du tableau qui le suit (ex. « Modules et rubriques » + « Module / rubrique »)
+        const norm = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z]+/).filter((w) => w.length > 2).map((w) => w.replace(/s$/, "")).sort().join(" ");
+        let dblTitre = "";
+        for (const t of main.querySelectorAll("table")) {
+          const ths = [...t.querySelectorAll("th")].map((h) => norm(h.textContent || "")).filter(Boolean);
+          if (!ths.length) continue;
+          let prev = t.closest(".table-wrap, .vt-scroll, div") || t; let h = null;
+          for (let e = t, n = 0; e && n < 4 && !h; e = e.parentElement, n++) { let q = e.previousElementSibling; if (q && /^(H[1-4]|LEGEND)$|se-sub|se-h|vt-head/.test(q.tagName + " " + q.className) || (q && q.querySelector && q.querySelector(":scope > b, :scope > h2, :scope > h3"))) h = q; }
+          if (h) { const ht = norm((h.querySelector("b,h2,h3") || h).textContent || ""); if (ht && ths.includes(ht)) dblTitre = (h.textContent || "").trim().slice(0, 30); }
+        }
         const mr = main.getBoundingClientRect(); const mw = mr.width;
         const droite = Math.max(0, ...[...main.querySelectorAll("*")].map((e) => { const q = e.getBoundingClientRect(); return q.width > 0 ? q.right : 0; }));
         const vide = mw > 1000 ? Math.round(mr.right - 32 - droite) : 0;
-        return { chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
+        return { dblTitre, chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
       });
       const pbs = [];
       if (st >= 400) pbs.push("HTTP " + st);
@@ -61,6 +71,7 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
       if (erreurs.length) pbs.push("JS: " + erreurs[0]);
       if (m.sx > 4) pbs.push("débordement horizontal +" + m.sx);
       if (m.coupes > 0) pbs.push(m.coupes + " texte(s) coupé(s)");
+      if (m.dblTitre) pbs.push("titre répété dans l'en-tête du tableau : " + m.dblTitre);
       if (m.chev > 0) pbs.push(m.chev + " recouvrement(s) : " + m.exemple);
       if (m.vide > 250) pbs.push("vide à droite " + m.vide + " px");
       if (m.sy > 40 && u.includes("caisse")) pbs.push("défilement vertical +" + m.sy);
