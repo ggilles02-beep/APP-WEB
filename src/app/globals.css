@@ -3088,3 +3088,9 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 .grp-ed-l { grid-template-columns: 180px 150px 100px 100px 150px 90px 44px; justify-content: start; }
 .grp-part { grid-column: 1 / 6; }
 .list tr.tk-detail td { padding-top: 0; font-size: .85em; border-top: 0; }
+
+/* Balayage 18 déc. : noms de fichiers et messages de journal longs (Sauvegardes, Restauration) : retour à la ligne au lieu d'être coupés. */
+.rt-fic { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; word-break: break-all; }
+.rt-msg { white-space: normal; word-break: break-word; max-width: 46rem; }
+.sv-histo td.rt-fic, .rt-liste td.rt-fic, td.rt-msg { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; word-break: break-all; }
+td.rt-msg { text-overflow: clip !important; white-space: normal !important; overflow: visible !important; }

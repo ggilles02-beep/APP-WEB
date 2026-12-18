@@ -79,7 +79,7 @@ export default async function Sauvegardes({ searchParams }: { searchParams: Prom
                 <tr key={r.id} data-origine={r.origine}>
                   <td>{h(r.created_at)}</td>
                   <td>{ORIGINES[r.origine] ?? r.origine}{r.restauree_le && <small className="badge" style={{ marginLeft: ".3rem" }}>restaurée le {h(r.restauree_le)}</small>}</td>
-                  <td className="muted">{r.fichier}</td>
+                  <td className="muted rt-fic">{r.fichier}</td>
                   <td className="r">{taille(r.taille)}{r.chiffree && <span title="Chiffrée (AES-256-GCM)"> 🔒</span>}</td>
                   <td>{r.destinations.length ? r.destinations.map((d, i) => <span key={i} className={`sv-dest ${d.ok ? (d.supprimee ? "sup" : "ok") : "ko"}`} title={d.message ?? (d.supprimee ? "Supprimée (copies conservées dépassées)" : "")}>{NOMS_DEST[d.dest as keyof typeof NOMS_DEST] ?? d.dest}{d.ok ? (d.supprimee ? " (effacée)" : " ✓") : " ✗"}</span>) : <span className="muted">Aucune destination</span>}</td>
                   <td>{r.user_name ?? "Automatique"}</td>

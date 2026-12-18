@@ -36,7 +36,7 @@ export default async function Restauration({ searchParams }: { searchParams: Pro
         <table className="list">
           <thead><tr><th>Date</th><th>Par</th><th>Évènement</th></tr></thead>
           <tbody>
-            {journal.map((j, i) => <tr key={i}><td>{h(j.created_at)}</td><td>{j.user_name}</td><td>{j.message}</td></tr>)}
+            {journal.map((j, i) => <tr key={i}><td>{h(j.created_at)}</td><td>{j.user_name}</td><td className="rt-msg">{j.message}</td></tr>)}
             {!journal.length && <tr><td colSpan={3} className="muted">Aucune restauration.</td></tr>}
           </tbody>
         </table>
