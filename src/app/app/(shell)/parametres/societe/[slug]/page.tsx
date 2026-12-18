@@ -31,7 +31,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     redirect(`${SOCIETE_BASE}/${parent}?${q.toString()}`);
   }
   const onglets = ONGLETS_RUBRIQUE[slugUrl];
-  const slug = onglets?.some((o) => o.slug === sp.onglet) ? (sp.onglet as string) : slugUrl;
+  const slug = onglets?.some((o) => o.slug === sp.onglet) ? (sp.onglet as string) : onglets?.some((o) => o.slug === slugUrl) ? slugUrl : onglets?.[0]?.slug ?? slugUrl;
   const { user, tenant } = await requireManager();
   const found = findRubrique(slug);
   if (!found || found.rub.kind === "soon") notFound();
@@ -114,7 +114,7 @@ function GenericForm({ rub, s, exist }: { rub: SocRubrique; s: TenantSettings; e
       {rub.intro && <p className="muted">{rub.intro}</p>}
       <div className="grid2">
         {fields.map((f) => {
-          const v = soc(s, rub.slug, f.key);
+          const v = soc(s, rub.slug, f.key) ?? (rub.slug === "preferences" ? soc(s, "defaut", f.key) : undefined);
           if (f.type === "bool")
             return (
               <label key={f.key} className="chk" style={{ gridColumn: "1 / -1" }}>

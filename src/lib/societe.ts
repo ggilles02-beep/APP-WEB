@@ -78,12 +78,7 @@ export const SOCIETE_TREE: SocGroup[] = [
         label: "Paramètres par défaut",
         icon: "general",
         kind: "form",
-        intro: "Valeurs proposées automatiquement quand tu crées un élément.",
-        fields: [
-          { key: "tva", label: "TVA proposée pour un nouvel article", type: "select", options: "vat", applied: true },
-          { key: "reglement", label: "Mode de règlement par défaut", type: "select", options: "payment" },
-          { key: "unite", label: "Unité de vente par défaut", type: "select", options: ["Pièce", "Kg", "Litre", "Heure", "Mètre"], def: "Pièce" },
-        ],
+        fields: [],
       },
       {
         slug: "preferences",
@@ -91,6 +86,10 @@ export const SOCIETE_TREE: SocGroup[] = [
         icon: "general",
         kind: "form",
         fields: [
+          // Anciennes « Valeurs par défaut » (GYL 18 déc.) : réunies ici, mêmes réglages.
+          { key: "tva", label: "TVA proposée pour un nouvel article", type: "select", options: "vat", applied: true },
+          { key: "reglement", label: "Mode de règlement par défaut", type: "select", options: "payment" },
+          { key: "unite", label: "Unité de vente par défaut", type: "select", options: ["Pièce", "Kg", "Litre", "Heure", "Mètre"], def: "Pièce" },
           { key: "confirmerSuppression", label: "Demander confirmation avant une suppression", type: "bool", def: true },
           { key: "lignesParPage", label: "Lignes par page dans les listes", type: "number", def: 50 },
           { key: "triArticles", label: "Tri des articles", type: "select", options: ["Nom", "Référence", "Catégorie"], def: "Nom" },
@@ -325,7 +324,7 @@ export const SOCIETE_TREE: SocGroup[] = [
 export const SOCIETE_BASE = "/app/parametres/societe";
 /** Rubriques regroupées en onglets sous une rubrique parente (GYL 18 déc.). Les anciennes adresses redirigent vers le parent. */
 export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
-  defaut: [{ slug: "defaut", label: "Valeurs par défaut" }, { slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
+  defaut: [{ slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
   clients: [{ slug: "clients", label: "Codes et délais" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
   dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "familles-comptables", label: "Familles comptables" }, { slug: "passation", label: "Passation comptable" }],
 };
