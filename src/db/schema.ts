@@ -5,6 +5,7 @@ import {
   uuid,
   text,
   integer,
+  bigint,
   boolean,
   timestamp,
   jsonb,
@@ -176,6 +177,28 @@ export const sales = pgTable(
     uniqueIndex("sales_tenant_caisse_number_idx").on(t.tenantId, t.caisse, t.caisseNumber),
     index("sales_tenant_closure_idx").on(t.tenantId, t.closureId),
   ],
+);
+
+// Clôtures périodiques NF525 (mensuelles et annuelles) : totaux de la période, grand total perpétuel, chaînées entre elles par type.
+export const cloturesPeriodiques = pgTable(
+  "clotures_periodiques",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // mois | annee
+    periode: text("periode").notNull(), // AAAA-MM ou AAAA
+    nbTickets: integer("nb_tickets").notNull(),
+    ventesCents: bigint("ventes_cents", { mode: "number" }).notNull(),
+    annulationsCents: bigint("annulations_cents", { mode: "number" }).notNull(),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    grandTotalCents: bigint("grand_total_cents", { mode: "number" }).notNull(),
+    totals: jsonb("totals").$type<{ byPayment: Record<string, number>; byVat: Record<string, { ht: number; tva: number; ttc: number }> }>().notNull(),
+    prevHash: text("prev_hash").notNull().default(""),
+    hash: text("hash").notNull(),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("clotures_periodiques_periode_idx").on(t.tenantId, t.type, t.periode)],
 );
 
 // Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
