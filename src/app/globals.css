@@ -3158,3 +3158,22 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .tache-f .field select { min-width: 110px; }
 .tache-f .field input[type=time], .tache-f .field input[type=number] { width: 110px; }
 .tache-f .field label { white-space: nowrap; }
+
+/* Droits et autorisations : en-tête serré (GYL 18 déc.) */
+.dr-droits { gap: .35rem; }
+.dr-droits > .row { margin: 0; }
+.dr-droits > .row h1 { margin: 0; font-size: 1.15rem; line-height: 1.2; }
+.dr-droits .card { padding: .35rem .6rem; }
+.dr-droits .dr-profils { gap: .3rem; }
+.dr-droits .dr-titre { font-size: .9rem; color: #0e3a5f; margin-right: .3rem; }
+.dr-droits .dr-profil { padding: .1rem .55rem; font-size: .8rem; }
+.dr-droits .dr-nouveau input { width: 130px; }
+.dr-droits .se-actions { margin: 0 0 .2rem; gap: .5rem; }
+.dr-droits .se-actions .se-h { font-size: .9rem; }
+.dr-droits .se-sub { margin: 0 0 .1rem; line-height: 1.1; }
+.dr-droits .dr-cols { gap: .8rem; }
+.dr-droits table.dr-grille th { padding-top: .05rem; padding-bottom: .05rem; }
+.dr-droits .dr-actions { column-width: 330px; column-gap: 1rem; }
+.dr-droits .dr-actions .se-chk { break-inside: avoid; margin: 0 0 .05rem; }
+.dr-droits .dr-remise { margin-top: .25rem; }
+.dr-droits .dim-cols, .dim-cols.dr-deux { gap: .5rem; }
