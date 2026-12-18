@@ -112,7 +112,7 @@ function GenericForm({ rub, s, exist }: { rub: SocRubrique; s: TenantSettings; e
     <form action={saveRubrique} className="card soc-card">
       <input type="hidden" name="slug" value={rub.slug} />
       {rub.intro && <p className="muted">{rub.intro}</p>}
-      <div className="grid2">
+      <div className={rub.slug === "preferences" ? "grid2 pref-serre" : "grid2"}>
         {fields.map((f) => {
           const v = soc(s, rub.slug, f.key) ?? (rub.slug === "preferences" ? soc(s, "defaut", f.key) : undefined);
           if (f.type === "bool")
@@ -596,7 +596,7 @@ async function FamillesComptablesPage({ tenantId, erreur }: { tenantId: string; 
       {erreur && <p className="err">{erreur}</p>}
       <div className="table-wrap">
         <table className="list soc-table fc-table">
-          <thead><tr><th>Code</th><th>Libellé</th><th>Ventes</th><th>Achats</th><th>TVA collectée</th><th>TVA déductible</th><th>Articles</th><th>Actif</th><th>Suppr.</th></tr></thead>
+          <thead><tr><th>Code</th><th>Libellé</th><th>Ventes</th><th>Achats</th><th>TVA collectée</th><th>TVA déductible</th><th>Actif</th><th>Suppr.</th></tr></thead>
           <tbody>
             {lignes.map(({ f, id }, i) => (
               <tr key={id || `n${i}`}>
@@ -606,7 +606,6 @@ async function FamillesComptablesPage({ tenantId, erreur }: { tenantId: string; 
                 <td><Acc n="fc_achat" v={f?.compteAchat ?? ""} /></td>
                 <td><Acc n="fc_tvav" v={f?.compteTvaVente ?? ""} /></td>
                 <td><Acc n="fc_tvaa" v={f?.compteTvaAchat ?? ""} /></td>
-                <td className="num">{f ? usage.get(f.code) ?? 0 : ""}</td>
                 <td><input type="checkbox" name={`fc_actif_${i}`} defaultChecked={f ? f.active : true} /></td>
                 <td>{f && <input type="checkbox" name={`fc_del_${i}`} disabled={(usage.get(f.code) ?? 0) > 0} title={(usage.get(f.code) ?? 0) > 0 ? "Des articles y sont rattachés" : "Supprimer"} />}</td>
               </tr>

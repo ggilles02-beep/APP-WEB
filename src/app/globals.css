@@ -3237,3 +3237,20 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .fc-table th:nth-child(7), .shell main .fc-table td:nth-child(7) { width: 70px; }
 .shell main .fc-table th:nth-child(8), .shell main .fc-table td:nth-child(8), .shell main .fc-table th:nth-child(9), .shell main .fc-table td:nth-child(9) { width: 58px; }
 .shell main .fc-table input.fc-code { width: 100%; }
+/* Familles comptables sans colonne Articles : colonnes réparties sur toute la largeur */
+.shell main .fc-table th:nth-child(n+3):nth-child(-n+6), .shell main .fc-table td:nth-child(n+3):nth-child(-n+6) { width: 15%; }
+.shell main .fc-table th:nth-child(7), .shell main .fc-table td:nth-child(7), .shell main .fc-table th:nth-child(8), .shell main .fc-table td:nth-child(8) { width: 70px; text-align: center; }
+/* Préférences (avec les valeurs par défaut) : libellé et champ sur une ligne, deux colonnes, cases alignées */
+.shell main .pref-serre { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem 1.5rem; align-items: center; }
+.shell main .pref-serre .field { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: .5rem; align-items: center; margin: 0; }
+.shell main .pref-serre .field > label { margin: 0; line-height: 1.15; }
+.shell main .pref-serre .field > .soc-hint { grid-column: 1 / -1; margin: 0; line-height: 1; }
+.shell main .pref-serre .field select, .shell main .pref-serre .field input { width: 100%; min-width: 0; }
+.shell main .pref-serre .chk { grid-column: auto !important; margin: 0; display: flex; align-items: center; gap: .5rem; }
+.shell main .pref-serre small { font-size: .72rem; line-height: 1.1; }
+.shell main .pref-serre .field { grid-template-columns: minmax(0, 1fr) 150px 100px; }
+.shell main .pref-serre .field > .soc-hint { grid-column: 3; grid-row: 1; }
+.shell main .pref-serre .chk small { display: inline; margin-left: .5rem; }
+.shell main .pref-serre .chk > span { display: block; }
+.shell main .pref-serre .field { grid-template-columns: minmax(0, 1fr) 140px 130px; }
+.shell main .pref-serre .field > .soc-hint, .shell main .pref-serre .field > .soc-hint small { white-space: nowrap; }

@@ -87,7 +87,7 @@ export const SOCIETE_TREE: SocGroup[] = [
         kind: "form",
         fields: [
           // Anciennes « Valeurs par défaut » (GYL 18 déc.) : réunies ici, mêmes réglages.
-          { key: "tva", label: "TVA proposée pour un nouvel article", type: "select", options: "vat", applied: true },
+          { key: "tva", label: "TVA proposée (nouvel article)", type: "select", options: "vat", applied: true },
           { key: "reglement", label: "Mode de règlement par défaut", type: "select", options: "payment" },
           { key: "unite", label: "Unité de vente par défaut", type: "select", options: ["Pièce", "Kg", "Litre", "Heure", "Mètre"], def: "Pièce" },
           { key: "confirmerSuppression", label: "Demander confirmation avant une suppression", type: "bool", def: true },
@@ -143,13 +143,13 @@ export const SOCIETE_TREE: SocGroup[] = [
         kind: "form",
         fields: [
           { key: "numerotation", label: "Code client automatique (sinon saisi à la main, unique)", type: "bool", def: true, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
-          { key: "prefixe", label: "Préfixe du code client (mode automatique)", type: "text", def: "CLI", applied: true },
-          { key: "longueur", label: "Nombre de chiffres du code client", type: "number", def: 6, applied: true },
-          { key: "prochain", label: "Prochain numéro client (0 = suite du plus grand code existant)", type: "number", def: 0, applied: true },
+          { key: "prefixe", label: "Préfixe du code client", type: "text", def: "CLI", applied: true },
+          { key: "longueur", label: "Longueur du code client", type: "number", suffix: "chiffres", def: 6, applied: true },
+          { key: "prochain", label: "Prochain numéro client", type: "number", def: 0, applied: true, hint: "0 = suite du plus grand code existant." },
           { key: "numerotationF", label: "Code fournisseur automatique (sinon saisi à la main, unique)", type: "bool", def: true, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
-          { key: "prefixeF", label: "Préfixe du code fournisseur (mode automatique)", type: "text", def: "F", applied: true },
-          { key: "longueurF", label: "Nombre de chiffres du code fournisseur", type: "number", def: 4, applied: true },
-          { key: "prochainF", label: "Prochain numéro fournisseur (0 = suite du plus grand code existant)", type: "number", def: 0, applied: true },
+          { key: "prefixeF", label: "Préfixe du code fournisseur", type: "text", def: "F", applied: true },
+          { key: "longueurF", label: "Longueur du code fournisseur", type: "number", suffix: "chiffres", def: 4, applied: true },
+          { key: "prochainF", label: "Prochain numéro fournisseur", type: "number", def: 0, applied: true, hint: "0 = suite du plus grand code existant." },
           { key: "rgpdMois", label: "Anonymiser un client inactif après", type: "number", def: 36, suffix: "mois", hint: "Durée de conservation conseillée par la CNIL : 3 ans après le dernier achat." },
           { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours" },
         ],
@@ -325,7 +325,7 @@ export const SOCIETE_BASE = "/app/parametres/societe";
 /** Rubriques regroupées en onglets sous une rubrique parente (GYL 18 déc.). Les anciennes adresses redirigent vers le parent. */
 export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
   defaut: [{ slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
-  clients: [{ slug: "clients", label: "Codes et délais" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
+  clients: [{ slug: "clients", label: "Codes et longueur" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
   dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "familles-comptables", label: "Familles comptables" }, { slug: "passation", label: "Passation comptable" }],
 };
 export const PARENT_RUBRIQUE: Record<string, string> = Object.fromEntries(Object.entries(ONGLETS_RUBRIQUE).flatMap(([p, l]) => l.filter((o) => o.slug !== p).map((o) => [o.slug, p])));
