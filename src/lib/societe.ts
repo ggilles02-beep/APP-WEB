@@ -321,7 +321,7 @@ export const SOCIETE_BASE = "/app/parametres/societe";
 /** Rubriques regroupées en onglets sous une rubrique parente (GYL 18 déc.). Les anciennes adresses redirigent vers le parent. */
 export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
   defaut: [{ slug: "defaut", label: "Valeurs par défaut" }, { slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
-  clients: [{ slug: "clients", label: "Codes et délais" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "formatage", label: "Formatage des zones clients" }],
+  clients: [{ slug: "clients", label: "Codes et délais" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
   dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "passation", label: "Passation comptable" }],
 };
 export const PARENT_RUBRIQUE: Record<string, string> = Object.fromEntries(Object.entries(ONGLETS_RUBRIQUE).flatMap(([p, l]) => l.filter((o) => o.slug !== p).map((o) => [o.slug, p])));
@@ -442,7 +442,7 @@ export const LISTES: Record<ListeKey, { label: string; def: string[] }> = {
   nationalites: { label: "Nationalités", def: ["Française", "Belge", "Suisse", "Allemande", "Espagnole", "Italienne", "Britannique", "Américaine"] },
   langues: { label: "Langues", def: ["Français", "Anglais", "Espagnol", "Allemand", "Italien", "Créole"] },
   zones: { label: "Zones", def: ["Centre-ville", "Agglomération", "Département", "Hors département"] },
-  origines: { label: "Origines (comment le client nous a connus)", def: ["Passage", "Bouche-à-oreille", "Recommandation", "Internet", "Réseaux sociaux", "Publicité", "Salon / événement"] },
+  origines: { label: "Origines du client", def: ["Passage", "Bouche-à-oreille", "Recommandation", "Internet", "Réseaux sociaux", "Publicité", "Salon / événement"] },
   secteurs: { label: "Secteurs d'activité", def: ["Commerce", "Restauration", "Hôtellerie", "Services", "Artisanat", "Industrie", "Santé", "Administration", "Association"] },
 };
 export function listesFor(s: TenantSettings): Record<ListeKey, string[]> {

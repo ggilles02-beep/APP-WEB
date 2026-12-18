@@ -3177,3 +3177,23 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .dr-droits .dr-actions .se-chk { break-inside: avoid; margin: 0 0 .05rem; }
 .dr-droits .dr-remise { margin-top: .25rem; }
 .dr-droits .dim-cols, .dim-cols.dr-deux { gap: .5rem; }
+
+/* Listes de choix clients : zones de liste serrées (GYL 18 déc.) */
+.shell main .vt-grid.vt-serre { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-bottom: .5rem; align-items: start; }
+.shell main .vt-serre .vt { border: 1px solid var(--border); border-radius: 8px; padding: .3rem .45rem; display: grid; grid-template-columns: 1fr auto; column-gap: .4rem; align-items: center; }
+.shell main .vt-serre .vt-head { grid-column: 1 / -1; margin: 0 0 .15rem; }
+.shell main .vt-serre .vt-scroll { grid-column: 1 / -1; max-height: 126px; border: 1px solid var(--border); border-radius: 6px; }
+.shell main .vt-serre .vt-foot { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: .3rem; margin: .25rem 0 0; }
+.shell main .vt-serre .vt-foot .btn { min-height: 24px; height: 24px; padding: 0 .5rem; font-size: .78rem; white-space: nowrap; }
+.shell main .vt-serre .vt-paste { grid-column: 1 / -1; margin-top: .25rem; }
+.shell main .vt-serre table.list th, .shell main .vt-serre table.list td { padding: .08rem .3rem; line-height: 1.2; white-space: nowrap; }
+.shell main .vt-serre table.list th { font-size: .66rem; }
+.shell main .vt-serre .vt-table input:not([type=checkbox]):not([type=hidden]) { height: 22px; min-height: 0; padding: 0 .35rem; font-size: .8rem; border-radius: 4px; }
+.shell main .vt-serre .vt-table input[type=checkbox] { width: 14px; height: 14px; }
+.shell main .vt-serre .vt-ord button { width: 20px; height: 20px; margin-right: 1px; }
+.shell main .vt-serre .icon-btn { width: 22px; height: 22px; min-height: 0; padding: 0; }
+@media (max-width: 1000px) { .shell main .vt-grid.vt-serre { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1700px) { .shell main .vt-grid.vt-serre { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.shell main .vt-grid.vt-serre { align-items: stretch; }
+.shell main .vt-serre .vt-scroll { max-height: 104px; }
+.shell main .vt-serre .vt-head b { white-space: nowrap; }
