@@ -3192,32 +3192,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .vt-serre .vt-table input[type=checkbox] { width: 14px; height: 14px; }
 .shell main .vt-serre .vt-ord button { width: 20px; height: 20px; margin-right: 1px; }
 .shell main .vt-serre .icon-btn { width: 22px; height: 22px; min-height: 0; padding: 0; }
-@media (max-width: 1000px) { .shell main .vt-grid.vt-serre { grid-template-columns: minmax(0, 1fr); } }
-@media (min-width: 1700px) { .shell main .vt-grid.vt-serre { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .shell main .vt-grid.vt-serre { align-items: stretch; }
 .shell main .vt-serre .vt-scroll { max-height: 104px; }
 .shell main .vt-serre .vt-head b { white-space: nowrap; }
 
 /* Droits : un seul intitulé « Module / rubrique » (en-tête de colonne) ; « Actions sensibles » aligné sur cet en-tête */
 .dr-droits .dr-cols > div:last-child > .se-sub { height: 26px; display: flex; align-items: center; margin: 0; padding-left: .2rem; background: #f9fafb; border: 1px solid var(--border); border-radius: 6px 6px 0 0; font-size: .7rem; }
-.shell main .vt-serre .vt-scroll { max-height: 80px; }
 /* Grille à 12 pistes */
-.shell main .vt-grid.vt-serre { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: dense; }
-@media (max-width: 1000px) { .shell main .vt-grid.vt-serre { grid-template-columns: minmax(0, 1fr); } }
-/* Disposition définitive des listes de choix clients : 3 cartes sur 4 pistes ; Régions sur 8 pistes et 2 lignes ; rien de coupé */
-.shell main .vt-grid.vt-serre { gap: .45rem; }
-.shell main .vt-grid.vt-serre .vt { grid-column: span 4; grid-row: auto; order: 7; }
-.shell main .vt-grid.vt-serre .vt .vt-long { display: inline; }
-.shell main .vt-grid.vt-serre .vt .vt-scroll { max-height: 54px; }
-.shell main .vt-grid.vt-serre .vt:has(input[name="formes__label"]) { order: 1; }
-.shell main .vt-grid.vt-serre .vt:has(input[name="pays__label"]) { order: 2; }
-.shell main .vt-grid.vt-serre .vt:has(input[name="secteurs__label"]) { order: 3; }
-.shell main .vt-grid.vt-serre .vt:has(input[name="regions__label"]) { order: 4; grid-column: span 8; grid-row: span 2; align-content: start; }
-.shell main .vt-grid.vt-serre .vt:has(input[name="regions__label"]) .vt-scroll { max-height: 232px; }
-.shell main .vt-grid.vt-serre .vt:has(input[name="civilites__label"]) { order: 5; }
-.shell main .vt-grid.vt-serre .vt:has(input[name="nationalites__label"]) { order: 6; }
-.shell main .vt-grid.vt-serre .vt table.list th:first-child, .shell main .vt-grid.vt-serre .vt table.list td:first-child { width: 56px; padding-left: .2rem; }
-@media (max-width: 1000px) { .shell main .vt-grid.vt-serre .vt, .shell main .vt-grid.vt-serre .vt:has(input) { grid-column: auto; grid-row: auto; } }
 
 /* Module affiché en haut : en majuscules comme les boutons du menu (GYL 18 déc.) */
 .crumb-mod { text-transform: uppercase; letter-spacing: .02em; font-size: .9rem; }
@@ -3225,3 +3206,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 /* Symbole Rivtek à la place de la lettre dans le carré du menu (maquette validée par GYL le 18 déc.) */
 .sb-logo { background: transparent; box-shadow: none; padding: 0; overflow: hidden; }
 .sb-logo img { width: 100%; height: 100%; display: block; border-radius: inherit; }
+
+/* Listes de choix clients : toutes les cartes à la même largeur et la même hauteur, grille régulière (GYL 18 déc.) */
+.shell main .vt-grid.vt-serre { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-rows: 1fr; gap: .45rem; align-items: stretch; }
+.shell main .vt-grid.vt-serre .vt, .shell main .vt-grid.vt-serre .vt:has(input) { grid-column: auto; grid-row: auto; order: 0; align-content: start; min-width: 0; }
+.shell main .vt-grid.vt-serre .vt .vt-scroll, .shell main .vt-grid.vt-serre .vt:has(input[name="regions__label"]) .vt-scroll { max-height: 100px; }
+.shell main .vt-grid.vt-serre .vt-head b { overflow: hidden; text-overflow: ellipsis; }
+.shell main .vt-grid.vt-serre .vt table.list { table-layout: fixed; width: 100%; }
+.shell main .vt-grid.vt-serre .vt table.list th:first-child, .shell main .vt-grid.vt-serre .vt table.list td:first-child { width: 42px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:nth-child(3), .shell main .vt-grid.vt-serre .vt table.list td:nth-child(3) { width: 34px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:nth-child(4), .shell main .vt-grid.vt-serre .vt table.list td:nth-child(4) { width: 26px !important; }
+.shell main .vt-grid.vt-serre .vt-table input:not([type=checkbox]):not([type=hidden]) { font-size: .78rem; padding: 0 .25rem; }
+@media (max-width: 1000px) { .shell main .vt-grid.vt-serre { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; } }
