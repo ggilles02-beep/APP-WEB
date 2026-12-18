@@ -34,6 +34,8 @@ VIAddVersionKey "LegalCopyright" "Rivtek"
 !define MUI_ICON "${STAGE}\caisse.ico"
 !define MUI_UNICON "${STAGE}\caisse.ico"
 !define MUI_ABORTWARNING
+; Image latérale de l'assistant : fond marine uni et symbole du logo (pas l'image NSIS par défaut, tramée).
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}\assistant.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Installer Rivtek Gestion (version bêta ${VERSION})"
 !define MUI_WELCOMEPAGE_TEXT "Cet assistant installe sur ce poste le back office et le front office (écran de caisse) de Rivtek Gestion, logiciel de gestion et d'encaissement, avec sa propre base de données.$\r$\n$\r$\nTout reste sur cet ordinateur : rien n'est envoyé sur Internet. Trois espaces de démonstration (commerce de détail, restauration, services) sont créés au premier lancement, avec des données fictives. Le raccourci « Réinitialiser la démonstration » les remet à neuf.$\r$\n$\r$\nVersion de démonstration : ne pas utiliser pour de vraies ventes."
 !define MUI_FINISHPAGE_RUN

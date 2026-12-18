@@ -39,6 +39,8 @@ ShowInstDetails show
 !include "${__FILEDIR__}\..\raccourcis.nsh"
 !define MUI_ICON "${STAGE}\caisse.ico"
 !define MUI_ABORTWARNING
+; Image latérale de l'assistant : fond marine uni et symbole du logo (pas l'image NSIS par défaut, tramée).
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}\..\assistant.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Mettre à jour Rivtek Gestion (démo)"
 !define MUI_WELCOMEPAGE_TEXT "Cet assistant met à jour la démonstration déjà installée sur ce poste (Rivtek Gestion, ou « Caisse web » avant son renommage), vers la version : ${LIBELLE}.$\r$\n$\r$\nLes données sont conservées (ventes, articles, clients, espaces). Avant de changer quoi que ce soit, le programme et la base sont sauvegardés : si la mise à jour échoue, l'ancienne version est remise toute seule, et le raccourci « Revenir à la version d'avant la mise à jour » permet d'y revenir plus tard.$\r$\n$\r$\nLe logiciel sera arrêté pendant la mise à jour (une à deux minutes)."
 !define MUI_FINISHPAGE_RUN
