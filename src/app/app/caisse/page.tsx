@@ -9,6 +9,7 @@ import { openDays } from "@/lib/journees";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { FermerListes } from "@/components/FermerListes";
+import { estMetierBouche, lireGroupes } from "@/lib/groupes-options";
 import { caissesFor, optionsCaisse, peripheriquesFor, posLayoutFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import Pos from "./Pos";
@@ -132,6 +133,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
         values: p.variant?.values,
         hasVariants: withKids.has(p.id),
         serie: suivisSerie.has(p.id) || undefined,
+        ...(estMetierBouche(tenant.metier) && lireGroupes(p.profile.groupesOptions).length ? { groupes: lireGroupes(p.profile.groupesOptions) } : {}),
         ...(promos.length ? { attrs: attrsProduit(p, p.parentId ? byId.get(p.parentId) : null) } : {}),
         rl: flag(p.profile, "remisableLigne"),
         rp: flag(p.profile, "remisablePied"),

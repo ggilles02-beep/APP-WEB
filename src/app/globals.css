@@ -3055,3 +3055,12 @@ table.operations-caisse th:nth-child(2) { width: auto; }
 /* Conditions de garantie en bloc encadré (modèle « Avec conditions de garantie ») */
 .dr-garantie { margin-top: 1em; border: 1px solid #111; border-radius: 4px; padding: .5em .8em; font-size: .85em; line-height: 1.35; break-inside: avoid; }
 .dr-garantie p { margin: .25em 0 0; white-space: pre-line; }
+
+/* Groupes d'options (restauration) */
+.grp-fen { width: min(560px, 94vw); }
+.grp-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px; }
+.grp-c { min-height: 56px; padding: 6px 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; background: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.grp-c.on { background: #dbeafe; border-color: #2563eb; }
+.grp-pied { display: flex; gap: 8px; justify-content: flex-end; padding: 0 12px 12px; }
+.grp-ed { display: grid; gap: 6px; }
+.grp-ed-l { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto auto auto; gap: 6px; align-items: center; }

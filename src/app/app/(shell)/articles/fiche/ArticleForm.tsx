@@ -7,6 +7,7 @@ import { codesLibres, lireReferences, type Reference } from "@/lib/referencement
 import { ajouterValeursGrille, creerFournisseur, creerGrille, creerMasque, creerSousFamille, creerValeurListe } from "../listes-actions";
 import type { SousFamilleChoix } from "@/lib/societe";
 import { ALERTE_COMBINAISONS, MAX_COMBINAISONS } from "@/lib/societe";
+import { lireGroupes, type GroupeOptions } from "@/lib/groupes-options";
 import type { CustomField } from "@/lib/metiers";
 import { CustomFieldInputs } from "@/components/CustomFieldInputs";
 import { ARRONDIS, BARCODE_TYPES, CASES, NATURES, eanInterne, eanValide, htFromTtc, marge, prixCalcule, type ArticleProfile } from "@/lib/articles";
@@ -44,6 +45,27 @@ const parse = (v: string) => {
 const pct = (n: number | null) => (n == null ? "—" : `${n.toFixed(1).replace(".", ",")} %`);
 const str = (p: ArticleProfile, k: string) => (p[k] == null ? "" : String(p[k]));
 
+function GroupesEditeur({ initial }: { initial: GroupeOptions[] }) {
+  const [g, setG] = useState<GroupeOptions[]>(initial);
+  const maj = (i: number, patch: Partial<GroupeOptions>) => setG((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+  return (
+    <div className="wide grp-ed" style={{ gridColumn: "1 / -1" }}>
+      <input type="hidden" name="groupesOptions" value={JSON.stringify(g.map((x) => ({ ...x, choix: x.choix.filter((c) => c.trim()) })))} />
+      <b>Groupes d&apos;options à la vente</b>
+      {g.map((x, i) => (
+        <div key={i} className="grp-ed-l">
+          <input aria-label="Nom du groupe" placeholder="Cuisson" value={x.nom} onChange={(e) => maj(i, { nom: e.target.value })} />
+          <input aria-label="Choix" placeholder="Saignant, À point, Bien cuit" value={x.choix.join(", ")} onChange={(e) => maj(i, { choix: e.target.value.split(",").map((c) => c.replace(/^\s+/, "")) })} />
+          <label><input type="checkbox" checked={x.obligatoire} onChange={(e) => maj(i, { obligatoire: e.target.checked })} /> Obligatoire</label>
+          <label><input type="checkbox" checked={x.multiple} onChange={(e) => maj(i, { multiple: e.target.checked })} /> Plusieurs choix</label>
+          <button type="button" className="btn" onClick={() => setG((y) => [...y.slice(0, i), ...y.slice(i + 1)])}>Retirer</button>
+          <button type="button" className="btn" disabled={i === 0} onClick={() => setG((y) => { const c = [...y]; [c[i - 1], c[i]] = [c[i], c[i - 1]]; return c; })}>↑</button>
+        </div>
+      ))}
+      <div><button type="button" className="btn" onClick={() => setG((y) => [...y, { nom: "", obligatoire: true, multiple: false, choix: [] }])}>+ Ajouter un groupe</button></div>
+    </div>
+  );
+}
 function T({ p, n, l, type, wide, ph }: { p: ArticleProfile; n: string; l: string; type?: string; wide?: boolean; ph?: string }) {
   return (
     <div className={`field ${wide ? "wide" : ""}`}>
@@ -644,6 +666,7 @@ export function ArticleForm({
           {metier === "restauration" ? (
             <div className="cf-grid">
               <T p={p} n="variantes" l="Variantes proposées (séparées par des virgules)" wide ph="Ex. Saignant, À point, Bien cuit" />
+              <GroupesEditeur initial={lireGroupes(p.groupesOptions)} />
               <p className="hint" style={{ gridColumn: "1 / -1" }}>Pour choisir l&apos;option à la vente, active les dimensions : <a href="/app/parametres/societe/dimensions" target="_top">Dimensions et grilles →</a></p>
             </div>
           ) : metier === "services" ? (

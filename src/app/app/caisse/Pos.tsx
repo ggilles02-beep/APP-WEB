@@ -1,5 +1,6 @@
 "use client";
 
+import { texteChoix, type GroupeOptions } from "@/lib/groupes-options";
 import { dateFr } from "@/lib/dates";
 import { ecrirePreference, lirePreference } from "@/app/app/preferences-actions";
 import Link from "next/link";
@@ -55,6 +56,7 @@ type Product = {
   attrs?: AttrsP;
   rl?: boolean;
   rp?: boolean;
+  groupes?: GroupeOptions[];
 };
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; adresse?: string; fidele?: boolean };
 type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; serie?: string; vendeur?: string };
@@ -398,7 +400,8 @@ export default function Pos(props: {
     return v > 0 ? v : null;
   };
 
-  function add(p: Product) {
+  function add(p: Product, noteGroupes?: string) {
+    if (p.groupes?.length && noteGroupes === undefined) { setGrpWin({ p, i: 0, sel: [] }); return; }
     if (p.priceCents === 0 && SALE.zeroPriceControl !== "aucun") {
       if (SALE.zeroPriceControl === "bloquer") { setFlash(`« ${p.name} » a un prix à zéro : vente bloquée sur cette caisse.`); return; }
       if (!window.confirm(`« ${p.name} » a un prix à zéro. L'ajouter quand même ?`)) return;
@@ -435,12 +438,24 @@ export default function Pos(props: {
       if (!window.confirm(`« ${p.name} » : stock insuffisant (${p.stock}). L'ajouter quand même ?`)) return;
     }
     setLines((ls) => {
-      const i = SALE.autoNewLine ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
+      const i = SALE.autoNewLine || noteGroupes ? -1 : ls.findIndex((l) => l.product.id === p.id && !l.discountCents && !l.note);
       if (i >= 0) { setSelected(ls[i].key); return ls.map((l, j) => (j === i ? { ...l, quantity: l.quantity + q } : l)); }
       const key = Date.now();
       setSelected(key);
-      return [...ls, { key, product: p, quantity: q, discountCents: 0, vendeur: vendeurLigne(ls) }];
+      return [...ls, { key, product: p, quantity: q, discountCents: 0, ...(noteGroupes ? { note: noteGroupes } : {}), vendeur: vendeurLigne(ls) }];
     });
+  }
+  // Groupes d'options (restauration) : une fenêtre par groupe, dans l'ordre, puis la ligne reçoit les choix en note.
+  const [grpWin, setGrpWin] = useState<{ p: Product; i: number; sel: string[][] } | null>(null);
+  function grpValider(choisis: string[]) {
+    if (!grpWin) return;
+    const gs = grpWin.p.groupes ?? [];
+    const sel = [...grpWin.sel, choisis];
+    if (grpWin.i + 1 < gs.length) { setGrpWin({ ...grpWin, i: grpWin.i + 1, sel }); return; }
+    const note = gs.map((g, k) => (sel[k]?.length ? texteChoix(g, sel[k]) : "")).filter(Boolean).join(" · ");
+    const p = grpWin.p;
+    setGrpWin(null);
+    add(p, note);
   }
 
   function changeQty(key: number, delta: number) {
@@ -1415,6 +1430,7 @@ export default function Pos(props: {
         </div>
       )}
 
+      {grpWin && <GroupeFenetre key={grpWin.i} p={grpWin.p} i={grpWin.i} onOk={grpValider} onCancel={() => setGrpWin(null)} onBack={grpWin.i > 0 ? () => setGrpWin({ ...grpWin, i: grpWin.i - 1, sel: grpWin.sel.slice(0, -1) }) : undefined} />}
       {showNote && (
         <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && setShowNote(false)}>
           <div className="modal">
@@ -1615,6 +1631,32 @@ function Watermark({ logo }: { logo: Logo }) {
     <div className={`pos-watermark pos-${logo.position}`} aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={logo.url} alt="" className={`size-${logo.size}`} style={{ opacity: logo.opacity / 100 }} />
+    </div>
+  );
+}
+
+function GroupeFenetre({ p, i, onOk, onCancel, onBack }: { p: { name: string; groupes?: GroupeOptions[] }; i: number; onOk: (c: string[]) => void; onCancel: () => void; onBack?: () => void }) {
+  const gs = p.groupes ?? [];
+  const g = gs[i];
+  const [sel, setSel] = useState<string[]>([]);
+  if (!g) return null;
+  const bascule = (c: string) => {
+    if (!g.multiple) { if (!g.obligatoire && sel[0] === c) setSel([]); else if (g.obligatoire) onOk([c]); else onOk([c]); return; }
+    setSel((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]));
+  };
+  return (
+    <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onCancel()}>
+      <div className="modal grp-fen">
+        <div className="modal-head"><h2>{p.name} · {g.nom} <small>({i + 1}/{gs.length})</small></h2><button className="icon-btn" onClick={onCancel} aria-label="Fermer"><X size={22} /></button></div>
+        <div className="grp-choix">
+          {g.choix.map((c) => <button key={c} type="button" className={`grp-c ${sel.includes(c) ? "on" : ""}`} onClick={() => bascule(c)}>{c}</button>)}
+        </div>
+        <div className="grp-pied">
+          {onBack && <button type="button" className="btn" onClick={onBack}>Précédent</button>}
+          {!g.obligatoire && <button type="button" className="btn" onClick={() => onOk([])}>Sans</button>}
+          {g.multiple && <button type="button" className="btn primary" disabled={g.obligatoire && !sel.length} onClick={() => onOk(sel)}>Valider</button>}
+        </div>
+      </div>
     </div>
   );
 }
