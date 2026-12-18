@@ -3214,7 +3214,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .vt-grid.vt-serre .vt-head b { overflow: hidden; text-overflow: ellipsis; }
 .shell main .vt-grid.vt-serre .vt table.list { table-layout: fixed; width: 100%; }
 .shell main .vt-grid.vt-serre .vt table.list th:first-child, .shell main .vt-grid.vt-serre .vt table.list td:first-child { width: 42px !important; }
-.shell main .vt-grid.vt-serre .vt table.list th:nth-child(3), .shell main .vt-grid.vt-serre .vt table.list td:nth-child(3) { width: 34px !important; }
-.shell main .vt-grid.vt-serre .vt table.list th:nth-child(4), .shell main .vt-grid.vt-serre .vt table.list td:nth-child(4) { width: 26px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:nth-last-child(2), .shell main .vt-grid.vt-serre .vt table.list td:nth-last-child(2) { width: 34px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:last-child, .shell main .vt-grid.vt-serre .vt table.list td:last-child { width: 26px !important; }
+.shell main .vt-grid.vt-serre .vt table.list th:nth-child(2):nth-last-child(4), .shell main .vt-grid.vt-serre .vt table.list td:nth-child(2):nth-last-child(4) { width: 70px !important; }
 .shell main .vt-grid.vt-serre .vt-table input:not([type=checkbox]):not([type=hidden]) { font-size: .78rem; padding: 0 .25rem; }
 @media (max-width: 1000px) { .shell main .vt-grid.vt-serre { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; } }

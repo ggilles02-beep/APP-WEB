@@ -337,7 +337,7 @@ async function ListesArticles({ s, tenantId }: { s: TenantSettings; tenantId: st
   const used = (k: ListeArticleKey) => [...new Set(prods.map((p) => p.profile[champ[k]]).filter((v): v is string => typeof v === "string" && !!v))];
   return (
     <form action={saveListesArticles} className="card dim-page pleine">
-      <div className="vt-grid pleine-zone">
+      <div className="vt-grid pleine-zone vt-serre">
         {(Object.keys(LISTES_ARTICLES) as ListeArticleKey[]).filter((k) => !LISTES_PARAM_ARTICLES.includes(k)).map((k) => (
           <ValuesTable key={k} name={k} title={LISTES_ARTICLES[k].label} initial={l[k]} used={used(k)} hint={LISTES_ARTICLES[k].hint} />
         ))}

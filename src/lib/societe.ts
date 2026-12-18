@@ -476,7 +476,7 @@ export const LISTES_ARTICLES: Record<ListeArticleKey, { label: string; def: stri
   etiquettes: { label: "Modèles d'étiquettes", def: ["Étiquette standard", "Étiquette rayon"] },
   tarifs: { label: "Catégories de tarif", def: ["Tarif normal", "Promotion", "Déstockage"] },
   unites: { label: "Unités de facturation", def: ["Pièce", "Kg", "Litre", "Mètre", "Heure", "Lot"] },
-  valeursOptions: { label: "Valeurs des groupes d'options (restauration)", def: ["Saignant", "À point", "Bien cuit", "Poivre", "Roquefort", "Frites", "Salade", "Légumes"], hint: "Ex. Frites +1,50 (supplément après le +)" },
+  valeursOptions: { label: "Options de restauration", def: ["Saignant", "À point", "Bien cuit", "Poivre", "Roquefort", "Frites", "Salade", "Légumes"], hint: "Ex. Frites +1,50 (supplément après le +)" },
 };
 export function listesArticlesFor(s: TenantSettings): Record<ListeArticleKey, string[]> {
   const items = listesArticlesItems(s);

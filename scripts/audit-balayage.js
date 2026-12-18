@@ -60,10 +60,16 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
           for (let e = t, n = 0; e && n < 4 && !h; e = e.parentElement, n++) { let q = e.previousElementSibling; if (q && /^(H[1-4]|LEGEND)$|se-sub|se-h|vt-head/.test(q.tagName + " " + q.className) || (q && q.querySelector && q.querySelector(":scope > b, :scope > h2, :scope > h3"))) h = q; }
           if (h) { const ht = norm((h.querySelector("b,h2,h3") || h).textContent || ""); if (ht && ths.includes(ht)) dblTitre = (h.textContent || "").trim().slice(0, 30); }
         }
+        // Cartes de liste côte à côte (.vt-grid) : toutes de même largeur et de même hauteur par rangée
+        let inegal = "";
+        for (const g of main.querySelectorAll(".vt-grid")) {
+          const cs = [...g.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
+          if (cs.length > 1) { const w = cs.map((r) => Math.round(r.width)); if (Math.max(...w) - Math.min(...w) > 2) inegal = "largeurs " + w.join("/"); }
+        }
         const mr = main.getBoundingClientRect(); const mw = mr.width;
         const droite = Math.max(0, ...[...main.querySelectorAll("*")].map((e) => { const q = e.getBoundingClientRect(); return q.width > 0 ? q.right : 0; }));
         const vide = mw > 1000 ? Math.round(mr.right - 32 - droite) : 0;
-        return { dblTitre, chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
+        return { inegal, dblTitre, chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
       });
       const pbs = [];
       if (st >= 400) pbs.push("HTTP " + st);
@@ -72,6 +78,7 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
       if (m.sx > 4) pbs.push("débordement horizontal +" + m.sx);
       if (m.coupes > 0) pbs.push(m.coupes + " texte(s) coupé(s)");
       if (m.dblTitre) pbs.push("titre répété dans l'en-tête du tableau : " + m.dblTitre);
+      if (m.inegal) pbs.push("cartes de liste inégales : " + m.inegal);
       if (m.chev > 0) pbs.push(m.chev + " recouvrement(s) : " + m.exemple);
       if (m.vide > 250) pbs.push("vide à droite " + m.vide + " px");
       if (m.sy > 40 && u.includes("caisse")) pbs.push("défilement vertical +" + m.sy);
