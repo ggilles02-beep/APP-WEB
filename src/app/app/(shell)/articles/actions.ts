@@ -1,5 +1,6 @@
 "use server";
 
+import { tvaDossier } from "@/lib/tva";
 import { amorcerPrix, enregistrerPrix } from "@/lib/prix-historique";
 import { decouperCodes, profilReferences, type Reference } from "@/lib/referencement";
 import { revalidatePath } from "next/cache";
@@ -127,6 +128,9 @@ export async function saveProduct(form: FormData) {
   else if (before && lireAxes(before.profile).length && !dims.actif) profile.declinaisons = String(before.profile.declinaisons);
   if (tenu) profile.tenuStock = true;
   const decline = axes.length > 0 || (await hasChildren(id));
+  const tauxArticle = tenant.settings.vatRates.includes(Number(form.get("vatRate"))) ? Number(form.get("vatRate")) : tvaDossier(tenant.settings);
+  // Taux différent de la TVA du dossier : l'article le garde quand le dossier change.
+  if (tauxArticle !== tvaDossier(tenant.settings)) profile.tvaPropre = true; else delete profile.tvaPropre;
   const values = {
     name: txt("name").slice(0, 120) || "Sans nom",
     sku: txt("sku") || null,
@@ -134,7 +138,7 @@ export async function saveProduct(form: FormData) {
     categoryId,
     priceCents: parseEuros(String(form.get("price") ?? "")),
     costCents: txt("cost") ? parseEuros(txt("cost")) : null,
-    vatRate: tenant.settings.vatRates.includes(Number(form.get("vatRate"))) ? Number(form.get("vatRate")) : tenant.settings.vatRates[0],
+    vatRate: tauxArticle,
     // Une référence déclinée n'a pas de stock propre : il est suivi par déclinaison.
     stock: tenant.settings.modules.stock && tenu && !decline ? (stockRaw !== "" ? Number(stockRaw.replace(",", ".")) || 0 : before?.stock ?? 0) : null,
     active: form.get("active") === "on",

@@ -18,6 +18,7 @@ export type TenantSettings = {
   productFields: CustomField[];
   customerFields: CustomField[];
   vatRates: number[]; // en centièmes de % : 2000 = 20 %
+  vatDefault?: number; // TVA du dossier : taux de tous les articles sans taux propre
   paymentMethods: string[];
   ticketHeader: string;
   ticketFooter: string;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import {
@@ -16,13 +16,22 @@ import {
   type TenantSettings,
 } from "@/lib/metiers";
 import { logEvent } from "@/lib/events";
+import { tauxProposes, tvaDossier } from "@/lib/tva";
 
 async function updateSettings(mutate: (s: TenantSettings, form: FormData) => void, form: FormData) {
   const { user, tenant } = await requireManager();
   const s = structuredClone(tenant.settings);
   mutate(s, form);
-  await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: "Paramètres modifiés : paiements, TVA et modules" });
+  const avant = tvaDossier(tenant.settings), apres = tvaDossier(s);
+  await db.transaction(async (tx) => {
+    await tx.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+    if (avant !== apres) {
+      // Les articles qui n'avaient pas le taux du dossier gardent le leur (marqués) ; tous les autres prennent le nouveau taux.
+      await tx.execute(sql`update products set profile = coalesce(profile, '{}'::jsonb) || '{"tvaPropre": true}'::jsonb where tenant_id = ${tenant.id} and vat_rate <> ${avant} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`);
+      await tx.execute(sql`update products set vat_rate = ${apres} where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`);
+    }
+  });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: avant !== apres ? `Paramètres modifiés : TVA du dossier ${avant / 100} % vers ${apres / 100} %` : "Paramètres modifiés : paiements, TVA et modules" });
   revalidatePath("/app", "layout");
 }
 
@@ -34,11 +43,13 @@ async function saveGeneral(form: FormData) {
     s.company = { ...(s.company ?? {}), affichageCompact: f.get("compactDefaut") === "on", encaissementBackOffice: f.get("encaissementBO") === "on", etiquettesReception: f.get("etqReception") === "on" };
     const types = (Object.keys(PRODUCT_TYPES) as ProductType[]).filter((t) => f.get(`type_${t}`) === "on");
     s.productTypes = types.length ? types : ["produit"];
-    const rates = String(f.get("vatRates") ?? "")
-      .split(/[;\s]+/)
-      .map((r) => Math.round(Number(r.replace(",", ".").replace("%", "")) * 100))
-      .filter((r) => Number.isFinite(r) && r >= 0 && r <= 10000);
-    if (rates.length) s.vatRates = [...new Set(rates)];
+    const rates = tauxProposes(s).filter((r) => f.get(`vr_${r}`) === "on");
+    const choisi = Number(f.get("vatDefault"));
+    if (rates.length) {
+      const dossier = rates.includes(choisi) ? choisi : rates.includes(tvaDossier(s)) ? tvaDossier(s) : rates[0];
+      s.vatRates = rates.sort((a, b) => b - a);
+      s.vatDefault = dossier;
+    }
     s.ticketHeader = String(f.get("ticketHeader") ?? "");
     s.ticketFooter = String(f.get("ticketFooter") ?? "");
   }, form);
@@ -120,6 +131,9 @@ function FieldsEditor({ title, target, fields }: { title: string; target: "produ
 export default async function ParametresPage() {
   const { tenant } = await requireManager();
   const s = tenant.settings;
+  const dossier = tvaDossier(s);
+  const suivent = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`)).rows[0]?.n ?? 0);
+  const propres = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') = 'true'`)).rows[0]?.n ?? 0);
   return (
     <>
       <h1>Paramètres</h1>
@@ -171,9 +185,16 @@ export default async function ParametresPage() {
 
         <h2>TVA et ticket</h2>
         <div className="grid2">
-          <div className="field">
-            <label>Taux de TVA proposés (séparés par des espaces)</label>
-            <input name="vatRates" defaultValue={s.vatRates.map((r) => formatVat(r).replace(" %", "")).join(" ")} />
+          <div className="field tva-bloc">
+            <label>Taux de TVA</label>
+            <table className="tva-table">
+              <thead><tr><th></th>{tauxProposes(s).map((r) => <th key={r}>{formatVat(r)}</th>)}</tr></thead>
+              <tbody>
+                <tr><th>Disponible</th>{tauxProposes(s).map((r) => <td key={r}><input type="checkbox" name={`vr_${r}`} defaultChecked={s.vatRates.includes(r)} aria-label={`Taux ${formatVat(r)} disponible`} /></td>)}</tr>
+                <tr><th>TVA du dossier</th>{tauxProposes(s).map((r) => <td key={r}><input type="radio" name="vatDefault" value={r} defaultChecked={r === dossier} aria-label={`TVA du dossier ${formatVat(r)}`} /></td>)}</tr>
+              </tbody>
+            </table>
+            <small className="muted">{suivent} article(s) suivent la TVA du dossier ; {propres} article(s) ont un taux propre.</small>
           </div>
           <div className="field">
             <label>En-tête du ticket</label>

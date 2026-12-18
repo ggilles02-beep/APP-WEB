@@ -1,5 +1,6 @@
 "use server";
 
+import { tvaDossier } from "@/lib/tva";
 import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
 
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
@@ -292,7 +293,7 @@ export async function importData(f: FormData) {
       if (!price) { rejet(i, name, "Prix de vente manquant ou nul"); continue; }
       if (sku && skus.has(sku)) { rejet(i, name, `Code ${sku} déjà utilisé`); continue; }
       const vatRaw = Number((r.tva || "").replace("%", "").replace(",", "."));
-      const vat = Number.isFinite(vatRaw) && r.tva ? Math.round(vatRaw * 100) : tenant.settings.vatRates[0];
+      const vat = Number.isFinite(vatRaw) && r.tva ? Math.round(vatRaw * 100) : tvaDossier(tenant.settings);
       let categoryId: string | null = null;
       const cat = (r.categorie || "").trim();
       if (cat) {
@@ -306,7 +307,7 @@ export async function importData(f: FormData) {
       const stockRaw = (r.stock || "").replace(",", ".");
       await db.insert(schema.products).values({
         tenantId: tenant.id, name, sku, categoryId, priceCents: price,
-        vatRate: tenant.settings.vatRates.includes(vat) ? vat : tenant.settings.vatRates[0],
+        vatRate: tenant.settings.vatRates.includes(vat) ? vat : tvaDossier(tenant.settings),
         costCents: r.prix_achat ? parseEuros(r.prix_achat) : null,
         stock: tenant.settings.modules.stock && stockRaw !== "" && Number.isFinite(Number(stockRaw)) ? Number(stockRaw) : null,
         type: tenant.settings.productTypes[0],
