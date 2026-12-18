@@ -286,9 +286,20 @@ export const events = pgTable(
     type: text("type").notNull(), // connexion | parametres | equipe | import | export | cloture | annulation
     message: text("message").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    // Chaîne NF525 du journal (lib/journal.ts) : vide pour les évènements d'avant le 18 déc. 2026.
+    seq: integer("seq"),
+    prevHash: text("prev_hash"),
+    hash: text("hash"),
   },
   (t) => [index("events_tenant_idx").on(t.tenantId, t.createdAt)],
 );
+
+// Compteur et dernière empreinte du journal des évènements (une chaîne par commerce).
+export const journalChaine = pgTable("journal_chaine", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => tenants.id, { onDelete: "cascade" }),
+  lastNumber: integer("last_number").notNull().default(0),
+  lastHash: text("last_hash").notNull().default(""),
+});
 
 // Journées de caisse : ouverture (fonds de départ) puis fermeture (comptage, écart, Z).
 /** Postes connectés (caisses et bornes de prix) : dernier signal reçu (Administration › Caisses connectées). */

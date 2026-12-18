@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { corpsEmpreinte } from "./empreinte";
+import { corpsEvenement } from "./journal";
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 
@@ -52,4 +53,26 @@ export async function controlerChaines(tenantId: string): Promise<{ caisses: Cai
     caisses.push({ caisse, tickets: vs.length, premier: vs[0].caisseNumber!, dernier: vs[vs.length - 1].caisseNumber!, ruptures, ok: ruptures.length === 0 });
   }
   return { caisses, ancienne };
+}
+
+// Journal des évènements : recalcul de la chaîne (lib/journal.ts). Les évènements d'avant la chaîne (seq vide) sont comptés à part.
+export async function controlerJournal(tenantId: string): Promise<{ chaines: number; anciens: number; nonChaines: number; ruptures: Rupture[] }> {
+  const rows = await db.select().from(schema.events).where(eq(schema.events.tenantId, tenantId)).orderBy(asc(schema.events.createdAt));
+  const chaines = rows.filter((e) => e.seq !== null).sort((a, b) => a.seq! - b.seq!);
+  const premier = chaines[0]?.createdAt.getTime() ?? Infinity;
+  const anciens = rows.filter((e) => e.seq === null && e.createdAt.getTime() < premier).length;
+  const nonChaines = rows.filter((e) => e.seq === null && e.createdAt.getTime() >= premier).length;
+  const ruptures: Rupture[] = [];
+  let prec: (typeof rows)[number] | null = null;
+  for (const e of chaines) {
+    const ref = `Évènement ${e.seq}`;
+    const calcule = createHash("sha256").update(corpsEvenement({ prev: e.prevHash ?? "", tenantId, seq: e.seq!, type: e.type, userId: e.userId, userName: e.userName, message: e.message, at: e.createdAt.toISOString() })).digest("hex");
+    if (calcule !== e.hash) ruptures.push({ ticket: ref, numero: e.seq!, motif: "Évènement modifié : l'empreinte ne correspond plus à son contenu" });
+    if (prec) {
+      if (e.seq! !== prec.seq! + 1) ruptures.push({ ticket: ref, numero: e.seq!, motif: `Évènement(s) manquant(s) : ${prec.seq! + 1} à ${e.seq! - 1}` });
+      if ((e.prevHash ?? "") !== prec.hash) ruptures.push({ ticket: ref, numero: e.seq!, motif: "Évènement non lié à l'empreinte du précédent" });
+    }
+    prec = e;
+  }
+  return { chaines: chaines.length, anciens, nonChaines, ruptures };
 }

@@ -1,10 +1,10 @@
 // Sauvegardes automatiques : passage toutes les 5 minutes (serveur dédié, poste Windows) ou appel externe (/api/sauvegardes-cron).
 import { pool } from "@/db";
+import { ajouterEvenement } from "@/lib/journal";
 import { NOMS_DEST, confSauvegarde, estDue, lancerSauvegarde } from "@/lib/sauvegarde";
 
-// Journal des évènements écrit directement (lib/events est réservé au rendu serveur).
-const logEvent = (e: { tenantId: string; type: string; userName: string; message: string }) =>
-  pool.query(`insert into events (tenant_id, user_name, type, message) values ($1,$2,$3,$4)`, [e.tenantId, e.userName, e.type, e.message.slice(0, 500)]).catch(() => {});
+// Journal des évènements chaîné (lib/journal.ts, sans « server-only »).
+const logEvent = (e: { tenantId: string; type: string; userName: string; message: string }) => ajouterEvenement(e);
 
 let enCours = false;
 export async function passageSauvegardes(now = new Date()) {

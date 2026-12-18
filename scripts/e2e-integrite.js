@@ -54,5 +54,18 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   v("ticket d'annulation créé en version 2", sql(`select count(*) from sales where cancels_sale_id='${s2}' and hash_version=2`) === "1");
   await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
   v("chaîne intacte avec l'annulation v2", /Chaîne intacte/.test(await p.locator("body").innerText()), (await p.locator("body").innerText()).match(/\d+ anomalie[^\n]*|Chaîne intacte[^\n]*/)?.[0]);
+  // journal des évènements chaîné
+  await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+  v("journal chaîné intact", /Journal intact : \d+ évènement/.test(await p.locator("body").innerText()), (await p.locator("body").innerText()).match(/Journal[^\n]*/)?.[0]);
+  const ev = sql(`select id from events where tenant_id='${tenant}' and seq is not null order by seq desc offset 1 limit 1`);
+  const msg = sql(`select message from events where id='${ev}'`).replace(/'/g, "''");
+  try {
+    sql(`update events set message = message || ' (modifié)' where id='${ev}'`);
+    await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+    v("évènement modifié en base : rupture détectée", /Évènement modifié/.test(await p.locator("body").innerText()));
+  } finally { sql(`update events set message='${msg}' where id='${ev}'`); }
+  await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
+  v("journal remis en état", /Journal intact/.test(await p.locator("body").innerText()));
+  await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/integrite-journal-1366.png" });
   console.log(ko ? ko + " KO" : "TOUT OK"); await b.close(); process.exit(ko ? 1 : 0);
 })();
