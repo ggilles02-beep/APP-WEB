@@ -17,11 +17,10 @@ trap 'rm -rf "$TRAVAIL"' EXIT
 STAGE="$TRAVAIL/stage"
 mkdir -p "$SORTIE" "$STAGE" "$TRAVAIL/dl"
 
-echo "== 0. Icône (fourmi et pièce en euro) depuis deploy/windows/icone.svg"
-if NODE_PATH="$(npm root -g)" node -e "require('playwright')" 2>/dev/null; then
+echo "== 0. Icône : deploy/windows/caisse.ico (logo Rivtek Gestion, R blanc dans un carré marine, kit communication/logo/final)"
+# ICONE_DEPUIS_SVG=1 : refaire caisse.ico depuis deploy/windows/icone.svg (ancienne icône, plus utilisée par défaut).
+if [ "${ICONE_DEPUIS_SVG:-0}" = 1 ] && NODE_PATH="$(npm root -g)" node -e "require('playwright')" 2>/dev/null; then
   NODE_PATH="$(npm root -g)" node "$DEPOT/deploy/windows/icone.cjs"
-else
-  echo "Playwright absent : caisse.ico du dépôt gardé tel quel."
 fi
 
 echo "== 1. Construction de l'application (Next.js autonome)"
