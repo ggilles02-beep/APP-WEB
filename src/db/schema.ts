@@ -1024,6 +1024,7 @@ export const retoursClients = pgTable(
     lines: jsonb("lines").$type<RetourLigne[]>().notNull().default([]),
     totalCents: integer("total_cents").notNull().default(0),
     bonCode: text("bon_code"),
+    remboursement: text("remboursement").notNull().default("bon"), // bon | especes
     motif: text("motif").notNull().default(""),
     userName: text("user_name").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

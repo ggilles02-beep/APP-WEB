@@ -21,7 +21,7 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
     await p.locator(".tk-pay button").first().click(); await p.waitForTimeout(4000);
     const sid = sql(`select id from sales where tenant_id='${tenant}' order by created_at desc limit 1`);
     const cli = sql(`insert into tiers (tenant_id, type, name, code, profile) values ('${tenant}','client','Client Test Garantie','CTG','{"address1":"3 rue du Test","zip":"97100","city":"Basse-Terre"}') returning id`).split("\n")[0];
-    sql(`update sales set customer_id='${cli}' where id='${sid}'`);
+    sql(`set caisse.restauration='on'; update sales set customer_id='${cli}' where id='${sid}'`);
     v("ligne vendue avec fin de garantie", sql(`select count(*) from sale_lines where sale_id='${sid}' and garantie_mois=24 and garantie_fin is not null`) !== "0");
     await p.goto(base + `/app/ticket/${sid}?apercu=1`); await p.waitForTimeout(1500);
     let t = await p.locator("body").innerText();
@@ -49,7 +49,7 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
   } finally {
     restaure();
     sql(`update tenants set settings = jsonb_set(settings,'{company,articles}','${sauveSoc.replace(/'/g, "''")}'::jsonb,true) where id='${tenant}'`);
-    sql(`delete from tiers where tenant_id='${tenant}' and name='Client Test Garantie'`);
+    sql(`set caisse.restauration='on'; update sales set customer_id=null where customer_id in (select id from tiers where tenant_id='${tenant}' and name='Client Test Garantie'); delete from tiers where tenant_id='${tenant}' and name='Client Test Garantie'`);
   }
   console.log(ko ? `${ko} KO` : "TOUT OK"); await b.close(); process.exit(0);
 })();

@@ -33,6 +33,7 @@ const plusJours = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z
 /** Retour client : remise en stock, trace, et bon d'avoir (numéro, solde, validité un an). Aucun mouvement d'espèces : le remboursement se fait par bon. */
 export async function enregistrerRetour(p: {
   tenantId: string; user: { id: string; name: string }; mode: "controle" | "libre"; delaiJours: number; saleSaisie?: string; motif: string;
+  remboursement?: "bon" | "especes"; caisseCode?: string; // espèces : sortie du tiroir de la journée ouverte de cette caisse
   lignes: { id: string; qty: number }[]; // controle : id de ligne de ticket ; libre : id d'article
 }) {
   const motif = p.motif.trim().slice(0, 200);
@@ -58,18 +59,26 @@ export async function enregistrerRetour(p: {
   }
   if (!retour.length) throw new Error("Indique au moins un article et une quantité à rendre.");
   const total = retour.reduce((s, l) => s + Math.round(l.qty * l.unitCents), 0);
+  const especes = p.remboursement === "especes";
+  let jour: typeof schema.days.$inferSelect | undefined;
+  if (especes) {
+    if (!p.caisseCode) throw new Error("Caisse inconnue : le remboursement en espèces demande une caisse.");
+    jour = await db.query.days.findFirst({ where: and(eq(schema.days.tenantId, p.tenantId), eq(schema.days.caisseCode, p.caisseCode), eq(schema.days.status, "open")) });
+    if (!jour) throw new Error("La journée n'est pas ouverte sur cette caisse : ouvre-la avant de rembourser en espèces.");
+  }
   return db.transaction(async (tx) => {
     const [r] = await tx.select({ n: sql<number>`coalesce(max(${schema.retoursClients.number}), 0)::int` }).from(schema.retoursClients).where(eq(schema.retoursClients.tenantId, p.tenantId));
     const number = (r?.n ?? 0) + 1;
     const code = `AV${String(number).padStart(6, "0")}${Math.floor(100 + Math.random() * 900)}`;
     const expire = plusJours(jourParis(new Date()), 365);
-    await tx.insert(schema.bons).values({ tenantId: p.tenantId, code, kind: "avoir", initialCents: total, balanceCents: total, expires: expire, origine: `Retour RC${String(number).padStart(5, "0")}${sale ? ` (ticket N° ${sale.number})` : " (sans contrôle)"}`, createdBy: p.user.name });
-    await tx.insert(schema.retoursClients).values({ tenantId: p.tenantId, number, saleId: sale?.id ?? null, saleNumber: sale?.number ?? null, mode: p.mode, lines: retour, totalCents: total, bonCode: code, motif, userName: p.user.name });
+    if (!especes) await tx.insert(schema.bons).values({ tenantId: p.tenantId, code, kind: "avoir", initialCents: total, balanceCents: total, expires: expire, origine: `Retour RC${String(number).padStart(5, "0")}${sale ? ` (ticket N° ${sale.number})` : " (sans contrôle)"}`, createdBy: p.user.name });
+    await tx.insert(schema.retoursClients).values({ tenantId: p.tenantId, number, saleId: sale?.id ?? null, saleNumber: sale?.number ?? null, mode: p.mode, lines: retour, totalCents: total, bonCode: especes ? null : code, remboursement: especes ? "especes" : "bon", motif, userName: p.user.name });
+    if (especes && jour) await tx.insert(schema.operationsCaisse).values({ tenantId: p.tenantId, dayId: jour.id, caisseCode: jour.caisseCode, operation: "RR", label: "Remboursement de retour", sens: "sortie", mode: "especes", reglement: "especes", amountCents: total, commentaire: `Retour RC${String(number).padStart(5, "0")}${sale ? ` · ticket N° ${sale.number}` : " · sans contrôle"}`, userName: p.user.name });
     const depot = typeof sale?.extra?.depot === "string" ? sale.extra.depot : undefined;
     for (const l of retour) if (l.productId) await addMovement({ tenantId: p.tenantId, userId: p.user.id, productId: l.productId, type: "entree", quantity: l.qty, note: `Retour client RC${String(number).padStart(5, "0")}${sale ? ` — ticket N° ${sale.number}` : " — sans contrôle"}`, motif: "Retour client", depot }, tx);
-    return { number, code, total, expire, ref: `RC${String(number).padStart(5, "0")}` };
+    return { number, code: especes ? "" : code, especes, total, expire, ref: `RC${String(number).padStart(5, "0")}` };
   }).then(async (res) => {
-    await logEvent({ tenantId: p.tenantId, userId: p.user.id, userName: p.user.name, type: "retour", message: `Retour client ${res.ref}${sale ? ` (ticket N° ${sale.number})` : " sans contrôle du ticket"} : ${retour.length} ligne(s), bon ${res.code}` });
+    await logEvent({ tenantId: p.tenantId, userId: p.user.id, userName: p.user.name, type: "retour", message: `Retour client ${res.ref}${sale ? ` (ticket N° ${sale.number})` : " sans contrôle du ticket"} : ${retour.length} ligne(s), ${especes ? `remboursé en espèces ${(total / 100).toFixed(2).replace(".", ",")} €` : `bon ${res.code}`}` });
     return res;
   });
 }

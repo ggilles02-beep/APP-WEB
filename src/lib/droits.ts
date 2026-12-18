@@ -13,7 +13,7 @@ export const NIVEAUX: { key: Niveau; label: string; aide: string }[] = [
 ];
 export const RANG: Record<Niveau, number> = { aucun: 0, voir: 1, modifier: 2, tout: 3 };
 
-export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres" | "voirPrixAchat" | "retourSansControle" | "demandeTransfert" | "inventaireCaisse" | "flashStock" | "changerVendeur" | "factureTicket" | "devisCaisse" | "devisConsulter" | "devisFacturer" | "garanties" | "reservationCaisse" | "arrhesRembourser";
+export type ActionKey = "remises" | "corrections" | "annulation" | "cloture" | "tiroir" | "choixCaisse" | "stockAutres" | "ventesAutres" | "voirPrixAchat" | "retourSansControle" | "demandeTransfert" | "inventaireCaisse" | "flashStock" | "changerVendeur" | "factureTicket" | "devisCaisse" | "devisConsulter" | "devisFacturer" | "garanties" | "reservationCaisse" | "arrhesRembourser" | "retourEspeces";
 export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "remises", label: "Faire des remises à la caisse" },
   { key: "corrections", label: "Corriger un ticket (client, vendeur, informations)" },
@@ -36,6 +36,7 @@ export const ACTIONS: { key: ActionKey; label: string }[] = [
   { key: "garanties", label: "Consulter les garanties des articles vendus" },
   { key: "reservationCaisse", label: "Réserver des articles pour un client depuis la caisse (arrhes comprises)" },
   { key: "arrhesRembourser", label: "Rembourser ou conserver des arrhes (annulation, réservation expirée)" },
+  { key: "retourEspeces", label: "Rembourser un retour client en espèces (sortie du tiroir)" },
 ];
 /** Actions autorisées tant que le profil n'a rien décidé (ajoutées après la création des profils). */
 export const ACTIONS_OUI_PAR_DEFAUT: Partial<Record<ActionKey, boolean>> = { stockAutres: true, ventesAutres: true, voirPrixAchat: true, demandeTransfert: true, flashStock: true, changerVendeur: true, factureTicket: true, devisCaisse: true, devisConsulter: true, garanties: true, reservationCaisse: true };

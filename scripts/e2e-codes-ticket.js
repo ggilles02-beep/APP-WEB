@@ -40,11 +40,11 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     sql(`update tenants set settings = settings where id='${tenant}'`);
     // Facture A4 : client avec adresse requis
     const cid = sql(`insert into tiers (tenant_id,name,profile) values ('${tenant}','Client codes','{"address1":"1 rue Test","zip":"75001","city":"Paris"}') returning id`).split("\n")[0];
-    sql(`update sales set customer_id='${cid}' where id='${sid}'`);
+    sql(`set caisse.restauration='on'; update sales set customer_id='${cid}' where id='${sid}'`);
     await p.goto(base + `/app/ticket/${sid}/facture?apercu=1`); await p.waitForTimeout(1500);
     const f = await p.locator("body").innerText();
     v("facture A4 : code-barres dans la désignation", f.includes("3760123456784"));
-    sql(`update sales set customer_id=null where id='${sid}'`); sql(`delete from tiers where id='${cid}'`);
+    sql(`set caisse.restauration='on'; update sales set customer_id=null where id='${sid}'`); sql(`delete from tiers where id='${cid}'`);
   } finally {
     if (pid) sql(`update products set profile='${ancien.replace(/'/g, "''")}'::jsonb where id='${pid}'`);
     sql(`update tenants set settings = jsonb_set(settings,'{caisses,0,prefs,reglages}','${sauve.replace(/'/g, "''")}'::jsonb) where id='${tenant}'`);

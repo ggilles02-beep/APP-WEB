@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Caisse Pro — gestion et encaissement",
+  title: "Rivtek Gestion — gestion et encaissement",
   description: "Logiciel de gestion et d'encaissement en ligne, configurable par métier.",
 };
 

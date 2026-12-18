@@ -10,7 +10,9 @@ const code = (sec, at = Date.now()) => { const c = Buffer.alloc(8); c.writeBigUI
 let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" : "KO", n, d); };
 (async () => {
   const mail = "totp-" + Date.now() + "@caisse.test";
-  sql(`create temp table u as select * from users where email='${process.argv[2]}'; update u set id=gen_random_uuid(), email='${mail}'; insert into users select * from u;`);
+  // Espace jetable : les évènements du test (journal chaîné) partent avec lui, le journal du compte démo n'est pas touché.
+  const T = sql("select gen_random_uuid()");
+  sql(`create temp table t as select * from tenants where id=(select tenant_id from users where email='${process.argv[2]}'); update t set id='${T}', name='Test 2FA'; insert into tenants select * from t; create temp table u as select * from users where email='${process.argv[2]}'; update u set id=gen_random_uuid(), tenant_id='${T}', email='${mail}'; insert into users select * from u;`);
   const b = await chromium.launch();
   try {
     const p = await (await b.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
@@ -35,7 +37,7 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     v("désactivée", /désactivée/.test(await p.locator("[data-testid=totp-statut]").innerText()));
   } finally {
     await b.close();
-    sql(`delete from users where email='${mail}'`);
+    sql(`delete from tenants where id='${T}'`);
   }
   console.log(ko ? ko + " KO" : "TOUT OK"); process.exit(ko ? 1 : 0);
 })();
