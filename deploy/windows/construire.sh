@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Construit l'installateur Windows de test (CaisseWeb-Test-Setup.exe) depuis Linux.
+# Construit l'installateur Windows de démonstration de Rivtek Gestion (RivtekGestion-Beta-<version>-Setup.exe) depuis Linux.
 #   deploy/windows/construire.sh [dossier_de_sortie]
 # Avec APP_SEULE=1, prépare seulement l'application (pour le patch, voir construire-patch.sh).
 # Il faut : node 22+, npm, curl, python3, unzip, makensis (paquet « nsis »).
@@ -97,5 +97,5 @@ echo "== 3. Installateur NSIS"
 # Numéro de version : src/lib/version.ts (affiché « Version bêta x.y.z » dans l'appli).
 VERSION="$(sed -n 's/^export const VERSION = "\(.*\)";/\1/p' "$DEPOT/src/lib/version.ts")"
 VERSION="${VERSION:-$(node -p "require('$DEPOT/package.json').version")}"
-makensis -V2 -DVERSION="$VERSION" -DSTAGE="$STAGE" -DSORTIE="$SORTIE/CaisseWeb-Beta-$VERSION-Setup.exe" "$DEPOT/deploy/windows/installeur.nsi"
-ls -la "$SORTIE/CaisseWeb-Beta-$VERSION-Setup.exe"
+LC_ALL=C.UTF-8 makensis -V2 -DVERSION="$VERSION" -DSTAGE="$STAGE" -DSORTIE="$SORTIE/RivtekGestion-Beta-$VERSION-Setup.exe" "$DEPOT/deploy/windows/installeur.nsi"
+ls -la "$SORTIE/RivtekGestion-Beta-$VERSION-Setup.exe"

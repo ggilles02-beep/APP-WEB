@@ -1,33 +1,38 @@
-CAISSE WEB (DÉMO) - METTRE À JOUR SANS PERDRE LES DONNÉES
-==========================================================
+RIVTEK GESTION (DÉMO) - METTRE À JOUR SANS PERDRE LES DONNÉES
+==============================================================
 
-Ce patch met à jour la caisse web de démonstration déjà installée avec
-CaisseWeb-Demo-Setup.exe (setup du 18 décembre au matin). Il ne réinstalle rien :
-les ventes, articles, clients et espaces de démonstration sont gardés.
+Ce patch met à jour la démonstration déjà installée sur le poste, y compris celle
+installée avec CaisseWeb-Demo-Setup.exe (setup du 18 décembre au matin, quand le
+logiciel s'appelait encore « Caisse web »). Il ne réinstalle rien : les ventes, articles,
+clients et espaces de démonstration sont gardés. Le logiciel s'appelle maintenant
+Rivtek Gestion : les raccourcis « Caisse web » du bureau et du menu Démarrer sont
+remplacés par des raccourcis « Rivtek Gestion ». Le dossier des données ne change pas.
 
 Ce qu'apporte la mise à jour : arrondi des espèces, majoration de prix, réglages des
 remises, chaîne NF525 version 2 et clôtures mensuelles/annuelles, contrôle d'intégrité,
-double authentification et sécurité de connexion, corrections d'alignement.
+double authentification et sécurité de connexion, protection des ventes dans la base,
+« Modifier une vente » = annulation puis nouveau ticket, remboursement en espèces d'un
+retour, nouveau nom Rivtek Gestion, corrections d'alignement.
 
 1. METTRE À JOUR
-- Double-cliquer sur Mise-a-jour-demo.exe (11 Mo). Pas besoin d'être administrateur.
+- Double-cliquer sur Mise-a-jour-RivtekGestion-demo.exe (11 Mo). Pas besoin d'être administrateur.
 - Si Windows affiche « Windows a protégé votre ordinateur » : « Informations
   complémentaires » puis « Exécuter quand même » (programme pas encore signé).
 - Cliquer « Suivant ». Le patch :
-    1) arrête la caisse web si elle tourne,
+    1) arrête le logiciel s'il tourne,
     2) sauvegarde le programme ET la base (dossier des données, « avant-mise-a-jour »),
     3) remplace le programme,
-    4) met les tables à jour (4 nouvelles tables ou colonnes, données gardées).
-- Compter une à deux minutes. À la fin, laisser cochée « Relancer la caisse web ».
+    4) met les tables à jour (données gardées).
+- Compter une à deux minutes. À la fin, laisser cochée « Relancer Rivtek Gestion ».
 
 2. SI ÇA ÉCHOUE
-- Le patch remet tout seul l'ancienne version (programme et base) : la caisse
+- Le patch remet tout seul l'ancienne version (programme et base) : le logiciel
   fonctionne comme avant. Un message le dit.
-- Le détail est dans : Menu Démarrer > Caisse web (démo) > « Dossier des données et
+- Le détail est dans : Menu Démarrer > Rivtek Gestion (démo) > « Dossier des données et
   journaux » > journaux > mise-a-jour.log (à m'envoyer).
 
 3. REVENIR À LA VERSION D'AVANT (plus tard, si besoin)
-- Menu Démarrer > Caisse web (démo) > « Revenir à la version d'avant la mise à jour ».
+- Menu Démarrer > Rivtek Gestion (démo) > « Revenir à la version d'avant la mise à jour ».
 - Taper O puis Entrée.
 - ATTENTION : la base revient aussi à l'état d'avant la mise à jour. Les ventes et
   saisies faites depuis sont perdues.

@@ -1,4 +1,4 @@
-// Lanceur de l'installation Windows de démonstration (caisse web sur un seul poste).
+// Lanceur de l'installation Windows de démonstration (Rivtek Gestion sur un seul poste).
 // Démarre la base PostgreSQL embarquée et l'application, puis ouvre le navigateur.
 //
 //   node lanceur.mjs                 back office dans le navigateur par défaut
@@ -118,7 +118,7 @@ async function demanderArret() {
 // ---- Arrêt demandé par le raccourci « Arrêter » ou la désinstallation ----
 if (MODE === "arreter") {
   await demanderArret();
-  dire("Caisse web arrêtée.");
+  dire("Rivtek Gestion arrêté.");
   process.exit(0);
 }
 
@@ -135,14 +135,14 @@ if (MODE === "reinitialiser") {
     rl.close();
     if (r !== "o" && r !== "oui") { dire("Réinitialisation annulée : rien n'a été effacé."); await pause(1500); process.exit(0); }
   }
-  dire("Réinitialisation de la démonstration : arrêt de la caisse web…");
+  dire("Réinitialisation de la démonstration : arrêt de Rivtek Gestion…");
   await demanderArret();
   for (const d of [BASE, path.join(DONNEES, "profil-caisse"), path.join(DONNEES, "demo-creee")]) {
     for (let i = 0; i < 10; i++) {
       try { fs.rmSync(d, { recursive: true, force: true }); break; } catch { await pause(1000); }
     }
   }
-  if (fs.existsSync(BASE)) { dire(`ERREUR : le dossier ${BASE} est encore utilisé. Fermer la caisse web puis recommencer.`); if (WIN) spawnSync("cmd", ["/c", "pause"], { stdio: "inherit" }); process.exit(1); }
+  if (fs.existsSync(BASE)) { dire(`ERREUR : le dossier ${BASE} est encore utilisé. Fermer Rivtek Gestion puis recommencer.`); if (WIN) spawnSync("cmd", ["/c", "pause"], { stdio: "inherit" }); process.exit(1); }
   dire("Données effacées. Recréation de la démonstration…");
 }
 
@@ -157,7 +157,7 @@ const verrou = await new Promise((ok) => {
   controle.listen(conf.portControle, "127.0.0.1", () => ok(true));
 });
 if (!verrou) {
-  dire("La caisse web est déjà lancée : ouverture du navigateur.");
+  dire("Rivtek Gestion est déjà lancé : ouverture du navigateur.");
   for (let i = 0; i < 120 && !(await appRepond()); i++) await pause(1000);
   ouvrirNavigateur();
   await pause(500);
@@ -169,7 +169,7 @@ let baseLanceeIci = false;
 function arreter(code) {
   if (arretEnCours) return;
   arretEnCours = true;
-  dire("Arrêt de la caisse web…");
+  dire("Arrêt de Rivtek Gestion…");
   try { serveur?.kill(); } catch { /* déjà arrêté */ }
   if (baseLanceeIci || fs.existsSync(path.join(BASE, "postmaster.pid"))) {
     try { lancer(path.join(PG_BIN, "pg_ctl" + EXE), ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "20"]); } catch { /* rien */ }
@@ -180,7 +180,7 @@ function arreter(code) {
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () => arreter(0));
 
 async function demarrer() {
-  if (WIN) process.title = "Caisse web (démo) - garder cette fenêtre ouverte";
+  if (WIN) process.title = "Rivtek Gestion (démo) - garder cette fenêtre ouverte";
   dire(`Données : ${DONNEES}`);
 
   // 1. Base : création au premier lancement.
@@ -251,11 +251,11 @@ async function demarrer() {
   if (!(await appRepond())) throw new Error("L'application ne répond pas (voir application.log)");
 
   dire("");
-  dire("Caisse web prête.");
+  dire("Rivtek Gestion est prêt.");
   dire(`  Back office : ${URL_APP}/app       Caisse : ${URL_APP}/caisse`);
   dire("  Comptes de démo (mot de passe demo1234) : demo-detail@caisse.test, demo-resto@caisse.test, demo-services@caisse.test");
-  dire("  Pour tout arrêter : fermer cette fenêtre ou le raccourci « Arrêter la caisse web ».");
-  dire("  Pour repartir de zéro : menu Démarrer > Caisse web (démo) > « Réinitialiser la démonstration ».");
+  dire("  Pour tout arrêter : fermer cette fenêtre ou le raccourci « Arrêter Rivtek Gestion ».");
+  dire("  Pour repartir de zéro : menu Démarrer > Rivtek Gestion (démo) > « Réinitialiser la démonstration ».");
   ouvrirNavigateur();
 }
 

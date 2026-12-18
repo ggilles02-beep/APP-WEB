@@ -1,7 +1,7 @@
-// Mise à jour de la caisse web de démonstration déjà installée, SANS réinstaller ni perdre les données.
+// Mise à jour de Rivtek Gestion (démonstration) déjà installée, SANS réinstaller ni perdre les données.
 //
 //   node mise-a-jour.mjs --appliquer <dossier_nouvelle_version> <dossier_installation>
-//       1. arrête la caisse web, 2. sauvegarde le programme (app, lanceur) et la base (copie à froid),
+//       1. arrête le logiciel, 2. sauvegarde le programme (app, lanceur) et la base (copie à froid),
 //       3. remplace le programme, 4. met les tables à jour (migrations), 5. en cas d'échec : retour automatique.
 //   node mise-a-jour.mjs --revenir [--oui]
 //       remet la version et la base d'avant la dernière mise à jour (les saisies faites depuis sont perdues).
@@ -51,7 +51,7 @@ async function supprimer(d) {
   for (let i = 0; i < 15; i++) {
     try { fs.rmSync(d, { recursive: true, force: true }); return; } catch { await pause(1000); }
   }
-  throw new Error(`Impossible de supprimer ${d} (fichier encore ouvert ? fermer la caisse web et recommencer)`);
+  throw new Error(`Impossible de supprimer ${d} (fichier encore ouvert ? fermer Rivtek Gestion et recommencer)`);
 }
 function taille(p) {
   let t = 0;
@@ -71,7 +71,7 @@ function controleRepond(port) {
   });
 }
 
-// Arrête la caisse web (lanceur en cours et base), et vérifie qu'elle l'est vraiment.
+// Arrête le logiciel (lanceur en cours et base), et vérifie qu'elle l'est vraiment.
 async function arreterCaisse() {
   const lanceur = path.join(RACINE, "lanceur.mjs");
   if (fs.existsSync(lanceur)) lancer(NODE, [lanceur, "--arreter"], { cwd: RACINE, timeout: 60000 });
@@ -82,7 +82,7 @@ async function arreterCaisse() {
     if (i === 10 && fs.existsSync(path.join(BASE, "postmaster.pid"))) lancer(path.join(PG_BIN, "pg_ctl" + EXE), ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "30"]);
     await pause(1000);
   }
-  throw new Error("La caisse web ne s'arrête pas. La fermer (fenêtre noire ou « Arrêter la caisse web ») puis relancer la mise à jour.");
+  throw new Error("Rivtek Gestion ne s'arrête pas. Le fermer (fenêtre noire ou « Arrêter Rivtek Gestion ») puis relancer la mise à jour.");
 }
 
 // Démarre la base le temps des migrations (comme le lanceur), puis l'arrête.
@@ -131,13 +131,13 @@ async function appliquer() {
   dire(`Installation : ${RACINE}`);
   dire(`Données : ${DONNEES}`);
   for (const p of ["lanceur.mjs", "app", "pgsql", "node"]) {
-    if (!fs.existsSync(path.join(RACINE, p))) throw new Error(`Caisse web de démonstration introuvable dans ${RACINE} (${p} manque). Installer d'abord CaisseWeb-Demo-Setup.exe.`);
+    if (!fs.existsSync(path.join(RACINE, p))) throw new Error(`Démonstration de Rivtek Gestion introuvable dans ${RACINE} (${p} manque). Installer d'abord le setup de démonstration.`);
   }
   const avecBase = fs.existsSync(path.join(BASE, "PG_VERSION"));
   const conf = lireConf();
   if (avecBase && !conf) throw new Error(`config.json introuvable dans ${DONNEES} : mise à jour impossible sans le mot de passe de la base.`);
 
-  dire("1/5 Arrêt de la caisse web…");
+  dire("1/5 Arrêt de Rivtek Gestion…");
   await arreterCaisse();
 
   // Place libre : la sauvegarde copie le programme et la base.
@@ -179,7 +179,7 @@ async function appliquer() {
     try { arreterBase(); } catch { /* rien */ }
     await restaurer(dossier);
     await supprimer(dossier).catch(() => {}); // sauvegarde de cet essai inutile : rien n'a changé
-    dire("Version d'avant remise : la caisse web fonctionne comme avant la mise à jour.");
+    dire("Version d'avant remise : le logiciel fonctionne comme avant la mise à jour.");
     throw new Error(`La mise à jour a échoué et a été annulée. Détail dans ${journal}`);
   }
 
@@ -211,7 +211,7 @@ async function revenir() {
   await restaurer(dossier);
   // La sauvegarde utilisée est retirée : un 2e retour remonterait à la mise à jour encore d'avant.
   await supprimer(dossier).catch(() => {});
-  dire(`Retour fait : ${infos.versionAvant}. Relancer la caisse web avec le raccourci « Back office ».`);
+  dire(`Retour fait : ${infos.versionAvant}. Relancer Rivtek Gestion avec le raccourci « Back office ».`);
   return 0;
 }
 

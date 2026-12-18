@@ -1,0 +1,33 @@
+; Raccourcis de Rivtek Gestion (démo), communs au setup (installeur.nsi) et au patch (patch/patch.nsi).
+; Les anciens raccourcis « Caisse web » (setups d'avant le renommage) sont retirés.
+; Dossier d'installation, registre et données gardent l'identifiant technique « CaisseWebTest » :
+; une mise à jour retrouve ainsi l'installation et les données existantes.
+!define MENU "$SMPROGRAMS\Rivtek Gestion (démo)"
+
+!macro RetirerRaccourcis
+  Delete "$DESKTOP\Caisse web - Back office.lnk"
+  Delete "$DESKTOP\Caisse web - Caisse.lnk"
+  RMDir /r "$SMPROGRAMS\Caisse web (test)"
+  RMDir /r "$SMPROGRAMS\Caisse web (démo)"
+  Delete "$DESKTOP\Rivtek Gestion - Back office.lnk"
+  Delete "$DESKTOP\Rivtek Gestion - Caisse.lnk"
+  RMDir /r "${MENU}"
+!macroend
+
+!macro CreerRaccourcis
+  !insertmacro RetirerRaccourcis
+  CreateShortCut "$DESKTOP\Rivtek Gestion - Back office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED "" "Ouvre le back office de Rivtek Gestion"
+  CreateShortCut "$DESKTOP\Rivtek Gestion - Caisse.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED "" "Ouvre l'écran de caisse (front office)"
+  CreateDirectory "${MENU}"
+  CreateShortCut "${MENU}\Back office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "${MENU}\Caisse (front office).lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "${MENU}\Caisse en mode kiosque.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse --kiosque' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "${MENU}\Arrêter Rivtek Gestion.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --arreter' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
+  CreateShortCut "${MENU}\Réinitialiser la démonstration.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --reinitialiser' "$INSTDIR\caisse.ico" 0 SW_SHOWNORMAL "" "Efface toutes les données de ce poste et recrée les 3 espaces de démonstration"
+  CreateShortCut "${MENU}\Mode d'emploi.lnk" "$INSTDIR\LISEZMOI.txt"
+  CreateShortCut "${MENU}\Dossier des données et journaux.lnk" "$LOCALAPPDATA\CaisseWebTest"
+  CreateShortCut "${MENU}\Désinstaller.lnk" "$INSTDIR\desinstaller.exe" "" "$INSTDIR\caisse.ico" 0
+  ; Retour en arrière : présent dès qu'une mise à jour a eu lieu (mise-a-jour.mjs installé par le patch).
+  IfFileExists "$INSTDIR\mise-a-jour.mjs" 0 +2
+    CreateShortCut "${MENU}\Revenir à la version d'avant la mise à jour.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\mise-a-jour.mjs" --revenir' "$INSTDIR\caisse.ico" 0 SW_SHOWNORMAL "" "Remet le programme et la base d'avant la dernière mise à jour"
+!macroend

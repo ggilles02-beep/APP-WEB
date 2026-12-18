@@ -1,22 +1,22 @@
-CAISSE WEB - POSTE DE DÉMONSTRATION (un seul PC, version bêta)
-=============================================================
+RIVTEK GESTION - POSTE DE DÉMONSTRATION (un seul PC, version bêta)
+==================================================================
 
 Ce poste fait tourner tout le logiciel sans Internet : back office, écran de caisse et base
 de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies ventes
 (pas de certificat NF525).
 
 1. INSTALLER
-- Double-cliquer sur CaisseWeb-Beta-<version>-Setup.exe. Pas besoin d'être administrateur.
+- Double-cliquer sur RivtekGestion-Demo-Setup.exe. Pas besoin d'être administrateur.
 - Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »
   puis « Exécuter quand même » (le programme n'est pas encore signé).
-- À la fin, laisser cochée « Lancer la caisse web ». Le premier démarrage prend environ
+- À la fin, laisser cochée « Lancer Rivtek Gestion ». Le premier démarrage prend environ
   une minute (création de la base et des espaces de démonstration).
 
 2. DÉMARRER UNE DÉMO
-- Bureau > « Caisse web - Back office » : ouvre le back office dans le navigateur.
-- Bureau > « Caisse web - Caisse » : ouvre l'écran de caisse dans sa propre fenêtre, comme
+- Bureau > « Rivtek Gestion - Back office » : ouvre le back office dans le navigateur.
+- Bureau > « Rivtek Gestion - Caisse » : ouvre l'écran de caisse dans sa propre fenêtre, comme
   un second poste. La première fois : se connecter, choisir la caisse, « Ouvrir la caisse ».
-  Plein écran : touche F11. Mode kiosque : menu Démarrer > Caisse web (démo).
+  Plein écran : touche F11. Mode kiosque : menu Démarrer > Rivtek Gestion (démo).
 - Une petite fenêtre noire, réduite dans la barre des tâches, fait tourner le tout :
   la laisser ouverte pendant la démo.
 
@@ -33,17 +33,23 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
   On peut créer un autre espace avec « Créer un espace » sur la page de connexion.
 
 4. REMETTRE LA DÉMO À NEUF (entre deux clients)
-- Menu Démarrer > Caisse web (démo) > « Réinitialiser la démonstration ».
+- Menu Démarrer > Rivtek Gestion (démo) > « Réinitialiser la démonstration ».
 - Taper O puis Entrée. Tout est effacé (ventes, articles, espaces créés à la main) et les
   trois espaces sont recréés comme au premier jour. Le back office se rouvre tout seul.
 
 5. ARRÊTER
 - Dans l'appli : « Quitter et arrêter le serveur », ou fermer la fenêtre noire,
-  ou menu Démarrer > Caisse web (démo) > « Arrêter la caisse web ».
+  ou menu Démarrer > Rivtek Gestion (démo) > « Arrêter Rivtek Gestion ».
 
 6. EN CAS DE SOUCI
-- Menu Démarrer > Caisse web (démo) > « Dossier des données et journaux » : le dossier
+- Menu Démarrer > Rivtek Gestion (démo) > « Dossier des données et journaux » : le dossier
   « journaux » contient le détail (lanceur.log, application.log, base.log).
 - Adresses : back office http://localhost:3210/app , caisse http://localhost:3210/caisse
-- Désinstaller : menu Démarrer > Caisse web (démo) > « Désinstaller » (on peut garder ou
+- Désinstaller : menu Démarrer > Rivtek Gestion (démo) > « Désinstaller » (on peut garder ou
   supprimer les données).
+
+7. METTRE À JOUR SANS PERDRE LES DONNÉES
+- Lancer le patch Mise-a-jour-RivtekGestion-demo.exe : il sauvegarde le programme et la base,
+  met à jour, et remet l'ancienne version tout seul si ça échoue.
+- Menu Démarrer > Rivtek Gestion (démo) > « Revenir à la version d'avant la mise à jour »
+  pour annuler la dernière mise à jour (la base revient aussi à son état d'avant).

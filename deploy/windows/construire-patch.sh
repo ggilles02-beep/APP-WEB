@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Construit le patch de mise à jour de la caisse web de démonstration (Mise-a-jour-demo.exe) depuis Linux.
+# Construit le patch de mise à jour de Rivtek Gestion, démonstration (Mise-a-jour-RivtekGestion-demo.exe) depuis Linux.
 #   deploy/windows/construire-patch.sh [dossier_de_sortie] ["libellé de la version"]
 # Le patch ne contient que l'application (dossier app + lanceur) : Node.js et PostgreSQL du poste sont gardés.
 # Avec CIBLE=linux : prépare seulement le dossier du patch (essai de mise-a-jour.mjs sous Linux), sans .exe.
@@ -25,7 +25,7 @@ fi
 
 echo "== 2. Patch NSIS"
 VERSION="$(sed -n 's/^export const VERSION = "\(.*\)";/\1/p' "$DEPOT/src/lib/version.ts")"
-LC_ALL=C.UTF-8 makensis -V2 -DVERSION="${VERSION:-0.1.0}" -DLIBELLE="$LIBELLE" -DSTAGE="$STAGE" -DSORTIE="$SORTIE/Mise-a-jour-demo.exe" "$DEPOT/deploy/windows/patch/patch.nsi"
+LC_ALL=C.UTF-8 makensis -V2 -DVERSION="${VERSION:-0.1.0}" -DLIBELLE="$LIBELLE" -DSTAGE="$STAGE" -DSORTIE="$SORTIE/Mise-a-jour-RivtekGestion-demo.exe" "$DEPOT/deploy/windows/patch/patch.nsi"
 rm -rf "$STAGE"
 cp "$DEPOT/deploy/windows/patch/Mode-emploi-mise-a-jour.txt" "$SORTIE/"
-ls -la "$SORTIE/Mise-a-jour-demo.exe"
+ls -la "$SORTIE/Mise-a-jour-RivtekGestion-demo.exe"
