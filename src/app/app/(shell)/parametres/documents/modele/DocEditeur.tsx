@@ -216,6 +216,7 @@ export function DocEditeur({ modele, natureLabel, estDefaut, data, logoUrl, ok }
               <div className="docm-coches">
                 {coche("Cadre de signature", c.signature, (signature) => set({ signature }))}
                 {coche("Numéro de page", c.numeroPage, (numeroPage) => set({ numeroPage }))}
+                {coche("Conditions de garantie dans un bloc encadré", !!c.garantieBloc, (garantieBloc) => set({ garantieBloc }))}
               </div>
             </>
           )}

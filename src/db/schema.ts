@@ -422,7 +422,7 @@ export const preferences = pgTable(
 );
 
 // ---- Vente négoce (devis, commandes clients, livraisons, factures) ----
-export type NegoceLine = { productId: string; name: string; sku: string | null; qty: number; priceCents: number; vatRate: number; remisePct: number; done?: number };
+export type NegoceLine = { productId: string; name: string; sku: string | null; qty: number; priceCents: number; vatRate: number; remisePct: number; done?: number; garantieMois?: number | null; garantieDebut?: string | null; garantieFin?: string | null };
 // GYL 10 déc. : table mère des pièces de vente, renommée « pieces_vente » (colonne nature).
 export const salesDocs = pgTable(
   "pieces_vente",

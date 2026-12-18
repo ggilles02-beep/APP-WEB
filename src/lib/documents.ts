@@ -43,6 +43,8 @@ export type DocConfig = {
   pied: string;
   signature: boolean;
   numeroPage: boolean;
+  /** Conditions de garantie imprimées dans un bloc encadré sous les totaux (au lieu de la petite mention du pied). */
+  garantieBloc?: boolean;
   /** Informations affichées (GYL 10 déc.) ; absent = affiché. */
   afficher?: Partial<Record<InfoDoc, boolean>>;
   /** Ordre des blocs sous l'en-tête (glisser-déposer dans l'éditeur). */
@@ -198,6 +200,7 @@ export function modelesFournis(nature: NatureDoc): DocModele[] {
     { id: `cmp-${nature}`, nature, nom: "Compact", fourni: true, config: { ...configParDefaut(nature, "classique"), marges: 10, taille: 10, police: "Helvetica", couleur: "#334155", logo: { afficher: true, position: "gauche", hauteur: 40 } } },
     { id: `ele-${nature}`, nature, nom: "Élégant", fourni: true, config: { ...configParDefaut(nature, "encadre"), police: "Georgia", couleur: "#7a1f2b", couleurTexte: "#1f1f1f", logo: { afficher: true, position: "centre", hauteur: 70 } } },
     { id: `cen-${nature}`, nature, nom: "Destinataire à gauche", fourni: true, config: { ...configParDefaut(nature, "moderne"), couleur: "#0f766e", destinataire: "gauche", logo: { afficher: true, position: "droite", hauteur: 60 } } },
+    ...(nature === "facture" || nature === "livraison" ? [{ id: `gar-${nature}`, nature, nom: "Avec conditions de garantie", fourni: true, config: { ...configParDefaut(nature, "classique"), garantieBloc: true } } as DocModele] : []),
     { id: `min-${nature}`, nature, nom: "Épuré", fourni: true, config: { ...configParDefaut(nature, "classique"), police: "Verdana", taille: 11, couleur: "#6b7280", afficher: { codeClient: false, titreDest: false }, ordre: ["intro", "lignes", "totaux", "conditions", "notes", "signature", "mentions"] } },
   ];
 }

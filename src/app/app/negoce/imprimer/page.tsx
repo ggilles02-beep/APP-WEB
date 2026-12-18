@@ -9,6 +9,8 @@ import { MODES_REGLEMENT, lettreRevision, ligneHt, refDevis, refDoc, totaux, typ
 import { emetteurDe, type DocData } from "@/lib/documents";
 import { DocImpression } from "@/components/DocImpression";
 import { retourSur } from "@/lib/apercu";
+import { conditionsGarantie, libelleGarantie } from "@/lib/garanties";
+import { inArray } from "drizzle-orm";
 
 const jj = (d?: string | null) => dateFr(d) || undefined;
 const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
@@ -36,6 +38,13 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
   if (d.type === "devis" && d.infos?.revision) notes.push(`Révision ${lettreRevision(d.infos.revision)}${d.infos.versionDe ? ` — remplace le devis ${d.infos.versionDe}` : " du devis"}.`);
   if (d.type === "devis" && d.infos?.remplacePar) notes.push(`Ce devis est remplacé par ${d.infos.remplacePar}.`);
   if (d.note) notes.push(`Remarque : ${d.note}`);
+  // Conditions de garantie en pied des bons de livraison et factures dont une ligne est garantie.
+  let mentions: string[] = [];
+  if (d.type === "livraison" || d.type === "facture") {
+    const ids = [...new Set(d.lines.filter((l) => l.garantieMois).map((l) => l.productId).filter(Boolean))];
+    const prods = ids.length ? await db.select({ id: schema.products.id, profile: schema.products.profile }).from(schema.products).where(and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids))) : [];
+    mentions = conditionsGarantie(tenant.settings, d.lines, new Map(prods.map((p) => [p.id, (p.profile ?? {}) as Record<string, unknown>])));
+  }
   const data: DocData = {
     nature: d.type as TypeDoc,
     numero: refDevis(d),
@@ -46,10 +55,12 @@ export default async function ImprimerNegoce({ searchParams }: { searchParams: P
     destinataire: { nom: d.customerName, code: client?.code ?? undefined, adresse },
     lignes: d.lines.map((l) => {
       const ht = ligneHt(l);
-      return { code: l.sku ?? "", designation: l.name, qte: l.qty, puCents: l.priceCents, remisePct: l.remisePct, tvaRate: l.vatRate, htCents: ht, ttcCents: Math.round(ht * (1 + l.vatRate / 10000)) };
+      const gar = d.type === "livraison" || d.type === "facture" ? libelleGarantie(l) : "";
+      return { code: l.sku ?? "", designation: gar ? `${l.name} — ${gar}` : l.name, qte: l.qty, puCents: l.priceCents, remisePct: l.remisePct, tvaRate: l.vatRate, htCents: ht, ttcCents: Math.round(ht * (1 + l.vatRate / 10000)) };
     }),
     totaux: { htCents: t.ht, tvaCents: t.tva, ttcCents: t.ttc, parTaux: t.parTaux.map(([taux, x]) => ({ taux, baseCents: x.base, tvaCents: x.tva })) },
     notes,
+    mentions: mentions.length ? mentions : undefined,
   };
   return <DocImpression company={tenant.settings.company} nature={d.type as TypeDoc} data={data} logoUrl={logoUrl} modeleId={modele} gerant={droits.gerant} retour={retourSur(retour)} />;
 }

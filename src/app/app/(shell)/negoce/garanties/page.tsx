@@ -17,7 +17,7 @@ const jours = (a: string, b: string) => Math.round((new Date(b + "T12:00:00Z").g
 
 /**
  * Garanties des ventes négoce : le point de départ est la remise de la marchandise (bon de livraison) ou la facture faite directement, sans bon de livraison.
- * Une facture issue d'un bon de livraison n'est pas comptée deux fois. Dates calculées d'après la durée de garantie de l'article (fiche, sinon défaut Administration > Articles).
+ * Une facture issue d'un bon de livraison n'est pas comptée deux fois. Dates figées à la création de la pièce (durée de l'article ce jour-là) ; pour les pièces plus anciennes, calculées d'après la durée actuelle.
  */
 export default async function GarantiesNegocePage({ searchParams }: { searchParams: Promise<SP> }) {
   const { tenant, d } = await requireUser();
@@ -35,9 +35,11 @@ export default async function GarantiesNegocePage({ searchParams }: { searchPara
   type R = { id: string; docId: string; piece: string; client: string; article: string; qty: number; mois: number; debut: string; fin: string };
   const toutes: R[] = [];
   for (const x of retenus) for (const [i, l] of x.lines.entries()) {
-    const mois = garantieMoisDe(profils.get(l.productId), tenant.settings);
+    // Dates figées à la création de la pièce ; pièces plus anciennes : calcul d'après la durée actuelle de l'article.
+    const figee = !!(l.garantieMois && l.garantieDebut && l.garantieFin);
+    const mois = figee ? l.garantieMois! : garantieMoisDe(profils.get(l.productId), tenant.settings);
     if (!mois) continue;
-    toutes.push({ id: `${x.id}-${i}`, docId: x.id, piece: refDoc(x.type, x.number), client: x.customerName, article: l.name, qty: l.qty, mois, debut: x.date, fin: finGarantie(x.date, mois) });
+    toutes.push({ id: `${x.id}-${i}`, docId: x.id, piece: refDoc(x.type, x.number), client: x.customerName, article: l.name, qty: l.qty, mois, debut: figee ? l.garantieDebut! : x.date, fin: figee ? l.garantieFin! : finGarantie(x.date, mois) });
   }
   toutes.sort((a, b) => a.fin.localeCompare(b.fin));
   const q = (sp.q ?? "").trim().toLowerCase();

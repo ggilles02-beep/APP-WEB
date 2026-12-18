@@ -4,6 +4,8 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { InfosPiece, NegoceLine, Pied } from "@/db/schema";
 import { addMovement } from "@/lib/stock";
+import { finGarantie, garantieMoisDe } from "@/lib/garanties";
+import { withModuleDefaults } from "@/lib/metiers";
 import { STOCK, TYPES, refDoc, statutInitial, totaux, type TypeDoc } from "@/lib/negoce";
 
 export type Doc = typeof schema.salesDocs.$inferSelect;
@@ -50,9 +52,23 @@ export async function creerDoc(p: {
       const [der] = await tx.select({ d: sql<string | null>`max(${schema.salesDocs.date})` }).from(schema.salesDocs).where(and(eq(schema.salesDocs.tenantId, p.tenantId), eq(schema.salesDocs.type, p.type)));
       if (der?.d && date < der.d) date = der.d;
     }
+    // Garantie figée à la création d'un bon de livraison ou d'une facture : durée de l'article ce jour-là, début = date de la pièce.
+    let lignes = p.lines;
+    if (p.type === "livraison" || p.type === "facture") {
+      const ids = [...new Set(p.lines.map((l) => l.productId).filter(Boolean))];
+      const [ten] = await tx.select({ settings: schema.tenants.settings, metier: schema.tenants.metier }).from(schema.tenants).where(eq(schema.tenants.id, p.tenantId));
+      const prods = ids.length ? await tx.select({ id: schema.products.id, profile: schema.products.profile }).from(schema.products).where(and(eq(schema.products.tenantId, p.tenantId), inArray(schema.products.id, ids))) : [];
+      const profils = new Map(prods.map((x) => [x.id, (x.profile ?? {}) as Record<string, unknown>]));
+      const reglages = ten ? withModuleDefaults(ten.settings, ten.metier) : null;
+      if (reglages) lignes = p.lines.map((l) => {
+        if (l.garantieDebut) return l;
+        const mois = garantieMoisDe(profils.get(l.productId), reglages);
+        return mois ? { ...l, garantieMois: mois, garantieDebut: date, garantieFin: finGarantie(date, mois) } : l;
+      });
+    }
     const [d] = await tx.insert(schema.salesDocs).values({
       tenantId: p.tenantId, type: p.type, number, status: statutInitial[p.type], customerId: p.customerId, customerName: p.customerName, customerRef: p.customerRef ?? null,
-      date, dueDate: p.type === "facture" || p.type === "acompte" ? p.dueDate || plusJours(date, 30) : p.dueDate ?? null, lines: p.lines.map((l) => ({ ...l, done: 0 })),
+      date, dueDate: p.type === "facture" || p.type === "acompte" ? p.dueDate || plusJours(date, 30) : p.dueDate ?? null, lines: lignes.map((l) => ({ ...l, done: 0 })),
       totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: p.sourceIds ?? [], note: p.note ?? null, createdBy: p.user.name, pied: p.pied ?? {}, infos: { origine: "negoce", ...(p.infos ?? {}) },
     }).returning();
     const sens = STOCK[p.type];

@@ -59,6 +59,7 @@ export function DocRendu({ c, d, logoUrl, apercu = false }: { c: DocConfig; d: D
     </div>
   );
   const libre = !!c.entete?.libre;
+  const garBloc = !!c.garantieBloc && !!d.mentions?.length;
   const blocs: Record<BlocDoc, ReactNode> = {
     intro: c.intro ? <p className="dr-texte">{t(c.intro)}</p> : null,
     lignes: (
@@ -85,7 +86,12 @@ export function DocRendu({ c, d, logoUrl, apercu = false }: { c: DocConfig; d: D
       </div>
     ) : null,
     notes: infoVisible(c, "notes") ? d.notes.map((n, i) => <p key={i} className="dr-texte">{n}</p>) : null,
-    conditions: c.conditions ? <p className="dr-texte"><b>{t(c.conditions)}</b></p> : null,
+    conditions: (
+      <>
+        {garBloc ? <div className="dr-garantie" style={{ borderColor: c.couleur }}><b style={{ color: c.couleur }}>{{ fr: "Conditions de garantie", en: "Warranty terms", es: "Condiciones de garantía", ar: "شروط الضمان" }[L] ?? "Conditions de garantie"}</b>{d.mentions!.map((m, i) => <p key={i}>{m}</p>)}</div> : null}
+        {c.conditions ? <p className="dr-texte"><b>{t(c.conditions)}</b></p> : null}
+      </>
+    ),
     signature: c.signature ? <div className="dr-signature">{lib("signature", L)} :</div> : null,
     mentions: c.mentions ? <p className="dr-mentions">{t(c.mentions)}</p> : null,
   };
@@ -116,9 +122,9 @@ export function DocRendu({ c, d, logoUrl, apercu = false }: { c: DocConfig; d: D
       </div>
       </>)}
       {(c.ordre ?? ORDRE_DEFAUT).map((k) => <div key={k} className={`dr-b dr-b-${k}`} data-bloc-corps={k}>{blocs[k]}</div>)}
-      {(c.pied || c.numeroPage || d.mentions?.length) && (
+      {(c.pied || c.numeroPage || (!garBloc && d.mentions?.length)) && (
         <footer className="dr-pied" style={{ borderColor: c.couleur }}>
-          {d.mentions?.length ? <div className="dr-mentions">{d.mentions.map((m, i) => <p key={i}>{m}</p>)}</div> : null}
+          {!garBloc && d.mentions?.length ? <div className="dr-mentions">{d.mentions.map((m, i) => <p key={i}>{m}</p>)}</div> : null}
           <span>{t(c.pied)}</span>
           {c.numeroPage && <span className="dr-numpage">{lib("page", L)} 1</span>}
         </footer>
