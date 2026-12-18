@@ -75,7 +75,7 @@ export default async function EncaissementsPage({
       </form>
 
       <div className="stats">
-        <div className="card stat" style={{ borderColor: "#4f46e5" }}>
+        <div className="card stat" style={{ borderColor: "#0e3a5f" }}>
           <div className="muted">Total encaissé</div>
           <div className="value">{euros(total)}</div>
         </div>

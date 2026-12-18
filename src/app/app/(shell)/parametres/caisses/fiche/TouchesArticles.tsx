@@ -59,7 +59,7 @@ export function TouchesArticles(props: {
     <fieldset className="ec-touches">
       <legend>Touches articles</legend>
       <div className="ec-cats">
-        {[{ id: "tout", name: "Tout", color: "#0c3558" }, ...props.categories].map((c) => (
+        {[{ id: "tout", name: "Tout", color: "#0e3a5f" }, ...props.categories].map((c) => (
           <button key={c.id} type="button" className={`ec-cat ${cat === c.id ? "on" : ""}`} style={{ "--cc": c.color } as React.CSSProperties} onClick={() => { setCat(c.id); setSel(null); }}>
             {c.name}{touches[cleTouches(c.id === "tout" ? null : c.id)] ? " ●" : ""}
           </button>

@@ -61,7 +61,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
         lignes: String(d.lines.length), qte: qte(d).toLocaleString("fr-FR"), ht: euros(signe(d.type) * d.totalHtCents), ttc: euros(signe(d.type) * d.totalTtcCents), statut: st.label,
         actions: mode === "modification" && !mod ? "Non modifiable" : "" },
       brut: { qte: qte(d), ht: (signe(d.type) * d.totalHtCents) / 100, ttc: (signe(d.type) * d.totalTtcCents) / 100 },
-      tons: { origine: origDe(d) === "caisse" ? "#4f46e5" : "#0f766e", statut: st.color },
+      tons: { origine: origDe(d) === "caisse" ? "#0e3a5f" : "#0f766e", statut: st.color },
       liens: mod ? { actions: { href: `/app/negoce/fiche?id=${d.id}`, label: "Modifier" } } : undefined,
     };
   });

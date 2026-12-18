@@ -267,7 +267,7 @@ export async function saveEcranCaisse(f: FormData) {
   const code = str(f, "caisse");
   const propre = str(f, "portee") === "propre";
   await update(ecranRetour(code), (s) => {
-    const color = (v: unknown) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : "#0c3558");
+    const color = (v: unknown) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : "#0e3a5f");
     let brut: unknown[] = [];
     try { brut = JSON.parse(str(f, "boutons") || "[]"); } catch { brut = []; }
     const boutons: PosBouton[] = (Array.isArray(brut) ? brut : []).slice(0, 40).flatMap((x): PosBouton[] => {
@@ -283,7 +283,7 @@ export async function saveEcranCaisse(f: FormData) {
     });
     const vus = new Set<PosFunctionKey>();
     const functions = boutons.flatMap((b) => (b.type === "fonction" && b.key && !vus.has(b.key) ? (vus.add(b.key), [{ key: b.key, label: b.label, color: b.color, visible: b.actif }]) : []));
-    for (const key of Object.keys(POS_FUNCTIONS) as PosFunctionKey[]) if (!vus.has(key)) functions.push({ key, label: POS_FUNCTIONS[key], color: "#0c3558", visible: false });
+    for (const key of Object.keys(POS_FUNCTIONS) as PosFunctionKey[]) if (!vus.has(key)) functions.push({ key, label: POS_FUNCTIONS[key], color: "#0e3a5f", visible: false });
     const size = str(f, "tileSize");
     const columns = Number(str(f, "columns"));
     const cb = Number(str(f, "colonnesBoutons"));

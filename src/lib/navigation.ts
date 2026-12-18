@@ -63,7 +63,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
       key: "encaissement",
       label: "Encaissement",
       icon: "caisse",
-      color: "#4f46e5",
+      color: "#0e3a5f",
       description: "Vendre, consulter les tickets, clôturer la journée",
       home: "/app/module/encaissement",
       sections: [

@@ -175,7 +175,7 @@ export function configParDefaut(nature: NatureDoc, style: DocConfig["style"] = "
   const prix = natureDoc(nature)?.prix ?? true;
   return {
     papier: "A4", orientation: "portrait", marges: 15, police: style === "moderne" ? "Inter" : "Arial", taille: 12,
-    couleur: style === "moderne" ? "#0c3558" : "#111111", couleurTexte: "#111111", style, langue: "fr",
+    couleur: style === "moderne" ? "#0e3a5f" : "#111111", couleurTexte: "#111111", style, langue: "fr",
     logo: { afficher: true, position: "gauche", hauteur: 60 },
     emetteur: { afficher: true, adresse: true, telephone: true, siret: true, tva: true, texte: "" },
     destinataire: "droite",

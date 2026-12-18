@@ -106,7 +106,7 @@ export const POS_BLOCKS: Record<PosBlockKey, string> = {
   park: "Mise en attente de ticket",
   discounts: "Remises (ligne et ticket)",
 };
-export const DEFAULT_FUNC_COLOR = "#0c3558";
+export const DEFAULT_FUNC_COLOR = "#0e3a5f";
 /** Ancien ordre des fonctions (4 colonnes) ; nouvel ordre GYL 10 déc. : « Offrir » sous « Tableau de bord », « Tickets en attente » sous « Annuler un ticket » (3 colonnes). */
 const ANCIEN_ORDRE: PosFunctionKey[] = ["reglements", "cloture", "dernier", "offrir", "journal", "tableau", "annuler", "attente", "tiroir"];
 export const ORDRE_BOUTONS: PosFunctionKey[] = ["reglements", "cloture", "dernier", "journal", "tableau", "annuler", "tiroir", "offrir", "attente"];
