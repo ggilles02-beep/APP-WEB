@@ -2767,7 +2767,7 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .vit-hero { max-width: 1240px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem) 3rem; display: grid; grid-template-columns: 1.05fr 1fr; gap: 3rem; align-items: center; }
 .vit-pastille { display: inline-block; padding: .25rem .8rem; border-radius: 999px; background: #dcebf7; color: #0e3a5f; font-weight: 600; font-size: .85rem; }
 .vit-hero h1 { font-size: clamp(2.1rem, 4.6vw, 3.6rem); line-height: 1.08; letter-spacing: -.02em; margin: .9rem 0 1rem; color: #0e3a5f; font-weight: 800; }
-.vit-hero h1 em { font-style: normal; background: linear-gradient(100deg, #0e3a5f, #f28c28); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vit-hero h1 em { font-style: normal; background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #f28c28; }
 .vit-hero p { font-size: 1.15rem; color: #475467; max-width: 34rem; margin: 0 0 1.6rem; }
 .vit-cta { display: flex; flex-wrap: wrap; gap: .8rem; }
 .vit-cta .btn { gap: .5rem; }
@@ -2885,7 +2885,7 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .vu-main { flex: 1; min-height: 0; max-width: 1240px; width: 100%; margin: 0 auto; box-sizing: border-box; padding: 0 clamp(1rem, 4vw, 3rem); display: grid; grid-template-columns: 1.1fr 1fr; gap: 2.5rem; align-items: center; }
 .vu-gauche { display: grid; gap: .8rem; justify-items: start; }
 .vu-gauche h1 { font-size: clamp(1.8rem, 3.4vw, 3rem); line-height: 1.08; letter-spacing: -.02em; margin: 0; color: #0e3a5f; font-weight: 800; display: block; }
-.vu-gauche h1 em { font-style: normal; background: linear-gradient(100deg, #0e3a5f, #f28c28); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vu-gauche h1 em { font-style: normal; background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #f28c28; }
 .vu-gauche p { margin: 0; color: #475467; font-size: 1.05rem; max-width: 34rem; }
 .vu-metiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; width: 100%; margin: .3rem 0; }
 .vu-metier { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .9rem .7rem; text-align: center; background: #fff; border: 1px solid #e3e8ef; border-radius: 16px; color: #0e3a5f; text-decoration: none; box-shadow: 0 6px 18px rgba(16, 24, 40, .06); transition: transform .18s, border-color .18s, box-shadow .18s; }
@@ -3106,7 +3106,7 @@ td.rt-msg { text-overflow: clip !important; white-space: normal !important; over
 .vit-gestion { color: #f28c28; font-weight: 600; }
 .shell main .tabs .tab.on { border-top-color: #f28c28; }
 .tab.on { border-bottom-color: #f28c28; }
-.vit-hero h1 em { background: linear-gradient(100deg, #0e3a5f, #f28c28); -webkit-background-clip: text; background-clip: text; }
+.vit-hero h1 em { background: none; color: #f28c28; }
 .sb-item.active { box-shadow: inset 3px 0 0 #f28c28; }
 .tile.primary { box-shadow: inset 0 -4px 0 #f28c28; }
 a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offset: 2px; }
