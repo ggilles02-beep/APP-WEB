@@ -3221,3 +3221,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 
 /* Module affiché en haut : en majuscules comme les boutons du menu (GYL 18 déc.) */
 .crumb-mod { text-transform: uppercase; letter-spacing: .02em; font-size: .9rem; }
+
+/* Symbole Rivtek à la place de la lettre dans le carré du menu (maquette validée par GYL le 18 déc.) */
+.sb-logo { background: transparent; box-shadow: none; padding: 0; overflow: hidden; }
+.sb-logo img { width: 100%; height: 100%; display: block; border-radius: inherit; }

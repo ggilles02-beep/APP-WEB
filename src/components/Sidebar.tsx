@@ -119,7 +119,7 @@ export default function AppChrome({ modules, shopName, metierLabel, userName, ro
   const nav = (
     <>
       <div className="sb-brand">
-        <div className="sb-logo">{shopName.charAt(0).toUpperCase()}</div>
+        <div className="sb-logo"><img src="/logo/rivtek-gestion-icone.svg" alt="" width={40} height={40} /></div>
         <div>
           <b>{shopName}</b>
           <small>{metierLabel}</small>
