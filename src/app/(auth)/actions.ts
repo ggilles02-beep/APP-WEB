@@ -9,6 +9,7 @@ import { createSession, destroySession } from "@/lib/auth";
 import { createTenant } from "@/lib/onboarding";
 import { METIERS } from "@/lib/metiers";
 import { logEvent } from "@/lib/events";
+import { verifierTotp } from "@/lib/totp";
 
 /** Adresse de retour après connexion : seulement /caisse (lien direct du front office), sinon l'accueil. */
 const suiteSure = (v: FormDataEntryValue | null) => (/^\/caisse(\/[a-z0-9-]*)?$/.test(String(v ?? "")) ? String(v) : "/app");
@@ -59,6 +60,16 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     echecs.set(email, { n: c.n + 1, debut: c.debut });
     if (user) await logEvent({ tenantId: user.tenantId, userId: user.id, userName: user.name, type: "connexion_echec", message: "Échec de connexion" });
     return { error: "E-mail ou mot de passe incorrect" };
+  }
+  if (user.totpActif && user.totpSecret) {
+    const code = String(form.get("code") ?? "").trim();
+    if (!code) return { error: "Saisis le code à 6 chiffres de ton application d'authentification." };
+    if (!verifierTotp(user.totpSecret, code)) {
+      const c = echecs.get(email) ?? { n: 0, debut: Date.now() };
+      echecs.set(email, { n: c.n + 1, debut: c.debut });
+      await logEvent({ tenantId: user.tenantId, userId: user.id, userName: user.name, type: "connexion_echec", message: "Échec de connexion : code de vérification incorrect" });
+      return { error: "Code de vérification incorrect" };
+    }
   }
   echecs.delete(email);
   await createSession(user.id, user.tenantId);

@@ -26,6 +26,10 @@ function Formulaire() {
           <label htmlFor="password">Mot de passe</label>
           <input id="password" name="password" type="password" required />
         </div>
+        <div className="field">
+          <label htmlFor="code">Code de vérification <span className="muted">(si la double authentification est activée)</span></label>
+          <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} />
+        </div>
         <div className="row">
           <button className="btn btn-primary" disabled={pending}>
             {pending ? "Connexion…" : "Se connecter"}

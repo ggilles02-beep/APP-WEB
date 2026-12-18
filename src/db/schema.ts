@@ -42,6 +42,9 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     role: text("role").notNull().default("vendeur"), // gerant | vendeur
     active: boolean("active").notNull().default(true),
+    // Double authentification (TOTP, lib/totp.ts) : facultative, par utilisateur.
+    totpSecret: text("totp_secret"),
+    totpActif: boolean("totp_actif").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],
