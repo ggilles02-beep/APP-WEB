@@ -18,11 +18,11 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   const s = sql(`select id from sales where tenant_id='${tenant}' and caisse_number is not null order by created_at desc limit 1`);
   const tot = sql(`select total_cents from sales where id='${s}'`);
   try {
-    sql(`update sales set total_cents=total_cents+1 where id='${s}'`);
+    sql(`set caisse.restauration='on'; update sales set total_cents=total_cents+1 where id='${s}'`);
     await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
     t = await p.locator("body").innerText();
     v("altération détectée", /anomalie/.test(t) && /ne correspond pas/.test(t));
-  } finally { sql(`update sales set total_cents=${tot} where id='${s}'`); }
+  } finally { sql(`set caisse.restauration='on'; update sales set total_cents=${tot} where id='${s}'`); }
   await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
   v("remise en état : chaîne intacte", /Chaîne intacte/.test(await p.locator("body").innerText()));
   // ticket en version 2 : règlement, client et arrondi dans l'empreinte
@@ -36,15 +36,15 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   v("chaîne intacte avec le ticket v2", /Chaîne intacte/.test(await p.locator("body").innerText()));
   const pay = sql(`select id||':'||amount_cents||':'||method from payments where sale_id='${s2}' limit 1`).split(":");
   try {
-    sql(`update payments set method='cb' where id='${pay[0]}'`);
+    sql(`set caisse.restauration='on'; update payments set method='cb' where id='${pay[0]}'`);
     await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
     v("règlement modifié en base : rupture détectée", /anomalie/.test(await p.locator("body").innerText()));
-  } finally { sql(`update payments set method='${pay[2]}' where id='${pay[0]}'`); }
+  } finally { sql(`set caisse.restauration='on'; update payments set method='${pay[2]}' where id='${pay[0]}'`); }
   try {
-    sql(`update sales set extra = extra || '{"arrondi":"-3"}'::jsonb where id='${s2}'`);
+    sql(`set caisse.restauration='on'; update sales set extra = extra || '{"arrondi":"-3"}'::jsonb where id='${s2}'`);
     await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
     v("arrondi modifié en base : rupture détectée", /anomalie/.test(await p.locator("body").innerText()));
-  } finally { sql(`update sales set extra = extra - 'arrondi' where id='${s2}'`); }
+  } finally { sql(`set caisse.restauration='on'; update sales set extra = extra - 'arrondi' where id='${s2}'`); }
   await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
   v("remis en état : chaîne intacte", /Chaîne intacte/.test(await p.locator("body").innerText()));
   // annulation d'un ticket v2 : le ticket d'annulation (règlements inversés) est chaîné et vérifiable
@@ -60,10 +60,10 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   const ev = sql(`select id from events where tenant_id='${tenant}' and seq is not null order by seq desc offset 1 limit 1`);
   const msg = sql(`select message from events where id='${ev}'`).replace(/'/g, "''");
   try {
-    sql(`update events set message = message || ' (modifié)' where id='${ev}'`);
+    sql(`set caisse.restauration='on'; update events set message = message || ' (modifié)' where id='${ev}'`);
     await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
     v("évènement modifié en base : rupture détectée", /Évènement modifié/.test(await p.locator("body").innerText()));
-  } finally { sql(`update events set message='${msg}' where id='${ev}'`); }
+  } finally { sql(`set caisse.restauration='on'; update events set message='${msg}' where id='${ev}'`); }
   await p.goto(base + "/app/parametres/integrite"); await p.waitForTimeout(1500);
   v("journal remis en état", /Journal intact/.test(await p.locator("body").innerText()));
   await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/integrite-journal-1366.png" });

@@ -28,14 +28,14 @@ export type ParamsEpuration = { moisJournal: number; joursRapports: number };
 export type ApercuEpuration = { journal: number; rapports: number };
 
 export async function apercuEpuration(tenantId: string, p: ParamsEpuration): Promise<ApercuEpuration> {
-  const j = await pool.query<{ n: string }>(`select count(*) n from events where tenant_id = $1 and created_at < now() - ($2 || ' months')::interval and not (type = any($3))`, [tenantId, String(p.moisJournal), JOURNAL_CONSERVE]);
+  const j = await pool.query<{ n: string }>(`select count(*) n from events where tenant_id = $1 and created_at < now() - ($2 || ' months')::interval and seq is null and not (type = any($3))`, [tenantId, String(p.moisJournal), JOURNAL_CONSERVE]);
   const r = await pool.query<{ n: string }>(`select count(*) n from preferences where tenant_id = $1 and cle like 'rapport:%' and (valeur->>'date')::timestamptz < now() - ($2 || ' days')::interval`, [tenantId, String(p.joursRapports)]);
   return { journal: Number(j.rows[0].n), rapports: Number(r.rows[0].n) };
 }
 
 export async function epurer(tenantId: string, p: ParamsEpuration, quoi: { journal: boolean; rapports: boolean }) {
   const out = { journal: 0, rapports: 0 };
-  if (quoi.journal) out.journal = (await pool.query(`delete from events where tenant_id = $1 and created_at < now() - ($2 || ' months')::interval and not (type = any($3))`, [tenantId, String(p.moisJournal), JOURNAL_CONSERVE])).rowCount ?? 0;
+  if (quoi.journal) out.journal = (await pool.query(`delete from events where tenant_id = $1 and created_at < now() - ($2 || ' months')::interval and seq is null and not (type = any($3))`, [tenantId, String(p.moisJournal), JOURNAL_CONSERVE])).rowCount ?? 0;
   if (quoi.rapports) out.rapports = (await pool.query(`delete from preferences where tenant_id = $1 and cle like 'rapport:%' and (valeur->>'date')::timestamptz < now() - ($2 || ' days')::interval`, [tenantId, String(p.joursRapports)])).rowCount ?? 0;
   return out;
 }

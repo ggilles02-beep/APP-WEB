@@ -194,6 +194,8 @@ export async function restaurerEspace(tenantId: string, c: Contenu) {
   let lignes = 0;
   try {
     await client.query("begin");
+    // Les déclencheurs de protection NF525 (tickets, règlements, journal chaîné) laissent passer la restauration, et elle seule : le réglage ne vaut que pour cette transaction.
+    await client.query("set local caisse.restauration = 'on'");
     for (const t of [...tabs].reverse()) await client.query(`delete from ${q(t.nom)} where ${filtre(t)}`, [tenantId]);
     for (const t of tabs) {
       const rows = c.tables[t.nom];

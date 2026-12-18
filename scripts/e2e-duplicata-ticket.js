@@ -31,6 +31,6 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.goto(base + `/app/ticket/${sid}?apercu=1`); await p.waitForTimeout(800);
   await p.screenshot({ path: "/mnt/project-files/caisse-web/captures/ticket-duplicata-1920.png" });
   v("ticket et chaîne inchangés", sql(`select hash||prev_hash from sales where id='${sid}'`) === hash0);
-  sql(`delete from events where tenant_id='${tenant}' and type='ticket' and message like '%impression n°%' and created_at > now() - interval '10 minutes'`);
+  /* journal chaîné : pas de nettoyage des évènements */
   console.log(ko ? `${ko} KO` : "TOUT OK"); await b.close(); process.exit(0);
 })();

@@ -68,7 +68,7 @@ const CAP = "/mnt/project-files/caisse-web/captures/";
       await p.screenshot({ path: CAP + `ticket-editeur-${w}.png` });
     }
   } finally {
-    sql(`delete from events where tenant_id='${tenant}' and type='ticket' and message like '%impression n°%' and created_at > now() - interval '10 minutes'`);
+    /* journal chaîné : pas de nettoyage des évènements */
     if (pid) sql(`update products set profile='${ancien.replace(/'/g, "''")}'::jsonb where id='${pid}'`);
   }
   console.log(ko ? `${ko} KO` : "TOUT OK"); await b.close(); process.exit(0);

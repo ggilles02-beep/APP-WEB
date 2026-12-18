@@ -11,7 +11,7 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   const tenant = sql("select tenant_id from users where email='" + email + "'");
   // 1. Consultation d'un ticket : aperçu, choix du modèle facture
   const s = sql(`select id from sales s where tenant_id='${tenant}' and cancels_sale_id is null and customer_id is null and not exists (select 1 from sales c where c.cancels_sale_id=s.id) order by created_at desc limit 1`);
-  sql(`delete from events where tenant_id='${tenant}' and type='facture' and message like 'Facture A4 · ticket %'`);
+  /* journal chaîné : pas de nettoyage des évènements */
   await p.goto(`${base}/app/ventes/${s}`); await p.waitForTimeout(800);
   await p.click("button:has-text('Aperçu')"); await p.waitForTimeout(1500);
   v("aperçu : liste de choix du modèle (ticket par défaut)", (await p.locator('select[aria-label="Modèle d\'édition"]').inputValue()) === "m:");
@@ -58,6 +58,6 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     sql(`update tenants set settings = jsonb_set(settings, '{caisses,0,sale,defaultCustomerId}', '""') where id='${tenant}'`);
   if (!avant) sql(`update tenants set settings = settings - 'posLayout' where id='${tenant}'`);
   sql(`delete from tiers where tenant_id='${tenant}' and name='Société Test Aperçu'`);
-  sql(`delete from events where tenant_id='${tenant}' and type='facture' and message like '%Société Test Aperçu%'`);
+  /* journal chaîné : pas de nettoyage des évènements */
   console.log(ko ? ko + " KO" : "tout est bon"); await b.close(); process.exit(ko ? 1 : 0);
 })();

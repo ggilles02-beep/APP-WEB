@@ -11,7 +11,7 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
   const tenant = sql("select tenant_id from users where email='" + email + "'");
   const s = sql(`select id||'|'||number||'|'||coalesce(caisse,'')||'|'||coalesce(caisse_number::text,'') from sales s where tenant_id='${tenant}' and customer_id is null and cancels_sale_id is null and not exists (select 1 from sales c where c.cancels_sale_id=s.id) order by created_at desc limit 1`).split("|");
   const [id, num, caisse, cn] = s; const ref = caisse && cn ? `${caisse}-${cn.padStart(6, "0")}` : num;
-  sql(`delete from events where tenant_id='${tenant}' and type='facture' and message like 'Facture A4 · ticket ${ref} · %'`);
+  /* journal chaîné : pas de nettoyage des évènements */
   const nbVentes = sql(`select count(*) from sales where tenant_id='${tenant}'`);
   const avant = sql(`select hash||total_cents||extra::text from sales where id='${id}'`);
   await p.goto(`${base}/app/ticket/${id}/facture`); await p.waitForTimeout(800);
