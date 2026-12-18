@@ -1,8 +1,8 @@
 // Lanceur de l'installation Windows de démonstration (Rivtek Gestion sur un seul poste).
-// Démarre la base PostgreSQL embarquée et l'application, puis ouvre le navigateur.
+// Démarre la base PostgreSQL embarquée et l'application, puis ouvre sa fenêtre (sans barre d'adresse ni onglets).
 //
-//   node lanceur.mjs                 back office dans le navigateur par défaut
-//   node lanceur.mjs --caisse        écran de caisse (front office) en plein écran, fenêtre Edge à part
+//   node lanceur.mjs                 back office dans sa propre fenêtre d'application
+//   node lanceur.mjs --caisse        écran de caisse (front office), fenêtre d'application à part
 //   node lanceur.mjs --arreter       arrête l'application et la base
 //   node lanceur.mjs --reinitialiser efface toutes les données et recrée les 3 espaces de démonstration
 //
@@ -80,19 +80,20 @@ function trouverNavigateurCaisse() {
 function ouvrirNavigateur() {
   const url = URL_APP + PAGE;
   if (SANS_NAVIGATEUR) return dire(`Application prête : ${url}`);
-  if (MODE === "caisse") {
-    const nav = trouverNavigateurCaisse();
-    if (nav) {
-      // Profil de navigateur à part : la caisse est un « poste » distinct du back office (sa propre connexion, sa caisse liée).
-      const profil = path.join(DONNEES, "profil-caisse");
-      // Fenêtre d'application avec barre de titre (Réduire, Fermer) ; plein écran par le bouton de l'appli ou F11.
-      // CAISSE_KIOSQUE=1 : mode kiosque (plein écran verrouillé, Alt+F4 pour sortir).
-      const kiosque = process.env.CAISSE_KIOSQUE === "1" || args.includes("--kiosque");
-      spawn(nav, [`--app=${url}`, ...(kiosque ? ["--kiosk"] : []), `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check"], { detached: true, stdio: "ignore" }).unref();
-      dire(kiosque ? "Écran de caisse ouvert en mode kiosque (Alt+F4 pour le fermer)." : "Écran de caisse ouvert dans sa propre fenêtre (F11 ou le bouton de l'appli pour le plein écran).");
-      return;
-    }
+  // Back office et caisse s'ouvrent chacun dans sa propre fenêtre d'application (Edge --app, présent sur tout
+  // Windows 10/11) : pas de barre d'adresse, pas d'onglets ; titre et icône sont ceux de Rivtek Gestion.
+  // Chaque fenêtre a son profil à part : la caisse est un « poste » distinct du back office (sa connexion, sa caisse liée).
+  const nav = trouverNavigateurCaisse();
+  if (nav) {
+    const caisse = MODE === "caisse";
+    const profil = path.join(DONNEES, caisse ? "profil-caisse" : "profil-backoffice");
+    // CAISSE_KIOSQUE=1 ou --kiosque (caisse seulement) : plein écran verrouillé, Alt+F4 pour sortir.
+    const kiosque = caisse && (process.env.CAISSE_KIOSQUE === "1" || args.includes("--kiosque"));
+    spawn(nav, [`--app=${url}`, ...(kiosque ? ["--kiosk"] : ["--start-maximized"]), `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check"], { detached: true, stdio: "ignore" }).unref();
+    dire(kiosque ? "Écran de caisse ouvert en mode kiosque (Alt+F4 pour le fermer)." : `${caisse ? "Écran de caisse" : "Back office"} ouvert dans sa propre fenêtre (F11 pour le plein écran).`);
+    return;
   }
+  // Ni Edge ni Chrome (rare) : navigateur par défaut, en dernier recours.
   if (WIN) spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true }).unref();
   else spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
   dire(`Ouvert dans le navigateur : ${url}`);
@@ -137,7 +138,7 @@ if (MODE === "reinitialiser") {
   }
   dire("Réinitialisation de la démonstration : arrêt de Rivtek Gestion…");
   await demanderArret();
-  for (const d of [BASE, path.join(DONNEES, "profil-caisse"), path.join(DONNEES, "demo-creee")]) {
+  for (const d of [BASE, path.join(DONNEES, "profil-caisse"), path.join(DONNEES, "profil-backoffice"), path.join(DONNEES, "demo-creee")]) {
     for (let i = 0; i < 10; i++) {
       try { fs.rmSync(d, { recursive: true, force: true }); break; } catch { await pause(1000); }
     }
@@ -157,7 +158,7 @@ const verrou = await new Promise((ok) => {
   controle.listen(conf.portControle, "127.0.0.1", () => ok(true));
 });
 if (!verrou) {
-  dire("Rivtek Gestion est déjà lancé : ouverture du navigateur.");
+  dire("Rivtek Gestion est déjà lancé : ouverture de la fenêtre.");
   for (let i = 0; i < 120 && !(await appRepond()); i++) await pause(1000);
   ouvrirNavigateur();
   await pause(500);

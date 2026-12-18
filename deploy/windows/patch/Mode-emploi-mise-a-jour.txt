@@ -23,7 +23,9 @@ retour, nouveau nom Rivtek Gestion, corrections d'alignement.
     2) sauvegarde le programme ET la base (dossier des données, « avant-mise-a-jour »),
     3) remplace le programme,
     4) met les tables à jour (données gardées).
-- Compter une à deux minutes. À la fin, laisser cochée « Relancer Rivtek Gestion ».
+- Compter une à deux minutes. Rien ne s'ouvre à la fin : relancer avec l'icône
+  « Rivtek Gestion - Back office » du bureau. Le logiciel s'ouvre maintenant dans sa propre
+  fenêtre, sans navigateur (pas de barre d'adresse ni d'onglets).
 
 2. SI ÇA ÉCHOUE
 - Le patch remet tout seul l'ancienne version (programme et base) : le logiciel

@@ -38,9 +38,8 @@ VIAddVersionKey "LegalCopyright" "Rivtek"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}\assistant.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Installer Rivtek Gestion (version bêta ${VERSION})"
 !define MUI_WELCOMEPAGE_TEXT "Cet assistant installe sur ce poste le back office et le front office (écran de caisse) de Rivtek Gestion, logiciel de gestion et d'encaissement, avec sa propre base de données.$\r$\n$\r$\nTout reste sur cet ordinateur : rien n'est envoyé sur Internet. Trois espaces de démonstration (commerce de détail, restauration, services) sont créés au premier lancement, avec des données fictives. Le raccourci « Réinitialiser la démonstration » les remet à neuf.$\r$\n$\r$\nVersion de démonstration : ne pas utiliser pour de vraies ventes."
-!define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_TEXT "Lancer Rivtek Gestion (back office)"
-!define MUI_FINISHPAGE_RUN_FUNCTION Lancer
+; Rien n'est lancé à la fin (demande GYL 18 déc.) : démarrage seulement par les raccourcis.
+!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est installé sur ce poste.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Gestion - Back office » ou « Rivtek Gestion - Caisse » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -48,10 +47,6 @@ VIAddVersionKey "LegalCopyright" "Rivtek"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "French"
-
-Function Lancer
-  Exec '"$INSTDIR\node\node.exe" "$INSTDIR\lanceur.mjs"'
-FunctionEnd
 
 Section "Rivtek Gestion" SecPrincipale
   SectionIn RO
