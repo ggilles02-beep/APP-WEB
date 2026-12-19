@@ -25,7 +25,7 @@ import { imprimerTicket, ouvrirTiroir, tiroirAOuvrir } from "@/components/impres
 import { ouvertureTiroir } from "../ticket/actions";
 import { touchesDe } from "@/lib/touches";
 import FlashStock from "./FlashStock";
-import { libellePaiement, operationsCaisse } from "@/lib/modes-paiement";
+import { libellePaiement, modesOperation, operationsCaisse } from "@/lib/modes-paiement";
 import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
 import { PAYMENT_LABELS, type CaisseOptions, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
 import {
@@ -938,7 +938,7 @@ export default function Pos(props: {
   async function validerOperation() {
     const m = parseEuros(opForm.montant);
     if (!opChoisie) return setOpForm({ ...opForm, err: "Choisis une opération." });
-    const r = await enregistrerOperationCaisse({ caisse: caisse.code, operation: opChoisie.code, montantCents: m, reglement: opForm.reglement || opChoisie.mode, commentaire: opForm.commentaire });
+    const r = await enregistrerOperationCaisse({ caisse: caisse.code, operation: opChoisie.code, montantCents: m, reglement: opForm.reglement || modesOperation(settings, opChoisie)[0] || opChoisie.mode, commentaire: opForm.commentaire });
     if (!r.ok) return setOpForm({ ...opForm, err: r.error ?? "Erreur" });
     setOpWin(false);
     setFlash(`Opération « ${opChoisie.label} » enregistrée (${opChoisie.sens === "sortie" ? "-" : "+"}${euros(m)}).`);
@@ -1016,15 +1016,15 @@ export default function Pos(props: {
           <div className="modal op-caisse" role="dialog" aria-modal="true" aria-label="Opération de caisse">
             <h2 style={{ marginTop: 0 }}>Opération de caisse</h2>
             <div className="field"><label htmlFor="op_code">Opération</label>
-              <select id="op_code" value={opForm.code} onChange={(e) => { const o = OPS.find((x) => x.code === e.target.value); setOpForm({ ...opForm, code: e.target.value, reglement: o?.mode ?? "" }); }}>
+              <select id="op_code" value={opForm.code} onChange={(e) => { const o = OPS.find((x) => x.code === e.target.value); setOpForm({ ...opForm, code: e.target.value, reglement: o ? modesOperation(settings, o)[0] ?? o.mode : "" }); }}>
                 {OPS.map((o) => <option key={o.code} value={o.code}>{o.abrev ? `${o.abrev} · ` : ""}{o.label} ({o.sens === "sortie" ? "sortie" : "entrée"}, {libellePaiement(settings, o.mode)})</option>)}
               </select>
             </div>
             <div className="field"><label htmlFor="op_montant">Montant (€)</label><input id="op_montant" inputMode="decimal" autoFocus value={opForm.montant} onChange={(e) => setOpForm({ ...opForm, montant: e.target.value })} /></div>
-            {opChoisie?.reglementLibre && (
+            {opChoisie && modesOperation(settings, opChoisie).length > 1 && (
               <div className="field"><label htmlFor="op_reglement">Règlement</label>
                 <select id="op_reglement" value={opForm.reglement} onChange={(e) => setOpForm({ ...opForm, reglement: e.target.value })}>
-                  {[...new Set([opChoisie.mode, ...MODES])].map((m) => <option key={m} value={m}>{libellePaiement(settings, m)}</option>)}
+                  {modesOperation(settings, opChoisie).map((m) => <option key={m} value={m}>{libellePaiement(settings, m)}</option>)}
                 </select>
               </div>
             )}

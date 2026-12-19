@@ -99,7 +99,7 @@ export async function supprimerMode(f: FormData) {
     const m = modesPaiement(s).find((x) => x.code === code);
     if (!m || m.fourni) return "Ce mode ne peut pas être supprimé.";
     if (n || o) return "Mode déjà utilisé : décoche « Actif » pour ne plus le proposer.";
-    if (operationsCaisse(s).some((x) => x.mode === code)) return "Mode lié à une opération de caisse.";
+    if (operationsCaisse(s).some((x) => x.mode === code || x.modes?.includes(code))) return "Mode lié à une opération de caisse.";
     s.company!.modesPaiement = (s.company!.modesPaiement ?? []).filter((x: ModePaiement) => x.code !== code);
     s.paymentMethods = s.paymentMethods.filter((x) => x !== code);
     if (!s.paymentMethods.length) s.paymentMethods = ["especes"];
@@ -108,15 +108,17 @@ export async function supprimerMode(f: FormData) {
 
 const lireOp = (f: FormData, p: string, s: TenantSettings, code: string, pris: Set<string>): OperationCaisse | string => {
   const label = str(f, `${p}label`).slice(0, 40);
-  const mode = str(f, `${p}mode`);
+  const connus = modesPaiement(s).map((m) => m.code);
+  const modes = [...new Set(f.getAll(`${p}modes`).map(String))].filter((m) => connus.includes(m));
   if (!label) return "Libellé obligatoire.";
-  if (!modesPaiement(s).some((m) => m.code === mode)) return "Mode de paiement inconnu.";
+  if (!modes.length) return "Coche au moins un mode de paiement.";
+  const mode = modes[0];
   let abrev = str(f, `${p}abrev`).toUpperCase();
   if (!abrev) abrev = proposerAbrev(label, pris);
   if (!ABREV_OP_RE.test(abrev)) return `Code « ${abrev} » : 2 à 5 lettres (A à Z), sans chiffre ni symbole.`;
   if (pris.has(abrev)) return `Le code ${abrev} est déjà pris par une autre opération.`;
   pris.add(abrev);
-  return { code, abrev, label, sens: str(f, `${p}sens`) === "sortie" ? "sortie" : "entree", mode, reglementLibre: f.get(`${p}libre`) === "on", commentaire: f.get(`${p}comm`) === "on", actif: f.get(`${p}actif`) === "on" };
+  return { code, abrev, label, sens: str(f, `${p}sens`) === "sortie" ? "sortie" : "entree", mode, modes, reglementLibre: false, commentaire: f.get(`${p}comm`) === "on", actif: f.get(`${p}actif`) === "on" };
 };
 
 export async function enregistrerOperations(f: FormData) {
@@ -169,7 +171,7 @@ export async function ajouterOperationsTypes() {
   }, "/app/parametres/operations-caisse", "Opérations de caisse types ajoutées");
 }
 
-/** Import d'un fichier CSV (séparateur « ; » ou « , ») : colonnes Code, Libellé, puis Sens (entrée/sortie) et Mode facultatifs. */
+/** Import d'un fichier CSV (séparateur « ; » ou « , ») : colonnes Code, Libellé, puis Sens (entrée/sortie) et Mode facultatifs (plusieurs modes séparés par « | », ex. especes|cb). */
 export async function importerOperations(f: FormData) {
   const fichier = f.get("fichier");
   const texte = fichier instanceof File ? await fichier.text() : "";
@@ -185,11 +187,13 @@ export async function importerOperations(f: FormData) {
       const [c, lib, sens, mode] = l.split(sep).map((x) => x.trim().replace(/^"|"$/g, ""));
       const abrev = (c ?? "").toUpperCase();
       if (!ABREV_OP_RE.test(abrev) || !lib || abrevs.has(abrev)) continue; // en-tête, doublon ou ligne invalide : ignorée
-      const m = modesPaiement(s).some((x) => x.code === mode) ? mode : "especes";
+      const connus = modesPaiement(s).map((x) => x.code);
+      const liste = [...new Set((mode ?? "").split(/[|+/]/).map((x) => x.trim()).filter((x) => connus.includes(x)))];
+      const m = liste[0] ?? "especes";
       let code = abrev.toLowerCase();
       while (codes.has(code)) code += "_";
       abrevs.add(abrev); codes.add(code);
-      ops.push({ code, abrev, label: lib.slice(0, 40), sens: /^sortie/i.test(sens ?? "") ? "sortie" : "entree", mode: m, reglementLibre: false, commentaire: false, actif: true });
+      ops.push({ code, abrev, label: lib.slice(0, 40), sens: /^sortie/i.test(sens ?? "") ? "sortie" : "entree", mode: m, modes: liste.length > 1 ? liste : undefined, reglementLibre: false, commentaire: false, actif: true });
       ajoutees++;
     }
     if (!ajoutees) return "Aucune opération à ajouter : colonnes attendues Code (2 à 5 lettres), Libellé, puis Sens et Mode facultatifs.";

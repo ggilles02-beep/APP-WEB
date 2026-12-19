@@ -206,6 +206,25 @@ export const cloturesPeriodiques = pgTable(
   (t) => [uniqueIndex("clotures_periodiques_periode_idx").on(t.tenantId, t.type, t.periode)],
 );
 
+// Familles comptables des articles (comptes de ventes, d'achats et de TVA) ; l'article y est rattaché par son code (profile.familleComptable).
+export const famillesComptables = pgTable(
+  "familles_comptables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    label: text("label").notNull(),
+    compteVente: text("compte_vente").notNull().default(""),
+    compteAchat: text("compte_achat").notNull().default(""),
+    compteTvaVente: text("compte_tva_vente").notNull().default(""),
+    compteTvaAchat: text("compte_tva_achat").notNull().default(""),
+    compteStock: text("compte_stock").notNull().default(""),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("familles_comptables_code_idx").on(t.tenantId, t.code)],
+);
+
 // Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
 export const caisseCompteurs = pgTable(
   "caisse_compteurs",

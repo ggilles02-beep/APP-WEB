@@ -1,3 +1,6 @@
+import { codesExistants } from "@/lib/codes";
+import { tauxProposes, tvaDossier } from "@/lib/tva";
+import { famillesComptables, usageFamillesComptables } from "@/lib/familles-comptables";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
@@ -14,7 +17,7 @@ import {
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
 import { MasquesTable } from "@/components/MasquesTable";
-import { importData, saveComptes, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique } from "../actions";
+import { importData, saveComptes, saveFamillesComptables, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique, saveTvaDossier } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -29,7 +32,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     redirect(`${SOCIETE_BASE}/${parent}?${q.toString()}`);
   }
   const onglets = ONGLETS_RUBRIQUE[slugUrl];
-  const slug = onglets?.some((o) => o.slug === sp.onglet) ? (sp.onglet as string) : slugUrl;
+  const slug = onglets?.some((o) => o.slug === sp.onglet) ? (sp.onglet as string) : onglets?.some((o) => o.slug === slugUrl) ? slugUrl : onglets?.[0]?.slug ?? slugUrl;
   const { user, tenant } = await requireManager();
   const found = findRubrique(slug);
   if (!found || found.rub.kind === "soon") notFound();
@@ -39,9 +42,15 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   const s = tenant.settings;
 
   let body: React.ReactNode;
-  if (rub.kind === "form") body = <GenericForm rub={rub} s={s} />;
+  if (rub.kind === "form") body = (
+    <>
+      <GenericForm rub={rub} s={s} exist={rub.slug === "clients" ? await codesExistants(tenant.id) : undefined} />
+      {rub.slug === "preferences" && <TvaDossierForm s={s} tenantId={tenant.id} />}
+    </>
+  );
   else if (slug === "coordonnees") body = <Coordonnees s={s} name={tenant.name} />;
   else if (slug === "comptes") body = <ComptesForm s={s} />;
+  else if (slug === "familles-comptables") body = await FamillesComptablesPage({ tenantId: tenant.id, erreur: sp.erreur });
   else if (slug === "passation") body = <Passation s={s} />;
   else if (slug === "etablissements") body = <Etablissements s={s} />;
   else if (slug === "listes-clients") body = await Listes({ s, tenantId: tenant.id });
@@ -72,6 +81,15 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     email: "Un compte existe déjà avec cette adresse e-mail.",
     mdp: "Le nouveau mot de passe doit faire au moins 10 caractères.",
     fichier: "Choisis un fichier CSV.",
+    "longueur-borne": "La longueur d'un code doit être comprise entre 3 et 10 chiffres.",
+    "longueur-baisse": "Des codes existent déjà : leur longueur ne peut plus être réduite, seulement agrandie.",
+    "seuil-maxi": "Le seuil maxi doit être supérieur au seuil bas (ou 0 pour ne pas en avoir).",
+    "tva-aucune": "Coche au moins un taux de TVA disponible.",
+    "compte-borne": "La longueur des comptes doit être comprise entre 6 et 10 chiffres.",
+    "compte-baisse": "La longueur des comptes ne peut plus être réduite, seulement agrandie.",
+    "compte-confirm": "Coche la confirmation pour agrandir la longueur des comptes.",
+    "compte-long": "Un compte saisi dépasse la longueur des comptes réglée.",
+    "longueur-confirm": "Coche la confirmation pour agrandir la longueur des codes.",
     taille: "Fichier trop volumineux (2 Mo maximum).",
   };
   return (
@@ -96,15 +114,15 @@ function Applied({ f }: { f: SocField }) {
   if (f.hint) return <small>{f.hint}{!f.applied && " Bientôt pris en compte."}</small>;
   return f.applied ? null : <small>Bientôt pris en compte</small>;
 }
-function GenericForm({ rub, s }: { rub: SocRubrique; s: TenantSettings }) {
+function GenericForm({ rub, s, exist }: { rub: SocRubrique; s: TenantSettings; exist?: { client: number; fournisseur: number } }) {
   const fields = rub.fields ?? [];
   return (
     <form action={saveRubrique} className="card soc-card">
       <input type="hidden" name="slug" value={rub.slug} />
       {rub.intro && <p className="muted">{rub.intro}</p>}
-      <div className="grid2">
+      <div className={rub.slug === "preferences" ? "grid2 pref-serre" : "grid2"}>
         {fields.map((f) => {
-          const v = soc(s, rub.slug, f.key);
+          const v = soc(s, rub.slug, f.key) ?? (rub.slug === "preferences" ? soc(s, "defaut", f.key) : undefined);
           if (f.type === "bool")
             return (
               <label key={f.key} className="chk" style={{ gridColumn: "1 / -1" }}>
@@ -123,14 +141,38 @@ function GenericForm({ rub, s }: { rub: SocRubrique; s: TenantSettings }) {
               ) : f.type === "textarea" ? (
                 <textarea name={f.key} rows={4} defaultValue={String(v ?? "")} />
               ) : (
-                <input name={f.key} type={f.type === "number" ? "number" : f.type} step="any" defaultValue={v === undefined ? "" : String(v)} />
+                <input name={f.key} type={f.type === "number" ? "number" : f.type} step={f.key.startsWith("longueur") ? 1 : "any"} {...(f.key.startsWith("longueur") ? { min: exist && (f.key === "longueurF" ? exist.fournisseur : exist.client) > 0 ? Number(v ?? 0) || 3 : 3, max: 10 } : {})} defaultValue={v === undefined ? "" : String(v)} />
               )}
               <span className="soc-hint"><Applied f={f} /></span>
             </div>
           );
         })}
       </div>
+      {exist && (exist.client > 0 || exist.fournisseur > 0) && (
+        <label className="chk"><input type="checkbox" name="confirmLongueur" /><span>Je confirme l'agrandissement d'une longueur de code : {exist.client} code(s) client et {exist.fournisseur} code(s) fournisseur existent déjà, ils ne changent pas, et la longueur ne pourra plus diminuer.</span></label>
+      )}
       <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+// ---------- TVA du dossier (Paramètres par défaut > Préférences) ----------
+async function TvaDossierForm({ s, tenantId }: { s: TenantSettings; tenantId: string }) {
+  const dossier = tvaDossier(s);
+  const suivent = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenantId} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`)).rows[0]?.n ?? 0);
+  const propres = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenantId} and coalesce(profile ->> 'tvaPropre', '') = 'true'`)).rows[0]?.n ?? 0);
+  const taux = tauxProposes(s);
+  return (
+    <form action={saveTvaDossier} className="card soc-card tva-dossier" style={{ marginTop: ".6rem" }}>
+      <h3 style={{ margin: "0 0 .3rem" }}>TVA du dossier</h3>
+      <table className="tva-table">
+        <thead><tr><th></th>{taux.map((r) => <th key={r}>{rate(r)}</th>)}</tr></thead>
+        <tbody>
+          <tr><th>Disponible</th>{taux.map((r) => <td key={r}><input type="checkbox" name={`vr_${r}`} defaultChecked={s.vatRates.includes(r)} aria-label={`Taux ${rate(r)} disponible`} /></td>)}</tr>
+          <tr><th>TVA du dossier (proposée pour un nouvel article)</th>{taux.map((r) => <td key={r}><input type="radio" name="vatDefault" value={r} defaultChecked={r === dossier} aria-label={`TVA du dossier ${rate(r)}`} /></td>)}</tr>
+        </tbody>
+      </table>
+      <div className="tva-pied"><button className="btn btn-primary">Enregistrer la TVA</button><small className="muted">{suivent} article(s) suivent la TVA du dossier ; {propres} article(s) ont un taux propre.</small></div>
     </form>
   );
 }
@@ -193,6 +235,8 @@ function ComptesForm({ s }: { s: TenantSettings }) {
   return (
     <form action={saveComptes} className="card dim-page">
       <div className="grid2">
+        <div className="field"><label>Nombre de chiffres des comptes (6 à 10, ne peut qu'augmenter)</label><input name="longueur" type="number" min={c.longueur} max={10} defaultValue={c.longueur} className="acc" /></div>
+        <label className="chk"><input type="checkbox" name="confirmLongueur" /><span>Je confirme l'agrandissement : tous les comptes (généraux et familles comptables) sont complétés de zéros à droite, et la longueur ne pourra plus diminuer.</span></label>
         <div className="field"><label>Code du journal des ventes</label><Acc n="journal" v={c.journal} /></div>
         <div className="field"><label>Compte client divers</label><Acc n="clientDivers" v={c.clientDivers} /></div>
       </div>
@@ -217,6 +261,15 @@ function ComptesForm({ s }: { s: TenantSettings }) {
         </tbody>
       </table>
         </section>
+      </div>
+      <h3>Comptes auxiliaires des clients et des fournisseurs</h3>
+      <div className="grid2">
+        <div className="field"><label>Compte collectif clients</label><Acc n="collectifClient" v={c.collectifClient} /></div>
+        <div className="field"><label>Compte collectif fournisseurs</label><Acc n="collectifFournisseur" v={c.collectifFournisseur} /></div>
+        <div className="field"><label>Préfixe auxiliaire clients</label><input name="auxPrefixeClient" defaultValue={c.auxPrefixeClient} className="acc" maxLength={6} /></div>
+        <div className="field"><label>Préfixe auxiliaire fournisseurs</label><input name="auxPrefixeFournisseur" defaultValue={c.auxPrefixeFournisseur} className="acc" maxLength={6} /></div>
+        <div className="field"><label>Longueur du code auxiliaire</label><input name="auxLongueur" type="number" min={3} max={10} defaultValue={c.auxLongueur} className="acc" /></div>
+        <label className="se-chk"><input type="checkbox" name="auxAuto" defaultChecked={c.auxAuto} /> Code auxiliaire automatique (sinon saisi à la main, unique)</label>
       </div>
       <h3>Écarts de caisse</h3>
       <div className="grid2">
@@ -518,8 +571,9 @@ async function Utilisateurs({ s, tenantId, me }: { s: TenantSettings; tenantId: 
 // ---------- Journal des évènements ----------
 async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
   const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "");
-  const du = valid(sp.du);
-  const au = valid(sp.au);
+  const auj = todayParis();
+  const du = sp.du === undefined ? auj : valid(sp.du);
+  const au = sp.au === undefined ? auj : valid(sp.au);
   const type = sp.type && EVENT_TYPES[sp.type] ? sp.type : "";
   const e = schema.events;
   const conds: SQL[] = [eq(e.tenantId, tenantId)];
@@ -558,5 +612,38 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
       </ZoneAjustee>
       <p className="muted" style={{ fontSize: ".85rem" }}>Les 300 derniers évènements sont affichés. Le journal ne peut être ni modifié ni effacé.</p>
     </>
+  );
+}
+
+// ---------- Familles comptables des articles ----------
+async function FamillesComptablesPage({ tenantId, erreur }: { tenantId: string; erreur?: string }) {
+  const fams = await famillesComptables(tenantId);
+  const usage = await usageFamillesComptables(tenantId);
+  const Acc = ({ n, v }: { n: string; v: string }) => <input name={n} defaultValue={v} className="acc" inputMode="numeric" maxLength={12} />;
+  const lignes = [...fams.map((f) => ({ f, id: f.id })), ...Array.from({ length: 2 }, () => ({ f: null as (typeof fams)[number] | null, id: "" }))];
+  return (
+    <form action={saveFamillesComptables} className="card dim-page pleine">
+      {erreur && <p className="err">{erreur}</p>}
+      <div className="table-wrap">
+        <table className="list soc-table fc-table">
+          <thead><tr><th>Code</th><th>Libellé</th><th>Ventes</th><th>Achats</th><th>TVA collectée</th><th>TVA déductible</th><th>Actif</th><th>Suppr.</th></tr></thead>
+          <tbody>
+            {lignes.map(({ f, id }, i) => (
+              <tr key={id || `n${i}`}>
+                <td><input type="hidden" name="fc_id" value={id} /><input name="fc_code" defaultValue={f?.code ?? ""} className="fc-code" maxLength={12} placeholder="Nouveau" /></td>
+                <td><input name="fc_label" defaultValue={f?.label ?? ""} maxLength={60} /></td>
+                <td><Acc n="fc_vente" v={f?.compteVente ?? ""} /></td>
+                <td><Acc n="fc_achat" v={f?.compteAchat ?? ""} /></td>
+                <td><Acc n="fc_tvav" v={f?.compteTvaVente ?? ""} /></td>
+                <td><Acc n="fc_tvaa" v={f?.compteTvaAchat ?? ""} /></td>
+                <td><input type="checkbox" name={`fc_actif_${i}`} defaultChecked={f ? f.active : true} /></td>
+                <td>{f && <input type="checkbox" name={`fc_del_${i}`} disabled={(usage.get(f.code) ?? 0) > 0} title={(usage.get(f.code) ?? 0) > 0 ? "Des articles y sont rattachés" : "Supprimer"} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button className="btn btn-primary">Enregistrer</button>
+    </form>
   );
 }

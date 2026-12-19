@@ -121,7 +121,7 @@ export function EtablissementForm({ e, depots, listes, nextCode, caisses, action
 
       <div className="cf-foot">
         <label className="chk"><input type="checkbox" name="closed" defaultChecked={e?.closed} /><span>Fermé<small>Établissement qui n&apos;est plus en activité</small></span></label>
-        <div className="field" style={{ margin: 0 }}><label htmlFor="f-open">Date d&apos;ouverture</label><input id="f-open" name="openedOn" type="date" defaultValue={p.openedOn ?? ""} /></div>
+        <div className="field" style={{ margin: 0 }}><label htmlFor="f-open">Date d&apos;ouverture</label><input id="f-open" name="openedOn" type="date" defaultValue={p.openedOn ?? new Date().toISOString().slice(0, 10)} /></div>
       </div>
       {e && (e.createdAt || e.updatedAt) && (
         <p className="audit">{e.createdAt ? `Créé le ${e.createdAt}${e.createdBy ? ` par ${e.createdBy}` : ""}` : ""}{e.updatedAt ? `${e.createdAt ? " · " : ""}Modifié le ${e.updatedAt}${e.updatedBy ? ` par ${e.updatedBy}` : ""}` : ""}</p>

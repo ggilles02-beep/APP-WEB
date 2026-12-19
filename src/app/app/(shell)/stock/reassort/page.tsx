@@ -7,7 +7,7 @@ import { enVente, flag } from "@/lib/articles";
 import { knownSuppliers, onOrder } from "@/lib/achats";
 import { commandeDepuisReassort } from "../achats-actions";
 
-/** Propositions de réassort : articles sous le seuil d'alerte, quantité proposée pour revenir à 2 × le seuil. */
+/** Propositions de réassort : articles sous le seuil d'alerte, quantité proposée pour revenir à 2 × le seuil (sans dépasser le seuil maxi). */
 export default async function Reassort({ searchParams }: { searchParams: Promise<{ err?: string }> }) {
   const { user, tenant, ecrire } = await requireRight("gestion");
   const { err } = await searchParams;
@@ -18,7 +18,9 @@ export default async function Reassort({ searchParams }: { searchParams: Promise
     .map((r) => {
       // Seuil propre à l'article (fiche article > Caractéristiques), sinon celui de la société.
       const own = typeof r.profile.seuilAlerte === "number" ? r.profile.seuilAlerte : null;
-      return { ...r, seuil: own ?? seuil, target: own != null ? Math.max(1, own * 2) : target };
+      const maxi = typeof r.profile.seuilMaxi === "number" ? r.profile.seuilMaxi : socNum(tenant.settings, "stock", "seuilMaxi");
+      const t = own != null ? Math.max(1, own * 2) : target;
+      return { ...r, seuil: own ?? seuil, target: maxi > 0 ? Math.min(t, maxi) : t };
     })
     .filter((r) => r.active && enVente(r.profile) && !flag(r.profile, "exclureReassort") && (r.stock ?? 0) + (ordered.get(r.id) ?? 0) <= r.seuil)
     .map((r) => ({ ...r, ordered: ordered.get(r.id) ?? 0, proposed: Math.max(1, Math.ceil(r.target - (r.stock ?? 0) - (ordered.get(r.id) ?? 0))) }));

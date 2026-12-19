@@ -21,6 +21,7 @@ import { DimSelects } from "@/components/DimSelects";
 export default async function StockDisponible({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, d } = await requireRight("gestion");
   const LOW_STOCK = socNum(tenant.settings, "stock", "seuilAlerte");
+  const MAX_STOCK = socNum(tenant.settings, "stock", "seuilMaxi");
   const sp = await searchParams;
   const { q = "", filtre = "" } = sp;
   const dc = dimCritFrom(sp);
@@ -32,6 +33,8 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
   if (q) rows = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) || r.sku?.toLowerCase().includes(q.toLowerCase()) || codeBarre(r).includes(q));
   if (filtre === "rupture") rows = rows.filter((r) => (r.stock ?? 0) <= 0);
   if (filtre === "faible") rows = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= LOW_STOCK);
+  const maxiDe = (r: (typeof rows)[number]) => { const o = (r.profile ?? {}) as Record<string, unknown>; return typeof o.seuilMaxi === "number" ? o.seuilMaxi : MAX_STOCK; };
+  if (filtre === "surstock") rows = rows.filter((r) => maxiDe(r) > 0 && (r.stock ?? 0) > maxiDe(r));
 
   const { rows: arts } = await articleRows(tenant.id, tenant.settings, tenant.metier);
   const art = new Map(arts.map((a) => [a.id, a]));
@@ -126,7 +129,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
     for (const d of depots) cells[`dep:${d.code}`] = qte(dp.get(d.code) ?? 0);
     cells.totEtab = qte(depots.reduce((n, x) => n + (dp.get(x.code) ?? 0), 0));
     for (const [c] of etabs) cells[`etab:${c}`] = qte(depots.filter((d) => d.etablissement === c).reduce((n, d) => n + (dp.get(d.code) ?? 0), 0));
-    return { id: r.id, href: `/app/stock/article?id=${r.id}`, cells, tons: { stock: s <= 0 ? "#dc2626" : s <= LOW_STOCK ? "#d97706" : "" } };
+    return { id: r.id, href: `/app/stock/article?id=${r.id}`, cells, tons: { stock: s <= 0 ? "#dc2626" : s <= LOW_STOCK ? "#d97706" : maxiDe(r) > 0 && s > maxiDe(r) ? "#2563eb" : "" } };
   });
 
   return (
@@ -143,6 +146,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
             <option value="">Tous les articles</option>
             <option value="faible">Stock faible (≤ {LOW_STOCK})</option>
             <option value="rupture">En rupture</option>
+            {MAX_STOCK > 0 && <option value="surstock">Surstock (&gt; {MAX_STOCK})</option>}
           </select>
         </div>
         <ChoixAffichage sel={sel} />

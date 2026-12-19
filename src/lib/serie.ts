@@ -21,6 +21,7 @@ export const CHAMPS_TEXTE = [
   { key: "collection", label: "Collection", liste: "collections" },
   { key: "saison", label: "Saison", liste: "saisons" },
   { key: "fournisseur", label: "Fournisseur", liste: "fournisseurs" },
+  { key: "familleComptable", label: "Famille comptable", liste: "famillesCompta" },
 ] as const;
 export type ChampTexte = (typeof CHAMPS_TEXTE)[number]["key"];
 

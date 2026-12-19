@@ -69,14 +69,15 @@ export async function ouvrirJourneeAuto(code: string) {
 /** Opération de caisse saisie sur l'écran de vente (journée ouverte de la caisse obligatoire). */
 export async function enregistrerOperationCaisse(p: { caisse: string; operation: string; montantCents: number; reglement?: string; commentaire?: string }) {
   const { user, tenant } = await requireUser();
-  const { operationsCaisse } = await import("@/lib/modes-paiement");
+  const { operationsCaisse, modesOperation } = await import("@/lib/modes-paiement");
   const op = operationsCaisse(tenant.settings).find((o) => o.code === p.operation && o.actif);
   if (!op) return { ok: false, error: "Opération inconnue" };
   const montant = Math.round(Number(p.montantCents));
   if (!(montant > 0) || montant > 10_000_000) return { ok: false, error: "Montant invalide" };
   const commentaire = String(p.commentaire ?? "").trim().slice(0, 200);
   if (op.commentaire && !commentaire) return { ok: false, error: "Commentaire obligatoire pour cette opération" };
-  const reglement = op.reglementLibre && p.reglement && tenant.settings.paymentMethods.includes(p.reglement) ? p.reglement : op.mode;
+  const permis = modesOperation(tenant.settings, op);
+  const reglement = p.reglement && permis.includes(p.reglement) && tenant.settings.paymentMethods.includes(p.reglement) ? p.reglement : permis[0] ?? op.mode;
   const c = caissesFor(tenant.settings).find((x) => x.code === p.caisse);
   if (!c) return { ok: false, error: "Caisse inconnue" };
   const day = await db.query.days.findFirst({ where: and(eq(schema.days.tenantId, tenant.id), eq(schema.days.caisseCode, c.code), eq(schema.days.status, "open")) });

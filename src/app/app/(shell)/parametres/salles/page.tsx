@@ -3,7 +3,7 @@ import { dureeReservation, planningFor, sallesFor } from "@/lib/salle";
 import { savePlanningConf, saveSalles } from "@/app/app/caisse/salle-actions";
 import { SallesEditor } from "./SallesEditor";
 
-/** Paramètres > Caisses > Tables et planning : plan de salle (restauration) et horaires du planning (services). */
+/** Paramètres > Caisses > Plan de salle / Planning (titre selon les modules actifs) : plan de salle (restauration) et horaires du planning (services). */
 export default async function Salles({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const { tenant } = await requireManager();
   const { ok } = await searchParams;
@@ -11,7 +11,7 @@ export default async function Salles({ searchParams }: { searchParams: Promise<{
   const pl = planningFor(tenant.settings);
   return (
     <>
-      <h1>Tables et planning</h1>
+      <h1>{m.salle && m.planning ? "Tables et planning" : m.salle ? "Plan de salle" : m.planning ? "Planning" : "Tables et planning"}</h1>
       {ok && <p className="ok">✅ Enregistré</p>}
       {!m.salle && !m.planning && <p className="muted">Active « Gestion des tables » ou « Planning » dans <a href="/app/parametres">Paramètres &gt; Activité et modules</a>.</p>}
       {m.salle && (

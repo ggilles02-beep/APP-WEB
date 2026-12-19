@@ -5,7 +5,9 @@ import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
 
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 
-import { etablissementsFor } from "@/lib/societe";
+import { etablissementsFor, soc, comptesFor, padCompte } from "@/lib/societe";
+import { tauxProposes, tvaDossier as tvaDuDossier } from "@/lib/tva";
+import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -17,8 +19,9 @@ import { parseEuros } from "@/lib/money";
 import { DROITS, LISTES, LISTES_ARTICLES, SOCIETE_BASE, findRubrique, formatClient, type DroitKey, type ListeArticleKey, type ListeKey, MAX_DIMENSIONS, grillesFor, masquesFor } from "@/lib/societe";
 import { exemplePretAPorter } from "@/lib/declinaisons";
 import { readValues, type ValueItem } from "@/lib/valeurs";
-import { confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
+import { codesExistants, codeAuxFinal, confArticle, confClient, prochainsCodesArticles, prochainsCodesClients } from "@/lib/codes";
 import type { TenantSettings } from "@/lib/metiers";
+import { usageFamillesComptables } from "@/lib/familles-comptables";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -38,6 +41,26 @@ export async function saveRubrique(f: FormData) {
   const slug = str(f, "slug");
   const found = findRubrique(slug);
   if (!found || found.rub.kind !== "form") redirect(SOCIETE_BASE + "/coordonnees");
+  if (slug === "clients") {
+    // Longueur des codes : entre 3 et 10 chiffres ; une fois des codes créés, elle ne peut qu'augmenter, avec confirmation.
+    const { tenant } = await requireManager();
+    const exist = await codesExistants(tenant.id);
+    let change = false;
+    for (const [cle, def, n] of [["longueur", 6, exist.client], ["longueurF", 4, exist.fournisseur]] as const) {
+      const v = Math.round(Number(str(f, cle).replace(",", ".")) || 0);
+      const cur = Math.round(Number(soc(tenant.settings, "clients", cle) ?? def)) || def;
+      if (v < 3 || v > 10) redirect(`${SOCIETE_BASE}/clients?err=longueur-borne`);
+      if (n > 0 && v < cur) redirect(`${SOCIETE_BASE}/clients?err=longueur-baisse`);
+      if (n > 0 && v > cur) change = true;
+    }
+    if (change && f.get("confirmLongueur") !== "on") redirect(`${SOCIETE_BASE}/clients?err=longueur-confirm`);
+  }
+  if (slug === "stock") {
+    // Seuil maxi : 0 = aucun ; sinon strictement au-dessus du seuil bas.
+    const bas = Number(str(f, "seuilAlerte").replace(",", ".")) || 0;
+    const maxi = Number(str(f, "seuilMaxi").replace(",", ".")) || 0;
+    if (maxi < 0 || (maxi > 0 && maxi <= bas)) redirect(`${SOCIETE_BASE}/stock?err=seuil-maxi`);
+  }
   await saveSettings(slug, found.rub.label, (s) => {
     const out: Record<string, string | number | boolean> = {};
     for (const fl of found.rub.fields ?? []) {
@@ -70,16 +93,36 @@ export async function saveCoordonnees(f: FormData) {
 export async function saveComptes(f: FormData) {
   const { tenant } = await requireManager();
   const s0 = tenant.settings;
+  // Longueur des comptes : 6 à 10 chiffres ; une fois fixée elle ne peut qu'augmenter, avec confirmation.
+  const courante = comptesFor(s0).longueur;
+  const L = Math.round(Number(str(f, "longueur"))) || courante;
+  if (L < 6 || L > 10) redirect(`${SOCIETE_BASE}/comptes?err=compte-borne`);
+  if (L < courante) redirect(`${SOCIETE_BASE}/comptes?err=compte-baisse`);
+  if (L > courante && f.get("confirmLongueur") !== "on") redirect(`${SOCIETE_BASE}/comptes?err=compte-confirm`);
+  for (const [k, v] of f.entries()) if (/^(clientDivers|ecartPlus|ecartMoins|collectif.*|v_.*|t_.*|r_.*)$/.test(k) && /^\d+$/.test(String(v).trim()) && String(v).trim().length > L) redirect(`${SOCIETE_BASE}/comptes?err=compte-long`);
+  if (L > courante) {
+    // Les comptes des familles comptables sont complétés de zéros à droite.
+    const T = schema.famillesComptables;
+    for (const fam of await db.select().from(T).where(eq(T.tenantId, tenant.id)))
+      await db.update(T).set({ compteVente: padCompte(fam.compteVente ?? "", L), compteAchat: padCompte(fam.compteAchat ?? "", L), compteTvaVente: padCompte(fam.compteTvaVente ?? "", L), compteTvaAchat: padCompte(fam.compteTvaAchat ?? "", L), compteStock: padCompte(fam.compteStock ?? "", L) }).where(eq(T.id, fam.id));
+  }
   await saveSettings("comptes", "Comptes comptables", (s) => {
-    const acc = (k: string) => str(f, k).replace(/\s/g, "").slice(0, 12);
+    const acc = (k: string) => padCompte(str(f, k).replace(/\s/g, "").slice(0, 12), L);
     s.company!.comptes = {
-      journal: acc("journal").toUpperCase() || "VE",
+      longueur: L,
+      journal: str(f, "journal").replace(/\s/g, "").toUpperCase().slice(0, 12) || "VE",
       clientDivers: acc("clientDivers"),
       ecartPlus: acc("ecartPlus"),
       ecartMoins: acc("ecartMoins"),
       ventes: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`v_${r}`)])),
       tva: Object.fromEntries(s0.vatRates.map((r) => [r, acc(`t_${r}`)])),
       reglements: Object.fromEntries(s0.paymentMethods.map((m) => [m, acc(`r_${m}`)])),
+      auxAuto: f.get("auxAuto") === "on",
+      collectifClient: acc("collectifClient") || "411000",
+      collectifFournisseur: acc("collectifFournisseur") || "401000",
+      auxPrefixeClient: acc("auxPrefixeClient").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
+      auxPrefixeFournisseur: acc("auxPrefixeFournisseur").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6),
+      auxLongueur: Math.min(10, Math.max(3, Math.round(Number(str(f, "auxLongueur"))) || 6)),
     };
   });
 }
@@ -325,7 +368,9 @@ export async function importData(f: FormData) {
       const code = (r.code || "").slice(0, 20) || (codesCli ? codesCli.shift() ?? null : null);
       if (code && usedCli.has(code)) { rejet(i, v.name, `Code ${code} déjà utilisé`); continue; }
       if (code) usedCli.add(code);
-      await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null });
+      const rAux = await codeAuxFinal(tenant.id, tenant.settings, "client", code, (r.code_auxiliaire || r.auxiliaire || "").slice(0, 15));
+      if (rAux.error) { rejet(i, v.name, rAux.error); continue; }
+      await db.insert(schema.customers).values({ tenantId: tenant.id, code, name: v.name, email: v.email, phone: v.phone, notes: (r.notes || "").slice(0, 500) || null, profile: rAux.aux ? { codeAux: rAux.aux } : {} });
       created++; crees.push([i + 2, code ?? "", v.name]);
     }
   } else redirect(`${SOCIETE_BASE}/import`);
@@ -342,4 +387,85 @@ export async function importData(f: FormData) {
   });
   const retour = `${SOCIETE_BASE}/import?ok=1&crees=${created}&ignores=${skipped}&type=${kind}&rapport=${rapport}`;
   redirect(lienRapport(rapport, retour));
+}
+
+/** Familles comptables des articles : création, modification et suppression (refusée tant que des articles y sont rattachés). */
+export async function saveFamillesComptables(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const retour = `${SOCIETE_BASE}/familles-comptables`;
+  const T = schema.famillesComptables;
+  const ids = f.getAll("fc_id").map(String);
+  const net = (k: string, i: number, max: number) => String(f.getAll(k)[i] ?? "").trim().slice(0, max);
+  const longCompte = comptesFor(tenant.settings).longueur;
+  const compte = (k: string, i: number) => padCompte(net(k, i, 12).replace(/\s/g, ""), longCompte);
+  const existantes = new Map((await db.select().from(T).where(eq(T.tenantId, tenant.id))).map((x) => [x.id, x]));
+  const usage = await usageFamillesComptables(tenant.id);
+  const vus = new Set<string>();
+  let faits = 0;
+  const erreurs: string[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const code = net("fc_code", i, 12).toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    const label = net("fc_label", i, 60);
+    const avant = id ? existantes.get(id) : undefined;
+    if (id && f.get(`fc_del_${i}`) === "on" && avant) {
+      if ((usage.get(avant.code) ?? 0) > 0) { erreurs.push(`${avant.code} : ${usage.get(avant.code)} article(s) y sont rattachés`); continue; }
+      await db.delete(T).where(and(eq(T.id, id), eq(T.tenantId, tenant.id)));
+      faits++; continue;
+    }
+    if (!id && !code && !label) continue;
+    if (!code || !label) { erreurs.push("Code et libellé obligatoires"); continue; }
+    if (vus.has(code)) { erreurs.push(`Code ${code} en double`); continue; }
+    vus.add(code);
+    const v = { code, label, compteVente: compte("fc_vente", i), compteAchat: compte("fc_achat", i), compteTvaVente: compte("fc_tvav", i), compteTvaAchat: compte("fc_tvaa", i), compteStock: f.getAll("fc_stock").length ? compte("fc_stock", i) : (avant?.compteStock ?? ""), active: f.get(`fc_actif_${i}`) === "on" };
+    if (avant) {
+      if (avant.code !== code && (usage.get(avant.code) ?? 0) > 0) { erreurs.push(`${avant.code} : le code ne peut plus changer, des articles y sont rattachés`); continue; }
+      await db.update(T).set(v).where(and(eq(T.id, id), eq(T.tenantId, tenant.id)));
+    } else {
+      if ([...existantes.values()].some((x) => x.code === code)) { erreurs.push(`Le code ${code} existe déjà`); continue; }
+      await db.insert(T).values({ ...v, tenantId: tenant.id });
+    }
+    faits++;
+  }
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Familles comptables des articles : ${faits} ligne(s) enregistrée(s)` });
+  revalidatePath("/app", "layout");
+  redirect(`${retour}?${erreurs.length ? "erreur=" + encodeURIComponent(erreurs.join(" · ")) : "ok=1"}`);
+}
+
+/** Création rapide d'une famille comptable (depuis une fiche article ou une saisie). */
+export async function creerFamilleComptable(data: { code: string; label: string; compteVente?: string; compteAchat?: string }): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  const { user, tenant } = await requireManager();
+  const code = data.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 12);
+  const label = data.label.trim().slice(0, 60);
+  if (!code || !label) return { ok: false, error: "Code et libellé obligatoires" };
+  const T = schema.famillesComptables;
+  const deja = await db.query.famillesComptables.findFirst({ where: and(eq(T.tenantId, tenant.id), eq(T.code, code)), columns: { id: true } });
+  if (deja) return { ok: false, error: `Le code ${code} existe déjà` };
+  await db.insert(T).values({ tenantId: tenant.id, code, label, compteVente: (data.compteVente ?? "").replace(/\s/g, "").slice(0, 12), compteAchat: (data.compteAchat ?? "").replace(/\s/g, "").slice(0, 12) });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Famille comptable ${code} « ${label} » créée` });
+  revalidatePath("/app", "layout");
+  return { ok: true, code };
+}
+
+/** TVA du dossier (GYL 19 déc.) : taux disponibles et taux du dossier, réunis dans Paramètres par défaut > Préférences. Même règle qu'avant : les articles qui avaient un autre taux le gardent (marqués « tva propre »), les autres prennent le nouveau. */
+export async function saveTvaDossier(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  const rates = tauxProposes(s).filter((r) => f.get(`vr_${r}`) === "on");
+  const choisi = Number(f.get("vatDefault"));
+  if (!rates.length) redirect(`${SOCIETE_BASE}/preferences?err=tva-aucune`);
+  const avant = tvaDuDossier(tenant.settings);
+  const apres = rates.includes(choisi) ? choisi : rates.includes(avant) ? avant : rates[0];
+  s.vatRates = rates.sort((a, b) => b - a);
+  s.vatDefault = apres;
+  await db.transaction(async (tx) => {
+    await tx.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+    if (avant !== apres) {
+      await tx.execute(sql`update products set profile = coalesce(profile, '{}'::jsonb) || '{"tvaPropre": true}'::jsonb where tenant_id = ${tenant.id} and vat_rate <> ${avant} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`);
+      await tx.execute(sql`update products set vat_rate = ${apres} where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`);
+    }
+  });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: avant !== apres ? `Paramètres modifiés : TVA du dossier ${avant / 100} % vers ${apres / 100} %` : "Paramètres modifiés : taux de TVA disponibles" });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/preferences?ok=1`);
 }

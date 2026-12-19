@@ -15,9 +15,12 @@ export default async function StockTableau({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const etab = codesEtab(sp.etab, tenant.settings);
   const LOW_STOCK = socNum(tenant.settings, "stock", "seuilAlerte");
+  const MAX_STOCK = socNum(tenant.settings, "stock", "seuilMaxi");
   const rows = await stockList(tenant.id, { etab, settings: tenant.settings });
   const rupture = rows.filter((r) => (r.stock ?? 0) <= 0);
   const faible = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= LOW_STOCK);
+  const maxiDe = (r: (typeof rows)[number]) => { const o = (r.profile ?? {}) as Record<string, unknown>; return typeof o.seuilMaxi === "number" ? o.seuilMaxi : MAX_STOCK; };
+  const surstock = rows.filter((r) => maxiDe(r) > 0 && (r.stock ?? 0) > maxiDe(r));
   const value = rows.reduce((a, r) => a + (r.valueCost ?? 0), 0);
 
   const since = new Date(Date.now() - 30 * 86400_000);
@@ -43,6 +46,7 @@ export default async function StockTableau({ searchParams }: { searchParams: Pro
         <div className="card stat"><div className="muted">Articles suivis</div><div className="value">{rows.length}</div></div>
         <div className="card stat"><div className="muted">En rupture</div><div className="value" style={{ color: rupture.length ? "#dc2626" : undefined }}>{rupture.length}</div></div>
         <div className="card stat"><div className="muted">Stock faible (≤ {LOW_STOCK})</div><div className="value" style={{ color: faible.length ? "#d97706" : undefined }}>{faible.length}</div></div>
+        {rows.some((r) => maxiDe(r) > 0) && <div className="card stat"><div className="muted">Surstock (&gt; seuil maxi)</div><div className="value" style={{ color: surstock.length ? "#2563eb" : undefined }}>{surstock.length}</div></div>}
         <div className="card stat"><div className="muted">Valeur du stock (achat HT)</div><div className="value">{euros(value)}</div></div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "1rem", alignItems: "start" }}>

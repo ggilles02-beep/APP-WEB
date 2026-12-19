@@ -1,7 +1,7 @@
 import { and, eq, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { todayParis } from "@/lib/encaissements";
-import { operationsCaisse, OPERATIONS_TYPES } from "@/lib/modes-paiement";
+import { operationsCaisse, modesOperation, OPERATIONS_TYPES } from "@/lib/modes-paiement";
 import type { TenantSettings } from "@/lib/metiers";
 
 /** Une réservation dont la date de retrait est dépassée n'est plus active : son stock est libéré, ses arrhes restent à régler (gardées ou remboursées). */
@@ -34,7 +34,10 @@ export async function prochainNumeroReservation(tenantId: string) {
 /** Définition de l'opération d'arrhes (VA versement, RA remboursement) : celle de la fiche Opérations de caisse, sinon la liste type. */
 export function operationArrhes(settings: TenantSettings, abrev: "VA" | "RA") {
   const trouvee = operationsCaisse(settings).find((o) => (o.abrev === abrev || o.code === abrev) && o.actif);
-  if (trouvee) return { code: trouvee.code, label: trouvee.label, sens: trouvee.sens, mode: trouvee.mode, libre: trouvee.reglementLibre };
+  if (trouvee) {
+    const modes = modesOperation(settings, trouvee);
+    return { code: trouvee.code, label: trouvee.label, sens: trouvee.sens, mode: modes[0] ?? trouvee.mode, modes, libre: modes.length > 1 };
+  }
   const t = OPERATIONS_TYPES.find((o) => o.abrev === abrev)!;
-  return { code: abrev, label: t.label, sens: t.sens, mode: t.mode, libre: t.libre };
+  return { code: abrev, label: t.label, sens: t.sens, mode: t.mode, modes: t.libre ? [...new Set([t.mode, ...settings.paymentMethods])] : [t.mode], libre: t.libre };
 }

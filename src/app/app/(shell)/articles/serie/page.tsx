@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { listesArticlesFor } from "@/lib/societe";
 import { fournisseursDe } from "@/lib/tiers";
+import { famillesComptables } from "@/lib/familles-comptables";
 import type { SerieRow } from "@/lib/serie";
 import { SerieForm } from "./SerieForm";
 
@@ -39,6 +40,7 @@ export default async function ModificationSeriePage() {
     collections: union("collection", listes.collections),
     saisons: union("saison", listes.saisons),
     fournisseurs: union("fournisseur", (await fournisseursDe(tenant.id)).map((f) => f.name)),
+    famillesCompta: union("familleComptable", (await famillesComptables(tenant.id, true)).map((f) => f.code)),
   };
 
   return (

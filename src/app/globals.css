@@ -3223,3 +3223,71 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 /* Listes de choix : rien ne dépasse à 1366 (indication serrée sous la liste) */
 .shell main .vt-grid.vt-serre .vt .hint { margin: .15rem 0 0; font-size: .74rem; line-height: 1.15; }
 .shell main .vt-grid.vt-serre .vt .vt-scroll { max-height: 92px; }
+
+/* Familles comptables : libellé lisible, comptes à largeur égale */
+.shell main .fc-table input[name="fc_label"] { min-width: 230px; width: 100%; }
+.shell main .fc-table input.fc-code { width: 96px; }
+.shell main .fc-table td, .shell main .fc-table th { white-space: nowrap; }
+/* Familles comptables : tableau à largeur fixe, tient dans la carte à 1366 */
+.shell main .fc-table { table-layout: fixed; width: 100%; }
+.shell main .fc-table input[name="fc_label"] { min-width: 0; }
+.shell main .fc-table input.acc { width: 100%; min-width: 0; }
+.shell main .fc-table th:nth-child(1), .shell main .fc-table td:nth-child(1) { width: 110px; }
+.shell main .fc-table th:nth-child(n+3):nth-child(-n+6), .shell main .fc-table td:nth-child(n+3):nth-child(-n+6) { width: 108px; }
+.shell main .fc-table th:nth-child(7), .shell main .fc-table td:nth-child(7) { width: 70px; }
+.shell main .fc-table th:nth-child(8), .shell main .fc-table td:nth-child(8), .shell main .fc-table th:nth-child(9), .shell main .fc-table td:nth-child(9) { width: 58px; }
+.shell main .fc-table input.fc-code { width: 100%; }
+/* Familles comptables sans colonne Articles : colonnes réparties sur toute la largeur */
+.shell main .fc-table th:nth-child(n+3):nth-child(-n+6), .shell main .fc-table td:nth-child(n+3):nth-child(-n+6) { width: 15%; }
+.shell main .fc-table th:nth-child(7), .shell main .fc-table td:nth-child(7), .shell main .fc-table th:nth-child(8), .shell main .fc-table td:nth-child(8) { width: 70px; text-align: center; }
+/* Préférences (avec les valeurs par défaut) : libellé et champ sur une ligne, deux colonnes, cases alignées */
+.shell main .pref-serre { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem 1.5rem; align-items: center; }
+.shell main .pref-serre .field { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: .5rem; align-items: center; margin: 0; }
+.shell main .pref-serre .field > label { margin: 0; line-height: 1.15; }
+.shell main .pref-serre .field > .soc-hint { grid-column: 1 / -1; margin: 0; line-height: 1; }
+.shell main .pref-serre .field select, .shell main .pref-serre .field input { width: 100%; min-width: 0; }
+.shell main .pref-serre .chk { grid-column: auto !important; margin: 0; display: flex; align-items: center; gap: .5rem; }
+.shell main .pref-serre small { font-size: .72rem; line-height: 1.1; }
+.shell main .pref-serre .field { grid-template-columns: minmax(0, 1fr) 150px 100px; }
+.shell main .pref-serre .field > .soc-hint { grid-column: 3; grid-row: 1; }
+.shell main .pref-serre .chk small { display: inline; margin-left: .5rem; }
+.shell main .pref-serre .chk > span { display: block; }
+.shell main .pref-serre .field { grid-template-columns: minmax(0, 1fr) 140px 130px; }
+.shell main .pref-serre .field > .soc-hint, .shell main .pref-serre .field > .soc-hint small { white-space: nowrap; }
+
+/* ====== RÈGLE GYL 18 déc. : valeur courte = champ court ======
+   Largeurs par type de champ (classes xs / s / m déduites du type ou du nom), pour tous les formulaires.
+   xs = codes, préfixes, longueurs, nombres de jours ; s = téléphone, SIRET, capital, pays, dates, nombres ; m = ville, e-mail, contact. */
+.shell main :is(.field, .cf-grid, .af-grid, .soc-card, .grid2) input:is([type=number], [type=time]):not(.acc) { width: min(7.5rem, 100%) !important; max-width: 100%; justify-self: start; }
+.shell main :is(.field, .cf-grid, .af-grid, .soc-card, .grid2) input[type=date] { width: min(10rem, 100%) !important; max-width: 100%; justify-self: start; }
+.shell main :is(.field, .cf-grid, .af-grid, .soc-card, .grid2) input:is([name*="zip" i], [name*="postal" i], [name="cp" i], [name="code" i], [name^="prefix" i], [name^="longueur" i], [name*="Longueur"], [name="naf" i], [name*="ape" i]:not([name*="rape" i]), [name="devise" i], [name="langue" i]):not([type=checkbox]):not([type=radio]) { width: min(8rem, 100%) !important; max-width: 100%; justify-self: start; }
+.shell main :is(.field, .cf-grid, .af-grid, .soc-card, .grid2) input:is([name*="phone" i], [name*="tel" i], [name="fax" i], [name*="mobile" i], [name*="siret" i], [name*="siren" i], [name*="vat" i], [name*="tva" i], [name*="capital" i], [name="pays" i], [name*="country" i], [name="forme" i], [name="rcs" i], [name*="iban" i], [name*="bic" i]):not([type=checkbox]):not([type=radio]):not([type=hidden]) { width: min(14rem, 100%) !important; max-width: 100%; justify-self: start; }
+.shell main :is(.field, .cf-grid, .af-grid, .soc-card, .grid2) input:is([name="city" i], [name*="ville" i], [name="email" i], [name*="mail" i], [name="contact" i], [name="web" i], [name="division" i]):not([type=checkbox]):not([type=radio]):not([type=hidden]) { width: min(22rem, 100%) !important; max-width: 100%; justify-self: start; }
+.shell main :is(.field, .cf-grid, .af-grid, .soc-card, .grid2) select { max-width: 22rem; justify-self: start; }
+.shell main :is(.field, .cf-grid, .af-grid) select:is([name="forme" i], [name*="pays" i], [name*="unite" i], [name*="tva" i], [name*="devise" i]) { width: 14rem; }
+.shell main :is(.field, .cf-grid, .af-grid, .soc-card, .grid2) input:is([inputmode=decimal], [inputmode=numeric]):not(.acc) { width: min(8rem, 100%) !important; max-width: 100%; justify-self: start; }
+/* Opérations de caisse : modes de paiement liés = liste de cases à cocher dans un menu compact */
+.shell main .modes-multi { position: relative; min-width: 11rem; max-width: 18rem; }
+.shell main .modes-multi > summary { list-style: none; cursor: pointer; border: 1px solid var(--border, #d0d5dd); border-radius: 6px; padding: 0 .5rem; height: 28px; line-height: 26px; font-size: .85rem; background: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell main .modes-multi > summary::-webkit-details-marker { display: none; }
+.shell main .modes-multi[open] > summary { border-color: #F28C28; }
+.shell main .modes-liste { position: absolute; z-index: 20; top: 30px; left: 0; min-width: 100%; background: #fff; border: 1px solid #d0d5dd; border-radius: 8px; box-shadow: 0 6px 18px rgba(10, 23, 38, .15); padding: .35rem .5rem; display: grid; gap: .15rem; }
+.shell main .modes-liste .chk { margin: 0; white-space: nowrap; font-size: .85rem; }
+.shell main .modes-multi { min-width: 10rem; max-width: 14rem; }
+.shell main .modes-multi > summary { font-size: .8rem; }
+.shell main .ops-creer .modes-multi > summary { height: 34px; line-height: 32px; }
+.shell main .ops-creer .modes-liste { top: 36px; }
+.shell main .tva-dossier .tva-pied { display: flex; align-items: center; gap: .8rem; margin-top: .5rem; }
+.shell main .tva-dossier .tva-pied small { white-space: nowrap; }
+.shell main .pref-serre .field > label { grid-column: 1 !important; }
+.shell main .pref-serre .field > :is(select, input) { grid-column: 2 !important; width: 100% !important; max-width: none !important; min-width: 0 !important; }
+
+/* Conditions : dates courtes ; réglages du prévisionnel : champs sans recouvrement */
+.cond-form input[type="date"] { width: min(9rem, 100%) !important; }
+.form-grid > .field { min-width: 0; }
+.form-grid > .field small { overflow-wrap: anywhere; }
+.form-grid > .field input { max-width: 100%; }
+.shell main .cond-form { display: flex; flex-wrap: wrap; }
+.shell main .cond-form select { width: auto !important; max-width: 13rem !important; }
+.shell main .cond-form input:not([type="checkbox"]):not([type="date"]):not(.court) { width: 12rem; }
+.pos-bar-shop small { text-transform: none; }

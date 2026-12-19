@@ -49,8 +49,8 @@ export const SOCIETE_TREE: SocGroup[] = [
         intro: "Dates de l'exercice comptable en cours.",
         fields: [
           { key: "debutActivite", label: "Début d'activité", type: "date" },
-          { key: "exerciceDebut", label: "Début de l'exercice", type: "date" },
-          { key: "exerciceFin", label: "Fin de l'exercice", type: "date" },
+          { key: "exerciceDebut", label: "Début de l'exercice", type: "date", def: `${new Date().getFullYear()}-01-01` },
+          { key: "exerciceFin", label: "Fin de l'exercice", type: "date", def: `${new Date().getFullYear()}-12-31` },
           { key: "verrouillage", label: "Date de verrouillage", type: "date", applied: true, hint: "Aucune correction de ticket (vendeur, client, règlement, annulation) n'est possible pour les ventes faites jusqu'à cette date incluse." },
         ],
       },
@@ -78,12 +78,7 @@ export const SOCIETE_TREE: SocGroup[] = [
         label: "Paramètres par défaut",
         icon: "general",
         kind: "form",
-        intro: "Valeurs proposées automatiquement quand tu crées un élément.",
-        fields: [
-          { key: "tva", label: "TVA proposée pour un nouvel article", type: "select", options: "vat", applied: true },
-          { key: "reglement", label: "Mode de règlement par défaut", type: "select", options: "payment" },
-          { key: "unite", label: "Unité de vente par défaut", type: "select", options: ["Pièce", "Kg", "Litre", "Heure", "Mètre"], def: "Pièce" },
-        ],
+        fields: [],
       },
       {
         slug: "preferences",
@@ -91,6 +86,9 @@ export const SOCIETE_TREE: SocGroup[] = [
         icon: "general",
         kind: "form",
         fields: [
+          // Anciennes « Valeurs par défaut » (GYL 18 déc.) : réunies ici, mêmes réglages.
+          { key: "reglement", label: "Mode de règlement par défaut", type: "select", options: "payment" },
+          { key: "unite", label: "Unité de vente par défaut", type: "select", options: ["Pièce", "Kg", "Litre", "Heure", "Mètre"], def: "Pièce" },
           { key: "confirmerSuppression", label: "Demander confirmation avant une suppression", type: "bool", def: true },
           { key: "lignesParPage", label: "Lignes par page dans les listes", type: "number", def: 50 },
           { key: "triArticles", label: "Tri des articles", type: "select", options: ["Nom", "Référence", "Catégorie"], def: "Nom" },
@@ -132,6 +130,7 @@ export const SOCIETE_TREE: SocGroup[] = [
         kind: "form",
         fields: [
           { key: "seuilAlerte", label: "Seuil d'alerte de stock bas", type: "number", def: 5, applied: true, hint: "Utilisé par le tableau de bord du stock." },
+          { key: "seuilMaxi", label: "Seuil d'alerte de stock maxi", type: "number", def: 0, applied: true, hint: "0 = pas de seuil maxi. Doit dépasser le seuil bas." },
           { key: "frontOffice", label: "Module Stock sur les caisses (demande de transfert, disponible magasin et central, sans prix d'achat)", type: "bool", def: true, applied: true },
           { key: "cycleInventaire", label: "Cycle des inventaires tournants (un article compté depuis moins de ce délai n'est pas reproposé)", type: "number", def: 90, suffix: "jours", applied: true },
           { key: "valorisation", label: "Méthode de valorisation", type: "select", options: ["Prix d'achat de la fiche article", "Prix moyen pondéré (PMP)", "Dernier prix d'achat"], def: "Prix d'achat de la fiche article" },
@@ -144,9 +143,13 @@ export const SOCIETE_TREE: SocGroup[] = [
         kind: "form",
         fields: [
           { key: "numerotation", label: "Code client automatique (sinon saisi à la main, unique)", type: "bool", def: true, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
-          { key: "prefixe", label: "Préfixe du code client (mode automatique)", type: "text", def: "CLI", applied: true },
-          { key: "longueur", label: "Nombre de chiffres du code client", type: "number", def: 6, applied: true },
-          { key: "prochain", label: "Prochain numéro client (0 = suite du plus grand code existant)", type: "number", def: 0, applied: true },
+          { key: "prefixe", label: "Préfixe du code client", type: "text", def: "CLI", applied: true },
+          { key: "longueur", label: "Longueur du code client", type: "number", suffix: "chiffres", def: 6, applied: true },
+          { key: "prochain", label: "Prochain numéro client", type: "number", def: 0, applied: true, hint: "0 = suite du plus grand code existant." },
+          { key: "numerotationF", label: "Code fournisseur automatique (sinon saisi à la main, unique)", type: "bool", def: true, applied: true, hint: "Changer de mode ne modifie pas les codes existants." },
+          { key: "prefixeF", label: "Préfixe du code fournisseur", type: "text", def: "F", applied: true },
+          { key: "longueurF", label: "Longueur du code fournisseur", type: "number", suffix: "chiffres", def: 4, applied: true },
+          { key: "prochainF", label: "Prochain numéro fournisseur", type: "number", def: 0, applied: true, hint: "0 = suite du plus grand code existant." },
           { key: "rgpdMois", label: "Anonymiser un client inactif après", type: "number", def: 36, suffix: "mois", hint: "Durée de conservation conseillée par la CNIL : 3 ans après le dernier achat." },
           { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours" },
         ],
@@ -197,6 +200,7 @@ export const SOCIETE_TREE: SocGroup[] = [
         ],
       },
       { slug: "comptes", label: "Comptes comptables", icon: "liste", kind: "page" },
+      { slug: "familles-comptables", label: "Familles comptables", icon: "liste", kind: "page" },
       { slug: "passation", label: "Passation comptable", icon: "export", kind: "page" },
       soon("cloture-stock", "Clôture comptable de stock", "cloture"),
       soon("front-office", "Front office", "caisse"),
@@ -320,9 +324,9 @@ export const SOCIETE_TREE: SocGroup[] = [
 export const SOCIETE_BASE = "/app/parametres/societe";
 /** Rubriques regroupées en onglets sous une rubrique parente (GYL 18 déc.). Les anciennes adresses redirigent vers le parent. */
 export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
-  defaut: [{ slug: "defaut", label: "Valeurs par défaut" }, { slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
-  clients: [{ slug: "clients", label: "Codes et délais" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
-  dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "passation", label: "Passation comptable" }],
+  defaut: [{ slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
+  clients: [{ slug: "clients", label: "Codes et longueur" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
+  dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "familles-comptables", label: "Familles comptables" }, { slug: "passation", label: "Passation comptable" }],
 };
 export const PARENT_RUBRIQUE: Record<string, string> = Object.fromEntries(Object.entries(ONGLETS_RUBRIQUE).flatMap(([p, l]) => l.filter((o) => o.slug !== p).map((o) => [o.slug, p])));
 
@@ -373,7 +377,13 @@ export function maxRemise(role: string, s: TenantSettings) {
 }
 
 // ---- Comptes comptables ----
-export type Comptes = { ventes: Record<string, string>; tva: Record<string, string>; reglements: Record<string, string>; clientDivers: string; journal: string; ecartPlus: string; ecartMoins: string };
+export type Comptes = { ventes: Record<string, string>; tva: Record<string, string>; reglements: Record<string, string>; clientDivers: string; journal: string; ecartPlus: string; ecartMoins: string;
+  /** Comptes auxiliaires des tiers : collectifs, génération automatique, préfixes et longueur. */
+  auxAuto: boolean; collectifClient: string; collectifFournisseur: string; auxPrefixeClient: string; auxPrefixeFournisseur: string; auxLongueur: number;
+  /** Nombre de chiffres des comptes généraux (6 à 10) ; les comptes plus courts sont complétés de zéros à droite. */
+  longueur: number };
+/** Complète un compte numérique de zéros à droite jusqu'à la longueur réglée (les codes non numériques restent tels quels). */
+export function padCompte(v: string, n: number): string { return /^\d+$/.test(v) && v.length < n ? v.padEnd(n, "0") : v; }
 const RATE_SALES: Record<number, [string, string]> = { 2000: ["707100", "445711"], 1000: ["707200", "445712"], 550: ["707300", "445713"], 210: ["707400", "445714"], 0: ["707900", ""] };
 const PAY_ACCOUNTS: Record<string, string> = { especes: "530000", cb: "511200", cheque: "511100", ticket_resto: "511300", avoir: "419100" };
 export function comptesFor(s: TenantSettings): Comptes {
@@ -386,12 +396,23 @@ export function comptesFor(s: TenantSettings): Comptes {
   }
   const reglements: Record<string, string> = {};
   for (const m of s.paymentMethods) reglements[m] = c.reglements?.[m] || PAY_ACCOUNTS[m] || "511000";
+  const L = Math.min(10, Math.max(6, Math.round(Number(c.longueur)) || 6));
+  const P = (v: string) => padCompte(v, L);
+  for (const k of Object.keys(ventes)) ventes[k] = P(ventes[k]);
+  for (const k of Object.keys(tva)) tva[k] = P(tva[k]);
+  for (const k of Object.keys(reglements)) reglements[k] = P(reglements[k]);
   return {
-    ventes, tva, reglements,
-    clientDivers: c.clientDivers || "411000",
+    ventes, tva, reglements, longueur: L,
+    clientDivers: P(c.clientDivers || "411000"),
     journal: c.journal || "VE",
-    ecartPlus: c.ecartPlus || "758000",
-    ecartMoins: c.ecartMoins || "658000",
+    ecartPlus: P(c.ecartPlus || "758000"),
+    ecartMoins: P(c.ecartMoins || "658000"),
+    auxAuto: c.auxAuto !== false,
+    collectifClient: P(c.collectifClient || "411000"),
+    collectifFournisseur: P(c.collectifFournisseur || "401000"),
+    auxPrefixeClient: c.auxPrefixeClient ?? "C",
+    auxPrefixeFournisseur: c.auxPrefixeFournisseur ?? "F",
+    auxLongueur: Math.min(10, Math.max(3, Number(c.auxLongueur) || 6)),
   };
 }
 

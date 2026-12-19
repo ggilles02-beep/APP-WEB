@@ -2,7 +2,8 @@
 
 import { etabTravail } from "@/lib/transferts-demande";
 import { lirePreference } from "@/app/app/preferences-actions";
-import { codeClientPris, confClient, prochainsCodesClients } from "@/lib/codes";
+import { codeAuxFinal, codeClientPris, confClient, prochainsCodesClients } from "@/lib/codes";
+import { comptesFor } from "@/lib/societe";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
@@ -85,16 +86,26 @@ export async function saveCustomer(form: FormData) {
     const etabCrea = (before.profile as Record<string, unknown> | null)?.etablissement;
     if (etabCrea) (values.profile as Record<string, unknown>).etablissement = etabCrea;
     const code = before.code || (auto ? await nextCode() : typed || null);
+    const codeF = auto ? code : typed || before.code;
+    const auxAvant = String((before.profile as Record<string, unknown> | null)?.codeAux ?? "");
+    const saisiAux = get("codeAux");
+    const rAux = comptesFor(s).auxAuto && auxAvant ? { aux: auxAvant } : await codeAuxFinal(tenant.id, s, "client", codeF, saisiAux || (comptesFor(s).auxAuto ? "" : auxAvant), id);
+    if (rAux.error) throw new Error(rAux.error);
+    if (rAux.aux) (values.profile as Record<string, unknown>).codeAux = rAux.aux;
     await db
       .update(schema.customers)
-      .set({ ...values, code: auto ? code : typed || before.code, marketingConsentAt: consent && !before.marketingConsent ? new Date() : consent ? before.marketingConsentAt : null })
+      .set({ ...values, code: codeF, marketingConsentAt: consent && !before.marketingConsent ? new Date() : consent ? before.marketingConsentAt : null })
       .where(eq(schema.customers.id, id));
   } else {
     // Établissement de création (établissement de travail de l'utilisateur), enregistré une fois pour toutes.
     (values.profile as Record<string, unknown>).etablissement = etabTravail(s, (await lirePreference("etablissement")) as string | null);
+    const codeN = auto ? await nextCode() : typed || null;
+    const rAuxN = await codeAuxFinal(tenant.id, s, "client", codeN, get("codeAux"));
+    if (rAuxN.error) throw new Error(rAuxN.error);
+    if (rAuxN.aux) (values.profile as Record<string, unknown>).codeAux = rAuxN.aux;
     const [c] = await db
       .insert(schema.customers)
-      .values({ ...values, tenantId: tenant.id, code: auto ? await nextCode() : typed || null, createdBy: user.name, updatedAt: null, updatedBy: null, marketingConsentAt: consent ? new Date() : null })
+      .values({ ...values, tenantId: tenant.id, code: codeN, createdBy: user.name, updatedAt: null, updatedBy: null, marketingConsentAt: consent ? new Date() : null })
       .returning();
     customerId = c.id;
   }

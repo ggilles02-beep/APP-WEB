@@ -58,7 +58,7 @@ export function PromoForm({ promo, valeurs, etablissements, depots = [], voirPA 
           <h2>Promotion</h2>
           <div className="field"><label htmlFor="nom">Nom</label><input id="nom" name="nom" required maxLength={80} defaultValue={promo?.nom ?? ""} placeholder="Ex. Soldes d'été" /></div>
           <div className="promo-l2">
-            <div className="field"><label htmlFor="debut">Du</label><input id="debut" name="debut" type="date" defaultValue={promo?.debut ?? ""} /></div>
+            <div className="field"><label htmlFor="debut">Du</label><input id="debut" name="debut" type="date" defaultValue={promo ? promo.debut ?? "" : new Date().toISOString().slice(0, 10)} /></div>
             <div className="field"><label htmlFor="fin">Au</label><input id="fin" name="fin" type="date" defaultValue={promo?.fin ?? ""} /></div>
           </div>
           <div className="promo-l2">

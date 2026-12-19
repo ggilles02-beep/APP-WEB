@@ -31,13 +31,16 @@ function S({ p, n, l, opts, v }: { p: Record<string, string>; n: string; l: stri
 
 /** Fiche fournisseur, sur le modèle de la fiche client : onglets Général / Informations, pied Fermé, Publipostage, date d'ouverture. */
 export function FournisseurForm({
-  f, listes, acheteurs, etablissements, nextCode, delaiPaiementDefaut, choix, action,
+  f, listes, acheteurs, etablissements, nextCode, autoCode, auxAuto, nextAux, delaiPaiementDefaut, choix, action,
 }: {
   f: Fournisseur | null;
   listes: Listes;
   acheteurs: string[];
   etablissements: { code: string; name: string }[];
   nextCode: string;
+  autoCode: boolean;
+  auxAuto: boolean;
+  nextAux: string;
   delaiPaiementDefaut: string;
   choix: boolean;
   action: (f: FormData) => Promise<{ error: string } | void>;
@@ -56,7 +59,11 @@ export function FournisseurForm({
       <div className="cf-top">
         <div className="field cf-code">
           <label htmlFor="f-code">Code fournisseur</label>
-          <input id="f-code" name="code" defaultValue={f?.code ?? ""} placeholder={`Automatique : ${nextCode}`} />
+          <input id="f-code" name="code" defaultValue={f?.code ?? ""} readOnly={autoCode} required={!autoCode && !f} placeholder={autoCode ? `Automatique : ${nextCode}` : "Saisi à la main, unique"} />
+        </div>
+        <div className="field cf-code">
+          <label htmlFor="f-aux">Code auxiliaire</label>
+          <input id="f-aux" name="codeAux" defaultValue={f?.profile?.codeAux ?? ""} readOnly={auxAuto && !!f?.profile?.codeAux} placeholder={auxAuto ? `Automatique : ${nextAux}` : "Compte auxiliaire, unique"} maxLength={15} />
         </div>
       </div>
 

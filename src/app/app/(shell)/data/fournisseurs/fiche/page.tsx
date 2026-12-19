@@ -5,7 +5,8 @@ import { db, schema } from "@/db";
 import { requireManager } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { ORDER_STATUS, ref } from "@/lib/achats";
-import { etablissementsFor, listesFor, soc } from "@/lib/societe";
+import { comptesFor, etablissementsFor, listesFor, soc } from "@/lib/societe";
+import { auxDepuisCode, confFournisseur, prochainsCodesFournisseurs } from "@/lib/codes";
 import { fournisseursDe } from "@/lib/tiers";
 import { FournisseurForm } from "./FournisseurForm";
 import { FournisseurChoisi } from "./FournisseurChoisi";
@@ -48,7 +49,10 @@ export default async function FicheFournisseur({ searchParams }: { searchParams:
           listes={listesFor(tenant.settings)}
           acheteurs={staff.map((u) => u.name)}
           etablissements={etablissementsFor(tenant.settings).etablissements.map((e) => ({ code: e.code, name: e.name }))}
-          nextCode={"F" + String(max + 1).padStart(4, "0")}
+          nextCode={f ? "" : (await prochainsCodesFournisseurs(tenant.id, tenant.settings))[0]}
+          autoCode={confFournisseur(tenant.settings).auto}
+          auxAuto={comptesFor(tenant.settings).auxAuto}
+          nextAux={f ? "" : auxDepuisCode(tenant.settings, "fournisseur", (await prochainsCodesFournisseurs(tenant.id, tenant.settings))[0])}
           delaiPaiementDefaut={String(soc(tenant.settings, "clients", "delaiFournisseur") ?? 30)}
           choix={!!sp.choix}
           action={saveFournisseur}

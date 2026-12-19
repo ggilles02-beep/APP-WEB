@@ -11,7 +11,7 @@ import { requireManager } from "@/lib/auth";
 import { addMovement } from "@/lib/stock";
 import { parseEuros } from "@/lib/money";
 import { readCustomFields } from "@/lib/custom-fields";
-import { dimensionsFor, grillesFor, masquesFor, socBool } from "@/lib/societe";
+import { dimensionsFor, grillesFor, masquesFor, socBool, socNum } from "@/lib/societe";
 import { confArticle, prochainsCodesArticles } from "@/lib/codes";
 import { combinaisons, genererDeclinaisons, lireAxes, propager, type Axe } from "@/lib/declinaisons";
 import { nettoyerGroupes } from "@/lib/groupes-options";
@@ -21,9 +21,9 @@ import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
 const TEXTES = [
   "libelle2", "nature", "division", "commentaire", "rayon", "famille", "sousFamille", "saison", "marque", "collection", "taille", "couleur", "variantes",
   "supprimeLe", "etiquette", "fournisseur", "remplacement", "substitution", "motsCles", "unite", "categorieTarif",
-  "coefBase", "arrondi", "margeSur", "dureeDlc", "poids", "contenance", "conditionnement", "origine", "garantie", "garantieTexte", "refFournisseur",
+  "familleComptable", "coefBase", "arrondi", "margeSur", "dureeDlc", "poids", "contenance", "conditionnement", "origine", "garantie", "garantieTexte", "refFournisseur",
 ] as const;
-const NOMBRES = ["coef", "margeMin", "remiseMax", "qteRef", "seuilAlerte"] as const;
+const NOMBRES = ["coef", "margeMin", "remiseMax", "qteRef", "seuilAlerte", "seuilMaxi"] as const;
 
 export async function saveProduct(form: FormData) {
   const { user, tenant } = await requireManager();
@@ -49,6 +49,8 @@ export async function saveProduct(form: FormData) {
   { const g = nettoyerGroupes(txt("groupesOptions")); if (g.length) profile.groupesOptions = JSON.stringify(g); }
   for (const k of TEXTES) { const v = txt(k).slice(0, k === "commentaire" ? 1000 : 200); if (v) profile[k] = v; }
   for (const k of NOMBRES) { const v = txt(k).replace(",", "."); if (v !== "" && Number.isFinite(Number(v))) profile[k] = Number(v); }
+  { const maxi = Number(profile.seuilMaxi ?? 0); const bas = Number(profile.seuilAlerte ?? socNum(tenant.settings, "stock", "seuilAlerte"));
+    if (maxi < 0 || (maxi > 0 && maxi <= bas)) throw new Error("Le seuil maxi doit être supérieur au seuil bas."); }
   for (const c of CASES) if (c.key !== "tenuStock") profile[c.key] = form.get(c.key) === "on";
   for (const k of ["suspendu", "ferme", "invisibleWeb", "recalcAuto"]) profile[k] = form.get(k) === "on";
   if (txt("revient")) profile.revientCents = parseEuros(txt("revient"));

@@ -58,7 +58,7 @@ export function libellesPaiement(s: TenantSettings | null | undefined): Record<s
   return { ...PAYMENT_LABELS, ...Object.fromEntries(modesPaiement(s).map((m) => [m.code, m.label])) };
 }
 
-export type OperationCaisse = { code: string; abrev?: string; label: string; sens: "entree" | "sortie"; mode: string; reglementLibre: boolean; commentaire: boolean; actif: boolean };
+export type OperationCaisse = { code: string; abrev?: string; label: string; sens: "entree" | "sortie"; mode: string; /** Modes de paiement liés (GYL 19 déc.) : la caisse n'offre que ceux-là ; le premier est le mode par défaut. */ modes?: string[]; reglementLibre: boolean; commentaire: boolean; actif: boolean };
 export const ABREV_OP_RE = /^[A-Z]{2,5}$/;
 /** Liste type des opérations de caisse (GYL 15 déc.) : code de 3 à 5 lettres, sens et mode liés. ECART et EMP sont créées inactives (voir la page). */
 export const OPERATIONS_TYPES: { abrev: string; label: string; sens: "entree" | "sortie"; mode: string; libre: boolean; comm: boolean; actif: boolean }[] = [
@@ -80,6 +80,13 @@ export const OPERATIONS_TYPES: { abrev: string; label: string; sens: "entree" | 
   { abrev: "SD", label: "Sortie diverse", sens: "sortie", mode: "especes", libre: false, comm: true, actif: true },
   { abrev: "VA", label: "Versement d'arrhes", sens: "entree", mode: "especes", libre: true, comm: false, actif: true },
 ];
+/** Modes de paiement proposés pour une opération : ceux qui sont cochés ; avant cette règle, « règlement au choix » = tous les modes actifs. */
+export function modesOperation(s: TenantSettings | null | undefined, o: Pick<OperationCaisse, "mode" | "modes" | "reglementLibre">): string[] {
+  const actifs = s?.paymentMethods ?? [];
+  if (o.modes?.length) return o.modes;
+  if (o.reglementLibre) return [...new Set([o.mode, ...actifs])];
+  return [o.mode];
+}
 export function operationsCaisse(s: TenantSettings | null | undefined): OperationCaisse[] {
   return (Array.isArray(s?.company?.operationsCaisse) ? s!.company!.operationsCaisse : []) as OperationCaisse[];
 }

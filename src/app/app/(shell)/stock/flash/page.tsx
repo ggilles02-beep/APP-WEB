@@ -24,6 +24,7 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
   const seuil = socNum(tenant.settings, "stock", "seuilAlerte");
+  const seuilMax = socNum(tenant.settings, "stock", "seuilMaxi");
   const etab = codesEtab(typeof sp.etab === "string" ? sp.etab : undefined, tenant.settings);
   const all = await stockList(tenant.id, { etab, settings: tenant.settings });
   const rows = q ? all.filter((r) => `${r.name} ${r.sku ?? ""} ${r.category ?? ""}`.toLowerCase().includes(q.toLowerCase())) : all;
@@ -63,7 +64,7 @@ export default async function FlashStock({ searchParams }: { searchParams: Promi
     const cover = v > 0 ? Math.round((s / v) * 30) : null;
     const c = cellulesArticle(art.get(id), dims.nb, sku ?? r.sku ?? "");
     c.name = nom ?? art.get(id)?.designation ?? r.name;
-    return { id, href: `/app/stock/article?id=${id}`, tons: { stock: s <= 0 ? "#dc2626" : s <= seuil ? "#d97706" : "" }, cells: {
+    return { id, href: `/app/stock/article?id=${id}`, tons: { stock: s <= 0 ? "#dc2626" : s <= seuil ? "#d97706" : (art.get(id)?.seuilMaxi ?? seuilMax) > 0 && s > (art.get(id)?.seuilMaxi ?? seuilMax) ? "#2563eb" : "" }, cells: {
       ...c, stock: qt(s), commande: o ? qt(o) : "—", stockCmd: qt(s + o), vendu: v ? qt(v) : "—", couv: cover === null ? "—" : `${cover} j`,
       ...cellulesPrix(art.get(id), s),
       ...(sub.length > 1 ? (() => { const som = (f: (a: NonNullable<ReturnType<typeof art.get>>, q: number) => number) => euros(sub.reduce((n, k) => { const a = art.get(k.id); return a ? n + f(a, Math.max(0, k.stock ?? 0)) : n; }, 0));

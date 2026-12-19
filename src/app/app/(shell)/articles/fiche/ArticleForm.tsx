@@ -539,7 +539,7 @@ function Referencement({ initial, libres, principal, setPrincipal }: { initial: 
 
 export function ArticleForm({
   a, metier, partagesNoms = [], listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
-  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general", sousFamilles = [],
+  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general", sousFamilles = [], famillesCompta = [],
 }: {
   a: ArticleData | null;
   metier: string;
@@ -567,6 +567,7 @@ export function ArticleForm({
   variants?: Variante[];
   initialTab?: string;
   sousFamilles?: SousFamilleChoix[];
+  famillesCompta?: { code: string; label: string }[];
 }) {
   const p = a?.profile ?? {};
   const [formErr, setFormErr] = useState("");
@@ -926,6 +927,13 @@ export function ArticleForm({
             <div className="field"><label htmlFor="a-qref">Prix pour une qté de</label><input id="a-qref" name="qteRef" inputMode="decimal" defaultValue={str(p, "qteRef") || "1"} /></div>
             <S p={p} n="categorieTarif" l="Catégorie de tarif" opts={listes.tarifs} />
             <div className="field"><label>Devise</label><input value="Euro (€)" disabled /></div>
+            <div className="field">
+              <label htmlFor="a-familleComptable">Famille comptable</label>
+              <select id="a-familleComptable" name="familleComptable" defaultValue={str(p, "familleComptable")}>
+                <option value="">{"<< Aucune >>"}</option>
+                {famillesCompta.map((f) => <option key={f.code} value={f.code}>{f.code} · {f.label}</option>)}
+              </select>
+            </div>
           </div>
         </fieldset>
       </div>
@@ -955,6 +963,7 @@ export function ArticleForm({
               {metier === "detail" && <T p={p} n="garantieTexte" l="Conditions de garantie propres à l'article" />}
               <T p={p} n="refFournisseur" l="Référence chez le fournisseur" />
               <T p={p} n="seuilAlerte" l="Seuil d'alerte de stock propre à l'article" ph="Celui de la société si vide" />
+              <T p={p} n="seuilMaxi" l="Seuil d'alerte de stock maxi propre à l'article" ph="Celui de la société si vide" />
             </div>
           </fieldset>
           <fieldset>
