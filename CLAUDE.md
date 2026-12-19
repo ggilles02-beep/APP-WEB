@@ -130,5 +130,6 @@ et y noter toute nouvelle décision de GYL.
   /app/mobilite/cuisine), addition = demande à la caisse, qui reste seule à encaisser. Détail et négoce :
   variante commerciaux (client, encours, catalogue, remise plafonnée par le profil) qui crée devis ou
   commande par `creerDoc` (circuit négoce). Services : jamais. Rien sur les tickets ni la chaîne NF525.
-  Pas de hors connexion pour Mobilité (v1).- **Formules à plusieurs temps** (restauration) : un groupe d'options porte un `temps` (1 à 4). Le premier envoi part avec le premier temps ; « Envoyer : plat / dessert » envoie chaque temps une seule fois. Le ticket client garde une seule ligne formule. Aucun impact sur la chaîne NF525.
+  Pas de hors connexion pour Mobilité (v1).
+- **Formules à plusieurs temps** (restauration) : un groupe d'options porte un `temps` (1 à 4). Le premier envoi part avec le premier temps ; « Envoyer : plat / dessert » envoie chaque temps une seule fois. Le ticket client garde une seule ligne formule. Aucun impact sur la chaîne NF525.
 - **Utilisateurs et commerciaux** : deux fichiers distincts (Utilisateurs = ceux qui se connectent ; Fichier des commerciaux = les vendeurs, table `vendeurs`). Un utilisateur peut être rattaché à un vendeur (champ « Vendeur rattaché », un seul utilisateur par vendeur) mais ce n'est pas obligatoire ; sans rattachement rien ne change. Jamais de suppression d'utilisateur : désactiver.
