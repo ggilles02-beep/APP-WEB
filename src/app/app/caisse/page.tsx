@@ -25,7 +25,7 @@ import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
 // Fenêtre du front office : son propre titre, pas celui du back office (app/layout.tsx).
-export const metadata: Metadata = { title: "Rivtek Front Office" };
+export const metadata: Metadata = { title: "Rivtek Gestion — Encaissement" };
 
 export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string; devis?: string; facture?: string; part?: string }> }) {
   const { user, tenant, d } = await requireUser();
