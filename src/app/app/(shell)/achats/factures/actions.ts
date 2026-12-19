@@ -1,5 +1,6 @@
 "use server";
 
+import { delaisFournisseurs, plusJours } from "@/lib/delai-fournisseur";
 import { apercuAchat } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
 
@@ -19,7 +20,6 @@ import type { Pied } from "@/db/schema";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const jour = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
-const plus30 = (d: string) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 30); return x.toISOString().slice(0, 10); };
 
 /** Génère la facture fournisseur avec les quantités affectées des réceptions (la pièce n'existe qu'à la validation). */
 export async function genererFactureFournisseur(f: FormData) {
@@ -76,7 +76,7 @@ export async function genererFactureFournisseur(f: FormData) {
   const number = await prochainNumero(tenant.id, "facture");
   const ff = await db.transaction(async (tx) => {
     const [ff] = await tx.insert(schema.facturesFournisseurs).values({
-      tenantId: tenant.id, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
+      tenantId: tenant.id, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plusJours(date, (await delaisFournisseurs(tenant.id, tenant.settings)).de(supplier)),
       lines, totalHtCents: ht, totalTvaCents: tvaC, totalTtcCents: ht + tvaC, sourceIds: recs.map((r) => r.id), note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f), pied,
     }).returning();
     for (const [id, l] of majRecs) await tx.update(schema.receptions).set({ lines: l }).where(eq(schema.receptions.id, id));
@@ -171,7 +171,7 @@ export async function creerFactureDirecte(f: FormData) {
     // Facture sans réception : le stock suit la correction des quantités (entrée de la différence).
     if (f0.type === "facture") await ajusterStockFacture(tenant.id, user.id, f0.lines, lines, `${refPieceFf(f0.type, f0.number)} modifiée — ${supplier}`, f0.infos?.etablissement);
     await db.update(schema.facturesFournisseurs).set({
-      supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
+      supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plusJours(date, (await delaisFournisseurs(tenant.id, tenant.settings)).de(supplier)),
       lines, totalHtCents: t.htNet, totalTvaCents: t.tva, totalTtcCents: t.ttc, note: str(f, "note").slice(0, 300) || null, infos: lireInfos(f), pied,
     }).where(eq(schema.facturesFournisseurs.id, f0.id));
     const r0 = refPieceFf(f0.type, f0.number);
@@ -184,7 +184,7 @@ export async function creerFactureDirecte(f: FormData) {
     const number = await prochainNumero(tenant.id, type, tx);
     const origine = str(f, "depuis");
     const [ff] = await tx.insert(schema.facturesFournisseurs).values({
-      tenantId: tenant.id, type, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plus30(date),
+      tenantId: tenant.id, type, number, supplier, supplierRef: str(f, "supplierRef").slice(0, 60) || null, date, dueDate: jour(str(f, "dueDate")) || plusJours(date, (await delaisFournisseurs(tenant.id, tenant.settings)).de(supplier)),
       lines, totalHtCents: t.htNet, totalTvaCents: t.tva, totalTtcCents: t.ttc, sourceIds: origine ? [origine] : [], note: str(f, "note").slice(0, 300) || null, createdBy: user.name, infos: lireInfos(f), pied,
     }).returning();
     const ref = refPieceFf(type, number);

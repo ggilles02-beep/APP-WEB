@@ -133,7 +133,7 @@ export function FournisseurForm({
           <legend>Conditions d&apos;achat</legend>
           <div className="cf-grid">
             <div className="field"><label htmlFor="f-delai">Délai de livraison (jours)</label><input id="f-delai" name="delai" inputMode="numeric" defaultValue={f?.delai ?? ""} /></div>
-            <T p={p} n="delaiPaiement" l="Délai de paiement (jours)" v={p.delaiPaiement ?? (f ? "" : delaiPaiementDefaut)} />
+            <T p={p} n="delaiPaiement" l="Délai de paiement (jours, vide = défaut)" v={p.delaiPaiement ?? (f ? "" : delaiPaiementDefaut)} />
             <S p={p} n="modeReglement" l="Mode de règlement" opts={Object.entries(MODES_REGLEMENT)} />
             <T p={p} n="devise" l="Devise" v={p.devise ?? (f ? "" : "EUR")} />
             <T p={p} n="franco" l="Franco de port (€ HT)" />

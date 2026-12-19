@@ -1,3 +1,4 @@
+import { delaisFournisseurs } from "@/lib/delai-fournisseur";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
 // Prévisionnel (GYL, 9 déc. 2026) : objectifs, charges, scénarios, saisonnalité, réalisé, résultat, point mort,
@@ -621,6 +622,7 @@ export async function piecesAchatEngagees(t: { id: string; settings: TenantSetti
     db.query.receptions.findMany({ where: eq(schema.receptions.tenantId, t.id) }),
     db.query.facturesFournisseurs.findMany({ where: and(eq(schema.facturesFournisseurs.tenantId, t.id), eq(schema.facturesFournisseurs.status, "a_payer")) }),
   ]);
+  const delais = await delaisFournisseurs(t.id, t.settings);
   const out: PieceAchat[] = [];
   const ajoute = (p: Omit<PieceAchat, "mois" | "enRetard">) => {
     if (!p.ttcCents) return;
@@ -630,24 +632,24 @@ export async function piecesAchatEngagees(t: { id: string; settings: TenantSetti
     out.push({ ...p, mois, enRetard });
   };
   const pad = (n: number) => String(n).padStart(5, "0");
-  for (const f of ffs.filter((x) => x.type !== "retour")) ajoute({ type: "facture", ref: refPieceFf(f.type, f.number), lien: `/app/achats/factures/fiche?id=${f.id}`, fournisseur: f.supplier, htCents: signeFf(f.type) * f.totalHtCents, ttcCents: signeFf(f.type) * f.totalTtcCents, livraison: null, echeance: f.dueDate ?? plusJours(f.date, cfg.delaiFournisseurs) });
+  for (const f of ffs.filter((x) => x.type !== "retour")) ajoute({ type: "facture", ref: refPieceFf(f.type, f.number), lien: `/app/achats/factures/fiche?id=${f.id}`, fournisseur: f.supplier, htCents: signeFf(f.type) * f.totalHtCents, ttcCents: signeFf(f.type) * f.totalTtcCents, livraison: null, echeance: f.dueDate ?? plusJours(f.date, delais.de(f.supplier)) });
   for (const r of recs) {
     const ht = r.lines.reduce((a, l) => a + Math.round(Math.max(0, l.qty - (l.facture ?? 0)) * (l.unitCostCents ?? 0)), 0);
     if (!ht) continue;
     const j = jourParis(r.createdAt);
-    ajoute({ type: "reception", ref: `R${pad(r.number)}`, lien: `/app/achats/factures/fiche?receptions=${r.id}`, fournisseur: r.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: j, echeance: plusJours(j, cfg.delaiFournisseurs) });
+    ajoute({ type: "reception", ref: `R${pad(r.number)}`, lien: `/app/achats/factures/fiche?receptions=${r.id}`, fournisseur: r.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: j, echeance: plusJours(j, delais.de(r.supplier)) });
   }
   const cdesAnnoncees = new Set(ans.map((a) => a.orderId).filter(Boolean));
   for (const a of ans) {
     const ht = a.lines.reduce((s, l) => s + Math.round(Math.max(0, l.qty - (l.recu ?? 0)) * (l.unitCostCents ?? 0)), 0);
     const liv = a.expectedDate ?? jourParis(a.createdAt);
-    ajoute({ type: "annonce", ref: `AL${pad(a.number)}`, lien: `/app/stock/receptions/fiche?annonce=${a.id}`, fournisseur: a.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: liv, echeance: plusJours(liv < auj ? auj : liv, cfg.delaiFournisseurs) });
+    ajoute({ type: "annonce", ref: `AL${pad(a.number)}`, lien: `/app/stock/receptions/fiche?annonce=${a.id}`, fournisseur: a.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: liv, echeance: plusJours(liv < auj ? auj : liv, delais.de(a.supplier)) });
   }
   for (const c of cdes) {
     if (cdesAnnoncees.has(c.id)) continue; // déjà comptée par son annonce de livraison
     const ht = c.lines.reduce((s, l) => s + Math.round(Math.max(0, l.qty - (l.received ?? 0)) * (l.unitCostCents ?? 0)), 0);
     const liv = c.expectedDate ?? plusJours(jourParis(c.createdAt), 15);
-    ajoute({ type: "commande", ref: `C${pad(c.number)}`, lien: `/app/stock/commandes/fiche?id=${c.id}`, fournisseur: c.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: liv, echeance: plusJours(liv < auj ? auj : liv, cfg.delaiFournisseurs) });
+    ajoute({ type: "commande", ref: `C${pad(c.number)}`, lien: `/app/stock/commandes/fiche?id=${c.id}`, fournisseur: c.supplier, htCents: ht, ttcCents: Math.round(ht * tva), livraison: liv, echeance: plusJours(liv < auj ? auj : liv, delais.de(c.supplier)) });
   }
   out.sort((a, b) => a.echeance.localeCompare(b.echeance));
   const parMois = zero();
