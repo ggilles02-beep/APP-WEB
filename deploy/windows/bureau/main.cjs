@@ -235,7 +235,9 @@ function iconeFenetre() { const i = WIN ? ICONE : ICONE_PNG; return fs.existsSyn
 
 // ---- Serveur et base locale (monoposte, serveur) : c'est le lanceur qui fait le travail ----
 async function demarrerServeur() {
-  if (await appRepond()) { dire("Serveur déjà en marche."); return; }
+  // Déjà en marche avec son lanceur (fenêtre fermée de force, puis relancée) : on s'en sert.
+  // L'application qui répond SANS lanceur (lanceur tué de force) est un reste : le lanceur ci-dessous l'arrête et repart proprement.
+  if ((await appRepond()) && (await controleRepond())) { dire("Serveur déjà en marche."); return; }
   montrerAttente("Démarrage de Rivtek Gestion…", ROLE === "serveur" ? "Base de données centrale et serveur pour les caisses." : "Base de données et serveur de ce poste. Le premier démarrage prend environ une minute.");
   dire(`Démarrage du serveur (rôle ${ROLE}) : ${NODE} ${LANCEUR}`);
   serveur = spawn(NODE, [LANCEUR, "--sans-navigateur"], { cwd: RACINE, windowsHide: true, stdio: "ignore", env: { ...process.env, CAISSE_SANS_NAVIGATEUR: "1", CAISSE_DONNEES: DONNEES } });
@@ -255,6 +257,14 @@ async function demarrerServeur() {
     await pause(500);
   }
   throw new Error(`Le serveur ne démarre pas. Détail dans ${path.join(JOURNAUX, "lanceur.log")}`);
+}
+
+function controleRepond() {
+  return new Promise((ok) => {
+    const req = http.get({ host: "127.0.0.1", port: conf.portControle, path: "/etat", timeout: 1500 }, (r) => { r.resume(); ok(true); });
+    req.on("error", () => ok(false));
+    req.on("timeout", () => { req.destroy(); ok(false); });
+  });
 }
 
 function arreterServeur() {

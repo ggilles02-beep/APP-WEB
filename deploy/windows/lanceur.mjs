@@ -156,13 +156,60 @@ function arreterBase() {
   }
 }
 
+// ---- Application restée seule en marche (lanceur tué de force, PC mis en veille pendant un arrêt…) ----
+// Elle garde le port de l'application et le relancement échouerait. Appelé seulement quand aucun lanceur ne tourne
+// (verrou du port de contrôle libre ou arrêt demandé) : ce qui écoute alors ce port est un reste de Rivtek Gestion.
+// Par prudence, on n'arrête qu'un processus node (l'application), jamais un autre logiciel qui aurait pris le port.
+function pidSurPort(port) {
+  if (WIN) {
+    const r = spawnSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8", windowsHide: true });
+    for (const l of (r.stdout || "").split(/\r?\n/)) {
+      const m = l.trim().split(/\s+/);
+      if (m[0] === "TCP" && (m[1] === `127.0.0.1:${port}` || m[1] === `0.0.0.0:${port}`) && m[3] === "LISTENING") return Number(m[4]) || null;
+    }
+    return null;
+  }
+  const r = spawnSync("ss", ["-ltnpH", `sport = :${port}`], { encoding: "utf8" });
+  const m = /pid=(\d+)/.exec(r.stdout || "");
+  if (m) return Number(m[1]);
+  const l = spawnSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" });
+  if (Number((l.stdout || "").trim().split(/\s+/)[0])) return Number(l.stdout.trim().split(/\s+/)[0]);
+  const f = spawnSync("fuser", ["-n", "tcp", String(port)], { encoding: "utf8" });
+  return Number((f.stdout || "").trim().split(/\s+/)[0]) || null;
+}
+function nomProcessus(pid) {
+  if (WIN) {
+    const r = spawnSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", windowsHide: true });
+    return (/^"([^"]+)"/.exec((r.stdout || "").trim())?.[1] ?? "").toLowerCase();
+  }
+  try { return fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim().toLowerCase(); } catch { return ""; }
+}
+async function arreterAncienneApplication() {
+  const pid = pidSurPort(conf.portApp);
+  if (!pid || pid === process.pid) return;
+  const nom = nomProcessus(pid);
+  if (!/^(node(\.exe)?|next-server.*)$/.test(nom)) {
+    dire(`Le port ${conf.portApp} est pris par un autre programme (${nom || "inconnu"}, n° ${pid}) : Rivtek Gestion ne pourra pas démarrer.`);
+    return;
+  }
+  dire(`Ancienne application encore en marche (n° ${pid}) : arrêt.`);
+  if (WIN) spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
+  else { try { process.kill(pid, "SIGTERM"); } catch { /* déjà arrêtée */ } }
+  for (let i = 0; i < 20 && pidSurPort(conf.portApp); i++) await pause(500);
+  if (!WIN && pidSurPort(conf.portApp)) { try { process.kill(pid, "SIGKILL"); } catch { /* déjà arrêtée */ } }
+  // Attendre la fin du processus lui-même, pas seulement du port : sous Windows, ses fichiers restent verrouillés
+  // tant qu'il vit, et le patch qui suit doit pouvoir remplacer le dossier de l'application.
+  for (let i = 0; i < 20 && nomProcessus(pid) === nom; i++) await pause(500);
+}
+
 async function demanderArret() {
   await codeHttp(conf.portControle, "/arreter", 3000);
   // Le lanceur en cours arrête lui-même l'application et la base : on lui en laisse le temps.
   for (let i = 0; i < 30 && (await codeHttp(conf.portControle, "/etat")); i++) await pause(500);
   await pause(500);
-  // Base restée allumée (lanceur fermé brutalement) : on l'arrête aussi.
+  // Base et application restées allumées (lanceur fermé brutalement) : on les arrête aussi.
   arreterBase();
+  if (!(await codeHttp(conf.portControle, "/etat"))) await arreterAncienneApplication();
 }
 
 // ---- Arrêt demandé par le raccourci « Arrêter » ou la désinstallation ----
@@ -275,6 +322,8 @@ for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () =>
 async function demarrer() {
   if (WIN) process.title = "Rivtek Gestion (démo) - garder cette fenêtre ouverte";
   dire(`Données : ${DONNEES}`);
+  // Aucun autre lanceur ne tourne (verrou pris) : une application qui garde encore son port est un reste d'un arrêt forcé.
+  await arreterAncienneApplication();
   // La fenêtre s'ouvre tout de suite sur la page d'attente, au lieu de rien pendant le démarrage.
   const dejaOuvert = !SANS_NAVIGATEUR && (await ouvrirAttente());
   if (dejaOuvert) ouvrirNavigateur();

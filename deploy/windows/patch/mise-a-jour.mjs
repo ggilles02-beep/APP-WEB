@@ -92,6 +92,38 @@ function baseEnMarche() {
   return fs.existsSync(PID_BASE) && lancer(PG_CTL, ["status", "-D", BASE]).status === 0;
 }
 
+// Application restée seule en marche après un lanceur tué de force : elle garde son port (3210) et verrouille
+// ses fichiers sous Windows. On n'arrête qu'un processus node qui écoute ce port, jamais un autre programme.
+function pidSurPort(port) {
+  if (WIN) {
+    const r = spawnSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8", windowsHide: true });
+    for (const l of (r.stdout || "").split(/\r?\n/)) {
+      const m = l.trim().split(/\s+/);
+      if (m[0] === "TCP" && (m[1] === `127.0.0.1:${port}` || m[1] === `0.0.0.0:${port}`) && m[3] === "LISTENING") return Number(m[4]) || null;
+    }
+    return null;
+  }
+  const f = spawnSync("fuser", ["-n", "tcp", String(port)], { encoding: "utf8" });
+  return Number((f.stdout || "").trim().split(/\s+/)[0]) || null;
+}
+function nomProcessus(pid) {
+  if (WIN) {
+    const r = spawnSync("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], { encoding: "utf8", windowsHide: true });
+    return (/^"([^"]+)"/.exec((r.stdout || "").trim())?.[1] ?? "").toLowerCase();
+  }
+  try { return fs.readFileSync(`/proc/${pid}/comm`, "utf8").trim().toLowerCase(); } catch { return ""; }
+}
+async function arreterAncienneApplication(port) {
+  const pid = pidSurPort(port);
+  if (!pid) return;
+  const nom = nomProcessus(pid);
+  if (!/^(node(\.exe)?|next-server.*)$/.test(nom)) throw new Error(`Le port ${port} est pris par un autre programme (${nom || "inconnu"}, n° ${pid}). Le fermer puis relancer la mise à jour.`);
+  dire(`Application restée en marche (n° ${pid}) : arrêt.`);
+  if (WIN) spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
+  else { try { process.kill(pid, "SIGKILL"); } catch { /* déjà arrêtée */ } }
+  for (let i = 0; i < 20 && nomProcessus(pid) === nom; i++) await pause(500);
+}
+
 // Arrête le logiciel (lanceur en cours et base), et vérifie qu'il l'est vraiment.
 async function arreterCaisse() {
   const lanceur = path.join(RACINE, "lanceur.mjs");
@@ -99,7 +131,7 @@ async function arreterCaisse() {
   const conf = lireConf();
   for (let i = 0; i < 30; i++) {
     const enMarche = (conf && (await controleRepond(conf.portControle ?? 3211))) || baseEnMarche();
-    if (!enMarche) { fs.rmSync(PID_BASE, { force: true }); return; }
+    if (!enMarche) { fs.rmSync(PID_BASE, { force: true }); await arreterAncienneApplication(conf?.portApp ?? 3210); return; }
     if (i === 10 && baseEnMarche()) lancer(PG_CTL, ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "30"]);
     await pause(1000);
   }
