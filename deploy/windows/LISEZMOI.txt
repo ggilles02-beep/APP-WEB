@@ -10,7 +10,8 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
 - Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »
   puis « Exécuter quand même » (le programme n'est pas encore signé).
 - L'installation ne lance rien : démarrer ensuite avec l'icône « Rivtek Back Office »
-  du bureau. Le premier démarrage prend environ une minute (création de la base et des
+  du bureau. La fenêtre s'ouvre tout de suite sur une page d'attente, puis passe toute seule
+  sur le logiciel. Le premier démarrage prend environ une minute (création de la base et des
   espaces de démonstration).
 
 2. DÉMARRER UNE DÉMO

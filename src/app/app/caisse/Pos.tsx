@@ -1137,7 +1137,7 @@ export default function Pos(props: {
         <div className="pos-search">
           <Search size={19} />
           <input
-            placeholder="Rechercher ou scanner un code-barres…"
+            placeholder="Rechercher ou scanner…" title="Rechercher un article ou scanner un code-barres"
             value={search}
             onChange={(e) => setSearch(SALE.forceUppercase ? e.target.value.toUpperCase() : e.target.value)}
             onDoubleClick={() => setSearchWin("article")}

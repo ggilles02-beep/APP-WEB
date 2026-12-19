@@ -46,5 +46,5 @@ retour, nouveau nom Rivtek Gestion, corrections d'alignement.
   l'empreinte) ; les nouveaux tickets sont en version 2. Le contrôle d'intégrité
   (Administration > Contrôle d'intégrité) les vérifie tous.
 - Version de démonstration : ne pas utiliser pour de vraies ventes.
-- Patch construit et testé sous Linux avec le même programme ; PAS ENCORE ESSAYÉ SUR UN
-  VRAI WINDOWS.
+- Le patch passe aussi si la fenêtre noire a été fermée ou si le PC a été éteint sans
+  arrêter le logiciel.

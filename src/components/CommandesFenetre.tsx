@@ -33,9 +33,14 @@ export function CommandesFenetre({ arret, compact = false }: { arret: boolean; c
   }
   async function arreter() {
     setMsg("Arrêt en cours…");
-    const r = await arreterServeurLocal();
-    if (!r.ok) { setMsg(r.error ?? "Arrêt impossible."); return; }
-    fermer();
+    // Le serveur se coupe pendant la réponse : sans réponse au bout de 6 s (ou réponse perdue), l'arrêt est fait.
+    const r = await Promise.race([
+      arreterServeurLocal().catch(() => ({ ok: true, error: undefined })),
+      new Promise<{ ok: boolean; error?: string }>((fin) => window.setTimeout(() => fin({ ok: true }), 6000)),
+    ]);
+    if (!r?.ok) { setMsg(r?.error ?? "Arrêt impossible."); return; }
+    window.close();
+    window.setTimeout(() => setMsg("Le logiciel est arrêté. Cette fenêtre peut être fermée."), 300);
   }
   return (
     <>

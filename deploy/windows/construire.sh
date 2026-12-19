@@ -90,6 +90,9 @@ if [ "${APP_SEULE:-0}" = 1 ]; then
   echo "Dossier pour le patch : $SORTIE/stage-app"; exit 0
 fi
 
+# Version écrite par le setup aussi : sinon une réinstallation gardait le libellé de l'ancienne version.
+printf '%s' "version du $(date +%d/%m/%Y) ($(git -C "$DEPOT" rev-parse --short HEAD 2>/dev/null || echo inconnu))" > "$STAGE/version-installee.txt"
+
 echo "== 2. Node.js $NODE_VERSION et PostgreSQL ($PG_VERSION) pour $CIBLE"
 cd "$TRAVAIL/dl"
 mkdir -p "$STAGE/node" "$STAGE/pgsql"
