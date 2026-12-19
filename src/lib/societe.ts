@@ -49,8 +49,8 @@ export const SOCIETE_TREE: SocGroup[] = [
         intro: "Dates de l'exercice comptable en cours.",
         fields: [
           { key: "debutActivite", label: "Début d'activité", type: "date" },
-          { key: "exerciceDebut", label: "Début de l'exercice", type: "date" },
-          { key: "exerciceFin", label: "Fin de l'exercice", type: "date" },
+          { key: "exerciceDebut", label: "Début de l'exercice", type: "date", def: `${new Date().getFullYear()}-01-01` },
+          { key: "exerciceFin", label: "Fin de l'exercice", type: "date", def: `${new Date().getFullYear()}-12-31` },
           { key: "verrouillage", label: "Date de verrouillage", type: "date", applied: true, hint: "Aucune correction de ticket (vendeur, client, règlement, annulation) n'est possible pour les ventes faites jusqu'à cette date incluse." },
         ],
       },
@@ -87,7 +87,6 @@ export const SOCIETE_TREE: SocGroup[] = [
         kind: "form",
         fields: [
           // Anciennes « Valeurs par défaut » (GYL 18 déc.) : réunies ici, mêmes réglages.
-          { key: "tva", label: "TVA proposée (nouvel article)", type: "select", options: "vat", applied: true },
           { key: "reglement", label: "Mode de règlement par défaut", type: "select", options: "payment" },
           { key: "unite", label: "Unité de vente par défaut", type: "select", options: ["Pièce", "Kg", "Litre", "Heure", "Mètre"], def: "Pièce" },
           { key: "confirmerSuppression", label: "Demander confirmation avant une suppression", type: "bool", def: true },

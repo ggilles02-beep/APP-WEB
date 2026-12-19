@@ -66,10 +66,20 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
           const cs = [...g.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
           if (cs.length > 1) { const w = cs.map((r) => Math.round(r.width)); if (Math.max(...w) - Math.min(...w) > 2) inegal = "largeurs " + w.join("/"); }
         }
+        // Valeur courte = champ court (GYL 18 déc.) : nombre, date, heure, champ à maxlength court ou valeur de moins de 11 caractères dans un champ de plus de 260 px
+        const longs = [...main.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=search]):not([type=color]):not([type=range])")].filter((e) => {
+          if (e.closest("table,.entete,.pos,[role=dialog]") || e.readOnly) return false;
+          const r = e.getBoundingClientRect(); if (r.width < 1 || getComputedStyle(e).visibility === "hidden") return false;
+          const ml = Number(e.getAttribute("maxlength") || 999);
+          const court = ["number", "date", "time", "datetime-local", "month"].includes(e.type) || ml <= 12 || (e.value && e.value.length <= 10 && !/search|recherche|q$/i.test(e.name));
+          return court && r.width > (["number", "date", "time"].includes(e.type) ? 180 : 260);
+        }).map((e) => (e.name || e.id || e.type) + " " + Math.round(e.getBoundingClientRect().width) + "px");
+        // Dates initialisées au jour (GYL 18 déc.) : champ date de filtre ou de saisie laissé vide (liste à examiner, un vide peut être voulu : date facultative)
+        const datesVides = [...main.querySelectorAll("input[type=date]")].filter((e) => !e.value && !e.closest("table") && e.getBoundingClientRect().width > 0).map((e) => e.name || e.id);
         const mr = main.getBoundingClientRect(); const mw = mr.width;
         const droite = Math.max(0, ...[...main.querySelectorAll("*")].map((e) => { const q = e.getBoundingClientRect(); return q.width > 0 ? q.right : 0; }));
         const vide = mw > 1000 ? Math.round(mr.right - 32 - droite) : 0;
-        return { inegal, dblTitre, chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
+        return { datesVides, longs, inegal, dblTitre, chev, exemple, vide, sx: de.scrollWidth - innerWidth, sy: de.scrollHeight - innerHeight, coupes, txt: document.body.innerText.slice(0, 200) };
       });
       const pbs = [];
       if (st >= 400) pbs.push("HTTP " + st);
@@ -80,6 +90,8 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
       if (m.dblTitre) pbs.push("titre répété dans l'en-tête du tableau : " + m.dblTitre);
       if (m.inegal) pbs.push("cartes de liste inégales : " + m.inegal);
       if (m.chev > 0) pbs.push(m.chev + " recouvrement(s) : " + m.exemple);
+      if (m.datesVides.length && w === 1366) pbs.push("date(s) vide(s) : " + m.datesVides.join(", "));
+      if (m.longs.length) pbs.push(m.longs.length + " champ(s) court(s) trop large(s) : " + m.longs.slice(0, 4).join(", "));
       if (m.vide > 250) pbs.push("vide à droite " + m.vide + " px");
       if (m.sy > 40 && u.includes("caisse")) pbs.push("défilement vertical +" + m.sy);
       if (pbs.length) rapport.push([w, u, pbs.join(" ; ")]);

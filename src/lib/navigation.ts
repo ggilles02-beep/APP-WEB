@@ -476,7 +476,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             soon("Empreintes digitales", "fiche"),
             { label: "Modes de paiement", href: "/app/parametres/modes-paiement", icon: "reglements" },
             { label: "Opérations de caisse", href: "/app/parametres/operations-caisse", icon: "especes" },
-            { label: "TVA, ticket et modules", href: "/app/parametres", icon: "reglements" },
+            { label: "Choix des modules", href: "/app/parametres", icon: "reglements" },
             { label: "Motifs de mouvements", href: "/app/parametres/demarque", icon: "demarque" },
             { label: "Pièces et billets", href: "/app/parametres/especes", icon: "especes" },
             { label: "Devises", href: "/app/parametres/devises", icon: "billet" },

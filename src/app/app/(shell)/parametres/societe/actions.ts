@@ -6,6 +6,8 @@ import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
 import { enregistrerRapport, lienRapport } from "@/lib/rapports";
 
 import { etablissementsFor, soc, comptesFor, padCompte } from "@/lib/societe";
+import { tauxProposes, tvaDossier as tvaDuDossier } from "@/lib/tva";
+import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -437,4 +439,27 @@ export async function creerFamilleComptable(data: { code: string; label: string;
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: `Famille comptable ${code} « ${label} » créée` });
   revalidatePath("/app", "layout");
   return { ok: true, code };
+}
+
+/** TVA du dossier (GYL 19 déc.) : taux disponibles et taux du dossier, réunis dans Paramètres par défaut > Préférences. Même règle qu'avant : les articles qui avaient un autre taux le gardent (marqués « tva propre »), les autres prennent le nouveau. */
+export async function saveTvaDossier(f: FormData) {
+  const { user, tenant } = await requireManager();
+  const s = structuredClone(tenant.settings);
+  const rates = tauxProposes(s).filter((r) => f.get(`vr_${r}`) === "on");
+  const choisi = Number(f.get("vatDefault"));
+  if (!rates.length) redirect(`${SOCIETE_BASE}/preferences?err=tva-aucune`);
+  const avant = tvaDuDossier(tenant.settings);
+  const apres = rates.includes(choisi) ? choisi : rates.includes(avant) ? avant : rates[0];
+  s.vatRates = rates.sort((a, b) => b - a);
+  s.vatDefault = apres;
+  await db.transaction(async (tx) => {
+    await tx.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
+    if (avant !== apres) {
+      await tx.execute(sql`update products set profile = coalesce(profile, '{}'::jsonb) || '{"tvaPropre": true}'::jsonb where tenant_id = ${tenant.id} and vat_rate <> ${avant} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`);
+      await tx.execute(sql`update products set vat_rate = ${apres} where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`);
+    }
+  });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: avant !== apres ? `Paramètres modifiés : TVA du dossier ${avant / 100} % vers ${apres / 100} %` : "Paramètres modifiés : taux de TVA disponibles" });
+  revalidatePath("/app", "layout");
+  redirect(`${SOCIETE_BASE}/preferences?ok=1`);
 }

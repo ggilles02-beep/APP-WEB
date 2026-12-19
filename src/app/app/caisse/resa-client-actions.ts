@@ -18,7 +18,7 @@ async function operationArrhesCaisse(p: { tenantId: string; settings: Parameters
   const day = await db.query.days.findFirst({ where: and(eq(schema.days.tenantId, p.tenantId), eq(schema.days.caisseCode, c.code), eq(schema.days.status, "open")) });
   if (!day) return "La journée n'est pas ouverte sur cette caisse : ouvre-la avant de verser ou rembourser des arrhes.";
   const op = operationArrhes(p.settings, p.abrev);
-  const reglement = op.libre && p.reglement && p.settings.paymentMethods.includes(p.reglement) ? p.reglement : op.mode;
+  const reglement = p.reglement && op.modes.includes(p.reglement) && p.settings.paymentMethods.includes(p.reglement) ? p.reglement : op.mode;
   await db.insert(schema.operationsCaisse).values({
     tenantId: p.tenantId, dayId: day.id, caisseCode: c.code, operation: op.code, label: op.label, sens: op.sens, mode: op.mode, reglement,
     amountCents: p.cents, commentaire: p.commentaire, userName: p.userName, reservationId: p.reservationId,

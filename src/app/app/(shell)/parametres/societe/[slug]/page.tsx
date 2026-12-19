@@ -1,4 +1,5 @@
 import { codesExistants } from "@/lib/codes";
+import { tauxProposes, tvaDossier } from "@/lib/tva";
 import { famillesComptables, usageFamillesComptables } from "@/lib/familles-comptables";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { libellePaiement } from "@/lib/modes-paiement";
@@ -16,7 +17,7 @@ import {
 } from "@/lib/societe";
 import { ValuesTable } from "@/components/ValuesTable";
 import { MasquesTable } from "@/components/MasquesTable";
-import { importData, saveComptes, saveFamillesComptables, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique } from "../actions";
+import { importData, saveComptes, saveFamillesComptables, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique, saveTvaDossier } from "../actions";
 
 type SP = Record<string, string | undefined>;
 const rate = (r: number) => `${(r / 100).toLocaleString("fr-FR")} %`;
@@ -41,7 +42,12 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   const s = tenant.settings;
 
   let body: React.ReactNode;
-  if (rub.kind === "form") body = <GenericForm rub={rub} s={s} exist={rub.slug === "clients" ? await codesExistants(tenant.id) : undefined} />;
+  if (rub.kind === "form") body = (
+    <>
+      <GenericForm rub={rub} s={s} exist={rub.slug === "clients" ? await codesExistants(tenant.id) : undefined} />
+      {rub.slug === "preferences" && <TvaDossierForm s={s} tenantId={tenant.id} />}
+    </>
+  );
   else if (slug === "coordonnees") body = <Coordonnees s={s} name={tenant.name} />;
   else if (slug === "comptes") body = <ComptesForm s={s} />;
   else if (slug === "familles-comptables") body = await FamillesComptablesPage({ tenantId: tenant.id, erreur: sp.erreur });
@@ -77,6 +83,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     fichier: "Choisis un fichier CSV.",
     "longueur-borne": "La longueur d'un code doit être comprise entre 3 et 10 chiffres.",
     "longueur-baisse": "Des codes existent déjà : leur longueur ne peut plus être réduite, seulement agrandie.",
+    "tva-aucune": "Coche au moins un taux de TVA disponible.",
     "compte-borne": "La longueur des comptes doit être comprise entre 6 et 10 chiffres.",
     "compte-baisse": "La longueur des comptes ne peut plus être réduite, seulement agrandie.",
     "compte-confirm": "Coche la confirmation pour agrandir la longueur des comptes.",
@@ -144,6 +151,27 @@ function GenericForm({ rub, s, exist }: { rub: SocRubrique; s: TenantSettings; e
         <label className="chk"><input type="checkbox" name="confirmLongueur" /><span>Je confirme l'agrandissement d'une longueur de code : {exist.client} code(s) client et {exist.fournisseur} code(s) fournisseur existent déjà, ils ne changent pas, et la longueur ne pourra plus diminuer.</span></label>
       )}
       <button className="btn btn-primary">Enregistrer</button>
+    </form>
+  );
+}
+
+// ---------- TVA du dossier (Paramètres par défaut > Préférences) ----------
+async function TvaDossierForm({ s, tenantId }: { s: TenantSettings; tenantId: string }) {
+  const dossier = tvaDossier(s);
+  const suivent = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenantId} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`)).rows[0]?.n ?? 0);
+  const propres = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenantId} and coalesce(profile ->> 'tvaPropre', '') = 'true'`)).rows[0]?.n ?? 0);
+  const taux = tauxProposes(s);
+  return (
+    <form action={saveTvaDossier} className="card soc-card tva-dossier" style={{ marginTop: ".6rem" }}>
+      <h3 style={{ margin: "0 0 .3rem" }}>TVA du dossier</h3>
+      <table className="tva-table">
+        <thead><tr><th></th>{taux.map((r) => <th key={r}>{rate(r)}</th>)}</tr></thead>
+        <tbody>
+          <tr><th>Disponible</th>{taux.map((r) => <td key={r}><input type="checkbox" name={`vr_${r}`} defaultChecked={s.vatRates.includes(r)} aria-label={`Taux ${rate(r)} disponible`} /></td>)}</tr>
+          <tr><th>TVA du dossier (proposée pour un nouvel article)</th>{taux.map((r) => <td key={r}><input type="radio" name="vatDefault" value={r} defaultChecked={r === dossier} aria-label={`TVA du dossier ${rate(r)}`} /></td>)}</tr>
+        </tbody>
+      </table>
+      <div className="tva-pied"><button className="btn btn-primary">Enregistrer la TVA</button><small className="muted">{suivent} article(s) suivent la TVA du dossier ; {propres} article(s) ont un taux propre.</small></div>
     </form>
   );
 }
@@ -542,8 +570,9 @@ async function Utilisateurs({ s, tenantId, me }: { s: TenantSettings; tenantId: 
 // ---------- Journal des évènements ----------
 async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
   const valid = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "");
-  const du = valid(sp.du);
-  const au = valid(sp.au);
+  const auj = todayParis();
+  const du = sp.du === undefined ? auj : valid(sp.du);
+  const au = sp.au === undefined ? auj : valid(sp.au);
   const type = sp.type && EVENT_TYPES[sp.type] ? sp.type : "";
   const e = schema.events;
   const conds: SQL[] = [eq(e.tenantId, tenantId)];

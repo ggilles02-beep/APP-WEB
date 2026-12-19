@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -9,14 +8,13 @@ import {
   MODULES,
   PAYMENT_LABELS,
   PRODUCT_TYPES,
-  formatVat,
   type CustomField,
   type ModuleKey,
   type ProductType,
   type TenantSettings,
 } from "@/lib/metiers";
 import { logEvent } from "@/lib/events";
-import { tauxProposes, tvaDossier } from "@/lib/tva";
+import { tvaDossier } from "@/lib/tva";
 
 async function updateSettings(mutate: (s: TenantSettings, form: FormData) => void, form: FormData) {
   const { user, tenant } = await requireManager();
@@ -31,7 +29,7 @@ async function updateSettings(mutate: (s: TenantSettings, form: FormData) => voi
       await tx.execute(sql`update products set vat_rate = ${apres} where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`);
     }
   });
-  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: avant !== apres ? `Paramètres modifiés : TVA du dossier ${avant / 100} % vers ${apres / 100} %` : "Paramètres modifiés : paiements, TVA et modules" });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "parametres", message: avant !== apres ? `Paramètres modifiés : TVA du dossier ${avant / 100} % vers ${apres / 100} %` : "Paramètres modifiés : choix des modules" });
   revalidatePath("/app", "layout");
 }
 
@@ -43,15 +41,6 @@ async function saveGeneral(form: FormData) {
     s.company = { ...(s.company ?? {}), affichageCompact: f.get("compactDefaut") === "on", encaissementBackOffice: f.get("encaissementBO") === "on", etiquettesReception: f.get("etqReception") === "on" };
     const types = (Object.keys(PRODUCT_TYPES) as ProductType[]).filter((t) => f.get(`type_${t}`) === "on");
     s.productTypes = types.length ? types : ["produit"];
-    const rates = tauxProposes(s).filter((r) => f.get(`vr_${r}`) === "on");
-    const choisi = Number(f.get("vatDefault"));
-    if (rates.length) {
-      const dossier = rates.includes(choisi) ? choisi : rates.includes(tvaDossier(s)) ? tvaDossier(s) : rates[0];
-      s.vatRates = rates.sort((a, b) => b - a);
-      s.vatDefault = dossier;
-    }
-    s.ticketHeader = String(f.get("ticketHeader") ?? "");
-    s.ticketFooter = String(f.get("ticketFooter") ?? "");
   }, form);
 }
 
@@ -131,12 +120,9 @@ function FieldsEditor({ title, target, fields }: { title: string; target: "produ
 export default async function ParametresPage() {
   const { tenant } = await requireManager();
   const s = tenant.settings;
-  const dossier = tvaDossier(s);
-  const suivent = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') <> 'true'`)).rows[0]?.n ?? 0);
-  const propres = Number((await db.execute(sql`select count(*)::int as n from products where tenant_id = ${tenant.id} and coalesce(profile ->> 'tvaPropre', '') = 'true'`)).rows[0]?.n ?? 0);
   return (
     <>
-      <h1>Paramètres</h1>
+      <h1>Choix des modules</h1>
 
       <form action={saveGeneral} className="card" style={{ marginBottom: "1.5rem" }}>
         <h2 style={{ marginTop: 0 }}>Activité et modules</h2>
@@ -180,31 +166,6 @@ export default async function ParametresPage() {
           ))}
         </div>
 
-        <h2>Moyens de paiement</h2>
-        <p className="row"><Link href="/app/parametres/modes-paiement">Modes de paiement</Link><Link href="/app/parametres/operations-caisse">Opérations de caisse</Link></p>
-
-        <h2>TVA et ticket</h2>
-        <div className="grid2">
-          <div className="field tva-bloc">
-            <label>Taux de TVA</label>
-            <table className="tva-table">
-              <thead><tr><th></th>{tauxProposes(s).map((r) => <th key={r}>{formatVat(r)}</th>)}</tr></thead>
-              <tbody>
-                <tr><th>Disponible</th>{tauxProposes(s).map((r) => <td key={r}><input type="checkbox" name={`vr_${r}`} defaultChecked={s.vatRates.includes(r)} aria-label={`Taux ${formatVat(r)} disponible`} /></td>)}</tr>
-                <tr><th>TVA du dossier</th>{tauxProposes(s).map((r) => <td key={r}><input type="radio" name="vatDefault" value={r} defaultChecked={r === dossier} aria-label={`TVA du dossier ${formatVat(r)}`} /></td>)}</tr>
-              </tbody>
-            </table>
-            <small className="muted">{suivent} article(s) suivent la TVA du dossier ; {propres} article(s) ont un taux propre.</small>
-          </div>
-          <div className="field">
-            <label>En-tête du ticket</label>
-            <input name="ticketHeader" defaultValue={s.ticketHeader} />
-          </div>
-          <div className="field">
-            <label>Pied du ticket</label>
-            <input name="ticketFooter" defaultValue={s.ticketFooter} />
-          </div>
-        </div>
         <button className="btn btn-primary">Enregistrer</button>
       </form>
 
