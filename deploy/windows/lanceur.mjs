@@ -403,7 +403,7 @@ const egal = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 // 1. Réseau local seulement : adresses privées (192.168.x, 10.x, 172.16-31.x, fe80::, fd00::) ; Internet refusé
 //    (pareFeu.reseauxPublics = true dans config.json pour l'ouvrir, déconseillé).
 // 2. Liste blanche facultative : pareFeu.adressesAutorisees = ["192.168.1.20", ...] dans config.json.
-// 3. Débit : 300 demandes par minute et 30 connexions simultanées par adresse.
+// 3. Débit : 1200 demandes par minute et 30 connexions simultanées par adresse.
 // 4. Blocage 15 min d'une adresse après 5 appairages ratés ou 20 refus « poste non appairé » en 10 min.
 // 5. Journal des refus : journaux/pare-feu.log. La base, elle, n'écoute que ce PC (127.0.0.1), jamais le réseau.
 const PARE_FEU = { reseauxPublics: false, adressesAutorisees: [], ...(conf.pareFeu ?? {}) };
@@ -453,7 +453,7 @@ function filtrerDemande(ip) {
   const e = etatIp(ip);
   const m = Math.floor(Date.now() / 60e3);
   if (e.minute !== m) { e.minute = m; e.demandes = 0; }
-  return ++e.demandes > 300 ? "plus de 300 demandes par minute" : null;
+  return ++e.demandes > 1200 ? "plus de 1200 demandes par minute" : null;
 }
 setInterval(() => { const t = Date.now(); for (const [ip, e] of compteurs) if (!e.connexions && e.bloqueJusqua < t && t - e.refusDebut > 3600e3 && e.minute < Math.floor(t / 60e3) - 60) compteurs.delete(ip); }, 600e3).unref();
 
