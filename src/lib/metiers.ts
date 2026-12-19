@@ -294,6 +294,7 @@ export const METIERS: Record<string, MetierProfile> = {
         { key: "allergenes", label: "Allergènes", type: "text" },
         { key: "composition", label: "Composition du menu", type: "text" },
         { key: "poste", label: "Poste de préparation", type: "select", options: ["Cuisine", "Bar"] },
+        { key: "temps", label: "Temps de service", type: "select", options: ["Avec la commande", "Entrée", "Plat", "Dessert", "Temps 4"] },
       ],
       customerFields: [],
       vatRates: [1000, 2000, 550],

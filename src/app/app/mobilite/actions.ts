@@ -1,5 +1,6 @@
 "use server";
 
+import { tempsGroupe, nomTemps } from "@/lib/temps-service";
 import { revalidatePath } from "next/cache";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -9,7 +10,7 @@ import { logEvent } from "@/lib/events";
 import { lireGroupes, partagesDe } from "@/lib/groupes-options";
 import { saveTableTicket } from "../caisse/salle-actions";
 
-type Ligne = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[] };
+type Ligne = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number> };
 export type CommandeTable = { table: string; covers?: number | null; lines: Ligne[]; discountCents: number; customerId: string | null; extra: Record<string, string> };
 
 async function ctx() {
@@ -57,16 +58,19 @@ export async function envoyerCommande(p: CommandeTable, temps?: number): Promise
   for (const l of lines) {
     const it = info.get(l.productId);
     if (!it) { maj.push(l); continue; }
-    const tempsDuProduit = [...new Set(it.groupes.map((g) => g.temps).filter((t): t is number => !!t))].sort((a, b) => a - b);
-    const segs = (l.opts ?? "").split(" · ").filter(Boolean).map((seg) => { const g = it.groupes.find((x) => seg.startsWith(`${x.nom} : `)); return { seg, poste: g?.poste ?? it.poste, temps: g?.temps, nomTemps: g?.nom }; });
+    const gs = it.groupes.map((g) => ({ ...g, temps: tempsGroupe(g, l.tg) }));
+    const tempsDuProduit = [...new Set(gs.map((g) => g.temps).filter((t): t is number => !!t))].sort((a, b) => a - b);
+    const segs = (l.opts ?? "").split(" · ").filter(Boolean).map((seg) => { const g = gs.find((x) => seg.startsWith(`${x.nom} : `)); return { seg, poste: g?.poste ?? it.poste, temps: g?.temps, nomTemps: g?.nom }; });
     if (!tempsDuProduit.length) {
-      // Article ordinaire : seule la commande (sans service précis) l'envoie.
+      // Article à la carte : sans temps ou temps 1, il part avec la commande ; sinon avec son service (« envoyer le plat »).
       const delta = l.quantity - (l.env ?? 0);
-      if (temps || delta <= 0) { maj.push(l); continue; }
+      const tl = l.tl ?? 0;
+      const part = temps ? tl === temps : tl <= 1;
+      if (!part || delta <= 0) { maj.push(l); continue; }
       for (const poste of ["Cuisine", "Bar"]) {
         const mes = segs.filter((s2) => s2.poste === poste).map((s2) => s2.seg);
         if (poste !== it.poste && !mes.length) continue;
-        (bons[poste] ??= []).push({ label: it.name, quantity: delta, ...(mes.length ? { opts: mes.join(" · ") } : {}), ...(poste === it.poste && l.note ? { note: l.note } : {}) });
+        (bons[poste] ??= []).push({ label: it.name, quantity: delta, ...(mes.length ? { opts: mes.join(" · ") } : {}), ...(poste === it.poste && l.note ? { note: l.note } : {}), ...(tl ? { temps: nomTemps(tl) } : {}) });
       }
       maj.push({ ...l, env: l.quantity });
       continue;

@@ -632,7 +632,7 @@ export const inventories = pgTable(
 );
 
 // ---- Gestion des tables (restauration) : ticket en cours d'une table, partagé entre les caisses ----
-export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; /** Temps de formule déjà envoyés en cuisine (Mobilité). */ tenv?: number[] };
+export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; /** Temps de formule déjà envoyés en cuisine (Mobilité). */ tenv?: number[]; /** Temps de service de la ligne (article à la carte). */ tl?: number; /** Temps choisi par le serveur par groupe de formule. */ tg?: Record<string, number> };
 export const tableTickets = pgTable(
   "table_tickets",
   {

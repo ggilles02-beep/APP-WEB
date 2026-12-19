@@ -26,7 +26,7 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     for (const choix of ["Soupe", "Poisson", "Glace", "Eau"]) { await p.locator(".mob-choix button", { hasText: choix }).click(); await p.locator(".mob-fenetre footer button").click(); await p.waitForTimeout(300); }
     const l0 = p.locator(".mob-ligne").first();
     v("formule : une ligne à 24,00 € (22 € + 2 € de supplément)", /24[,.]00/.test((await l0.innerText()).replace(/\s/g,' ')), (await l0.innerText()).replace(/\n/g,' / '));
-    v("trois temps affichés sur la ligne", (await l0.locator(".mob-temps span").count()) === 3);
+    v("trois temps affichés sur la ligne", (await l0.locator(".mob-temps > *").count()) === 3);
     await p.screenshot({ path: "/tmp/cap/mobilite-formule-1024.png" });
     await p.click(".mob-actions .btn.primary"); await p.waitForTimeout(2500);
     let bons = sql(`select poste||'|'||(lines->0->>'temps')||'|'||(lines->0->>'label') from mobilite_bons where tenant_id='${T}' order by poste`).split("\n");

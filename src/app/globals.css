@@ -3464,3 +3464,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .mob-services { display: flex; flex-direction: column; gap: .4rem; }
 .mob-services .btn { min-height: 48px; justify-content: center; }
 .mob-temps-badge { display: inline-block; font-style: normal; font-weight: 700; font-size: .8rem; background: #0e3a5f; color: #fff; padding: .05rem .5rem; border-radius: 999px; margin-right: .4rem; text-transform: uppercase; }
+
+.mob-temps-b { border: 1px solid #c9d6e2; background: #fff; color: #0E3A5F; border-radius: 999px; padding: 4px 12px; font-size: .8rem; min-height: 32px; cursor: pointer; }
+.mob-temps-b.on { background: #DCEBF7; border-color: #0E3A5F; font-weight: 600; }

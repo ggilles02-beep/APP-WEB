@@ -484,6 +484,13 @@
       "when": 1799000700000,
       "tag": "0068_vendeurs",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1799000800000,
+      "tag": "0069_temps_article",
+      "breakpoints": true
     }
   ]
 }

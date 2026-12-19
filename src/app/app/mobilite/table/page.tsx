@@ -1,3 +1,4 @@
+import { tempsDefaut } from "@/lib/temps-service";
 import { redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -34,7 +35,7 @@ export default async function TablePage({ searchParams }: { searchParams: Promis
       extra={tt.extra ?? {}}
       tables={sallesFor(s).flatMap((x) => x.tables.map((t) => t.code))}
       categories={cats.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, color: c.color }))}
-      produits={vendables.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, categoryId: p.categoryId, groupes: lireGroupes(p.profile.groupesOptions, partages) }))}
+      produits={vendables.map((p) => ({ id: p.id, name: p.name, priceCents: p.priceCents, categoryId: p.categoryId, groupes: lireGroupes(p.profile.groupesOptions, partages), tempsDef: tempsDefaut(p.attributes.temps) }))}
     />
   );
 }

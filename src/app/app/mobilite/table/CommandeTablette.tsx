@@ -7,12 +7,13 @@ import { euros } from "@/lib/money";
 import type { GroupeOptions } from "@/lib/groupes-options";
 import { transfererTable } from "../../caisse/salle-actions";
 import { PaveQte } from "../PaveQte";
+import { nomTemps, suivant, tempsGroupe } from "@/lib/temps-service";
 import { demanderAddition, enregistrerCommande, envoyerCommande } from "../actions";
 
-type Prod = { id: string; name: string; priceCents: number; categoryId: string | null; groupes: GroupeOptions[] };
+type Prod = { id: string; name: string; priceCents: number; categoryId: string | null; groupes: GroupeOptions[]; tempsDef?: number };
 /** Temps d'une formule (1, 2, 3…) dans l'ordre ; vide pour un article ordinaire. */
-const tempsDe = (p?: Prod) => [...new Set((p?.groupes ?? []).map((g) => g.temps).filter((t): t is number => !!t))].sort((a, b) => a - b);
-type L = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[] };
+const tempsDe = (p?: Prod, tg?: Record<string, number>) => [...new Set((p?.groupes ?? []).map((g) => tempsGroupe(g, tg)).filter((t): t is number => !!t))].sort((a, b) => a - b);
+type L = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number> };
 
 /** Commande d'une table sur tablette : articles, options, notes, envoi cuisine et bar, transfert, addition. */
 export function CommandeTablette({ table, serveur, covers, lignesInit, discountCents, customerId, extra, tables, categories, produits }: {
@@ -32,13 +33,14 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
   const byId = useMemo(() => new Map(produits.map((p) => [p.id, p])), [produits]);
   const visibles = produits.filter((p) => !cat || p.categoryId === cat);
   const total = Math.max(0, lines.reduce((s, l) => s + Math.round(((byId.get(l.productId)?.priceCents ?? 0) + (l.supp ?? 0)) * l.quantity) - (l.discountCents || 0), 0) - discountCents);
-  const neuve = (l: L) => { const t = tempsDe(byId.get(l.productId)); return t.length ? !(l.tenv ?? []).includes(t[0]) : l.quantity > (l.env ?? 0); };
+  const tdl = (l: L) => tempsDe(byId.get(l.productId), l.tg);
+  /** Ce que « Envoyer » part : ordinaires sans temps ou au temps 1, et le premier temps de chaque formule. */
+  const neuve = (l: L) => { const t = tdl(l); return t.length ? !(l.tenv ?? []).includes(t[0]) : (l.tl ?? 0) <= 1 && l.quantity > (l.env ?? 0); };
   const nouvelles = lines.filter(neuve).length;
-  /** Services suivants à envoyer (« envoyer le plat ») : un bouton par temps, avec le nom du groupe. */
-  const services = [...new Set(lines.flatMap((l) => tempsDe(byId.get(l.productId)).slice(1)))].sort((a, b) => a - b).map((t) => {
-    const concernees = lines.filter((l) => tempsDe(byId.get(l.productId)).includes(t) && !(l.tenv ?? []).includes(t));
-    const nom = byId.get(concernees[0]?.productId ?? "")?.groupes.find((g) => g.temps === t)?.nom ?? `Temps ${t}`;
-    return { t, nom, n: concernees.length };
+  /** Services suivants (« envoyer le plat ») : un bouton par temps, pour les lignes à la carte comme pour les formules. */
+  const services = [1, 2, 3, 4].filter((t) => t >= 2).map((t) => {
+    const n = lines.filter((l) => { const tp = tdl(l); return tp.length ? tp.slice(1).includes(t) && !(l.tenv ?? []).includes(t) : l.tl === t && l.quantity > (l.env ?? 0); }).length;
+    return { t, nom: nomTemps(t), n };
   }).filter((x) => x.n > 0);
   const payload = (ls: L[] = lines) => ({ table, covers, lines: ls, discountCents, customerId, extra });
 
@@ -46,9 +48,9 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
     if (p.groupes.length && !og) { setGrp({ p, i: 0, sel: [] }); return; }
     setLines((ls) => {
       // Même article, mêmes options, pas encore envoyé : on augmente la quantité.
-      const k = ls.findIndex((l) => l.productId === p.id && (l.opts ?? "") === (og?.opts ?? "") && !l.note && !(l.env ?? 0) && !(l.tenv ?? []).length);
+      const k = ls.findIndex((l) => l.productId === p.id && (l.tl ?? 0) === (p.tempsDef ?? 0) && (l.opts ?? "") === (og?.opts ?? "") && !l.note && !(l.env ?? 0) && !(l.tenv ?? []).length);
       if (k >= 0) return ls.map((l, i) => (i === k ? { ...l, quantity: l.quantity + 1 } : l));
-      return [...ls, { productId: p.id, quantity: 1, discountCents: 0, ...(og?.opts ? { opts: og.opts } : {}), ...(og?.supp ? { supp: og.supp } : {}) }];
+      return [...ls, { productId: p.id, quantity: 1, discountCents: 0, ...(p.tempsDef && !tempsDe(p).length ? { tl: p.tempsDef } : {}), ...(og?.opts ? { opts: og.opts } : {}), ...(og?.supp ? { supp: og.supp } : {}) }];
     });
   }
   function validerGroupe(choix: string[]) {
@@ -74,6 +76,10 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
 
   /** Annule la saisie pas encore envoyée : les lignes déjà parties en cuisine ne bougent pas. */
   const annulerNouvelles = () => setLines((ls) => ls.flatMap((l) => ((l.tenv ?? []).length ? [l] : (l.env ?? 0) > 0 ? [{ ...l, quantity: l.env ?? 0 }] : [])));
+  /** Change en un geste le temps d'une ligne à la carte : avec la commande → entrée → plat → dessert → temps 4 → avec la commande. */
+  const changerTemps = (i: number) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, tl: suivant(l.tl) } : l)));
+  /** Même geste sur un groupe de formule pas encore envoyé. */
+  const changerTempsGroupe = (i: number, nomGroupe: string, actuel: number) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, tg: { ...(l.tg ?? {}), [nomGroupe]: actuel >= 4 ? 1 : actuel + 1 } } : l)));
   const NOTES = ["Sans oignon", "Allergie", "Bien cuit", "À point", "Urgent", "Sans sauce"];
   async function agir(f: () => Promise<{ ok: boolean; error?: string } | { ok: true; lines: L[]; bons: string[] } | { ok: false; error: string }>, apres: "plan" | "rester") {
     setOccupe(true); setMsg("");
@@ -117,15 +123,20 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
             {!lines.length && <p className="muted">Touche un article pour l&apos;ajouter.</p>}
             {lines.map((l, i) => {
               const p = byId.get(l.productId);
-              const tp = tempsDe(p);
+              const tp = tempsDe(p, l.tg);
               const envoye = tp.length ? tp.every((t) => (l.tenv ?? []).includes(t)) : (l.env ?? 0) >= l.quantity;
               return (
                 <div key={i} className={`mob-ligne${envoye ? " envoye" : ""}`}>
                   <div className="mob-ligne-t"><b>{p?.name ?? "Article"}</b><span>{euros(Math.round(((p?.priceCents ?? 0) + (l.supp ?? 0)) * l.quantity))}</span></div>
-                  {tp.length > 0 && (
+                  {tp.length > 0 ? (
                     <div className="mob-temps">
-                      {tp.map((t) => <span key={t} className={(l.tenv ?? []).includes(t) ? "fait" : ""}>{(l.tenv ?? []).includes(t) ? "✓ " : ""}{p?.groupes.find((g) => g.temps === t)?.nom ?? `Temps ${t}`}</span>)}
+                      {(p?.groupes ?? []).filter((g) => tempsGroupe(g, l.tg)).sort((x, y) => (tempsGroupe(x, l.tg) ?? 0) - (tempsGroupe(y, l.tg) ?? 0)).map((g) => {
+                        const t = tempsGroupe(g, l.tg) ?? 1; const fait = (l.tenv ?? []).includes(t);
+                        return fait ? <span key={g.nom} className="fait">✓ {g.nom}</span> : <button type="button" key={g.nom} className="mob-temps-b" aria-label={`Changer le temps de ${g.nom}`} onClick={() => changerTempsGroupe(i, g.nom, t)}>{g.nom.toLowerCase() === nomTemps(t).toLowerCase() ? g.nom : `${g.nom} · ${nomTemps(t)}`}</button>;
+                      })}
                     </div>
+                  ) : (l.env ?? 0) === 0 && (
+                    <div className="mob-temps"><button type="button" className={`mob-temps-b${l.tl ? " on" : ""}`} aria-label="Changer le temps de service" onClick={() => changerTemps(i)}>{l.tl ? nomTemps(l.tl) : "Avec la commande"}</button></div>
                   )}
                   {l.opts && <small className="mob-opts">{l.opts}</small>}
                   {l.note && <small className="mob-opts">» {l.note}</small>}
