@@ -225,6 +225,39 @@ export const famillesComptables = pgTable(
   (t) => [uniqueIndex("familles_comptables_code_idx").on(t.tenantId, t.code)],
 );
 
+// Fiches techniques (métiers de la bouche) : recette d'un article fabriqué et ses lignes d'ingrédients.
+export const fichesTechniques = pgTable(
+  "fiches_techniques",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    rendement: doublePrecision("rendement").notNull().default(1),
+    uniteRendement: text("unite_rendement").notNull().default("portion"),
+    pertePct: doublePrecision("perte_pct").notNull().default(0),
+    minutes: integer("minutes").notNull().default(0),
+    tauxHoraireCents: integer("taux_horaire_cents").notNull().default(0),
+    fraisCents: integer("frais_cents").notNull().default(0),
+    margeCiblePct: doublePrecision("marge_cible_pct"),
+    coutEnregistreCents: integer("cout_enregistre_cents").notNull().default(0),
+    enregistreLe: timestamp("enregistre_le", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("fiches_techniques_produit_idx").on(t.productId)],
+);
+export const ficheLignes = pgTable(
+  "fiche_lignes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    ficheId: uuid("fiche_id").notNull().references(() => fichesTechniques.id, { onDelete: "cascade" }),
+    ingredientId: uuid("ingredient_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    qte: doublePrecision("qte").notNull().default(0),
+    unite: text("unite").notNull().default(""),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("fiche_lignes_fiche_idx").on(t.ficheId)],
+);
+
 // Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
 export const caisseCompteurs = pgTable(
   "caisse_compteurs",

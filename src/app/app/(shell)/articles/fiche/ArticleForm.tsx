@@ -1,5 +1,6 @@
 "use client";
 
+import { RecetteEditor } from "./RecetteEditor";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { FicheWindow } from "@/components/FicheWindow";
 import { Plus, Trash2, X } from "lucide-react";
@@ -537,9 +538,10 @@ function Referencement({ initial, libres, principal, setPrincipal }: { initial: 
   );
 }
 
+export type RecetteProps = Omit<Parameters<typeof RecetteEditor>[0], "vatRate" | "prixTtc" | "onPrix">;
 export function ArticleForm({
   a, metier, partagesNoms = [], listes, categories, productTypes, vatRates, defaultVat, suppliers, others, customFields, stockModule,
-  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general", sousFamilles = [], famillesCompta = [],
+  autoCode, nextCode = "", refRequired, costRequired, nextEan, stats, action, canCreate = true, dims, grilles, masques = [], variants = [], initialTab = "general", sousFamilles = [], famillesCompta = [], recette,
 }: {
   a: ArticleData | null;
   metier: string;
@@ -568,11 +570,12 @@ export function ArticleForm({
   initialTab?: string;
   sousFamilles?: SousFamilleChoix[];
   famillesCompta?: { code: string; label: string }[];
+  recette?: RecetteProps;
 }) {
   const p = a?.profile ?? {};
   const [formErr, setFormErr] = useState("");
-  const [tab, setTab] = useState<"general" | "tarif" | "refs" | "carac" | "decl" | "infos">(
-    (["general", "tarif", "refs", "carac", "decl", "infos"] as const).find((t) => t === (initialTab === "declinaisons" ? "decl" : initialTab)) ?? (variants.length ? "decl" : "general"),
+  const [tab, setTab] = useState<"general" | "tarif" | "refs" | "carac" | "decl" | "infos" | "recette">(
+    (["general", "tarif", "refs", "carac", "decl", "infos", "recette"] as const).find((t) => t === (initialTab === "declinaisons" ? "decl" : initialTab)) ?? (variants.length ? "decl" : "general"),
   );
   // Onglet Dimension : grille compacte ou détail, paramétrage (masque, grilles, combinaisons) replié.
   const [detail, setDetail] = useState(false);
@@ -675,7 +678,7 @@ export function ArticleForm({
 
       <div className="onglets-bloc">
       <div className="tabs" style={{ marginBottom: "1rem" }} role="tablist">
-        {([["general", "Général"], ["tarif", "Tarification"], ["refs", "Référencement"], ["carac", "Caractéristiques"], ...(variants.length ? [["decl", `Dimension (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
+        {([["general", "Général"], ["tarif", "Tarification"], ["refs", "Référencement"], ["carac", "Caractéristiques"], ...(recette ? [["recette", "Recette"] as const] : []), ...(variants.length ? [["decl", `Dimension (${variants.length})`] as const] : []), ["infos", "Informations"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -987,6 +990,13 @@ export function ArticleForm({
             <Declinaisons dims={dims} grilles={grilles} masques={masques} initial={axesInit} initialMasque={str(p, "masque")} initialExclus={exclusInit(p)} hasVariants canManage={canCreate} />
           </div>
           <DimensionsArticle variants={variants} noms={dims.noms.filter((_, i) => axesInit.some((x) => x.dim === i + 1))} parentPrice={eur(a?.priceCents)} parentPa={eur(a?.costCents)} nextEan={nextEan} stockModule={stockModule} detail={detail} />
+        </div>
+      )}
+
+      {/* ---------------- Recette (métiers de la bouche) ---------------- */}
+      {recette && (
+        <div hidden={tab !== "recette"} data-tab="recette">
+          <RecetteEditor {...recette} vatRate={vat} prixTtc={ttc} onPrix={onTtc} />
         </div>
       )}
 

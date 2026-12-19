@@ -3291,3 +3291,25 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .cond-form select { width: auto !important; max-width: 13rem !important; }
 .shell main .cond-form input:not([type="checkbox"]):not([type="date"]):not(.court) { width: 12rem; }
 .pos-bar-shop small { text-transform: none; }
+
+/* Fiche technique (onglet Recette) */
+.rc-page { display: grid; gap: .6rem; }
+.rc-bloc { margin: 0; }
+.rc-all { display: grid; grid-template-columns: repeat(7, auto); gap: .2rem 1rem; justify-content: start; }
+.rc-der { margin: .4rem 0 0; font-size: .85rem; color: var(--muted, #64748b); }
+.rc-alerte { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 6px; padding: .3rem .6rem; margin: 0 0 .5rem; font-size: .88rem; }
+.rc-table { width: auto; border-collapse: collapse; margin-bottom: .5rem; }
+.rc-table th { text-align: left; font-size: .75rem; text-transform: uppercase; padding: .15rem .4rem; }
+.rc-table td { padding: .15rem .4rem; }
+.rc-table select { max-width: 20rem; min-width: 14rem; }
+.rc-n { width: 6rem !important; }
+.rc-u { width: 7rem !important; }
+.rc-c { text-align: right; white-space: nowrap; min-width: 5rem; }
+.rc-params { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .6rem; }
+.rc-params label { display: grid; gap: .15rem; font-size: .8rem; }
+.rc-res { display: grid; grid-template-columns: repeat(4, minmax(0, 12rem)); gap: .5rem 1rem; margin-bottom: .5rem; }
+.rc-res div { display: grid; }
+.rc-res small { color: var(--muted, #64748b); }
+.rc-res b { font-size: 1.05rem; }
+.rc-fort b { color: var(--navy, #0e3a5f); font-size: 1.25rem; }
+.rc-alerte-liste { display: flex; gap: .8rem; align-items: center; background: #fff7ed; border-color: #fdba74; margin-bottom: .6rem; padding: .4rem .7rem; }

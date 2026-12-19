@@ -428,6 +428,13 @@
       "when": 1798990863000,
       "tag": "0060_familles_comptables",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1799000000000,
+      "tag": "0061_fiches_techniques",
+      "breakpoints": true
     }
   ]
 }

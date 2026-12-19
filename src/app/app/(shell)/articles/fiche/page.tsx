@@ -13,7 +13,8 @@ import { prochainsCodesArticles } from "@/lib/codes";
 import { enVente } from "@/lib/articles";
 import { partagesDe } from "@/lib/groupes-options";
 import { saveProductForm } from "../actions";
-import { ArticleForm, type ArticleData } from "./ArticleForm";
+import { ArticleForm, type ArticleData, type RecetteProps } from "./ArticleForm";
+import { chargerRecettes, ficheDeProduit, ingredientsPossibles, lireAllergenes } from "@/lib/recettes";
 
 // Champs personnalisés déjà repris par la fiche (dimensions, marque, code-barres, durée).
 const REPRIS = new Set(["marque", "taille", "couleur", "code_barre", "duree"]);
@@ -82,6 +83,15 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
   kids.sort((x, y) => (x.active === y.active ? order(x) - order(y) : x.active ? -1 : 1));
   const inSale = p ? p.active && enVente(p.profile) : true;
 
+  let recette: RecetteProps | undefined;
+  if (s.modules.recettes) {
+    const [ing, fiche] = await Promise.all([ingredientsPossibles(tenant.id, p?.id), p ? ficheDeProduit(tenant.id, p.id) : Promise.resolve(null)]);
+    const an = p ? (await chargerRecettes(tenant.id)).analyser(p.id) : null;
+    recette = {
+      ingredients: ing, fiche, allergenesPropres: lireAllergenes(p?.profile as Record<string, unknown> | undefined), allergenesDerives: an?.allergenes ?? [],
+      ecartPct: an?.ecartPct ?? null, margeDefaut: 70,
+    };
+  }
   return (
     <div className="cf-page">
       <div className="row">
@@ -94,6 +104,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
         <Link className="btn hors-fenetre" href="/app/articles">← Articles</Link>
       </div>
       <ArticleForm
+        recette={recette}
         a={a}
         metier={tenant.metier}
         partagesNoms={partagesDe(s).map((g) => g.nom)}

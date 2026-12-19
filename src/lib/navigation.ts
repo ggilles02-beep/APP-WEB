@@ -397,6 +397,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
                 { label: "Modification en série des articles", href: "/app/articles/serie", icon: "editer" },
                 { label: "Suppression en série", href: "/app/articles/suppression", icon: "annuler" },
                 { label: "Référencement", href: "/app/articles/referencement", icon: "fiche" },
+                ...(m.recettes ? [{ label: "Fiches techniques", href: "/app/articles/recettes", icon: "liste" }] : []),
               ],
             },
             ] : []),

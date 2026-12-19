@@ -36,7 +36,7 @@ async function updateSettings(mutate: (s: TenantSettings, form: FormData) => voi
 async function saveGeneral(form: FormData) {
   "use server";
   await updateSettings((s, f) => {
-    for (const k of Object.keys(MODULES) as ModuleKey[]) s.modules[k] = f.get(`mod_${k}`) === "on";
+    for (const k of Object.keys(MODULES) as ModuleKey[]) { if (k === "recettes" && !f.has("recettes_visible")) continue; s.modules[k] = f.get(`mod_${k}`) === "on"; }
     if (f.has("activite")) s.activite = String(f.get("activite"));
     s.company = { ...(s.company ?? {}), affichageCompact: f.get("compactDefaut") === "on", encaissementBackOffice: f.get("encaissementBO") === "on", etiquettesReception: f.get("etqReception") === "on" };
     const types = (Object.keys(PRODUCT_TYPES) as ProductType[]).filter((t) => f.get(`type_${t}`) === "on");
@@ -135,9 +135,9 @@ export default async function ParametresPage() {
             </select>
           </div>
         )}
-        {(Object.keys(MODULES) as ModuleKey[]).map((k) => (
+        {(Object.keys(MODULES) as ModuleKey[]).filter((k) => k !== "recettes" || tenant.metier === "restauration").map((k) => (
           <label key={k} className="row" style={{ fontWeight: 400, marginBottom: ".4rem" }}>
-            <input type="checkbox" name={`mod_${k}`} defaultChecked={s.modules[k]} />
+            <input type="checkbox" name={`mod_${k}`} defaultChecked={s.modules[k]} />{k === "recettes" && <input type="hidden" name="recettes_visible" value="1" />}
             <b>{MODULES[k].label}</b> <span className="muted">— {MODULES[k].description}</span>
           </label>
         ))}
