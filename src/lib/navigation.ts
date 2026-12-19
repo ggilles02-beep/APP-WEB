@@ -73,6 +73,8 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           items: [
             { label: "Nouvelle vente", href: "/app/caisse", icon: "caisse" },
             ...(m.salle ? [{ label: "Plan de salle (tables)", href: "/app/caisse/salle", icon: "salle" }] : []),
+            ...(m.mobilite && metier === "restauration" ? [{ label: "Mobilité : commande tablette", href: "/app/mobilite", icon: "salle" }, { label: "Mobilité : écran cuisine et bar", href: "/app/mobilite/cuisine", icon: "liste" }] : []),
+            ...(m.mobilite && metier !== "restauration" && metier !== "services" ? [{ label: "Mobilité : commandes chez le client", href: "/app/mobilite", icon: "liste" }] : []),
             ...(m.planning ? [{ label: "Planning des rendez-vous", href: "/app/caisse/planning", icon: "planning" }] : []),
             { label: "Tickets", href: "/app/ventes", icon: "ticket" },
             { label: "Devis", href: "/app/ventes/devis", icon: "liste" },
@@ -100,6 +102,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             { label: "Fermeture de journée", href: "/app/journee/fermeture", icon: "cloture" },
             { label: "Historique des journées", href: "/app/journee/historique", icon: "liste" },
             { label: "Clôtures Z", href: "/app/cloture", icon: "cloture" },
+            ...(metier !== "detail" ? [{ label: "Pourboires", href: "/app/journee/pourboires", icon: "liste" }] : []),
           ],
         },
         {
@@ -281,6 +284,8 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
                 ...(metier !== "services" ? [{ label: "Dates de péremption", href: "/app/stock/dlc", icon: "liste" }] : []),
               ],
             },
+            ...(m.recettes ? [{ title: "Production", icon: "stock", items: [{ label: "Ordres de fabrication", href: "/app/stock/fabrication", icon: "liste" }] }] : []),
+            ...(m.recettes ? [{ title: "Traiteur", icon: "stock", items: [{ label: "Événements", href: "/app/stock/traiteur", icon: "liste" }] }] : []),
             // Rubrique Mouvements retirée (GYL 10 déc.) : les mouvements exceptionnels suffisent ; les lignes restent ouvertes depuis leur liste.
             {
               title: "Mouvements exceptionnels",
@@ -397,6 +402,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
                 { label: "Modification en série des articles", href: "/app/articles/serie", icon: "editer" },
                 { label: "Suppression en série", href: "/app/articles/suppression", icon: "annuler" },
                 { label: "Référencement", href: "/app/articles/referencement", icon: "fiche" },
+                ...(m.recettes ? [{ label: "Fiches techniques", href: "/app/articles/recettes", icon: "liste" }] : []),
               ],
             },
             ] : []),
@@ -436,8 +442,8 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
               title: "Commerciaux",
               icon: "vendeur",
               items: [
-                { label: "Fichier des commerciaux", href: "/app/equipe", icon: "vendeur" },
-                { label: "Nouveau commercial", href: "/app/parametres/societe/utilisateur", icon: "nouveau" },
+                { label: "Fichier des commerciaux", href: "/app/data/commerciaux", icon: "vendeur" },
+                { label: "Nouveau commercial", href: "/app/data/commerciaux/fiche", icon: "nouveau" },
               ],
             },
             {

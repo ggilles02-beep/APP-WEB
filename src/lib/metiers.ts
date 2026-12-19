@@ -2,7 +2,7 @@ import type { PeripheriqueAutre } from "./peripheriques-autres";
 // Profils métiers : c'est ici que le logiciel s'adapte à chaque activité.
 // Ajouter un métier = ajouter une entrée dans METIERS, sans toucher au reste du code.
 
-export type ModuleKey = "stock" | "clients" | "tables" | "prestataire" | "salle" | "planning" | "data" | "series";
+export type ModuleKey = "stock" | "clients" | "tables" | "prestataire" | "salle" | "planning" | "data" | "series" | "recettes" | "mobilite";
 export type ProductType = "produit" | "poids" | "formule" | "prestation";
 
 export type CustomField = {
@@ -167,6 +167,8 @@ export const MODULES: Record<ModuleKey, { label: string; description: string }> 
   salle: { label: "Gestion des tables", description: "Plan de salle sur l'écran de caisse : tables libres ou occupées, ticket par table, transfert, fusion, addition (restaurants, bars)." },
   planning: { label: "Planning", description: "Agenda des rendez-vous par prestataire sur l'écran de caisse ; un rendez-vous s'encaisse en un clic (services)." },
   data: { label: "Data", description: "Module des données : import, export, sauvegarde et statistiques (réservé au gérant)." },
+  recettes: { label: "Fiches techniques", description: "Recette des articles fabriqués : ingrédients, coût de revient, prix conseillé, allergènes (métiers de la bouche)." },
+  mobilite: { label: "Mobilité", description: "Prise de commande sur tablette en salle : plan de salle, articles et options, envoi cuisine et bar, addition vers la caisse (métiers de la bouche)." },
   series: { label: "Numéros de série", description: "Suivi par numéro de série des articles qui le demandent (case de la fiche article) : saisie à la réception, au transfert et à la vente, traçabilité." },
 };
 
@@ -239,7 +241,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Boutique, prêt-à-porter, épicerie, cave…",
     icon: "🛍️",
     settings: {
-      modules: { stock: true, clients: true, tables: false, prestataire: false, salle: false, planning: false, data: true, series: false },
+      modules: { stock: true, clients: true, tables: false, prestataire: false, salle: false, planning: false, data: true, series: false, recettes: false, mobilite: false },
       productTypes: ["produit", "poids"],
       productFields: [
         { key: "marque", label: "Marque", type: "text" },
@@ -286,12 +288,13 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Restaurant, bar, café, snack, boulangerie…",
     icon: "🍽️",
     settings: {
-      modules: { stock: true, clients: false, tables: true, prestataire: false, salle: true, planning: false, data: true, series: false },
+      modules: { stock: true, clients: false, tables: true, prestataire: false, salle: true, planning: false, data: true, series: false, recettes: true, mobilite: true },
       productTypes: ["produit", "formule"],
       productFields: [
         { key: "allergenes", label: "Allergènes", type: "text" },
         { key: "composition", label: "Composition du menu", type: "text" },
         { key: "poste", label: "Poste de préparation", type: "select", options: ["Cuisine", "Bar"] },
+        { key: "temps", label: "Temps de service", type: "select", options: ["Avec la commande", "Entrée", "Plat", "Dessert", "Temps 4"] },
       ],
       customerFields: [],
       vatRates: [1000, 2000, 550],
@@ -333,7 +336,7 @@ export const METIERS: Record<string, MetierProfile> = {
     description: "Coiffure, institut, garage, réparation…",
     icon: "✂️",
     settings: {
-      modules: { stock: true, clients: true, tables: false, prestataire: true, salle: false, planning: true, data: true, series: false },
+      modules: { stock: true, clients: true, tables: false, prestataire: true, salle: false, planning: true, data: true, series: false, recettes: false, mobilite: false },
       productTypes: ["prestation", "produit"],
       productFields: [{ key: "duree", label: "Durée (minutes)", type: "number" }],
       customerFields: [

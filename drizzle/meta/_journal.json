@@ -428,6 +428,76 @@
       "when": 1798990863000,
       "tag": "0060_familles_comptables",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1799000000000,
+      "tag": "0061_fiches_techniques",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1799000100000,
+      "tag": "0062_ordres_fabrication",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1799000200000,
+      "tag": "0063_traiteur",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1799000300000,
+      "tag": "0064_traiteur_pieces",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1799000400000,
+      "tag": "0065_delais_conservation",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1799000500000,
+      "tag": "0066_mobilite",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1799000600000,
+      "tag": "0067_code_serveur",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1799000700000,
+      "tag": "0068_vendeurs",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1799000800000,
+      "tag": "0069_temps_article",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1799000900000,
+      "tag": "0070_pourboires",
+      "breakpoints": true
     }
   ]
 }

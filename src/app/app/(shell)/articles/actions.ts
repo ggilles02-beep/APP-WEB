@@ -15,6 +15,8 @@ import { dimensionsFor, grillesFor, masquesFor, socBool, socNum } from "@/lib/so
 import { confArticle, prochainsCodesArticles } from "@/lib/codes";
 import { combinaisons, genererDeclinaisons, lireAxes, propager, type Axe } from "@/lib/declinaisons";
 import { nettoyerGroupes } from "@/lib/groupes-options";
+import { ALLERGENES } from "@/lib/recettes-calc";
+import { enregistrerFiche, type FicheDonnees } from "@/lib/recettes";
 import { CASES, BARCODE_TYPES, eanValide } from "@/lib/articles";
 
 // Champs texte de la fiche article enregistrés dans products.profile.
@@ -45,12 +47,16 @@ export async function saveProduct(form: FormData) {
 
   // Fiche détaillée : on garde les valeurs calculées (dernier prix d'achat, PMP) déjà connues.
   const profile: Record<string, string | boolean | number | null> = {};
-  for (const k of ["dernierAchatCents", "pmpCents", "dernierRevientCents", "revientDate", "revientRef", "revientDetail"]) if (before?.profile[k] != null) profile[k] = before.profile[k];
+  for (const k of ["dernierAchatCents", "pmpCents", "dernierRevientCents", "revientDate", "revientRef", "revientDetail", "allergenes14"]) if (before?.profile[k] != null) profile[k] = before.profile[k];
   { const g = nettoyerGroupes(txt("groupesOptions")); if (g.length) profile.groupesOptions = JSON.stringify(g); }
   for (const k of TEXTES) { const v = txt(k).slice(0, k === "commentaire" ? 1000 : 200); if (v) profile[k] = v; }
   for (const k of NOMBRES) { const v = txt(k).replace(",", "."); if (v !== "" && Number.isFinite(Number(v))) profile[k] = Number(v); }
   { const maxi = Number(profile.seuilMaxi ?? 0); const bas = Number(profile.seuilAlerte ?? socNum(tenant.settings, "stock", "seuilAlerte"));
     if (maxi < 0 || (maxi > 0 && maxi <= bas)) throw new Error("Le seuil maxi doit être supérieur au seuil bas."); }
+  if (form.has("allergenes_visible")) {
+    const cochés = ALLERGENES.map(([c]) => c).filter((c) => form.get(`all_${c}`) === "on");
+    if (cochés.length) profile.allergenes14 = cochés.join(","); else delete profile.allergenes14;
+  }
   for (const c of CASES) if (c.key !== "tenuStock") profile[c.key] = form.get(c.key) === "on";
   for (const k of ["suspendu", "ferme", "invisibleWeb", "recalcAuto"]) profile[k] = form.get(k) === "on";
   if (txt("revient")) profile.revientCents = parseEuros(txt("revient"));
@@ -170,6 +176,19 @@ export async function saveProduct(form: FormData) {
     productId = created.id;
   }
   await enregistrerPrix(tenant.id, [productId!], "fiche", "Fiche article");
+  // Fiche technique (métiers de la bouche) : enregistrée avec l'article ; le coût de revient par unité alimente le prix de revient de la fiche.
+  if (tenant.settings.modules.recettes && form.has("recetteJson")) {
+    let d: FicheDonnees | null = null;
+    try { d = JSON.parse(String(form.get("recetteJson") ?? "")) as FicheDonnees; } catch { d = null; }
+    if (d && Array.isArray(d.lignes)) {
+      const cout = await enregistrerFiche(tenant.id, productId!, {
+        rendement: Number(d.rendement) || 1, uniteRendement: String(d.uniteRendement ?? "portion"), pertePct: Number(d.pertePct) || 0, minutes: Number(d.minutes) || 0,
+        tauxHoraireCents: Number(d.tauxHoraireCents) || 0, fraisCents: Number(d.fraisCents) || 0, margeCiblePct: d.margeCiblePct == null ? null : Number(d.margeCiblePct),
+        lignes: d.lignes.map((l) => ({ ingredientId: String(l.ingredientId ?? ""), qte: Number(l.qte) || 0, unite: String(l.unite ?? "") })),
+      });
+      if (cout !== null) await db.execute(sql`update products set profile = coalesce(profile, '{}'::jsonb) || ${JSON.stringify({ revientCents: cout })}::jsonb where id = ${productId!} and tenant_id = ${tenant.id}`);
+    }
+  }
   if (stock !== null && stock !== previous) {
     await addMovement({ tenantId: tenant.id, userId: user.id, productId, type: "ajustement", quantity: stock, note: "Saisie dans la fiche article" });
   }

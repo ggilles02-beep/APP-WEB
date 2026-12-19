@@ -3,7 +3,9 @@ export type Choix = { nom: string; supp: number };
 /** min = nombre minimal de choix (0 = facultatif), max = nombre maximal (1 = un seul choix). */
 export type GroupeOptions = { nom: string; min: number; max: number; choix: Choix[]; partage?: boolean;
   /** Poste (donc imprimante) où s'impriment les choix du groupe ; absent = poste de l'article. */
-  poste?: "Cuisine" | "Bar" };
+  poste?: "Cuisine" | "Bar";
+  /** Temps d'une formule (1 = entrée, 2 = plat, 3 = dessert…) : le groupe part en cuisine avec son service. Absent = part avec la commande. */
+  temps?: number };
 
 /** Métiers de la bouche : seuls à proposer les groupes d'options. */
 export const METIERS_BOUCHE = ["restauration"];
@@ -30,7 +32,9 @@ function normaliser(o: Record<string, unknown>): GroupeOptions | null {
   const max = Math.max(1, Math.min(choix.length, Math.round(max0) || 1));
   const min = Math.max(0, Math.min(max, Math.round(min0) || 0));
   const poste = o.poste === "Cuisine" || o.poste === "Bar" ? o.poste : undefined;
-  return { nom, min, max, choix, ...(poste ? { poste } : {}) };
+  const t = Math.round(Number(o.temps));
+  const temps = t >= 1 && t <= 4 ? t : undefined;
+  return { nom, min, max, choix, ...(poste ? { poste } : {}), ...(temps ? { temps } : {}) };
 }
 
 /** Groupes partagés de la société (Administration > Articles) : une ligne par groupe « Nom : choix, choix +1,50 ; facultatif ; plusieurs ». */
@@ -46,7 +50,8 @@ export function lirePartages(texte: unknown): GroupeOptions[] {
     const max = exact ?? nb(/max\s*(\d+)/) ?? (/plusieurs/.test(mots) ? choix.length : 1);
     const min = exact ?? nb(/min\s*(\d+)/) ?? (/facultatif/.test(mots) ? 0 : 1);
     const poste = /\bbar\b/.test(mots) ? "Bar" : /cuisine/.test(mots) ? "Cuisine" : undefined;
-    const g = normaliser({ nom: tete.slice(0, i), choix, min, max, poste });
+    const temps = nb(/temps\s*(\d)/);
+    const g = normaliser({ nom: tete.slice(0, i), choix, min, max, poste, temps });
     return g ? [{ ...g, partage: true }] : [];
   });
 }

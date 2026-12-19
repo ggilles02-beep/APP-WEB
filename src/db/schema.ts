@@ -45,6 +45,8 @@ export const users = pgTable(
     // Double authentification (TOTP, lib/totp.ts) : facultative, par utilisateur.
     totpSecret: text("totp_secret"),
     totpActif: boolean("totp_actif").notNull().default(false),
+    // Code serveur (Mobilité) : empreinte bcrypt, jamais le code.
+    pinHash: text("pin_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],
@@ -223,6 +225,94 @@ export const famillesComptables = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("familles_comptables_code_idx").on(t.tenantId, t.code)],
+);
+
+// Fiches techniques (métiers de la bouche) : recette d'un article fabriqué et ses lignes d'ingrédients.
+export const fichesTechniques = pgTable(
+  "fiches_techniques",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    rendement: doublePrecision("rendement").notNull().default(1),
+    uniteRendement: text("unite_rendement").notNull().default("portion"),
+    pertePct: doublePrecision("perte_pct").notNull().default(0),
+    minutes: integer("minutes").notNull().default(0),
+    tauxHoraireCents: integer("taux_horaire_cents").notNull().default(0),
+    fraisCents: integer("frais_cents").notNull().default(0),
+    margeCiblePct: doublePrecision("marge_cible_pct"),
+    coutEnregistreCents: integer("cout_enregistre_cents").notNull().default(0),
+    enregistreLe: timestamp("enregistre_le", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("fiches_techniques_produit_idx").on(t.productId)],
+);
+export const ficheLignes = pgTable(
+  "fiche_lignes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    ficheId: uuid("fiche_id").notNull().references(() => fichesTechniques.id, { onDelete: "cascade" }),
+    ingredientId: uuid("ingredient_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    qte: doublePrecision("qte").notNull().default(0),
+    unite: text("unite").notNull().default(""),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("fiche_lignes_fiche_idx").on(t.ficheId)],
+);
+
+// Ordres de fabrication : production d'un article depuis sa fiche technique.
+export const ordresFabrication = pgTable(
+  "ordres_fabrication",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    number: text("number").notNull(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    quantite: doublePrecision("quantite").notNull().default(1),
+    statut: text("statut").notNull().default("lance"), // lance | termine | annule
+    datePrevue: text("date_prevue").notNull(),
+    quantiteProduite: doublePrecision("quantite_produite"),
+    pertes: doublePrecision("pertes").notNull().default(0),
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    termineLe: timestamp("termine_le", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("ordres_fabrication_number_idx").on(t.tenantId, t.number)],
+);
+
+// Traiteur : événements (devis, production, courses).
+export const evenementsTraiteur = pgTable(
+  "evenements_traiteur",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    number: text("number").notNull(),
+    nom: text("nom").notNull(),
+    clientId: uuid("client_id").references((): AnyPgColumn => customers.id, { onDelete: "set null" }),
+    dateEvenement: text("date_evenement").notNull(),
+    convives: integer("convives").notNull().default(0),
+    statut: text("statut").notNull().default("devis"), // devis | confirme | realise | annule
+    note: text("note").notNull().default(""),
+    devisDocId: uuid("devis_doc_id").references((): AnyPgColumn => salesDocs.id, { onDelete: "set null" }),
+    commandeDocId: uuid("commande_doc_id").references((): AnyPgColumn => salesDocs.id, { onDelete: "set null" }),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("evenements_traiteur_number_idx").on(t.tenantId, t.number)],
+);
+export const evenementLignes = pgTable(
+  "evenement_lignes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    evenementId: uuid("evenement_id").notNull().references(() => evenementsTraiteur.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    qte: doublePrecision("qte").notNull().default(1),
+    prixCents: integer("prix_cents").notNull().default(0),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("evenement_lignes_evt_idx").on(t.evenementId)],
 );
 
 // Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
@@ -542,7 +632,7 @@ export const inventories = pgTable(
 );
 
 // ---- Gestion des tables (restauration) : ticket en cours d'une table, partagé entre les caisses ----
-export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string };
+export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; /** Temps de formule déjà envoyés en cuisine (Mobilité). */ tenv?: number[]; /** Temps de service de la ligne (article à la carte). */ tl?: number; /** Temps choisi par le serveur par groupe de formule. */ tg?: Record<string, number>; /** Table d'origine quand deux tables ont été fusionnées (pour les séparer à nouveau). */ orig?: string };
 export const tableTickets = pgTable(
   "table_tickets",
   {
@@ -563,6 +653,20 @@ export const tableTickets = pgTable(
   },
   (t) => [uniqueIndex("table_tickets_tenant_table_idx").on(t.tenantId, t.tableCode)],
 );
+
+// ---- Mobilité (commande tablette) : bons envoyés à la cuisine ou au bar ----
+export type BonLigne = { label: string; quantity: number; opts?: string; note?: string; temps?: string };
+export const mobiliteBons = pgTable("mobilite_bons", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  tableCode: text("table_code").notNull(),
+  poste: text("poste").notNull(),
+  lines: jsonb("lines").$type<BonLigne[]>().notNull().default([]),
+  sentBy: text("sent_by").notNull().default(""),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  status: text("status").notNull().default("nouveau"),
+  readyAt: timestamp("ready_at", { withTimezone: true }),
+});
 
 // ---- Réservations de tables (restauration) : table, date, heure d'arrivée ----
 export const reservationsTables = pgTable(
@@ -1071,3 +1175,29 @@ export const prixHistorique = pgTable(
   },
   (t) => [index("prix_historique_produit_date_idx").on(t.tenantId, t.productId, t.dateEffet)],
 );
+
+// ---- Commerciaux / vendeurs : fichier distinct des utilisateurs, rattachement facultatif ----
+export const vendeurs = pgTable("vendeurs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  code: text("code").notNull().default(""),
+  active: boolean("active").notNull().default(true),
+  userId: uuid("user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ---- Pourboires : hors ticket, hors TVA, hors chaîne NF525 ----
+export const pourboires = pgTable("pourboires", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+  dayId: uuid("day_id"),
+  workDate: text("work_date").notNull(),
+  caisseCode: text("caisse_code").notNull().default(""),
+  userId: uuid("user_id"),
+  userName: text("user_name").notNull().default(""),
+  method: text("method").notNull(), // carte | especes
+  amountCents: integer("amount_cents").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

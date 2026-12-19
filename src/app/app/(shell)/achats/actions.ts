@@ -1,5 +1,6 @@
 "use server";
 
+import { delaisFournisseurs } from "@/lib/delai-fournisseur";
 import { apercuAchat } from "@/lib/apercu";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -68,7 +69,7 @@ export async function dupliquerPiece(f: FormData) {
     const tv = lines.reduce((s, l) => s + Math.round((Math.round(l.qty * l.unitCostCents) * l.vatRate) / 10000), 0);
     const jour = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
     const [n] = await db.insert(schema.facturesFournisseurs).values({
-      tenantId: T, type: cible, number, supplier: src.supplier, supplierRef: null, date: jour(0), dueDate: jour(30), lines,
+      tenantId: T, type: cible, number, supplier: src.supplier, supplierRef: null, date: jour(0), dueDate: jour((await delaisFournisseurs(T, tenant.settings)).de(src.supplier)), lines,
       totalHtCents: ht, totalTvaCents: tv, totalTtcCents: ht + tv, sourceIds: [], note: `Copie de ${src.label}`, createdBy: user.name, infos: src.infos as typeof schema.facturesFournisseurs.$inferInsert.infos,
     }).returning();
     const nv = refPieceFf(cible, number);

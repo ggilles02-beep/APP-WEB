@@ -1,3 +1,4 @@
+import { nomsCommerciaux } from "@/lib/vendeurs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -21,7 +22,6 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
     : undefined;
   if (id && !c) notFound();
   const loyalty = { ...DEFAULT_LOYALTY, ...tenant.settings.loyalty };
-  const staff = await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), columns: { name: true } });
   const fmtDate = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const sales = c
@@ -95,7 +95,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
             createdAt: fmtDate(c.createdAt), createdBy: c.createdBy ?? "", updatedAt: c.updatedAt ? fmtDate(c.updatedAt) : "", updatedBy: c.updatedBy ?? "",
           } : null}
           listes={listesFor(tenant.settings)}
-          commerciaux={staff.map((u) => u.name)}
+          commerciaux={await nomsCommerciaux(tenant.id)}
           etablissements={etablissementsFor(tenant.settings).etablissements.map((e) => ({ code: e.code, name: e.name }))}
           customFields={tenant.settings.customerFields.filter((f) => f.key !== "carte_fidelite")}
           autoCode={soc(tenant.settings, "clients", "numerotation") !== false}

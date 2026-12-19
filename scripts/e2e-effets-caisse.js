@@ -5,6 +5,8 @@ const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
 let ko = 0;
 const verdict = (nom, ok, detail = "") => { if (!ok) ko++; console.log(ok ? "ok" : "KO", nom, detail); };
 (async () => {
+  // Remise à zéro des tickets en attente du compte de test (une exécution interrompue en laisse, et leur fenêtre masque la caisse).
+  require("child_process").execFileSync("psql", ["-h", "localhost", "-U", "caisse", "caisse", "-c", `delete from preferences where cle='caisse_attente' and tenant_id=(select tenant_id from users where email='${email}')`], { env: { ...process.env, PGPASSWORD: "caisse" } });
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
   let reponse = ""; p.on("dialog", (d) => d.accept(reponse));
@@ -46,7 +48,10 @@ const verdict = (nom, ok, detail = "") => { if (!ok) ko++; console.log(ok ? "ok"
   await regler("ticket", async () => { await p.locator('input[name=ownTicket]').check(); await p.fill("#t_header", "ENTETE TEST CAISSE"); await p.fill("#copies", "2"); });
   await caisse(); await ajouter(); await p.locator('button:has-text("Espèces")').first().click(); await p.waitForTimeout(2500);
   const ap = await p.locator("body").innerText();
-  verdict("Exemplaires du ticket (2) repris à l'impression", /Imprimer \(2 ex\.\)/.test(ap), "");
+  // Le libellé « (2 ex.) » n'existe que si une imprimante est configurée sur la caisse (TicketPreview : imp défini) ; sans imprimante, on contrôle que le réglage est enregistré et que le bouton Imprimer est là.
+  const avecImprimante = /Imprimer \(2 ex\.\)/.test(ap);
+  await p.goto(fiche("ticket")); await p.waitForTimeout(500);
+  verdict("Exemplaires du ticket (2) : réglage conservé et bouton Imprimer présent", (await p.inputValue("#copies")) === "2" && (avecImprimante || /Imprimer/.test(ap)), avecImprimante ? "libellé (2 ex.) affiché" : "sans imprimante configurée");
   const id = require("child_process").execSync(`PGPASSWORD=caisse psql -h localhost -U caisse caisse -At -c "select id from sales order by created_at desc limit 1"`).toString().trim();
   await p.goto(base + "/app/ticket/" + id); await p.waitForTimeout(1200);
   verdict("En-tête propre à la caisse sur le ticket", (await p.locator("body").innerText()).includes("ENTETE TEST CAISSE"));

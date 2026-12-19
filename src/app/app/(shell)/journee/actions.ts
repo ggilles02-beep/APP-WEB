@@ -1,5 +1,6 @@
 "use server";
 
+import { pourboiresDeJournee } from "@/lib/pourboires";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -57,7 +58,7 @@ export async function fermerJournee(f: FormData) {
   if ((await attenteDeCaisse(tenant.id, day.caisseCode)).length) redirect(`/app/journee/fermeture?id=${day.id}&err=attente`);
   const t = await openTotals(tenant.id, day.id);
   const ops = await operationsDuJour(tenant.id, day.id);
-  const expected = day.openingFundCents + (t.byPayment.especes ?? 0) + ops.especes;
+  const expected = day.openingFundCents + (t.byPayment.especes ?? 0) + ops.especes + (await pourboiresDeJournee(tenant.id, day.id)).especes; // pourboires en espèces : dans le tiroir, hors ventes
   const counted = str(f, "counted") ? Number(str(f, "counted")) : null;
   // Fiche caisse › Fin de journée : comptage obligatoire, écart toléré sans remarque.
   const caisseJour = caissesFor(tenant.settings).find((c) => c.code === day.caisseCode);

@@ -24,7 +24,7 @@ export default async function PlanDeSalle() {
       shopName={tenant.name}
       isManager={d.action("choixCaisse")}
       salles={sallesFor(tenant.settings)}
-      occupees={Object.fromEntries(open.map((t) => [t.tableCode, { total: t.totalCents, covers: t.covers, since: t.openedAt.toISOString(), by: t.openedBy, n: t.lines.reduce((s, l) => s + l.quantity, 0) }]))}
+      occupees={Object.fromEntries(open.map((t) => [t.tableCode, { total: t.totalCents, covers: t.covers, since: t.openedAt.toISOString(), by: t.openedBy, addition: t.extra?.addition === "demandee", n: t.lines.reduce((s, l) => s + l.quantity, 0) }]))}
     />
   );
 }

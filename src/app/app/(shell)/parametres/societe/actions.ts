@@ -1,5 +1,7 @@
 "use server";
 
+import { rattacherVendeur } from "@/lib/vendeurs";
+import { codeServeurValide } from "@/lib/code-serveur";
 import { tvaDossier } from "@/lib/tva";
 import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
 
@@ -87,6 +89,16 @@ export async function saveCoordonnees(f: FormData) {
       code: str(f, "code"), address2: str(f, "address2"), address3: str(f, "address3"), division: str(f, "division"),
       fax: str(f, "fax"), contact: str(f, "contact"), texteJuridique: str(f, "texteJuridique"),
     };
+  });
+}
+
+/** Réglages du FEC (Administration > Comptabilité > FEC) : codes de journaux et comptes par défaut des achats, de la banque et de l'attente. */
+export async function saveFec(f: FormData) {
+  const j = (k: string, d: string) => (str(f, k).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || d);
+  const a = (k: string, d: string) => (str(f, k).replace(/\s/g, "").replace(/\D/g, "").slice(0, 10) || d);
+  await saveSettings("fec", "FEC", (s) => {
+    (s.company as Record<string, unknown>).fec = { journalVE: j("journalVE", "VE"), journalVN: j("journalVN", "VN"), journalHA: j("journalHA", "HA"), journalBQ: j("journalBQ", "BQ"), journalOD: j("journalOD", "OD"),
+      compteAchat: a("compteAchat", "607000"), compteTvaAchat: a("compteTvaAchat", "445660"), compteBanque: a("compteBanque", "512000"), compteAttente: a("compteAttente", "471000"), compteAcompte: a("compteAcompte", "419100") };
   });
 }
 
@@ -249,6 +261,7 @@ export async function addUser(f: FormData) {
   if (exists) redirect(`${SOCIETE_BASE}/utilisateurs?err=email`);
   const role = f.get("role") === "gerant" ? "gerant" : "vendeur";
   const [nu] = await db.insert(schema.users).values({ tenantId: tenant.id, email, name, passwordHash: await bcrypt.hash(password, 10), role }).returning({ id: schema.users.id });
+  await rattacherVendeur(tenant.id, { id: nu.id, name, active: true }, String(f.get("vendeurId") ?? ""));
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur créé : ${name} (${role === "gerant" ? "gérant" : "vendeur"})` });
   revalidatePath("/app", "layout");
   redirect(`${SOCIETE_BASE}/utilisateurs?ok=1${await doublonUtilisateur(tenant, nu.id, name)}`);
@@ -264,14 +277,19 @@ export async function updateUser(f: FormData) {
   const active = self ? true : f.get("active") === "on";
   const password = String(f.get("password") ?? "");
   if (password && password.length < 10) redirect(`${SOCIETE_BASE}/utilisateurs?err=mdp`);
+  const pin = String(f.get("pin") ?? "").trim();
+  if (pin && !codeServeurValide(pin)) redirect(`${SOCIETE_BASE}/utilisateurs?err=pin`);
   await db
     .update(schema.users)
-    .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) })
+    .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}), ...(pin ? { pinHash: await bcrypt.hash(pin, 10) } : f.get("pinRetirer") === "on" ? { pinHash: null } : {}) })
     .where(eq(schema.users.id, id));
+  if (f.get("vendeurId") !== null) await rattacherVendeur(tenant.id, { id, name: str(f, "name") || target.name, active }, String(f.get("vendeurId")));
   const changes = [
     role !== target.role && `rôle ${role === "gerant" ? "gérant" : "vendeur"}`,
     active !== target.active && (active ? "réactivé" : "désactivé"),
     password && "mot de passe changé",
+    pin && "code serveur défini",
+    !pin && f.get("pinRetirer") === "on" && "code serveur retiré",
   ].filter(Boolean);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur modifié : ${target.name}${changes.length ? ` (${changes.join(", ")})` : ""}` });
   revalidatePath("/app", "layout");
