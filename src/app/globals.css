@@ -3313,3 +3313,19 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .rc-res b { font-size: 1.05rem; }
 .rc-fort b { color: var(--navy, #0e3a5f); font-size: 1.25rem; }
 .rc-alerte-liste { display: flex; gap: .8rem; align-items: center; background: #fff7ed; border-color: #fdba74; margin-bottom: .6rem; padding: .4rem .7rem; }
+
+/* Ordres de fabrication */
+.fab-form { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .4rem .5rem; margin-bottom: .5rem; }
+.fab-form select { max-width: 18rem; }
+.fab-form input[name="note"] { width: 14rem; }
+.fab-act, .fab-fin { display: flex; gap: .3rem; align-items: center; }
+.fab-act form { margin: 0; }
+.fab-fin input { width: 5rem !important; }
+@media print { .bon-fab .hors-fenetre { display: none; } }
+.shell main .fab-form { display: flex; flex-wrap: wrap; }
+.shell main .fab-form select { width: auto !important; max-width: 18rem !important; }
+.shell main .fab-form input { width: 9rem; }
+.shell main .fab-form input[name="quantite"] { width: 6rem !important; }
+.shell main .fab-form input[name="datePrevue"] { width: min(9rem, 100%) !important; }
+.shell main .fab-form input[name="note"] { width: 16rem; }
+.shell main .filtres select { width: auto; }

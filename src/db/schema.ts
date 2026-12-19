@@ -258,6 +258,27 @@ export const ficheLignes = pgTable(
   (t) => [index("fiche_lignes_fiche_idx").on(t.ficheId)],
 );
 
+// Ordres de fabrication : production d'un article depuis sa fiche technique.
+export const ordresFabrication = pgTable(
+  "ordres_fabrication",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    number: text("number").notNull(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    quantite: doublePrecision("quantite").notNull().default(1),
+    statut: text("statut").notNull().default("lance"), // lance | termine | annule
+    datePrevue: text("date_prevue").notNull(),
+    quantiteProduite: doublePrecision("quantite_produite"),
+    pertes: doublePrecision("pertes").notNull().default(0),
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    termineLe: timestamp("termine_le", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("ordres_fabrication_number_idx").on(t.tenantId, t.number)],
+);
+
 // Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
 export const caisseCompteurs = pgTable(
   "caisse_compteurs",
