@@ -71,15 +71,22 @@ function controleRepond(port) {
   });
 }
 
-// Arrête le logiciel (lanceur en cours et base), et vérifie qu'elle l'est vraiment.
+const PG_CTL = path.join(PG_BIN, "pg_ctl" + EXE);
+const PID_BASE = path.join(BASE, "postmaster.pid");
+// postmaster.pid seul ne prouve rien : il reste en place quand la base a été coupée brutalement (fenêtre noire fermée, PC éteint).
+function baseEnMarche() {
+  return fs.existsSync(PID_BASE) && lancer(PG_CTL, ["status", "-D", BASE]).status === 0;
+}
+
+// Arrête le logiciel (lanceur en cours et base), et vérifie qu'il l'est vraiment.
 async function arreterCaisse() {
   const lanceur = path.join(RACINE, "lanceur.mjs");
   if (fs.existsSync(lanceur)) lancer(NODE, [lanceur, "--arreter"], { cwd: RACINE, timeout: 60000 });
   const conf = lireConf();
   for (let i = 0; i < 30; i++) {
-    const enMarche = (conf && (await controleRepond(conf.portControle ?? 3211))) || fs.existsSync(path.join(BASE, "postmaster.pid"));
-    if (!enMarche) return;
-    if (i === 10 && fs.existsSync(path.join(BASE, "postmaster.pid"))) lancer(path.join(PG_BIN, "pg_ctl" + EXE), ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "30"]);
+    const enMarche = (conf && (await controleRepond(conf.portControle ?? 3211))) || baseEnMarche();
+    if (!enMarche) { fs.rmSync(PID_BASE, { force: true }); return; }
+    if (i === 10 && baseEnMarche()) lancer(PG_CTL, ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "30"]);
     await pause(1000);
   }
   throw new Error("Rivtek Gestion ne s'arrête pas. Le fermer (fenêtre noire ou « Arrêter Rivtek Gestion ») puis relancer la mise à jour.");
@@ -93,7 +100,7 @@ function demarrerBase(conf) {
   if (r.status !== 0) throw new Error("La base ne démarre pas (voir journaux/base.log)");
 }
 function arreterBase() {
-  if (fs.existsSync(path.join(BASE, "postmaster.pid"))) lancer(path.join(PG_BIN, "pg_ctl" + EXE), ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "30"]);
+  if (baseEnMarche()) lancer(PG_CTL, ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "30"]);
 }
 function migrer(conf) {
   const env = { ...process.env, NODE_ENV: "production", DATABASE_URL: `postgres://caisse:${conf.motDePasseBase}@127.0.0.1:${conf.portBase}/caisse` };
@@ -103,6 +110,16 @@ function migrer(conf) {
     fs.appendFileSync(journal, `--- ${f}\n${r.stdout ?? ""}${r.stderr ?? ""}\n`);
     if (r.status !== 0) throw new Error(`Mise à jour des tables (${f}) en échec :\n${(r.stderr || r.stdout || "").slice(-800)}`);
   }
+}
+
+// Version affichée par Windows (Applications installées) : elle suit un retour en arrière. Rien à faire pour un essai isolé.
+function versionWindows(libelle) {
+  if (!WIN || process.env.CAISSE_DONNEES) return;
+  const cle = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\CaisseWebTest";
+  try {
+    const numero = /(\d+\.\d+\.\d+)/.exec(lancer("reg", ["query", cle, "/v", "DisplayVersion"]).stdout ?? "")?.[1];
+    if (numero) lancer("reg", ["add", cle, "/v", "DisplayVersion", "/t", "REG_SZ", "/d", `${numero} (${libelle})`, "/f"]);
+  } catch { /* affichage seulement */ }
 }
 
 // Remet une sauvegarde d'avant mise à jour (programme + base).
@@ -118,6 +135,7 @@ async function restaurer(dossier) {
     if (!WIN) fs.chmodSync(BASE, 0o700);
   }
   fs.writeFileSync(path.join(RACINE, "version-installee.txt"), infos.versionAvant ?? "version d'origine");
+  versionWindows(infos.versionAvant ?? "version d'origine");
 }
 
 function sauvegardesExistantes() {
@@ -154,7 +172,7 @@ async function appliquer() {
   fs.cpSync(path.join(RACINE, "app"), path.join(dossier, "app"), { recursive: true });
   for (const f of FICHIERS) if (fs.existsSync(path.join(RACINE, f))) fs.copyFileSync(path.join(RACINE, f), path.join(dossier, f));
   if (avecBase) fs.cpSync(BASE, path.join(dossier, "base"), { recursive: true });
-  let versionAvant = "version d'origine (setup du 18 déc. matin)";
+  let versionAvant = "version d'origine (setup)";
   try { versionAvant = fs.readFileSync(path.join(RACINE, "version-installee.txt"), "utf8").trim() || versionAvant; } catch { /* setup d'origine */ }
   // infos.json en dernier : une sauvegarde sans lui est incomplète et ignorée.
   fs.writeFileSync(path.join(dossier, "infos.json"), JSON.stringify({ date: new Date().toISOString(), base: avecBase, versionAvant, versionApres: nouvelle.libelle }, null, 2));

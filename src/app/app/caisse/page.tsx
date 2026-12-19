@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { nomsVendeursParUtilisateur } from "@/lib/vendeurs";
 import { refDevis } from "@/lib/negoce";
 import { enVente } from "@/lib/articles";
@@ -21,6 +22,9 @@ import { flag } from "@/lib/articles";
 import { depotCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
+
+// Fenêtre du front office : son propre titre, pas celui du back office (app/layout.tsx).
+export const metadata: Metadata = { title: "Rivtek Front Office" };
 
 export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string; devis?: string; facture?: string; part?: string }> }) {
   const { user, tenant, d } = await requireUser();

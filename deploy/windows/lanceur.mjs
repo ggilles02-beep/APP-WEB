@@ -31,11 +31,12 @@ const CONFIRME = args.includes("--oui");
 const SANS_NAVIGATEUR = args.includes("--sans-navigateur") || process.env.CAISSE_SANS_NAVIGATEUR === "1";
 
 fs.mkdirSync(JOURNAUX, { recursive: true });
-const journal = fs.createWriteStream(path.join(JOURNAUX, "lanceur.log"), { flags: "a" });
+process.stdout.on("error", () => { /* fenêtre noire déjà fermée */ });
 function dire(msg) {
   const l = `[${new Date().toLocaleTimeString("fr-FR")}] ${msg}`;
-  console.log(l);
-  journal.write(l + os.EOL);
+  // Journal d'abord, écrit tout de suite : à la fermeture de la fenêtre noire, la console n'existe plus.
+  try { fs.appendFileSync(path.join(JOURNAUX, "lanceur.log"), l + os.EOL); } catch { /* rien */ }
+  try { console.log(l); } catch { /* rien */ }
 }
 
 // Réglages du poste : ports et secrets tirés au hasard à la première ouverture, gardés ensuite.
@@ -57,13 +58,16 @@ const DATABASE_URL = `postgres://caisse:${conf.motDePasseBase}@127.0.0.1:${conf.
 // Caisse : lien direct du front office (après connexion, choix de la caisse de ce poste la première fois).
 const PAGE = MODE === "caisse" ? "/caisse" : "/app";
 
-function appRepond(timeout = 1500) {
+/** Code HTTP d'une adresse locale, 0 si personne ne répond. */
+function codeHttp(port, chemin, timeout = 1500) {
   return new Promise((ok) => {
-    const req = http.get({ host: "127.0.0.1", port: conf.portApp, path: "/connexion", timeout }, (r) => { r.resume(); ok(r.statusCode < 500); });
-    req.on("error", () => ok(false));
-    req.on("timeout", () => { req.destroy(); ok(false); });
+    const req = http.get({ host: "127.0.0.1", port, path: chemin, timeout }, (r) => { r.resume(); ok(r.statusCode); });
+    req.on("error", () => ok(0));
+    req.on("timeout", () => { req.destroy(); ok(0); });
   });
 }
+// La page d'attente (plus bas) répond 503 : elle ne compte pas comme l'application.
+const appRepond = async () => { const c = await codeHttp(conf.portApp, "/connexion"); return c > 0 && c < 500; };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function trouverNavigateurCaisse() {
@@ -105,15 +109,40 @@ function lancer(cmd, a, opts = {}) {
   return r;
 }
 
-async function demanderArret() {
-  await new Promise((ok) => {
-    const req = http.get({ host: "127.0.0.1", port: conf.portControle, path: "/arreter", timeout: 3000 }, (r) => { r.resume(); r.on("end", ok); });
-    req.on("error", ok);
-    req.on("timeout", () => { req.destroy(); ok(); });
+/** Comme lancer, sans bloquer : la page d'attente et l'arrêt restent réactifs pendant les étapes longues. */
+let etapeEnCours = null;
+function lancerSansBloquer(cmd, a, opts = {}) {
+  return new Promise((ok, ko) => {
+    const p = spawn(cmd, a, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...opts });
+    etapeEnCours = p;
+    let stdout = "", stderr = "";
+    p.stdout?.setEncoding("utf8").on("data", (d) => { stdout += d; });
+    p.stderr?.setEncoding("utf8").on("data", (d) => { stderr += d; });
+    p.on("error", ko);
+    p.on("close", (status) => { etapeEnCours = null; ok({ status, stdout, stderr }); });
   });
-  await pause(1500);
+}
+
+const PG_CTL = path.join(PG_BIN, "pg_ctl" + EXE);
+const PID_BASE = path.join(BASE, "postmaster.pid");
+/** Arrête la base si elle tourne vraiment ; un postmaster.pid laissé par un arrêt brutal est seulement retiré. */
+function arreterBase() {
+  if (!fs.existsSync(PID_BASE)) return;
+  if (lancer(PG_CTL, ["status", "-D", BASE]).status === 0) {
+    const r = lancer(PG_CTL, ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "30"]);
+    if (r.status !== 0) dire(`La base ne s'est pas arrêtée (code ${r.status}) : ${(r.stderr || r.stdout || "").trim()}`);
+  } else {
+    fs.rmSync(PID_BASE, { force: true });
+  }
+}
+
+async function demanderArret() {
+  await codeHttp(conf.portControle, "/arreter", 3000);
+  // Le lanceur en cours arrête lui-même l'application et la base : on lui en laisse le temps.
+  for (let i = 0; i < 30 && (await codeHttp(conf.portControle, "/etat")); i++) await pause(500);
+  await pause(500);
   // Base restée allumée (lanceur fermé brutalement) : on l'arrête aussi.
-  if (fs.existsSync(path.join(BASE, "postmaster.pid"))) lancer(path.join(PG_BIN, "pg_ctl" + EXE), ["stop", "-D", BASE, "-m", "fast", "-w"]);
+  arreterBase();
 }
 
 // ---- Arrêt demandé par le raccourci « Arrêter » ou la désinstallation ----
@@ -147,65 +176,108 @@ if (MODE === "reinitialiser") {
   dire("Données effacées. Recréation de la démonstration…");
 }
 
+// ---- Page d'attente : servie sur le port de l'application tant qu'elle n'est pas prête ----
+// Même adresse que l'application : la fenêtre s'ouvre tout de suite, puis se recharge toute seule sur le logiciel.
+const ETAPES = ["Base de données", "Mise à jour des tables", "Espaces de démonstration", "Ouverture du logiciel"];
+const avancement = { etape: 0, erreur: "" };
+const pageAttente = (caisse) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>${caisse ? "Rivtek Front Office" : "Rivtek Back Office"}</title><link rel="icon" href="/favicon.ico"><style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e3a5f;font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:#172033}
+main{width:min(460px,92vw);background:#fff;border-radius:18px;padding:28px 32px}h1{font-size:22px;margin:0 0 4px}p{margin:0;color:#475467}
+ol{list-style:none;margin:20px 0 4px;padding:0;display:grid;gap:10px}li{display:flex;align-items:center;gap:12px;color:#667085}
+li i{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #cbd5e1}li.ok{color:#172033}li.ok i{background:#15803d;border-color:#15803d}
+li.en{color:#172033;font-weight:600}li.en i{border-color:#f28c28;border-right-color:transparent;animation:t 1s linear infinite}@keyframes t{to{transform:rotate(1turn)}}
+#err{color:#b42318;margin-top:16px;overflow-wrap:anywhere}#err:empty{display:none}</style></head><body><main><h1>Rivtek Gestion démarre</h1>
+<p>Le premier démarrage prend environ une minute. Cette page s'ouvre ensuite sur le logiciel.</p>
+<ol>${ETAPES.map((e) => `<li><i></i>${e}</li>`).join("")}</ol><p id="err" role="alert"></p></main><script>
+const lis=[...document.querySelectorAll("li")];let muet=0;
+function voir(n,err){lis.forEach((l,i)=>l.className=i<n?"ok":i===n&&!err?"en":"");if(err){document.querySelector("h1").textContent="Rivtek Gestion n'a pas démarré";document.querySelector("h1+p").hidden=true;document.querySelector("#err").textContent=err}}
+async function tour(){try{const r=await fetch("/connexion",{cache:"no-store"});if(r.ok){location.reload();return}
+const e=await(await fetch("/__demarrage",{cache:"no-store"})).json();muet=0;voir(e.etape,e.erreur)}
+catch{if(++muet>90)voir(${ETAPES.length - 1},"Le logiciel ne répond plus. Relancer Rivtek Gestion avec l'icône du bureau.")}setTimeout(tour,700)}
+voir(0,"");tour()</script></body></html>`;
+const attente = http.createServer((req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.url === "/__demarrage") { res.setHeader("Content-Type", "application/json; charset=utf-8"); return res.end(JSON.stringify(avancement)); }
+  if (req.url === "/favicon.ico") { try { return res.end(fs.readFileSync(path.join(RACINE, "caisse.ico"))); } catch { res.statusCode = 404; return res.end(); } }
+  res.writeHead(503, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(pageAttente(/^\/(app\/)?caisse/.test(req.url ?? "")));
+});
+attente.on("error", () => { /* port pris : l'application le signalera dans son journal */ });
+const ouvrirAttente = () => new Promise((ok) => {
+  attente.once("error", () => ok(false));
+  attente.listen(conf.portApp, "127.0.0.1", () => ok(true));
+});
+const fermerAttente = () => new Promise((ok) => {
+  if (!attente.listening) return ok();
+  attente.close(() => ok());
+  attente.closeAllConnections();
+});
+
 // ---- Un seul lanceur à la fois : le port de contrôle sert de verrou ----
 let arretEnCours = false;
 const controle = http.createServer((req, res) => {
+  if (req.url === "/etat") res.statusCode = avancement.erreur ? 500 : 200;
   res.end("ok");
   if (req.url === "/arreter") arreter(0);
 });
-const verrou = await new Promise((ok) => {
+const prendreVerrou = () => new Promise((ok) => {
   controle.once("error", () => ok(false));
   controle.listen(conf.portControle, "127.0.0.1", () => ok(true));
 });
+let verrou = await prendreVerrou();
+// Le lancement précédent a échoué et attend encore dans sa fenêtre : on l'arrête et on recommence.
+if (!verrou && (await codeHttp(conf.portControle, "/etat")) === 500) { await demanderArret(); verrou = await prendreVerrou(); }
 if (!verrou) {
   dire("Rivtek Gestion est déjà lancé : ouverture de la fenêtre.");
-  for (let i = 0; i < 120 && !(await appRepond()); i++) await pause(1000);
+  // L'application ou sa page d'attente, peu importe laquelle répond.
+  for (let i = 0; i < 120 && !(await codeHttp(conf.portApp, "/connexion")); i++) await pause(1000);
   ouvrirNavigateur();
   await pause(500);
   process.exit(0);
 }
 
 let serveur = null;
-let baseLanceeIci = false;
 function arreter(code) {
   if (arretEnCours) return;
   arretEnCours = true;
   dire("Arrêt de Rivtek Gestion…");
   try { serveur?.kill(); } catch { /* déjà arrêté */ }
-  if (baseLanceeIci || fs.existsSync(path.join(BASE, "postmaster.pid"))) {
-    try { lancer(path.join(PG_BIN, "pg_ctl" + EXE), ["stop", "-D", BASE, "-m", "fast", "-w", "-t", "20"]); } catch { /* rien */ }
-  }
+  try { etapeEnCours?.kill(); } catch { /* déjà arrêtée */ }
+  try { arreterBase(); } catch (e) { dire(`Arrêt de la base : ${e.message}`); }
   dire("Arrêtée.");
   process.exit(code);
 }
+// SIGHUP : fenêtre noire fermée avec la croix. Windows laisse alors quelques secondes au lanceur ; l'application et la base
+// tournent dans leur propre console cachée, elles ne sont donc pas coupées en même temps que lui.
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () => arreter(0));
 
 async function demarrer() {
   if (WIN) process.title = "Rivtek Gestion (démo) - garder cette fenêtre ouverte";
   dire(`Données : ${DONNEES}`);
+  // La fenêtre s'ouvre tout de suite sur la page d'attente, au lieu de rien pendant le démarrage.
+  const dejaOuvert = !SANS_NAVIGATEUR && (await ouvrirAttente());
+  if (dejaOuvert) ouvrirNavigateur();
 
   // 1. Base : création au premier lancement.
   if (!fs.existsSync(path.join(BASE, "PG_VERSION"))) {
     dire("Première ouverture : création de la base de données (quelques secondes)…");
     const pw = path.join(DONNEES, "pw.tmp");
     fs.writeFileSync(pw, conf.motDePasseBase);
-    const r = lancer(path.join(PG_BIN, "initdb" + EXE), ["-D", BASE, "-U", "caisse", "-A", "scram-sha-256", `--pwfile=${pw}`, "-E", "UTF8", "--no-locale"]);
+    const r = await lancerSansBloquer(path.join(PG_BIN, "initdb" + EXE), ["-D", BASE, "-U", "caisse", "-A", "scram-sha-256", `--pwfile=${pw}`, "-E", "UTF8", "--no-locale"]);
     fs.rmSync(pw, { force: true });
     fs.writeFileSync(path.join(JOURNAUX, "initdb.log"), (r.stdout ?? "") + (r.stderr ?? ""));
     if (r.status !== 0) throw new Error(`Création de la base impossible (voir ${path.join(JOURNAUX, "initdb.log")})`);
   }
 
   // 2. Base : démarrage (seulement sur ce poste, pas sur le réseau).
-  const pgCtl = path.join(PG_BIN, "pg_ctl" + EXE);
-  if (lancer(pgCtl, ["status", "-D", BASE]).status !== 0) {
-    fs.rmSync(path.join(BASE, "postmaster.pid"), { force: true });
+  if (lancer(PG_CTL, ["status", "-D", BASE]).status !== 0) {
+    fs.rmSync(PID_BASE, { force: true });
     dire("Démarrage de la base de données…");
-    // Sorties vers un fichier, pas vers un tube : sous Windows, le serveur hériterait du tube et pg_ctl ne rendrait jamais la main.
-    const sortie = fs.openSync(path.join(JOURNAUX, "pg_ctl.log"), "a");
-    const r = lancer(pgCtl, ["start", "-w", "-t", "60", "-D", BASE, "-l", path.join(JOURNAUX, "base.log"), "-o", `-p ${conf.portBase} -h 127.0.0.1`], { stdio: ["ignore", sortie, sortie] });
-    fs.closeSync(sortie);
-    if (r.status !== 0) throw new Error(`La base ne démarre pas (voir ${path.join(JOURNAUX, "base.log")} et pg_ctl.log)`);
-    baseLanceeIci = true;
+    // Aucune sortie transmise. Un tube serait hérité par le serveur et pg_ctl ne rendrait jamais la main ; un fichier
+    // ferait partager la fenêtre noire, et la fermer couperait la base brutalement. Le détail est dans base.log (-l).
+    const r = await lancerSansBloquer(PG_CTL, ["start", "-w", "-t", "60", "-D", BASE, "-l", path.join(JOURNAUX, "base.log"), "-o", `-p ${conf.portBase} -h 127.0.0.1`], { stdio: "ignore" });
+    if (r.status !== 0) throw new Error(`La base ne démarre pas (code ${r.status}, voir ${path.join(JOURNAUX, "base.log")})`);
   }
 
   const env = {
@@ -226,30 +298,39 @@ async function demarrer() {
   };
 
   // 3. Base « caisse » et tables (mises à jour à chaque lancement, données conservées).
-  const etape = (fichier, libelle) => {
-    const r = lancer(NODE, [path.join(APP, fichier)], { cwd: APP, env });
+  const etape = async (fichier, libelle) => {
+    const r = await lancerSansBloquer(NODE, [path.join(APP, fichier)], { cwd: APP, env });
     fs.appendFileSync(path.join(JOURNAUX, "installation.log"), `--- ${new Date().toISOString()} ${fichier}\n${r.stdout ?? ""}${r.stderr ?? ""}`);
     if (r.status !== 0) throw new Error(`${libelle} : échec (voir ${path.join(JOURNAUX, "installation.log")})\n${(r.stderr ?? "").slice(-800)}`);
   };
-  etape("creer-base.mjs", "Création de la base");
+  await etape("creer-base.mjs", "Création de la base");
+  avancement.etape = 1;
   dire("Mise à jour des tables…");
-  etape("migrate.mjs", "Mise à jour des tables");
+  await etape("migrate.mjs", "Mise à jour des tables");
 
   // 4. Espaces de démonstration, une seule fois.
+  avancement.etape = 2;
   const marque = path.join(DONNEES, "demo-creee");
   if (!fs.existsSync(marque)) {
     dire("Création des 3 espaces de démonstration (détail, restauration, services)…");
-    etape("demo.mjs", "Espaces de démonstration");
+    await etape("demo.mjs", "Espaces de démonstration");
     fs.writeFileSync(marque, new Date().toISOString());
   }
 
   // 5. Application.
+  avancement.etape = 3;
   dire("Démarrage de l'application…");
-  const sortie = fs.openSync(path.join(JOURNAUX, "application.log"), "a");
-  serveur = spawn(NODE, [path.join(APP, "server.js")], { cwd: APP, env, stdio: ["ignore", sortie, sortie], windowsHide: true });
-  serveur.on("exit", (c) => { if (!arretEnCours) { dire(`L'application s'est arrêtée (code ${c}). Voir ${path.join(JOURNAUX, "application.log")}`); arreter(1); } });
-  for (let i = 0; i < 120 && !(await appRepond()); i++) await pause(500);
-  if (!(await appRepond())) throw new Error("L'application ne répond pas (voir application.log)");
+  await fermerAttente();
+  // Sorties par des tubes, pas un fichier transmis : l'application a ainsi sa console cachée et ne renomme plus la fenêtre noire.
+  serveur = spawn(NODE, [path.join(APP, "server.js")], { cwd: APP, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const sortie = fs.createWriteStream(path.join(JOURNAUX, "application.log"), { flags: "a" });
+  serveur.stdout.pipe(sortie, { end: false });
+  serveur.stderr.pipe(sortie, { end: false });
+  let prete = false;
+  serveur.on("exit", (c) => { if (prete && !arretEnCours) { dire(`L'application s'est arrêtée (code ${c}). Voir ${path.join(JOURNAUX, "application.log")}`); arreter(1); } });
+  for (let i = 0; i < 120 && serveur.exitCode === null && !(await appRepond()); i++) await pause(500);
+  prete = serveur.exitCode === null && (await appRepond());
+  if (!prete) throw new Error("L'application ne répond pas (voir application.log)");
 
   dire("");
   dire("Rivtek Gestion est prêt.");
@@ -257,12 +338,17 @@ async function demarrer() {
   dire("  Comptes de démo (mot de passe demo1234) : demo-detail@caisse.test, demo-resto@caisse.test, demo-services@caisse.test");
   dire("  Pour tout arrêter : fermer cette fenêtre ou le raccourci « Arrêter Rivtek Gestion ».");
   dire("  Pour repartir de zéro : menu Démarrer > Rivtek Gestion (démo) > « Réinitialiser la démonstration ».");
-  ouvrirNavigateur();
+  if (!dejaOuvert) ouvrirNavigateur();
 }
 
-demarrer().catch((e) => {
+demarrer().catch(async (e) => {
+  if (arretEnCours) return;
   dire(`ERREUR : ${e.message}`);
   dire(`Journaux : ${JOURNAUX}`);
-  if (WIN && !SANS_NAVIGATEUR) spawnSync("cmd", ["/c", "pause"], { stdio: "inherit" });
-  arreter(1);
+  if (SANS_NAVIGATEUR || !WIN) return arreter(1);
+  // L'échec s'affiche dans la page d'attente : la fenêtre noire est réduite, on ne l'y verrait pas.
+  avancement.erreur = `${e.message.split("\n")[0]}. Relancer avec l'icône du bureau ; si cela se reproduit, envoyer le dossier ${JOURNAUX}.`;
+  try { serveur?.kill(); } catch { /* déjà arrêté */ }
+  for (let i = 0; i < 5 && !attente.listening && !(await ouvrirAttente()); i++) await pause(1000);
+  spawn("cmd", ["/c", "pause"], { stdio: "inherit" }).on("exit", () => arreter(1));
 });

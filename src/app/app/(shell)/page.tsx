@@ -50,7 +50,7 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   return (
     <>
       {foAppareil && (
-        <form action={quitterPoste} className="card row" style={{ marginBottom: ".6rem", alignItems: "center", gap: ".6rem" }}>
+        <form action={quitterPoste} className="card poste-caisse">
           <span>Cet appareil est un poste de caisse : seuls Encaissement et Paramètres sont ouverts.</span>
           <button className="btn btn-sm" type="submit">Quitter le mode caisse et ouvrir tout le back office</button>
         </form>
