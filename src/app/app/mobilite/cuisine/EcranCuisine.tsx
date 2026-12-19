@@ -46,7 +46,7 @@ export function EcranCuisine({ poste, bons }: { poste: "Cuisine" | "Bar"; bons: 
         {bons.map((b) => (
           <article key={b.id} className={`mob-bon${b.status === "pret" ? " pret" : ""}${attente(b.at) >= 15 && b.status === "nouveau" ? " retard" : ""}${neufs.includes(b.id) ? " neuf" : ""}`}>
             <header><b>Table {b.table}</b><span>{hh(b.at)} · {attente(b.at)} min{attente(b.at) >= 15 && b.status === "nouveau" ? " · en retard" : ""}</span></header>
-            <ul>{b.lines.map((l, i) => <li key={i}><b>{l.quantity} ×</b> {l.label}{l.opts && <small>{l.opts}</small>}{l.note && <small>» {l.note}</small>}</li>)}</ul>
+            <ul>{b.lines.map((l, i) => <li key={i}>{l.temps && <em className="mob-temps-badge">{l.temps}</em>}<b>{l.quantity} ×</b> {l.label}{l.opts && <small>{l.opts}</small>}{l.note && <small>» {l.note}</small>}</li>)}</ul>
             <footer className="no-print">
               <small>{b.by}</small>
               {b.status === "nouveau" ? <button type="button" className="btn primary" onClick={async () => { await avancerBon(b.id, "pret"); router.refresh(); }}><Check size={17} /> Prêt</button>

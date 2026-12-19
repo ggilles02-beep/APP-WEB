@@ -10,7 +10,9 @@ import { PaveQte } from "../PaveQte";
 import { demanderAddition, enregistrerCommande, envoyerCommande } from "../actions";
 
 type Prod = { id: string; name: string; priceCents: number; categoryId: string | null; groupes: GroupeOptions[] };
-type L = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number };
+/** Temps d'une formule (1, 2, 3…) dans l'ordre ; vide pour un article ordinaire. */
+const tempsDe = (p?: Prod) => [...new Set((p?.groupes ?? []).map((g) => g.temps).filter((t): t is number => !!t))].sort((a, b) => a - b);
+type L = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[] };
 
 /** Commande d'une table sur tablette : articles, options, notes, envoi cuisine et bar, transfert, addition. */
 export function CommandeTablette({ table, serveur, covers, lignesInit, discountCents, customerId, extra, tables, categories, produits }: {
@@ -30,14 +32,21 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
   const byId = useMemo(() => new Map(produits.map((p) => [p.id, p])), [produits]);
   const visibles = produits.filter((p) => !cat || p.categoryId === cat);
   const total = Math.max(0, lines.reduce((s, l) => s + Math.round(((byId.get(l.productId)?.priceCents ?? 0) + (l.supp ?? 0)) * l.quantity) - (l.discountCents || 0), 0) - discountCents);
-  const nouvelles = lines.filter((l) => l.quantity > (l.env ?? 0)).length;
+  const neuve = (l: L) => { const t = tempsDe(byId.get(l.productId)); return t.length ? !(l.tenv ?? []).includes(t[0]) : l.quantity > (l.env ?? 0); };
+  const nouvelles = lines.filter(neuve).length;
+  /** Services suivants à envoyer (« envoyer le plat ») : un bouton par temps, avec le nom du groupe. */
+  const services = [...new Set(lines.flatMap((l) => tempsDe(byId.get(l.productId)).slice(1)))].sort((a, b) => a - b).map((t) => {
+    const concernees = lines.filter((l) => tempsDe(byId.get(l.productId)).includes(t) && !(l.tenv ?? []).includes(t));
+    const nom = byId.get(concernees[0]?.productId ?? "")?.groupes.find((g) => g.temps === t)?.nom ?? `Temps ${t}`;
+    return { t, nom, n: concernees.length };
+  }).filter((x) => x.n > 0);
   const payload = (ls: L[] = lines) => ({ table, covers, lines: ls, discountCents, customerId, extra });
 
   function ajouter(p: Prod, og?: { opts: string; supp: number }) {
     if (p.groupes.length && !og) { setGrp({ p, i: 0, sel: [] }); return; }
     setLines((ls) => {
       // Même article, mêmes options, pas encore envoyé : on augmente la quantité.
-      const k = ls.findIndex((l) => l.productId === p.id && (l.opts ?? "") === (og?.opts ?? "") && !l.note && !(l.env ?? 0));
+      const k = ls.findIndex((l) => l.productId === p.id && (l.opts ?? "") === (og?.opts ?? "") && !l.note && !(l.env ?? 0) && !(l.tenv ?? []).length);
       if (k >= 0) return ls.map((l, i) => (i === k ? { ...l, quantity: l.quantity + 1 } : l));
       return [...ls, { productId: p.id, quantity: 1, discountCents: 0, ...(og?.opts ? { opts: og.opts } : {}), ...(og?.supp ? { supp: og.supp } : {}) }];
     });
@@ -56,13 +65,15 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
   const qte = (i: number, d: number) => setLines((ls) => ls.flatMap((l, k) => {
     if (k !== i) return [l];
     const q = l.quantity + d;
+    // Formule déjà en cuisine : on ne la change pas, un exemplaire de plus est une nouvelle ligne.
+    if ((l.tenv ?? []).length) return d > 0 ? [l, { ...l, quantity: 1, env: undefined, tenv: undefined, note: undefined }] : [l];
     // Une ligne déjà envoyée ne descend pas sous ce qui est parti en cuisine.
     if (q < (l.env ?? 0) || q <= 0 && (l.env ?? 0) > 0) return [l];
     return q <= 0 ? [] : [{ ...l, quantity: q }];
   }));
 
   /** Annule la saisie pas encore envoyée : les lignes déjà parties en cuisine ne bougent pas. */
-  const annulerNouvelles = () => setLines((ls) => ls.flatMap((l) => ((l.env ?? 0) > 0 ? [{ ...l, quantity: l.env ?? 0 }] : [])));
+  const annulerNouvelles = () => setLines((ls) => ls.flatMap((l) => ((l.tenv ?? []).length ? [l] : (l.env ?? 0) > 0 ? [{ ...l, quantity: l.env ?? 0 }] : [])));
   const NOTES = ["Sans oignon", "Allergie", "Bien cuit", "À point", "Urgent", "Sans sauce"];
   async function agir(f: () => Promise<{ ok: boolean; error?: string } | { ok: true; lines: L[]; bons: string[] } | { ok: false; error: string }>, apres: "plan" | "rester") {
     setOccupe(true); setMsg("");
@@ -106,10 +117,16 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
             {!lines.length && <p className="muted">Touche un article pour l&apos;ajouter.</p>}
             {lines.map((l, i) => {
               const p = byId.get(l.productId);
-              const envoye = (l.env ?? 0) >= l.quantity;
+              const tp = tempsDe(p);
+              const envoye = tp.length ? tp.every((t) => (l.tenv ?? []).includes(t)) : (l.env ?? 0) >= l.quantity;
               return (
                 <div key={i} className={`mob-ligne${envoye ? " envoye" : ""}`}>
                   <div className="mob-ligne-t"><b>{p?.name ?? "Article"}</b><span>{euros(Math.round(((p?.priceCents ?? 0) + (l.supp ?? 0)) * l.quantity))}</span></div>
+                  {tp.length > 0 && (
+                    <div className="mob-temps">
+                      {tp.map((t) => <span key={t} className={(l.tenv ?? []).includes(t) ? "fait" : ""}>{(l.tenv ?? []).includes(t) ? "✓ " : ""}{p?.groupes.find((g) => g.temps === t)?.nom ?? `Temps ${t}`}</span>)}
+                    </div>
+                  )}
                   {l.opts && <small className="mob-opts">{l.opts}</small>}
                   {l.note && <small className="mob-opts">» {l.note}</small>}
                   {noteDe === i && (
@@ -124,7 +141,7 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
                     <em role="button" tabIndex={0} onClick={() => setPaveDe(i)}>{l.quantity}</em>
                     <button type="button" onClick={() => qte(i, 1)} aria-label="Plus"><Plus size={18} /></button>
                     <button type="button" onClick={() => setNoteDe(noteDe === i ? null : i)} aria-label="Note"><NotebookPen size={17} /></button>
-                    <small>{envoye ? "envoyé" : (l.env ?? 0) > 0 ? `${l.env} envoyé(s)` : ""}</small>
+                    <small>{envoye ? "envoyé" : tp.length ? ((l.tenv ?? []).length ? "en cours de service" : "") : (l.env ?? 0) > 0 ? `${l.env} envoyé(s)` : ""}</small>
                   </div>
                 </div>
               );
@@ -134,6 +151,11 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
             {msg && <p className={msg.startsWith("Envoyé") || msg.startsWith("Rien") ? "mob-ok" : "error"}>{msg}</p>}
             <div className="mob-total"><span>Total TTC</span><b>{euros(total)}</b></div>
             {nouvelles > 0 && <button type="button" className="mob-annuler" onClick={annulerNouvelles}><Trash2 size={17} /> Annuler les {nouvelles} nouvelle(s) ligne(s)</button>}
+            {services.length > 0 && (
+              <div className="mob-services">
+                {services.map((x) => <button key={x.t} type="button" className="btn" disabled={occupe} onClick={() => agir(() => envoyerCommande(payload(), x.t), "rester")}><ChefHat size={18} /> Envoyer : {x.nom.toLowerCase()} ({x.n})</button>)}
+              </div>
+            )}
             <div className="mob-actions">
               <button type="button" className="btn primary" disabled={occupe || !nouvelles} onClick={() => agir(() => envoyerCommande(payload()), "rester")}><Send size={18} /> {occupe ? "Envoi…" : "Envoyer"}{nouvelles ? ` (${nouvelles})` : ""}</button>
               <button type="button" className="btn" disabled={occupe || !lines.length || nouvelles > 0} title={nouvelles ? "Envoie d'abord les nouvelles lignes" : "Demander l'addition : la caisse encaisse"} onClick={() => agir(() => demanderAddition(payload()), "plan")}><Receipt size={18} /> Addition</button>

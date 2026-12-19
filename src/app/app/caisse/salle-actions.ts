@@ -8,7 +8,7 @@ import { requireManager, requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { sallesFor, toMin, type Salle } from "@/lib/salle";
 
-type TablePayload = { table: string; covers?: number | null; lines: { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number }[]; discountCents: number; customerId: string | null; extra: Record<string, string> };
+type TablePayload = { table: string; covers?: number | null; lines: { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[] }[]; discountCents: number; customerId: string | null; extra: Record<string, string> };
 
 /** Total TTC d'un ticket de table, recalculé côté serveur avec les prix en vigueur. */
 async function totalOf(tenantId: string, p: TablePayload) {
@@ -24,7 +24,7 @@ export async function saveTableTicket(p: TablePayload): Promise<{ ok: true } | {
   const { user, tenant } = await requireUser();
   const code = String(p.table ?? "").trim().slice(0, 20);
   if (!code) return { ok: false, error: "Table inconnue" };
-  const lines = (p.lines ?? []).filter((l) => l.productId && l.quantity).map((l) => ({ productId: l.productId, quantity: Number(l.quantity), discountCents: Math.max(0, Math.round(Number(l.discountCents) || 0)), ...(l.note ? { note: String(l.note).slice(0, 200) } : {}), ...(l.opts ? { opts: String(l.opts).slice(0, 300) } : {}), ...(l.supp ? { supp: Math.max(0, Math.round(Number(l.supp) || 0)) } : {}), ...(l.env ? { env: Math.max(0, Number(l.env) || 0) } : {}) }));
+  const lines = (p.lines ?? []).filter((l) => l.productId && l.quantity).map((l) => ({ productId: l.productId, quantity: Number(l.quantity), discountCents: Math.max(0, Math.round(Number(l.discountCents) || 0)), ...(l.note ? { note: String(l.note).slice(0, 200) } : {}), ...(l.opts ? { opts: String(l.opts).slice(0, 300) } : {}), ...(l.supp ? { supp: Math.max(0, Math.round(Number(l.supp) || 0)) } : {}), ...(l.env ? { env: Math.max(0, Number(l.env) || 0) } : {}), ...(Array.isArray(l.tenv) && l.tenv.length ? { tenv: l.tenv.map((t) => Math.round(Number(t))).filter((t) => t >= 1 && t <= 4) } : {}) }));
   const where = and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, code));
   if (!lines.length) {
     await db.delete(schema.tableTickets).where(where);

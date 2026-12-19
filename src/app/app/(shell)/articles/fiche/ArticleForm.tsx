@@ -46,14 +46,14 @@ const parse = (v: string) => {
 const pct = (n: number | null) => (n == null ? "—" : `${n.toFixed(1).replace(".", ",")} %`);
 const str = (p: ArticleProfile, k: string) => (p[k] == null ? "" : String(p[k]));
 
-type GrpEd = { partage?: string; nom: string; choix: Choix[]; min: number; max: number; poste?: string };
+type GrpEd = { partage?: string; nom: string; choix: Choix[]; min: number; max: number; poste?: string; temps?: number };
 const eurS = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 function GroupesEditeur({ initial, partages, valeurs, canCreate }: { initial: unknown; partages: string[]; valeurs: string[]; canCreate: boolean }) {
   const [g, setG] = useState<GrpEd[]>(() => {
     let v: unknown = initial; if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = []; } }
     return (Array.isArray(v) ? v : []).flatMap((x: Record<string, unknown>): GrpEd[] => {
       if (typeof x?.partage === "string") return [{ partage: x.partage, nom: x.partage, choix: [], min: 1, max: 1 }];
-      const [n] = lireGroupes([x]); return n ? [{ nom: n.nom, choix: n.choix, min: n.min, max: n.max, poste: n.poste }] : [];
+      const [n] = lireGroupes([x]); return n ? [{ nom: n.nom, choix: n.choix, min: n.min, max: n.max, poste: n.poste, temps: n.temps }] : [];
     });
   });
   // Valeurs de la liste « Valeurs des groupes d'options » (Administration › Listes de choix) : choisies dans une liste déroulante.
@@ -62,7 +62,7 @@ function GroupesEditeur({ initial, partages, valeurs, canCreate }: { initial: un
   const [err, setErr] = useState("");
   const maj = (i: number, patch: Partial<GrpEd>) => setG((x) => x.map((y, j) => (j === i ? { ...y, ...patch } : y)));
   const ajoute = (i: number, c: Choix) => setG((x) => x.map((y, j) => (j === i && !y.choix.some((z) => z.nom === c.nom) ? { ...y, choix: [...y.choix, c], max: Math.max(y.max, 1) } : y)));
-  const json = JSON.stringify(g.map((x) => (x.partage ? { partage: x.partage } : { nom: x.nom, choix: x.choix, min: x.min, max: x.max, poste: x.poste || undefined })));
+  const json = JSON.stringify(g.map((x) => (x.partage ? { partage: x.partage } : { nom: x.nom, choix: x.choix, min: x.min, max: x.max, poste: x.poste || undefined, temps: x.temps || undefined })));
   const nb = (v: number, f: (n: number) => void, label: string) => <input type="number" min={0} max={30} aria-label={label} title={label} style={{ width: 54 }} value={v} onChange={(e) => f(Math.max(0, Number(e.target.value) || 0))} />;
   async function creer(i: number) {
     const t = (nouv[i] ?? "").trim(); if (!t) return;
@@ -91,6 +91,9 @@ function GroupesEditeur({ initial, partages, valeurs, canCreate }: { initial: un
               <label>Max {nb(x.max, (n) => maj(i, { max: Math.max(1, n), min: Math.min(x.min, Math.max(1, n)) }), "Nombre maximal de choix")}</label>
               <select aria-label="Imprimé sur" title="Poste de préparation (imprimante) où ce groupe s'imprime" value={x.poste ?? ""} onChange={(e) => maj(i, { poste: e.target.value })}>
                 <option value="">Poste de l&apos;article</option><option value="Cuisine">Cuisine</option><option value="Bar">Bar</option>
+              </select>
+              <select aria-label="Temps de la formule" title="Formule en plusieurs temps : le groupe part en cuisine avec son service (1 entrée, 2 plat, 3 dessert)" value={x.temps ?? ""} onChange={(e) => maj(i, { temps: Number(e.target.value) || undefined })}>
+                <option value="">Avec la commande</option><option value="1">Temps 1</option><option value="2">Temps 2</option><option value="3">Temps 3</option><option value="4">Temps 4</option>
               </select>
             </>)}
             <button type="button" className="btn" onClick={() => setG((y) => [...y.slice(0, i), ...y.slice(i + 1)])}>Retirer</button>

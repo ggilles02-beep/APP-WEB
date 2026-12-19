@@ -632,7 +632,7 @@ export const inventories = pgTable(
 );
 
 // ---- Gestion des tables (restauration) : ticket en cours d'une table, partagé entre les caisses ----
-export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string };
+export type TableLine = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; /** Temps de formule déjà envoyés en cuisine (Mobilité). */ tenv?: number[] };
 export const tableTickets = pgTable(
   "table_tickets",
   {
@@ -655,7 +655,7 @@ export const tableTickets = pgTable(
 );
 
 // ---- Mobilité (commande tablette) : bons envoyés à la cuisine ou au bar ----
-export type BonLigne = { label: string; quantity: number; opts?: string; note?: string };
+export type BonLigne = { label: string; quantity: number; opts?: string; note?: string; temps?: string };
 export const mobiliteBons = pgTable("mobilite_bons", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),

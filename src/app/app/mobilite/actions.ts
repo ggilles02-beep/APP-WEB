@@ -9,7 +9,7 @@ import { logEvent } from "@/lib/events";
 import { lireGroupes, partagesDe } from "@/lib/groupes-options";
 import { saveTableTicket } from "../caisse/salle-actions";
 
-type Ligne = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number };
+type Ligne = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[] };
 export type CommandeTable = { table: string; covers?: number | null; lines: Ligne[]; discountCents: number; customerId: string | null; extra: Record<string, string> };
 
 async function ctx() {
@@ -38,8 +38,9 @@ export async function enregistrerCommande(p: CommandeTable) {
   return saveTableTicket(p);
 }
 
-/** Enregistre puis envoie en cuisine et au bar les lignes pas encore envoyées (un bon par poste). Rend les lignes à jour. */
-export async function envoyerCommande(p: CommandeTable): Promise<{ ok: true; lines: Ligne[]; bons: string[] } | { ok: false; error: string }> {
+/** Enregistre puis envoie en cuisine et au bar (un bon par poste et par temps).
+ *  Sans `temps` : les articles ordinaires et le premier temps de chaque formule. Avec `temps` (2 = « envoyer le plat »…) : ce service des formules. */
+export async function envoyerCommande(p: CommandeTable, temps?: number): Promise<{ ok: true; lines: Ligne[]; bons: string[] } | { ok: false; error: string }> {
   const { user, tenant } = await ctx();
   const saved = await saveTableTicket({ ...p, extra: { ...p.extra, addition: "" } });
   if (!saved.ok) return saved;
@@ -51,23 +52,47 @@ export async function envoyerCommande(p: CommandeTable): Promise<{ ok: true; lin
   const prods = ids.length ? await db.query.products.findMany({ where: and(eq(schema.products.tenantId, tenant.id), inArray(schema.products.id, ids)) }) : [];
   const partages = partagesDe(tenant.settings);
   const info = new Map(prods.map((x) => [x.id, { name: x.name, poste: x.attributes.poste === "Bar" ? "Bar" : "Cuisine", groupes: lireGroupes(x.profile.groupesOptions, partages) }]));
-  const bons: Record<string, { label: string; quantity: number; opts?: string; note?: string }[]> = {};
+  const bons: Record<string, { label: string; quantity: number; opts?: string; note?: string; temps?: string }[]> = {};
+  const maj: Ligne[] = [];
   for (const l of lines) {
-    const delta = l.quantity - (l.env ?? 0);
     const it = info.get(l.productId);
-    if (delta <= 0 || !it) continue;
-    const segs = (l.opts ?? "").split(" · ").filter(Boolean).map((seg) => ({ seg, poste: it.groupes.find((g) => seg.startsWith(`${g.nom} : `))?.poste ?? it.poste }));
-    for (const poste of ["Cuisine", "Bar"]) {
-      const mes = segs.filter((s) => s.poste === poste).map((s) => s.seg);
-      if (poste !== it.poste && !mes.length) continue;
-      (bons[poste] ??= []).push({ label: it.name, quantity: delta, ...(mes.length ? { opts: mes.join(" · ") } : {}), ...(poste === it.poste && l.note ? { note: l.note } : {}) });
+    if (!it) { maj.push(l); continue; }
+    const tempsDuProduit = [...new Set(it.groupes.map((g) => g.temps).filter((t): t is number => !!t))].sort((a, b) => a - b);
+    const segs = (l.opts ?? "").split(" · ").filter(Boolean).map((seg) => { const g = it.groupes.find((x) => seg.startsWith(`${x.nom} : `)); return { seg, poste: g?.poste ?? it.poste, temps: g?.temps, nomTemps: g?.nom }; });
+    if (!tempsDuProduit.length) {
+      // Article ordinaire : seule la commande (sans service précis) l'envoie.
+      const delta = l.quantity - (l.env ?? 0);
+      if (temps || delta <= 0) { maj.push(l); continue; }
+      for (const poste of ["Cuisine", "Bar"]) {
+        const mes = segs.filter((s2) => s2.poste === poste).map((s2) => s2.seg);
+        if (poste !== it.poste && !mes.length) continue;
+        (bons[poste] ??= []).push({ label: it.name, quantity: delta, ...(mes.length ? { opts: mes.join(" · ") } : {}), ...(poste === it.poste && l.note ? { note: l.note } : {}) });
+      }
+      maj.push({ ...l, env: l.quantity });
+      continue;
     }
+    // Formule : les groupes sans temps partent avec le premier service ; chaque temps part une seule fois.
+    const deja = new Set(l.tenv ?? []);
+    const aEnvoyer = temps ? [temps] : [tempsDuProduit[0]];
+    const tenv = new Set(deja);
+    for (const t of aEnvoyer) {
+      if (!tempsDuProduit.includes(t) || deja.has(t)) continue;
+      const mesSegs = segs.filter((s2) => (s2.temps ?? tempsDuProduit[0]) === t);
+      const noms = [...new Set(mesSegs.map((s2) => s2.nomTemps).filter(Boolean))].join(" / ");
+      for (const poste of ["Cuisine", "Bar"]) {
+        const mes = mesSegs.filter((s2) => s2.poste === poste).map((s2) => s2.seg);
+        if (!mes.length && !(poste === it.poste && t === tempsDuProduit[0])) continue;
+        (bons[poste] ??= []).push({ label: it.name, quantity: l.quantity, ...(mes.length ? { opts: mes.join(" · ") } : {}), ...(poste === it.poste && t === tempsDuProduit[0] && l.note ? { note: l.note } : {}), temps: noms || `Temps ${t}` });
+      }
+      tenv.add(t);
+    }
+    const tout = tempsDuProduit.every((t) => tenv.has(t));
+    maj.push({ ...l, tenv: [...tenv].sort((a, b) => a - b), ...(tout ? { env: l.quantity } : {}) });
   }
   const postes = Object.keys(bons);
   for (const poste of postes) await db.insert(schema.mobiliteBons).values({ tenantId: tenant.id, tableCode: tt.tableCode, poste, lines: bons[poste], sentBy: user.name });
-  const maj = lines.map((l) => ({ ...l, env: l.quantity }));
   await db.update(schema.tableTickets).set({ lines: maj, updatedAt: new Date() }).where(eq(schema.tableTickets.id, tt.id));
-  if (postes.length) await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "vente", message: `Mobilité : commande de la table ${tt.tableCode} envoyée (${postes.join(", ")})` });
+  if (postes.length) await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "vente", message: `Mobilité : commande de la table ${tt.tableCode} envoyée (${postes.join(", ")}${temps ? `, service ${temps}` : ""})` });
   revalidatePath("/app/mobilite");
   revalidatePath("/app/mobilite/cuisine");
   return { ok: true, lines: maj, bons: postes };
