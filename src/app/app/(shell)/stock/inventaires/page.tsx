@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { ExportTableau } from "@/components/ExportTableau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
@@ -56,11 +55,11 @@ export default async function Inventaires({ searchParams }: { searchParams: Prom
                   <td>{i.type === "total" ? "Total" : "Tournant"}</td>
                   <td>{i.dateInventaire ? i.dateInventaire.split("-").reverse().join("/") : ""}</td>
                   <td>{i.label}</td>
-                  <td>{i.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })} · {i.createdBy}</td>
+                  <td>{i.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} · {i.createdBy}</td>
                   <td className="num">{i.lines.length}</td>
                   <td className="num">{counted.length}</td>
                   <td className="num">{counted.filter((l) => l.counted !== l.expected).length}</td>
-                  <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>{i.validatedAt && <small className="muted"> le {i.validatedAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</small>}</td>
+                  <td><span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>{i.validatedAt && <small className="muted"> le {i.validatedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</small>}</td>
                 </tr>
               );
             })}

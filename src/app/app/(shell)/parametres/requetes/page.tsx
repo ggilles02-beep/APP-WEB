@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { and, desc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, schema } from "@/db";
@@ -43,7 +42,7 @@ export default async function Requetes() {
         <span className="muted rq-garde">Lecture seule par défaut · 1 instruction · {DELAI_MS / 1000} s · {MAX_LIGNES} lignes affichées · écriture : {MAX_ECRITURE} lignes au plus · données de cette entreprise uniquement</span>
         <form action={verrouiller}><button className="btn btn-sm">Verrouiller</button></form>
       </div>
-      <Console tables={tables} historique={hist.map((h) => ({ quand: h.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), qui: h.userName ?? "", texte: h.message }))} />
+      <Console tables={tables} historique={hist.map((h) => ({ quand: h.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), qui: h.userName ?? "", texte: h.message }))} />
     </>
   );
 }

@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -22,7 +21,7 @@ type Piece = { cle: string; numero: string; date: Date; sens: string; motif: str
 export default async function Exceptionnels({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   const sp = await searchParams;
-  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }) });
+  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
   const sorties = tenant.settings.markdownReasons ?? DEFAULT_MARKDOWN;
   const entrees = tenant.settings.entryReasons ?? DEFAULT_ENTREES;
   const { etablissements } = etablissementsFor(tenant.settings);
@@ -82,7 +81,7 @@ export default async function Exceptionnels({ searchParams }: { searchParams: Pr
           <tbody>
             {liste.map((p) => (
               <tr key={p.cle} className={sp.piece === p.numero ? "ligne-nouvelle" : undefined}>
-                <td>{p.date.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                <td>{p.date.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
                 <td><Link href={`/app/stock/lignes-internes?du=${f.from}&au=${f.to}&q=${encodeURIComponent(p.numero)}`}>{p.numero}</Link></td>
                 <td>{p.sens === "sortie" ? <span className="badge" style={{ background: "#fee2e2", color: "#991b1b" }}>Sortie</span> : <span className="badge" style={{ background: "#d1fae5", color: "#047857" }}>Entrée</span>}</td>
                 <td>{p.motif || "—"}</td>

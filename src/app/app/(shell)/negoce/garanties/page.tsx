@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -24,7 +23,7 @@ export default async function GarantiesNegocePage({ searchParams }: { searchPara
   const { tenant, d } = await requireUser();
   if (!d.gerant && !d.action("garanties")) return <p className="error">Tu n&apos;as pas le droit de consulter les garanties.</p>;
   const sp = await searchParams;
-  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const alerte = socNum(tenant.settings, "articles", "garantieAlerteJours") || 30;
   const statut = sp.statut ?? "encours";
   const docs = await db.query.salesDocs.findMany({ where: and(eq(schema.salesDocs.tenantId, tenant.id), inArray(schema.salesDocs.type, ["livraison", "facture"])), orderBy: [desc(schema.salesDocs.date), desc(schema.salesDocs.createdAt)], limit: 3000 });

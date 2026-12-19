@@ -1,5 +1,4 @@
 "use server";
-import { FUSEAU } from "@/lib/fuseau";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -37,7 +36,7 @@ export async function creerInventaireCaisse(f: FormData) {
   const dernier = await db.query.inventories.findMany({ where: eq(schema.inventories.tenantId, tenant.id), columns: { number: true }, orderBy: (t, { desc }) => [desc(t.number)], limit: 1 });
   const number = (dernier[0]?.number ?? 0) + 1;
   const stockDep = await stockDesDepots(tenant.id, rows.map(({ p }) => p.id), [per.depot]);
-  const jour = new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+  const jour = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   const [inv] = await db.insert(schema.inventories).values({
     tenantId: tenant.id, number, createdBy: user.name, type: famille ? "tournant" : "total", dateInventaire: jour, etablissement: per.etab, depot: per.depot,
     label: `Inventaire du ${jour.split("-").reverse().join("/")} — ${famille || "complet"} (caisse ${per.caisse || "—"})`.slice(0, 80),
@@ -55,7 +54,7 @@ export async function creerInventaireCaisse(f: FormData) {
 export async function creerInventaireCaisseSelection(f: FormData) {
   const { user, tenant, per } = await contexte();
   const total = str(f, "type") === "total";
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   const ids = [...new Set(f.getAll("ids").map(String).filter(Boolean))];
   if (!total && !ids.length) redirect(`${BASE}/nouveau?err=vide`);
   const P = schema.products;

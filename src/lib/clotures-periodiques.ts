@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
@@ -8,7 +7,7 @@ import { logEvent } from "./events";
 
 // Clôtures périodiques NF525 (mensuelles et annuelles) avec grand total perpétuel. Elles s'AJOUTENT : elles ne modifient ni les tickets
 // ni leur chaîne d'empreintes. Chaque clôture est chaînée à la précédente du même type (prev_hash -> hash) et ne se refait jamais.
-const paris = (d: Date) => new Intl.DateTimeFormat("fr-CA", { timeZone: FUSEAU, year: "numeric", month: "2-digit" }).format(d).slice(0, 7); // AAAA-MM
+const paris = (d: Date) => new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit" }).format(d).slice(0, 7); // AAAA-MM
 export const moisCourant = () => paris(new Date());
 
 export type Totaux = { byPayment: Record<string, number>; byVat: Record<string, { ht: number; tva: number; ttc: number }> };

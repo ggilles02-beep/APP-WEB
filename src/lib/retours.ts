@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -28,7 +27,7 @@ export async function ticketRetournable(tenantId: string, saisie: string) {
   } as const;
 }
 
-const jourParis = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+const jourParis = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const plusJours = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 /** Retour client : remise en stock, trace, et bon d'avoir (numéro, solde, validité un an). Aucun mouvement d'espèces : le remboursement se fait par bon. */

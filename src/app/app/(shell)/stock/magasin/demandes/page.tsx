@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
@@ -32,7 +31,7 @@ export default async function MesDemandes({ searchParams }: { searchParams: Prom
               const dep = depots.find((x) => x.code === t.depotFrom);
               return (
                 <tr key={t.id}>
-                  <td>{refTr(t.number)}</td><td>{new Date(t.createdAt).toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td>
+                  <td>{refTr(t.number)}</td><td>{new Date(t.createdAt).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
                   <td>{dep ? `${dep.etabName} · ${dep.code}` : t.depotFrom}</td><td>{t.infos?.souhaitLe ?? "—"}</td>
                   <td className="num">{t.lines.length}</td><td className="num">{t.lines.reduce((a, l) => a + (l.qtyDemandee ?? l.qty), 0)}</td>
                   <td><span className="badge" style={{ background: st.bg, color: st.fg }}>{st.label}</span></td>

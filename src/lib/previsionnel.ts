@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { delaisFournisseurs } from "@/lib/delai-fournisseur";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
@@ -102,7 +101,7 @@ export function etabsDe(s: TenantSettings) {
   return { list, principal, nom: (c: string) => (c ? list.find((e) => e.code === c)?.name ?? c : "Consolidé (tous)") };
 }
 
-const jourParis = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+const jourParis = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const moisDe = (d: Date | string, annee: number) => {
   const j = typeof d === "string" ? d : jourParis(d);
   return Number(j.slice(0, 4)) === annee ? Number(j.slice(5, 7)) - 1 : -1;

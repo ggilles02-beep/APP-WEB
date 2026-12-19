@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -28,7 +27,7 @@ export default async function FichePromo({ searchParams }: { searchParams: Promi
         <Link href="/app/ventes/promotions" className="btn">← Promotions</Link>
         <h1 style={{ margin: 0 }}>{promo ? `Promotion N° ${promo.number}` : "Nouvelle promotion"}</h1>
         {e && <span className="badge" style={{ background: e.bg, color: e.fg }}>{e.label}</span>}
-        {row?.updatedAt && <small className="muted">Modifiée le {row.updatedAt.toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" })} par {row.updatedBy}</small>}
+        {row?.updatedAt && <small className="muted">Modifiée le {row.updatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })} par {row.updatedBy}</small>}
       </div>
       {sp.ok && <p className="ok">✅ Copie créée, inactive : ajuste-la puis active-la.</p>}
       {sp.err && <p className="error">{sp.err}</p>}
@@ -43,7 +42,7 @@ export default async function FichePromo({ searchParams }: { searchParams: Promi
               const nom = (id: string) => valeurs.articles.find((a) => a.id === id)?.name ?? id;
               return (
                 <tr key={i}>
-                  <td style={{ whiteSpace: "nowrap" }}>{new Date(h.date).toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" })}</td><td>{h.par}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{new Date(h.date).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td><td>{h.par}</td>
                   <td>{h.changes.join(" · ")}{h.ajoutes?.length ? ` · + ${h.ajoutes.slice(0, 8).map(nom).join(", ")}${h.ajoutes.length > 8 ? "…" : ""}` : ""}{h.retires?.length ? ` · − ${h.retires.slice(0, 8).map(nom).join(", ")}${h.retires.length > 8 ? "…" : ""}` : ""}</td>
                 </tr>
               );

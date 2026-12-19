@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { EnteteInfos } from "@/components/EnteteInfos";
 import { CrumbExtra } from "@/components/CrumbExtra";
@@ -16,7 +15,7 @@ import { lirePreference } from "@/app/app/preferences-actions";
 import { etabTravail, peutTraiter } from "@/lib/transferts-demande";
 import { choisirSeriesTransfert, annulerTransfert, creerTransfert, emettreTransfert, facturerTransfert, modifierPrixTransfert, recevoirTransfert, traiterDemande } from "../actions";
 
-const dt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+const dt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
 /** Fiche transfert : saisie (émission directe ou demande), puis émission, réception avec écarts, annulation. */
 export default async function FicheTransfert({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

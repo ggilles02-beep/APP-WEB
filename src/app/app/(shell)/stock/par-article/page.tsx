@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { codesEtab } from "@/lib/stock-etab";
 import { etablissementsFor } from "@/lib/societe";
@@ -24,7 +23,7 @@ export default async function ParArticle({ searchParams }: { searchParams: Promi
   const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
   const etab = codesEtab(sp.etab, tenant.settings);
-  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }).slice(0, 8) + "01", au: sp.au });
+  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }).slice(0, 8) + "01", au: sp.au });
   const m = schema.stockMovements;
   const sums = await db
     .select({ id: m.productId, type: m.type, q: sql<number>`sum(${m.quantity})::float` })

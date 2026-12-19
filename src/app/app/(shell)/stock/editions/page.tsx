@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { RechercheAssistee } from "@/components/RechercheAssistee";
 import { contient } from "@/lib/recherche-texte";
 import Link from "next/link";
@@ -34,7 +33,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
   const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
   const etat: Etat = ETATS.some((e) => e.v === sp.etat) ? (sp.etat as Etat) : "date";
-  const aujourdhui = new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+  const aujourdhui = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : aujourdhui;
   const jours = Math.max(1, Number(sp.jours) || 90);
   const s = tenant.settings;
@@ -133,7 +132,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
     defaut = [...defaut, "famille", "stock", "dernier", "val"];
     sel = sel.filter((a) => (a.stock ?? 0) > 0 && (stockADate.get(`mvt:${a.id}`) ?? 0) < limite);
     let tq = 0, tv = 0;
-    for (const a of sel) { const le = stockADate.get(`mvt:${a.id}`); const q = a.stock ?? 0; tq += q; tv += q * cout(a); valeurs.set(a.id, { stock: qt(q), dernier: le ? new Date(le).toLocaleDateString("fr-FR", { timeZone: FUSEAU }) : "Jamais", val: euros(Math.round(q * cout(a))) }); }
+    for (const a of sel) { const le = stockADate.get(`mvt:${a.id}`); const q = a.stock ?? 0; tq += q; tv += q * cout(a); valeurs.set(a.id, { stock: qt(q), dernier: le ? new Date(le).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "Jamais", val: euros(Math.round(q * cout(a))) }); }
     pied = { name: "Total", stock: qt(tq), val: euros(Math.round(tv)) };
   } else {
     colonnes.push({ cle: "stock", label: "Stock", groupe: "Stock", num: true }, { cle: "seuil", label: "Seuil d'alerte", groupe: "Stock", num: true }, { cle: "manque", label: "Manque", groupe: "Stock", num: true }, { cle: "statut", label: "État", groupe: "Stock" });

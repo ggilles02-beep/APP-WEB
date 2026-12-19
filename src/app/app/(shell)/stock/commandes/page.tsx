@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
@@ -19,12 +18,12 @@ type SP = { statut?: string; fournisseur?: string; du?: string; au?: string; q?:
 export default async function Commandes({ searchParams }: { searchParams: Promise<SP> }) {
   const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
-  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const etabs = etablissementsFor(tenant.settings).etablissements;
   const etab = codesEtab(sp.etab, tenant.settings);
   const all = await db.query.purchaseOrders.findMany({ where: eq(schema.purchaseOrders.tenantId, tenant.id), orderBy: desc(schema.purchaseOrders.number) });
-  const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: FUSEAU });
+  const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const q = (sp.q ?? "").trim().toLowerCase();
   const rows = all.filter((o) => (!sp.statut || o.status === sp.statut) && (!sp.fournisseur || contient(o.supplier, sp.fournisseur)) && (!etab.length || etab.includes(o.infos?.etablissement ?? ""))
     && (!du || jour(o.createdAt) >= du) && (!au || jour(o.createdAt) <= au) && (!q || ref("C", o.number).toLowerCase().includes(q) || o.lines.some((l) => (l.name ?? "").toLowerCase().includes(q))));
@@ -40,7 +39,7 @@ export default async function Commandes({ searchParams }: { searchParams: Promis
     const rec = o.lines.reduce((s, l) => s + Math.min(l.received, l.qty), 0);
     const ht = o.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0);
     return { id: o.id, href: `/app/stock/commandes/fiche?id=${o.id}`,
-      cells: { numero: ref("C", o.number), date: o.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU }), fournisseur: o.supplier, prevue: o.expectedDate ? o.expectedDate.split("-").reverse().join("/") : "—", articles: String(o.lines.length), ht: euros(ht), reception: qty ? `${Math.round((rec / qty) * 100)} %` : "—", statut: st.label },
+      cells: { numero: ref("C", o.number), date: o.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }), fournisseur: o.supplier, prevue: o.expectedDate ? o.expectedDate.split("-").reverse().join("/") : "—", articles: String(o.lines.length), ht: euros(ht), reception: qty ? `${Math.round((rec / qty) * 100)} %` : "—", statut: st.label },
       brut: { ht: ht / 100 }, tons: { statut: st.color } };
   });
   return (

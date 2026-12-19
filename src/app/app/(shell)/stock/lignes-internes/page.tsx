@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
@@ -18,7 +17,7 @@ import { lignesInternes, TRIS } from "@/lib/lignes-internes";
 export default async function LignesInternes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant } = await requireRight("gestion");
   const sp = await searchParams;
-  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }) });
+  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
   const motifs = [...(tenant.settings.markdownReasons ?? DEFAULT_MARKDOWN), ...(tenant.settings.entryReasons ?? DEFAULT_ENTREES), "Écart de transfert"];
   const filtres = { from: f.from, to: f.to, type: sp.type, q: sp.q, motif: sp.motif, par: sp.par, tri: sp.tri, sens: sp.sens };
   const toutes = await lignesInternes(tenant.id, { from: f.from, to: f.to }, motifs);
@@ -62,7 +61,7 @@ export default async function LignesInternes({ searchParams }: { searchParams: P
     const pid = aff === "generiques" ? art.get(l.productId)?.parentId : null;
     const a = art.get(pid ?? l.productId);
     return { id: l.id, href: `/app/stock/article?id=${pid ?? l.productId}`, tons: { quantite: l.quantite < 0 ? "#dc2626" : "#059669" }, cells: {
-      ...cellulesArticle(a, dims.nb, l.code), article: a?.designation ?? l.article, date: l.date.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
+      ...cellulesArticle(a, dims.nb, l.code), article: a?.designation ?? l.article, date: l.date.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
       numero: l.numero, sens: l.type === "sortie" ? "Sortie" : "Entrée", quantite: `${l.quantite > 0 ? "+" : ""}${l.quantite.toLocaleString("fr-FR")}`,
       stockApres: l.stockApres?.toLocaleString("fr-FR") ?? "—", motif: l.motif, etab: l.etablissement, commentaire: l.commentaire, par: l.par, valeur: euros(l.valeurCents) } };
   });

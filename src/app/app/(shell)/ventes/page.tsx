@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { refTicket } from "@/lib/numerotation-caisse";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
@@ -18,7 +17,7 @@ import { VuesTri } from "@/components/VuesTri";
 import { FiltresTickets } from "@/components/FiltresTickets";
 import { lireCriteresTickets } from "@/lib/tickets-filtres";
 
-const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 const valide = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -154,7 +153,7 @@ export default async function VentesPage({ searchParams }: { searchParams: Promi
                 <Fragment key={r.id}>
                 <tr>
                   <td><Link href={`/app/ventes/${r.id}`}>N° {refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })}</Link>{facturesA4.has(refTicket({ number: r.number, caisse: r.caisseS, caisseNumber: r.caisseNumber })) && <span className="badge" style={{ marginLeft: 6 }} title="Facture A4 éditée pour ce ticket">Facture A4</span>}{r.extra.horsLigne === "true" && <span className="badge" style={{ marginLeft: 6, background: r.extra.ecartPrix ? "#fef3c7" : undefined, color: r.extra.ecartPrix ? "#b45309" : undefined }} title={r.extra.ecartPrix ? `Vendu hors connexion : ${r.extra.ecartPrix} ligne(s) au prix différent du fichier actuel (le ticket de la caisse fait foi)` : "Vendu hors connexion, envoyé à la reconnexion"}>{r.extra.ecartPrix ? "Hors connexion · écart de prix" : "Hors connexion"}</span>}</td>
-                  <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: FUSEAU })}</td>
+                  <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
                   {plusieurs && <td>{nomEtab(r.etab)}</td>}
                   <td>{r.caisse ? nomCaisse(r.caisse) : r.extra.caisse ?? "—"}</td>
                   <td>{r.seller}</td>

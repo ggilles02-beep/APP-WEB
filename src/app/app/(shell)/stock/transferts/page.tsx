@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { VuesTri } from "@/components/VuesTri";
@@ -8,13 +7,13 @@ import { readFilters } from "@/lib/encaissements";
 import { etablissementsFor } from "@/lib/societe";
 import { STATUTS_TR, cleStatut, depotsInfo, listeTransferts } from "@/lib/transferts";
 
-const dt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+const dt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
 
 /** Listes des transferts émis et reçus, avec statut, filtres et export CSV. */
 export default async function Transferts({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, ecrire, d } = await requireRight("gestion");
   const sp = await searchParams;
-  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }) });
+  const f = readFilters({ du: sp.du ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
   const vue = sp.vue === "recus" ? "recus" : sp.vue === "emis" ? "emis" : sp.vue === "demandes" ? "demandes" : "";
   const { etablissements } = etablissementsFor(tenant.settings);
   const depots = depotsInfo(tenant.settings);

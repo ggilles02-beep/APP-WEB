@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -31,7 +30,7 @@ export default async function TraitementsCommandes({ searchParams }: { searchPar
                 <tr key={o.id}>
                   <td><input type="checkbox" name="id" value={o.id} aria-label={`Choisir ${ref("C", o.number)}`} /></td>
                   <td><Link href={`/app/stock/commandes/fiche?id=${o.id}`}>{ref("C", o.number)}</Link></td>
-                  <td>{o.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td>
+                  <td>{o.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
                   <td>{o.supplier}</td>
                   <td>{o.expectedDate ? o.expectedDate.split("-").reverse().join("/") : "—"}</td>
                   <td className="num">{q.toLocaleString("fr-FR")}</td><td className="num">{r.toLocaleString("fr-FR")}</td>

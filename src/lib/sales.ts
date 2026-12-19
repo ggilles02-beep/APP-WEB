@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { articlesSuivis, deplacerNumeros, evt } from "./series";
 import { flag } from "@/lib/articles";
 import { createHash } from "node:crypto";
@@ -27,7 +26,7 @@ import { garantieMoisDe, finGarantie } from "./garanties";
 export function garantieLigne(profile: Record<string, unknown>, settings: TenantSettings, date: Date) {
   const mois = garantieMoisDe(profile, settings);
   if (!mois) return {};
-  const debut = date.toLocaleDateString("sv-SE", { timeZone: FUSEAU });
+  const debut = date.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   return { garantieMois: mois, garantieDebut: debut, garantieFin: finGarantie(debut, mois) };
 }
 import { lireGroupes, partagesDe, supplementMax } from "./groupes-options";

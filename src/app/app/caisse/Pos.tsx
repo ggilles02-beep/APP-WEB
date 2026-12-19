@@ -1,5 +1,4 @@
 "use client";
-import { FUSEAU } from "@/lib/fuseau";
 
 import { envoyer as envoyerEscpos, liaisonDirecte, ticketBytes } from "@/lib/escpos";
 import { arrondiSur, libelleArrondi, pasCaisse } from "@/lib/arrondi";
@@ -407,7 +406,7 @@ export default function Pos(props: {
       window.localStorage.removeItem("caisse_attente");
     }).catch(() => {});
     setLastTicket(window.localStorage.getItem("caisse_dernier"));
-    const tick = () => setNow(new Date().toLocaleString("fr-FR", { timeZone: FUSEAU, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+    const tick = () => setNow(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
     tick();
     const t = window.setInterval(tick, 30000);
     return () => window.clearInterval(t);
@@ -708,7 +707,7 @@ export default function Pos(props: {
 
   /** Brouillon du ticket en cours (ni stock, ni numéro, ni chaîne NF525 : il n'existe qu'à l'encaissement). */
   function brouillon(): Parked {
-    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" });
+    const at = new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
     return { id: crypto.randomUUID(), at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10), caisse: caisse.code };
   }
   /** Bon provisoire d'un ticket en attente : « NON VALIDÉ, ceci n'est pas un ticket » ; aucun numéro, aucun règlement. */
@@ -718,7 +717,7 @@ export default function Pos(props: {
     t = { ...t, lines: t.lines.map((l) => { const cur = props.products.find((p) => p.id === l.product.id); return { ...l, product: cur ? (l.supp ? { ...cur, priceCents: cur.priceCents + l.supp } : cur) : l.product }; }) }; // prix du jour, supplément des options compris
     const tot = Math.max(0, t.lines.reduce((a, l) => a + Math.round(l.product.priceCents * l.quantity) - l.discountCents, 0) - t.globalDiscount);
     const lignes = t.lines.map((l) => `<tr><td>${esc(l.product.name)}<br><small>${l.quantity} × ${euros(l.product.priceCents)}${l.discountCents > 0 ? ` (remise −${euros(l.discountCents)})` : ""}</small></td><td class="d">${euros(Math.round(l.product.priceCents * l.quantity) - l.discountCents)}</td></tr>`).join("");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}body{margin:0;width:80mm;box-sizing:border-box;padding:4mm;font:9.4px/1.3 "Courier New",monospace}.c{text-align:center}.nv{border:3px solid #000;font-weight:800;font-size:17px;padding:4px;margin:0 0 4px}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:1px 0}td.d{text-align:right}hr{border:none;border-top:1px dashed #000}small{font-size:.9em}</style></head><body><div class="c nv">NON VALIDÉ</div><div class="c"><b>Bon provisoire : ceci n'est pas un ticket</b></div><hr>${esc(props.shopName ?? "")}<br>Édité le ${new Date().toLocaleString("fr-FR", { timeZone: FUSEAU })}<br>Ticket en attente de ${esc(t.at)}${t.extra.table ? `<br>Table ${esc(t.extra.table)}` : ""}${client ? `<br>Client : ${esc(client)}` : ""}<hr><table>${lignes}</table><hr><table><tr><td><b>TOTAL À PAYER</b></td><td class="d"><b>${euros(tot)}</b></td></tr></table><hr><div class="c">Aucun règlement enregistré.<br>Prix au jour de l'édition ; le ticket sera numéroté à l'encaissement.</div></body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}body{margin:0;width:80mm;box-sizing:border-box;padding:4mm;font:9.4px/1.3 "Courier New",monospace}.c{text-align:center}.nv{border:3px solid #000;font-weight:800;font-size:17px;padding:4px;margin:0 0 4px}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:1px 0}td.d{text-align:right}hr{border:none;border-top:1px dashed #000}small{font-size:.9em}</style></head><body><div class="c nv">NON VALIDÉ</div><div class="c"><b>Bon provisoire : ceci n'est pas un ticket</b></div><hr>${esc(props.shopName ?? "")}<br>Édité le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}<br>Ticket en attente de ${esc(t.at)}${t.extra.table ? `<br>Table ${esc(t.extra.table)}` : ""}${client ? `<br>Client : ${esc(client)}` : ""}<hr><table>${lignes}</table><hr><table><tr><td><b>TOTAL À PAYER</b></td><td class="d"><b>${euros(tot)}</b></td></tr></table><hr><div class="c">Aucun règlement enregistré.<br>Prix au jour de l'édition ; le ticket sera numéroté à l'encaissement.</div></body></html>`;
     const f = document.createElement("iframe");
     f.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
     f.srcdoc = html;
@@ -950,7 +949,7 @@ export default function Pos(props: {
     return () => { window.removeEventListener("pointerdown", bouge); window.removeEventListener("keydown", bouge); window.clearInterval(t); };
   }, [OPT.gestion.verrouillageMin]);
   // Rappel de fermeture de la journée à l'heure prévue.
-  const hhmm = now ? new Date().toLocaleTimeString("fr-FR", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" }) : "";
+  const hhmm = now ? new Date().toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }) : "";
   const aFermer = !!OPT.journees.heureFermeture && journeeOuverte && hhmm >= OPT.journees.heureFermeture;
   const [reglagesWin, setReglagesWin] = useState<{ href: string; title: string } | null>(null);
   // Opérations de caisse (Paramètres › Opérations de caisse), liées à un mode de paiement.
@@ -976,7 +975,7 @@ export default function Pos(props: {
   const [resaBusy, setResaBusy] = useState(false);
   const [resaAnnul, setResaAnnul] = useState("");
   const [resaRecu, setResaRecu] = useState<{ number: number; client: string; retrait: string; total: number; arrhes: number; lignes: { nom: string; qty: number; net: number }[]; reglement: string } | null>(null);
-  const jourPlus = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+  const jourPlus = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   const resaRef = (n: number) => `R-${String(n).padStart(6, "0")}`;
   async function chargerReservations() { try { setResaListe(await listerReservations()); } catch { setResaListe([]); } }
   const ouvrirReservation = () => {

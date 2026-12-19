@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
@@ -60,7 +59,7 @@ export default async function MouvementsPage({ searchParams }: { searchParams: P
     const a = art.get(pid ?? r.productId);
     return { id: r.id, href: `/app/stock/article?id=${pid ?? r.productId}`, tons: { qte: r.quantity < 0 ? "#dc2626" : "#059669" }, cells: {
       ...cellulesArticle(a, dims.nb), name: a?.designation ?? product,
-      date: r.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" }), type2: lib(r.type),
+      date: r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }), type2: lib(r.type),
       qte: `${r.quantity > 0 ? "+" : ""}${r.quantity.toLocaleString("fr-FR")}`, apres: r.stockAfter?.toLocaleString("fr-FR") ?? "", par: u ?? "", note: r.note ?? "", piece: r.piece ?? "", motif: r.motif ?? "", etab: r.etablissement ?? "" } };
   });
   return (

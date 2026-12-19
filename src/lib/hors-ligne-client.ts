@@ -1,5 +1,4 @@
 "use client";
-import { FUSEAU } from "@/lib/fuseau";
 import type { MiseTicket, TicketData } from "./tickets-modeles";
 import { formatVat } from "./metiers";
 import { vatPart } from "./money";
@@ -126,7 +125,7 @@ export function donneesTicketLocal(t: TicketHL, g: Gabarit): TicketData {
   }
   return {
     header: g.header, shopLines: g.shopLines, logoUrl: g.logoUrl, numero: refLocale(t),
-    date: new Date(t.createdAt).toLocaleString("fr-FR", { timeZone: FUSEAU }),
+    date: new Date(t.createdAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }),
     vendeur: g.options.showSeller ? g.vendeur : undefined, client: g.options.showCustomer && t.clientNom ? t.clientNom : undefined,
     infos: Object.entries(t.extra).filter(([k]) => !MASQUES.has(k)).map(([k, v]) => `${k.charAt(0).toUpperCase() + k.slice(1)} : ${v}`),
     lignes: t.lines.map((l) => ({ label: l.label, qte: l.quantity, puCents: l.unitPriceCents, remiseCents: l.discountCents, totalCents: l.totalCents, note: l.note })),

@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { dateFr } from "@/lib/dates";
 import { dimOptions } from "@/lib/dimfiltre";
 import { TiersPlus } from "@/components/TiersPlus";
@@ -148,8 +147,8 @@ export default async function FicheNegoce({ searchParams }: { searchParams: Prom
               {[1, 2, 3].map((n) => <button key={n} name="niveau" value={n} className="btn" title={LIBELLE_RELANCE[n]}>{n === 1 ? "1re" : `${n}e`} relance</button>)}
             </form>
           )}
-          {d.paidAt && <span className="muted">Soldé le {d.paidAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })} ({MODES_REGLEMENT[d.paymentMethod ?? ""] ?? d.paymentMethod})</span>}
-          <span className="muted" style={{ alignSelf: "center" }}>Créé(e) le {d.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })} par {d.createdBy} · {euros(d.totalTtcCents)} TTC{d.dueDate ? ` · ${ECHEANCE[type]?.toLowerCase() ?? "échéance"} ${jj(d.dueDate)}` : ""}</span>
+          {d.paidAt && <span className="muted">Soldé le {d.paidAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} ({MODES_REGLEMENT[d.paymentMethod ?? ""] ?? d.paymentMethod})</span>}
+          <span className="muted" style={{ alignSelf: "center" }}>Créé(e) le {d.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} par {d.createdBy} · {euros(d.totalTtcCents)} TTC{d.dueDate ? ` · ${ECHEANCE[type]?.toLowerCase() ?? "échéance"} ${jj(d.dueDate)}` : ""}</span>
         </div>
       )}
       {relances.length > 0 && <p className="muted" style={{ marginTop: ".5rem" }}>Relances : {relances.map((r) => `${LIBELLE_RELANCE[r.niveau].split(" (")[0]} le ${r.date.split("-").reverse().join("/")} (${r.userName})`).join(" · ")}</p>}

@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -67,7 +66,7 @@ export default async function FicheFournisseur({ searchParams }: { searchParams:
                 {commandes.map((o) => (
                   <tr key={o.id}>
                     <td><Link href={`/app/stock/commandes/fiche?id=${o.id}`}>{ref("C", o.number)}</Link></td>
-                    <td>{o.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td>
+                    <td>{o.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
                     <td>{ORDER_STATUS[o.status]?.label}</td>
                     <td className="num">{euros(o.lines.reduce((s, l) => s + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td>
                   </tr>

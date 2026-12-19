@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { notFound } from "next/navigation";
 import { CrumbExtra } from "@/components/CrumbExtra";
 import { and, eq, inArray } from "drizzle-orm";
@@ -40,7 +39,7 @@ export default async function FicheInventaire({ searchParams }: { searchParams: 
         <CrumbExtra texte={`Inventaire ${ref("I", inv.number)}`} />
         <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
       </div>
-      <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.etablissement ? `Établissement ${inv.etablissement} · dépôt${deps.length > 1 ? "s" : ""} ${deps.join(", ")} · ` : ""}{inv.type === "total" ? "Inventaire total" : "Inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · {inv.label} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: FUSEAU })} par ${inv.validatedBy}` : ""}</p>
+      <p className="muted" style={{ marginTop: "-.5rem" }}>{inv.etablissement ? `Établissement ${inv.etablissement} · dépôt${deps.length > 1 ? "s" : ""} ${deps.join(", ")} · ` : ""}{inv.type === "total" ? "Inventaire total" : "Inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · {inv.label} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par {inv.createdBy}{inv.validatedAt ? ` · validé le ${inv.validatedAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} par ${inv.validatedBy}` : ""}</p>
       {sp.ok === "1" && <p className="ok">✅ Comptage enregistré (le stock n&apos;est modifié qu&apos;à la validation).</p>}
       {sp.ok === "valide" && <p className="ok">✅ Inventaire validé : le stock des articles comptés a été mis à jour.</p>}
       {sp.ok === "devalide" && <p className="ok">✅ Inventaire dévalidé : les écarts ont été repris par des contre-mouvements. Corrige les lignes puis revalide.</p>}

@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -46,7 +45,7 @@ export default async function Receptions({ searchParams }: { searchParams: Promi
           {recs.map((r) => (
             <tr key={r.id}>
               <td><a href={`/app/achats/imprimer?doc=reception&id=${r.id}`} target="_blank" rel="noreferrer" title="Imprimer le bon de réception">{ref("R", r.number)}</a></td>
-              <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+              <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
               <td>{r.supplier}</td>
               <td>{r.orderId && num.get(r.orderId) ? <Link href={`/app/stock/commandes/fiche?id=${r.orderId}`}>{ref("C", num.get(r.orderId)!)}</Link> : "—"}</td>
               <td>{r.deliveryNote ?? "—"}</td>

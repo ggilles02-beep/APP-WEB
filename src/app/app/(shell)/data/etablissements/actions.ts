@@ -1,5 +1,4 @@
 "use server";
-import { FUSEAU } from "@/lib/fuseau";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -11,7 +10,7 @@ import { messageDoublon, reglesDoublons, trouverDoublons } from "@/lib/doublons"
 import { etablissementsFor, prochainCodeDepot, TYPES_DEPOT, type Depot, type Etablissement } from "@/lib/societe";
 
 const PROFIL = ["legalForm", "name2", "address2", "address3", "country", "region", "email", "phone", "mobile", "website", "responsable", "type", "nif", "ape", "horaires", "openedOn", "notes", "stockVisible"];
-const now = () => new Date().toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const now = () => new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Enregistre une fiche établissement et ses dépôts. */
 export async function saveEtablissement(f: FormData): Promise<{ error: string } | void> {

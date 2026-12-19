@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -98,7 +97,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {recent.map((r) => (
                 <tr key={r.id}>
                   <td><Link href={`/app/ventes/${r.id}`}>N° {r.number}</Link></td>
-                  <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: FUSEAU })}</td>
+                  <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
                   <td className="num">{euros(r.totalCents)}</td>
                 </tr>
               ))}

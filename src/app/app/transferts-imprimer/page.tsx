@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -7,7 +6,7 @@ import { DocImpression } from "@/components/DocImpression";
 import { depotsInfo, refTr } from "@/lib/transferts";
 import { etablissementsFor } from "@/lib/societe";
 
-const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: FUSEAU });
+const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /** Bon de transfert ou facture de transfert, avec le modèle de document choisi. */
 export default async function ImprimerTransfert({ searchParams }: { searchParams: Promise<{ id?: string; ft?: string; doc?: string; modele?: string }> }) {

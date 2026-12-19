@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -67,7 +66,7 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
             {recs.map((r) => (
               <tr key={r.id}>
                 <td><Link href={lien(r.id)}><b>R{pad(r.number)}</b></Link></td>
-                <td>{r.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td><td>{r.supplier}</td><td>{r.deliveryNote ?? ""}</td>
+                <td>{r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{r.supplier}</td><td>{r.deliveryNote ?? ""}</td>
                 <td className="num">{r.lines.length}</td><td className="num">{euros(r.lines.reduce((a, l) => a + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td><td>{etatFacture(r)}</td>
                 <td>{r.revient ? <>Calculé le {r.revient.date.split("-").reverse().join("/")} · <Link href={lien(r.id)}>Recalculer</Link></> : <span className="muted">À calculer</span>}</td>
               </tr>
@@ -97,7 +96,7 @@ export default async function Revient({ searchParams }: { searchParams: Promise<
             {recs.map((r) => (
               <tr key={r.id} className={r.id === rec.id ? "rv-actif" : undefined}>
                 <td><Link href={lien(r.id)}><b>R{pad(r.number)}</b></Link></td>
-                <td>{r.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td><td>{r.supplier}</td><td>{r.deliveryNote ?? ""}</td>
+                <td>{r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{r.supplier}</td><td>{r.deliveryNote ?? ""}</td>
                 <td className="num">{euros(r.lines.reduce((a, l) => a + Math.round(l.qty * (l.unitCostCents ?? 0)), 0))}</td><td>{etatFacture(r)}</td>
                 <td>{r.revient ? `Calculé le ${r.revient.date.split("-").reverse().join("/")}` : <span className="muted">À calculer</span>}</td>
               </tr>

@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { dateFr } from "@/lib/dates";
 import { texteInfos } from "@/lib/infos";
 import { etablissementsFor } from "@/lib/societe";
@@ -14,7 +13,7 @@ import { conditionsGarantie, libelleGarantie } from "@/lib/garanties";
 import { inArray } from "drizzle-orm";
 
 const jj = (d?: string | null) => dateFr(d) || undefined;
-const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: FUSEAU });
+const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /** Pièce de vente négoce mise en page avec le modèle de document de sa nature (Paramètres › Documents). */
 export default async function ImprimerNegoce({ searchParams }: { searchParams: Promise<{ id?: string; modele?: string; retour?: string }> }) {

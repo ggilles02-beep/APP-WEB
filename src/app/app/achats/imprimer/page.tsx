@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { TYPES_FF, refPieceFf } from "@/lib/factures-fournisseurs";
 import { texteInfos } from "@/lib/infos";
 import { etablissementsFor } from "@/lib/societe";
@@ -18,7 +17,7 @@ import { retourSur } from "@/lib/apercu";
 
 type SP = { retour?: string; doc?: string; id?: string; du?: string; au?: string; fournisseur?: string; modele?: string };
 const notesFrais = (f: Record<string, number>) => [["frais", "Frais"], ["taxes", "Taxes"], ["eco", "Éco-participation"]].filter(([k]) => f[k]).map(([k, l]) => `${l} : ${(f[k] / 100).toFixed(2).replace(".", ",")} €.`);
-const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: FUSEAU });
+const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 
 /** Documents d'achat imprimables : bon de commande, journal des achats, reliquats. */
 export default async function ImprimerAchats({ searchParams }: { searchParams: Promise<SP> }) {
@@ -194,7 +193,7 @@ export default async function ImprimerAchats({ searchParams }: { searchParams: P
       corps = (
         <>
           <h1>{ecarts ? "État des écarts d'inventaire" : "Feuille de comptage"}</h1>
-          <p>Inventaire {ref("I", inv.number)} · {inv.label} · {inv.type === "total" ? "inventaire total" : "inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU })}</p>
+          <p>Inventaire {ref("I", inv.number)} · {inv.label} · {inv.type === "total" ? "inventaire total" : "inventaire tournant"}{inv.dateInventaire ? ` du ${inv.dateInventaire.split("-").reverse().join("/")}` : ""} · stock bloqué le {inv.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</p>
           <table className="pa-table">
             <thead>{ecarts
               ? <tr><th>Code</th><th>Article</th><th>Catégorie</th><th className="num">Stock bloqué</th><th className="num">Compté</th><th className="num">Mouvements</th><th className="num">Retenu</th><th className="num">Écart</th></tr>

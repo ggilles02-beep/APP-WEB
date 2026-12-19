@@ -1,11 +1,10 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { requireManager } from "@/lib/auth";
 import { deviseTenue, devisesReglees, historiqueTaux, toutesDevises } from "@/lib/devises";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { enregistrerTaux } from "../actions";
 
-const dt = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" }) : "");
+const dt = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "");
 const nb = (x: number, d = 6) => x.toLocaleString("fr-FR", { maximumFractionDigits: d });
 
 /** Paramètres › Caisses › Taux de devises : 1 unité de la devise de tenue = taux × devise ; historique des changements. */

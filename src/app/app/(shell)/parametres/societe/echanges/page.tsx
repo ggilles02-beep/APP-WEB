@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { eq, and } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -7,7 +6,7 @@ import { JEUX, echangesDisponibles, listerEchanges } from "@/lib/echanges-serveu
 import { libelleFrequence } from "@/lib/taches";
 import { exporterMaintenant, programmerExport, supprimerFichier } from "./actions";
 
-const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" });
+const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 /** Échanges de données : exports de fichiers (à la demande ou programmés) déposés dans le dossier d'échange du serveur. */
 export default async function Echanges({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {

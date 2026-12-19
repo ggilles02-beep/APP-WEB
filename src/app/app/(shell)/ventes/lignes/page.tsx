@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { TableauColonnes, type ColDef, type LigneT } from "@/components/TableauColonnes";
 import { colonnesInitiales } from "@/lib/stock-colonnes";
 import { colonnesDimensions, valeursDimensions } from "@/lib/dim-colonnes-ventes";
@@ -94,7 +93,7 @@ export default async function LignesPage({ searchParams }: { searchParams: Promi
   const lignesT: LigneT[] = rows.map((r) => ({
     id: r.id,
     cells: {
-      ticket: "", date: r.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" }),
+      ticket: "", date: r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }),
       code: r.code ?? "", article: r.note ? `${r.label} · 📝 ${r.note}` : r.label,
       ...Object.fromEntries(Object.entries(dimInfo.get(r.productId ?? "")?.dimVals ?? {}).map(([k, v]) => [`dim${k}`, v as string])),
       qty: r.qty.toLocaleString("fr-FR"), pu: euros(r.unit), tva: formatVat(r.vat), remise: r.discount ? euros(r.discount) : "", total: euros(r.total),

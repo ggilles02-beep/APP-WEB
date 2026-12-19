@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { pool } from "@/db";
@@ -6,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { NOMS_DEST, type ResultatDest } from "@/lib/sauvegarde";
 import { RestaurationForm } from "./RestaurationForm";
 
-const h = (d: Date) => d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+const h = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 const ORIGINES: Record<string, string> = { manuelle: "Manuelle", auto: "Automatique", "avant-restauration": "Avant restauration", "avant-maintenance": "Avant maintenance" };
 
 /** Restauration (GYL 11 déc.) : rubrique séparée des sauvegardes, vérification et aperçu avant de restaurer. */

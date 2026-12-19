@@ -1,5 +1,4 @@
 "use client";
-import { FUSEAU } from "@/lib/fuseau";
 import { useRef, useState } from "react";
 
 type Row = { id: string; date: string; origine: string; fichier: string; taille: number; chiffree: boolean; restauree: string; destinations: string };
@@ -56,7 +55,7 @@ export function RestaurationForm({ rows, choisi }: { rows: Row[]; choisi: string
           <legend>Contenu</legend>
           {ap.ok ? (
             <div className="rt-grille">
-              <span>Date <b>{new Date(ap.date!).toLocaleString("fr-FR", { timeZone: FUSEAU })}</b></span>
+              <span>Date <b>{new Date(ap.date!).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</b></span>
               <span>Espace <b>{ap.nom}</b></span>
               <span>Format <b>v{ap.version}</b></span>
               <span>Intégrité <b className="ok">{ap.chiffree ? "chiffrement AES-GCM vérifié" : "OK"}{ap.controle ? " · contrôle SHA-256 OK" : ""}</b></span>

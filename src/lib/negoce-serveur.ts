@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 import { codesArticle } from "./achats";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -35,7 +34,7 @@ async function prochainNumero(tenantId: string, type: TypeDoc, tx: Tx | typeof d
   return (r?.n ?? 0) + 1;
 }
 
-export const aujourdhui = () => new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
+export const aujourdhui = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 export const plusJours = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
 /** Crée une pièce. Avec stock = true, une livraison ou une facture fait sortir le stock, un retour le fait entrer. */

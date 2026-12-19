@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -43,7 +42,7 @@ export default async function RetourCaisse({ searchParams }: { searchParams: Pro
       {t && (
         <form action={rendreArticles} className="card">
           <input type="hidden" name="ticket" value={sp.ticket ?? ""} />
-          <p style={{ marginTop: 0 }}><b>Ticket N° {t.sale.number}</b> du {t.sale.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}, {euros(t.sale.totalCents)}</p>
+          <p style={{ marginTop: 0 }}><b>Ticket N° {t.sale.number}</b> du {t.sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}, {euros(t.sale.totalCents)}</p>
           <table>
             <thead><tr><th>Article</th><th className="num">Vendu</th><th className="num">Déjà rendu</th><th className="num">Prix</th><th className="num">À rendre</th></tr></thead>
             <tbody>
@@ -89,7 +88,7 @@ export default async function RetourCaisse({ searchParams }: { searchParams: Pro
           <b>Derniers retours</b>
           <table>
             <thead><tr><th>N°</th><th>Date</th><th>Ticket</th><th>Mode</th><th className="num">Montant</th><th>Remboursement</th><th>Par</th></tr></thead>
-            <tbody>{derniers.map((r) => <tr key={r.id}><td>RC{String(r.number).padStart(5, "0")}</td><td>{r.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" })}</td><td>{r.saleNumber ?? "—"}</td><td>{r.mode === "libre" ? "sans contrôle" : "avec contrôle"}</td><td className="num">{euros(r.totalCents)}</td><td>{r.remboursement === "especes" ? "Espèces" : r.bonCode}</td><td>{r.userName}</td></tr>)}</tbody>
+            <tbody>{derniers.map((r) => <tr key={r.id}><td>RC{String(r.number).padStart(5, "0")}</td><td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td><td>{r.saleNumber ?? "—"}</td><td>{r.mode === "libre" ? "sans contrôle" : "avec contrôle"}</td><td className="num">{euros(r.totalCents)}</td><td>{r.remboursement === "especes" ? "Espèces" : r.bonCode}</td><td>{r.userName}</td></tr>)}</tbody>
           </table>
         </div>
       )}

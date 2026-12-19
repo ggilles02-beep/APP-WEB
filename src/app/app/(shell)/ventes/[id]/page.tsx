@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +28,7 @@ export default async function VenteDetail({ params }: { params: Promise<{ id: st
       </div>
       <div className="card" style={{ marginBottom: "1rem" }}>
         <div className="grid2">
-          <div><span className="muted">Date :</span> {sale.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU })}</div>
+          <div><span className="muted">Date :</span> {sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</div>
           <div><span className="muted">Vendeur :</span> {d.user?.name}</div>
           {d.customer && <div><span className="muted">Client :</span> {d.customer.name}</div>}
           {Object.entries(sale.extra).map(([k, v]) => <div key={k}><span className="muted">{k} :</span> {v}</div>)}

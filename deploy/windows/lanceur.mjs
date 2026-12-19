@@ -284,8 +284,6 @@ async function demarrer() {
     ...process.env,
     NODE_ENV: "production",
     NEXT_TELEMETRY_DISABLED: "1",
-    // Heure du PC pour les dates, tickets et journées de caisse (src/lib/fuseau.ts), pas l'heure de Paris.
-    NEXT_PUBLIC_FUSEAU: "local",
     DATABASE_URL,
     SESSION_SECRET: conf.secretSession,
     PORT: String(conf.portApp),

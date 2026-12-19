@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { pourboiresDeJournee } from "@/lib/pourboires";
 import Link from "next/link";
 import { libellesPaiement } from "@/lib/modes-paiement";
@@ -16,7 +15,7 @@ import { fermerJournee, abandonnerAttente } from "../actions";
 import { attenteDeCaisse, totalAttente } from "@/lib/attente";
 import { BoutonConfirme } from "@/components/BoutonConfirme";
 
-const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function Fermeture({ searchParams }: { searchParams: Promise<{ id?: string; err?: string }> }) {
   const { user, tenant, d } = await requireUser();
@@ -97,7 +96,7 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
           <table className="list ops-jour" style={{ marginTop: "1rem" }}>
             <thead><tr><th>Opération de caisse</th><th>Heure</th><th>Règlement</th><th>Commentaire</th><th>Par</th><th className="num">Montant</th></tr></thead>
             <tbody>{ops.rows.map((o) => (
-              <tr key={o.id}><td>{o.label}</td><td>{o.createdAt.toLocaleTimeString("fr-FR", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" })}</td><td>{libellePaiement(tenant.settings, o.reglement)}</td><td>{o.commentaire ?? ""}</td><td>{o.userName ?? ""}</td><td className="num">{euros(ops.signe(o))}</td></tr>
+              <tr key={o.id}><td>{o.label}</td><td>{o.createdAt.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })}</td><td>{libellePaiement(tenant.settings, o.reglement)}</td><td>{o.commentaire ?? ""}</td><td>{o.userName ?? ""}</td><td className="num">{euros(ops.signe(o))}</td></tr>
             ))}</tbody>
           </table>
         )}

@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -26,7 +25,7 @@ export default async function Addition({ searchParams }: { searchParams: Promise
   const cs = caissesFor(tenant.settings);
   const caisse = cs.find((c) => c.code === poste?.caisseCode) ?? cs[0];
   const canPrint = !caisse || (caisse.prefs.printEnabled && caisse.prefs.printAddition);
-  const date = new Date().toLocaleString("fr-FR", { timeZone: FUSEAU });
+  const date = new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" });
 
   // Une note par part (ou toutes), sinon la note complète de la table.
   const notes: { titre: string; lines: PartLine[]; total: number; regle?: number }[] = [];

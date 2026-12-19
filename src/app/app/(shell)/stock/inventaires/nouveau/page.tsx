@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { requireManager } from "@/lib/auth";
 import { articleRows, type ArticleRow } from "@/lib/recherche";
 import { dimCritFrom } from "@/lib/dimfiltre";
@@ -19,7 +18,7 @@ const CRITERES = [
 ] as const;
 type Cle = (typeof CRITERES)[number][0];
 const liste = (v?: string) => (v ? v.split("|").filter(Boolean) : []);
-const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
+const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 
 async function choixDepot(sp: SP) {
   const { tenant, d } = await requireManager();

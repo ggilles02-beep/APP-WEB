@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { libellePaiement } from "@/lib/modes-paiement";
 import { ChoixCaisse } from "@/components/ChoixCaisse";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
@@ -112,7 +111,7 @@ export default async function EncaissementsPage({
               <tr key={r.id}>
                 <td>
                   {r.createdAt.toLocaleString("fr-FR", {
-                    timeZone: FUSEAU,
+                    timeZone: "Europe/Paris",
                     ...(f.from === f.to ? { timeStyle: "short" } : { dateStyle: "short", timeStyle: "short" }),
                   })}
                 </td>

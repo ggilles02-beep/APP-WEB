@@ -1,4 +1,3 @@
-import { FUSEAU_SQL } from "@/lib/fuseau-sql";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -26,7 +25,7 @@ export default async function AnalysePromos({ searchParams }: { searchParams: Pr
   const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
   const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, du, au);
   const dansEtab = ids ? (ids.length ? sql`and s.id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})` : sql`and false`) : sql``;
-  const periode = sql`s.created_at >= (${du}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL} AND s.created_at < ((${au}::date + 1))::timestamp AT TIME ZONE ${FUSEAU_SQL} ${dansEtab}`;
+  const periode = sql`s.created_at >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris' AND s.created_at < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris' ${dansEtab}`;
   // Les tickets d'annulation portent des montants négatifs : ils se déduisent d'eux-mêmes.
   const res = await db.execute(sql`
     select p->>'id' as id, max((p->>'n')::int) as n, max(p->>'nom') as nom,

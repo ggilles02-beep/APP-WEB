@@ -1,4 +1,3 @@
-import { FUSEAU } from "@/lib/fuseau";
 import type { Metadata } from "next";
 import { nomsVendeursParUtilisateur } from "@/lib/vendeurs";
 import { refDevis } from "@/lib/negoce";
@@ -73,7 +72,7 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
     .map((c) => ({ code: c.code, label: c.label, sale: c.sale, prefs: c.prefs, layout: posLayoutFor(tenant.metier, s, c), per: peripheriquesFor(c), opt: optionsCaisse(c), etablissement: etablissementDeCaisse(s, c), depot: depotCaisse(s, c) }));
   // Promotions actives (le serveur refait le calcul à l'enregistrement du ticket).
   const RP = reglagesPromo(s.company);
-  const promos = RP.actif ? (await chargerPromos(tenant.id, { actives: true })).filter((p) => !p.fin || p.fin >= new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU })) : [];
+  const promos = RP.actif ? (await chargerPromos(tenant.id, { actives: true })).filter((p) => !p.fin || p.fin >= new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })) : [];
   const poste = await currentPoste(s);
   const fixed = poste && caisses.some((c) => c.code === poste.caisseCode) ? poste.caisseCode : null;
   // Table ouverte depuis le plan de salle, ou rendez-vous du planning à encaisser.
