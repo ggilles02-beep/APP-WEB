@@ -3430,3 +3430,25 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .mob-articles { grid-auto-rows: minmax(96px, auto); }
 .mob-art { height: 100%; }
 .mob-actions .btn { padding: 0 .5rem; }
+/* Mobilité : ergonomie tablette */
+.mob, .mob * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mob button, .mob a { user-select: none; }
+.mob-art span, .mob-ligne-t b, .mob-liste b { overflow-wrap: anywhere; }
+.mob-table { min-height: 132px; }
+.mob-table b { font-size: 1.7rem; }
+.mob-ligne-a em { min-width: 3rem; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: #eef2f7; cursor: pointer; }
+.mob-notes { display: flex; flex-wrap: wrap; gap: .4rem; }
+.mob-notes button { min-height: 44px; padding: 0 .8rem; border-radius: 22px; border: 1px solid var(--border); background: #fff; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+.mob-notes button.on, .mob-remise button.on { background: #0e3a5f; color: #fff; border-color: #0e3a5f; }
+.mob-notes .mob-note { flex: 1 1 140px; width: auto; }
+.mob-ferme { margin-left: auto; }
+.mob-annuler { min-height: 44px; border: 1px dashed #dc2626; background: #fff; color: #dc2626; border-radius: 12px; font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; cursor: pointer; }
+.mob-toast { position: fixed; left: 50%; top: 5rem; transform: translateX(-50%); background: #16a34a; color: #fff; padding: .9rem 1.4rem; border-radius: 14px; font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: .6rem; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.mob-pave { width: min(340px, 100%); }
+.mob-pave-aff { display: block; text-align: right; font-size: 2.2rem; font-weight: 700; padding: .4rem .8rem; background: #eef2f7; border-radius: 12px; min-height: 3.4rem; }
+.mob-pave-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.mob-pave-grille button { min-height: 62px; font-size: 1.4rem; border-radius: 12px; border: 1px solid var(--border); background: #fff; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.mob-pave-ok { min-height: 56px; justify-content: center; }
+.mob-remise { display: inline-flex; gap: .3rem; margin-left: auto; }
+.mob-remise button { width: auto !important; min-width: 44px; padding: 0 .6rem; }
+.mob-btn:active, .mob-art:active, .mob-table:active { filter: brightness(.92); }

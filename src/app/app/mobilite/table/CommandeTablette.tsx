@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, ChefHat, ChevronLeft, Minus, NotebookPen, Plus, Receipt, Send, Users, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChefHat, ChevronLeft, Minus, NotebookPen, Plus, Receipt, Send, Trash2, Users, X } from "lucide-react";
 import { euros } from "@/lib/money";
 import type { GroupeOptions } from "@/lib/groupes-options";
 import { transfererTable } from "../../caisse/salle-actions";
+import { PaveQte } from "../PaveQte";
 import { demanderAddition, enregistrerCommande, envoyerCommande } from "../actions";
 
 type Prod = { id: string; name: string; priceCents: number; categoryId: string | null; groupes: GroupeOptions[] };
@@ -22,6 +23,8 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
   const [msg, setMsg] = useState("");
   const [occupe, setOccupe] = useState(false);
   const [noteDe, setNoteDe] = useState<number | null>(null);
+  const [paveDe, setPaveDe] = useState<number | null>(null);
+  const [toast, setToast] = useState("");
   const [grp, setGrp] = useState<{ p: Prod; i: number; sel: string[][] } | null>(null);
   const [transfert, setTransfert] = useState(false);
   const byId = useMemo(() => new Map(produits.map((p) => [p.id, p])), [produits]);
@@ -58,12 +61,15 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
     return q <= 0 ? [] : [{ ...l, quantity: q }];
   }));
 
+  /** Annule la saisie pas encore envoyée : les lignes déjà parties en cuisine ne bougent pas. */
+  const annulerNouvelles = () => setLines((ls) => ls.flatMap((l) => ((l.env ?? 0) > 0 ? [{ ...l, quantity: l.env ?? 0 }] : [])));
+  const NOTES = ["Sans oignon", "Allergie", "Bien cuit", "À point", "Urgent", "Sans sauce"];
   async function agir(f: () => Promise<{ ok: boolean; error?: string } | { ok: true; lines: L[]; bons: string[] } | { ok: false; error: string }>, apres: "plan" | "rester") {
     setOccupe(true); setMsg("");
     const r = await f();
     setOccupe(false);
     if (!r.ok) { setMsg("error" in r && r.error ? r.error : "Erreur"); return; }
-    if ("lines" in r) { setLines(r.lines); setMsg(r.bons.length ? `Envoyé : ${r.bons.join(" et ")}.` : "Rien de nouveau à envoyer."); }
+    if ("lines" in r) { setLines(r.lines); setMsg(""); setToast(r.bons.length ? `Envoyé : ${r.bons.join(" et ")}` : "Rien de nouveau à envoyer"); window.setTimeout(() => setToast(""), 3500); }
     if (apres === "plan") router.push("/app/mobilite"); else router.refresh();
   }
   async function transferer(vers: string) {
@@ -106,12 +112,18 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
                   <div className="mob-ligne-t"><b>{p?.name ?? "Article"}</b><span>{euros(Math.round(((p?.priceCents ?? 0) + (l.supp ?? 0)) * l.quantity))}</span></div>
                   {l.opts && <small className="mob-opts">{l.opts}</small>}
                   {l.note && <small className="mob-opts">» {l.note}</small>}
-                  {noteDe === i && <input className="mob-note" autoFocus maxLength={120} placeholder="Note pour la cuisine" defaultValue={l.note ?? ""} onBlur={(e) => { const v = e.target.value.trim(); setLines((ls) => ls.map((x, k) => (k === i ? { ...x, note: v || undefined } : x))); setNoteDe(null); }} />}
+                  {noteDe === i && (
+                    <div className="mob-notes">
+                      {NOTES.map((n) => <button key={n} type="button" className={l.note === n ? "on" : ""} onClick={() => { setLines((ls) => ls.map((x, k) => (k === i ? { ...x, note: x.note === n ? undefined : n } : x))); setNoteDe(null); }}>{n}</button>)}
+                      <input className="mob-note" maxLength={120} placeholder="Autre note" defaultValue={l.note && !NOTES.includes(l.note) ? l.note : ""} onBlur={(e) => { const v = e.target.value.trim(); if (v) setLines((ls) => ls.map((x, k) => (k === i ? { ...x, note: v } : x))); }} />
+                      <button type="button" className="mob-ferme" onClick={() => setNoteDe(null)}><Check size={18} /> OK</button>
+                    </div>
+                  )}
                   <div className="mob-ligne-a">
                     <button type="button" onClick={() => qte(i, -1)} aria-label="Moins"><Minus size={18} /></button>
-                    <em>{l.quantity}</em>
+                    <em role="button" tabIndex={0} onClick={() => setPaveDe(i)}>{l.quantity}</em>
                     <button type="button" onClick={() => qte(i, 1)} aria-label="Plus"><Plus size={18} /></button>
-                    <button type="button" onClick={() => setNoteDe(i)} aria-label="Note"><NotebookPen size={17} /></button>
+                    <button type="button" onClick={() => setNoteDe(noteDe === i ? null : i)} aria-label="Note"><NotebookPen size={17} /></button>
                     <small>{envoye ? "envoyé" : (l.env ?? 0) > 0 ? `${l.env} envoyé(s)` : ""}</small>
                   </div>
                 </div>
@@ -121,13 +133,16 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
           <footer className="mob-pied">
             {msg && <p className={msg.startsWith("Envoyé") || msg.startsWith("Rien") ? "mob-ok" : "error"}>{msg}</p>}
             <div className="mob-total"><span>Total TTC</span><b>{euros(total)}</b></div>
+            {nouvelles > 0 && <button type="button" className="mob-annuler" onClick={annulerNouvelles}><Trash2 size={17} /> Annuler les {nouvelles} nouvelle(s) ligne(s)</button>}
             <div className="mob-actions">
-              <button type="button" className="btn primary" disabled={occupe || !nouvelles} onClick={() => agir(() => envoyerCommande(payload()), "rester")}><Send size={18} /> Envoyer{nouvelles ? ` (${nouvelles})` : ""}</button>
+              <button type="button" className="btn primary" disabled={occupe || !nouvelles} onClick={() => agir(() => envoyerCommande(payload()), "rester")}><Send size={18} /> {occupe ? "Envoi…" : "Envoyer"}{nouvelles ? ` (${nouvelles})` : ""}</button>
               <button type="button" className="btn" disabled={occupe || !lines.length || nouvelles > 0} title={nouvelles ? "Envoie d'abord les nouvelles lignes" : "Demander l'addition : la caisse encaisse"} onClick={() => agir(() => demanderAddition(payload()), "plan")}><Receipt size={18} /> Addition</button>
             </div>
           </footer>
         </aside>
       </div>
+      {toast && <div className="mob-toast" role="status" aria-live="polite"><Check size={22} /> {toast}</div>}
+      {paveDe !== null && lines[paveDe] && <PaveQte titre={`Quantité · ${byId.get(lines[paveDe].productId)?.name ?? ""}`} valeur={lines[paveDe].quantity} onClose={() => setPaveDe(null)} onOk={(n) => { const i = paveDe; setLines((ls) => ls.map((l, k) => (k === i ? { ...l, quantity: Math.max(Math.round(n), l.env ?? 0, 1) } : l))); setPaveDe(null); }} />}
       {grp && <GroupeTablette p={grp.p} i={grp.i} onOk={validerGroupe} onCancel={() => setGrp(null)} />}
       {transfert && (
         <div className="mob-voile" onClick={() => setTransfert(false)}>

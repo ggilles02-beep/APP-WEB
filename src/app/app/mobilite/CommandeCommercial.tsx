@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronLeft, Minus, Plus, Search, UserRound } from "lucide-react";
 import { euros } from "@/lib/money";
+import { PaveQte } from "./PaveQte";
 import { creerPieceTablette, ficheClient, type FicheClient } from "./commercial-actions";
 
 type Prod = { id: string; name: string; sku: string | null; priceCents: number; categoryId: string | null; stock: number | null };
@@ -25,6 +26,7 @@ export function CommandeCommercial({ shopName, commercial, remiseMax, natures, c
   const [msg, setMsg] = useState("");
   const [fait, setFait] = useState<{ id: string; ref: string } | null>(null);
   const [occupe, setOccupe] = useState(false);
+  const [paveDe, setPaveDe] = useState<number | null>(null);
   const byId = useMemo(() => new Map(produits.map((p) => [p.id, p])), [produits]);
   const trouves = clients.filter((c) => !rech || `${c.name} ${c.code} ${c.phone}`.toLowerCase().includes(rech.toLowerCase())).slice(0, 40);
   const visibles = produits.filter((p) => (!cat || p.categoryId === cat) && (!q || `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(q.toLowerCase()))).slice(0, 120);
@@ -50,6 +52,7 @@ export function CommandeCommercial({ shopName, commercial, remiseMax, natures, c
         <div className="mob-titre"><b>{client ? client.name : "Prise de commande"}</b><small>{shopName} · {commercial}</small></div>
         {client && <button type="button" className="mob-btn" onClick={() => { setClient(null); setFiche(null); setLines([]); setFait(null); }}><UserRound size={19} /> Changer de client</button>}
       </header>
+      {paveDe !== null && lines[paveDe] && <PaveQte titre={`Quantité · ${byId.get(lines[paveDe].productId)?.name ?? ""}`} valeur={lines[paveDe].qty} decimal onClose={() => setPaveDe(null)} onOk={(n) => { const i = paveDe; maj(i, (x) => ({ ...x, qty: n })); setPaveDe(null); }} />}
       {!client ? (
         <div className="mob-clients">
           <label className="mob-recherche"><Search size={18} /><input autoFocus placeholder="Nom, code ou téléphone du client" value={rech} onChange={(e) => setRech(e.target.value)} /></label>
@@ -92,9 +95,13 @@ export function CommandeCommercial({ shopName, commercial, remiseMax, natures, c
                     <div className="mob-ligne-t"><b>{p?.name}</b><span>{euros(Math.round((p?.priceCents ?? 0) * l.qty * (1 - l.remisePct / 100)))}</span></div>
                     <div className="mob-ligne-a">
                       <button type="button" onClick={() => maj(i, (x) => (x.qty > 1 ? { ...x, qty: x.qty - 1 } : null))}><Minus size={18} /></button>
-                      <em>{l.qty}</em>
+                      <em role="button" tabIndex={0} onClick={() => setPaveDe(i)}>{l.qty}</em>
                       <button type="button" onClick={() => maj(i, (x) => ({ ...x, qty: x.qty + 1 }))}><Plus size={18} /></button>
-                      {remiseMax > 0 && <label className="mob-remise">Remise <input type="number" inputMode="decimal" min={0} max={remiseMax} value={l.remisePct || ""} placeholder="0" onChange={(e) => maj(i, (x) => ({ ...x, remisePct: Math.max(0, Math.min(remiseMax, Number(e.target.value) || 0)) }))} /> %</label>}
+                      {remiseMax > 0 && (
+                        <span className="mob-remise">
+                          {[0, 5, 10, 15, 20, remiseMax <= 30 ? remiseMax : 0].filter((r, k, a) => r <= remiseMax && a.indexOf(r) === k).sort((a, b) => a - b).map((r) => <button key={r} type="button" className={l.remisePct === r ? "on" : ""} onClick={() => maj(i, (x) => ({ ...x, remisePct: r }))}>{r ? `${r} %` : "0"}</button>)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

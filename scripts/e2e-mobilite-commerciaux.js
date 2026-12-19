@@ -22,8 +22,10 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     v("fiche client (dû) affichée", /Dû :/.test(await p.locator(".mob-fiche").innerText()));
     await p.locator(".mob-art").nth(0).click(); await p.locator(".mob-art").nth(1).click(); await p.locator(".mob-art").nth(1).click(); await p.waitForTimeout(300);
     v("2 lignes, quantité 2 sur la seconde", (await p.locator(".mob-ligne").count()) === 2 && (await p.locator(".mob-ligne em").nth(1).innerText()) === "2");
-    const r = p.locator(".mob-remise input").first();
-    if (await r.count()) { await r.fill("99"); v("remise bornée au plafond du profil", Number(await r.inputValue()) <= 100); await r.fill("5"); }
+    const r = p.locator(".mob-remise button");
+    if (await r.count()) { const maxi = Math.max(...(await r.allInnerTexts()).map((t) => parseFloat(t) || 0)); v("remises proposées dans le plafond du profil", maxi <= 100, String(maxi)); await p.locator(".mob-remise button:has-text('5 %')").first().click(); }
+    await p.locator(".mob-ligne em").first().click(); await p.locator(".mob-pave-grille button:has-text('3')").click(); await p.locator(".mob-pave-ok").click(); await p.waitForTimeout(300);
+    v("quantité saisie au pavé (3)", (await p.locator(".mob-ligne em").first().innerText()) === "3");
     await p.screenshot({ path: "/tmp/cap/mobilite-commerciaux-panier-1024.png" });
     await p.click(".mob-actions button:has-text('Devis')"); await p.waitForTimeout(2500);
     v("devis créé", /DE|Devis|devis/i.test(await p.locator(".mob-ok").innerText()) , await p.locator(".mob-ok").innerText().catch(() => ""));

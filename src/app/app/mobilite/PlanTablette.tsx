@@ -16,6 +16,7 @@ export function PlanTablette({ shopName, serveur, salles, occupees }: { shopName
   const [salle, setSalle] = useState(0);
   const [ouvrir, setOuvrir] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
+  const [mes, setMes] = useState(false);
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); const t = window.setInterval(() => { setNow(Date.now()); router.refresh(); }, 15000); return () => window.clearInterval(t); }, [router]);
   const S = salles[salle] ?? salles[0];
@@ -37,10 +38,11 @@ export function PlanTablette({ shopName, serveur, salles, occupees }: { shopName
       </header>
       <nav className="mob-salles">
         {salles.map((s, i) => <button key={s.code} type="button" className={i === salle ? "on" : ""} onClick={() => setSalle(i)}>{s.nom} <span>{s.tables.filter((t) => occupees[t.code]).length}/{s.tables.length}</span></button>)}
+        <button type="button" className={`mes${mes ? " on" : ""}`} onClick={() => setMes(!mes)} style={{ marginLeft: "auto" }}>Mes tables</button>
       </nav>
       {msg && <p className="error">{msg}</p>}
       <div className="mob-tables">
-        {(S?.tables ?? []).map((t) => {
+        {(S?.tables ?? []).filter((t) => !mes || occupees[t.code]?.by === serveur).map((t) => {
           const o = occupees[t.code];
           return (
             <button key={t.code} type="button" className={`mob-table${o ? " occ" : ""}${o?.addition ? " add" : ""}`} onClick={() => (o ? router.push(`/app/mobilite/table?code=${encodeURIComponent(t.code)}`) : setOuvrir(t.code))}>

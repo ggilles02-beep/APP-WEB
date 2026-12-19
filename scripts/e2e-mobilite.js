@@ -29,11 +29,17 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     }
     await p.locator(".mob-art", { hasText: "Café" }).click();
     await p.locator(".mob-art", { hasText: "Soda" }).click(); await p.waitForTimeout(300);
-    v("3 lignes au panier", (await p.locator(".mob-ligne").count()) === 3, String(await p.locator(".mob-ligne").count()));
+    
+    await p.locator(".mob-ligne em").nth(1).click(); await p.locator(".mob-pave-grille button:has-text('2')").click(); await p.locator(".mob-pave-ok").click(); await p.waitForTimeout(300);
+    v("quantité au pavé (café ×2)", (await p.locator(".mob-ligne em").nth(1).innerText()) === "2");
+    await p.locator(".mob-ligne-a button").nth(2).click(); await p.waitForTimeout(200);
+    await p.locator(".mob-notes button:has-text('Urgent')").first().click(); await p.waitForTimeout(200);
+    v("note rapide posée sur la ligne", /» Urgent/.test(await p.locator(".mob-ligne").nth(0).innerText()));
     await p.screenshot({ path: "/tmp/cap/mobilite-table-1024.png" });
     await p.click("button:has-text('Envoyer')"); await p.waitForTimeout(2500);
     const bons = sql(`select poste||':'||jsonb_array_length(lines) from mobilite_bons where tenant_id='${T}' order by poste`).split("\n");
     v("un bon Bar (soda) et un bon Cuisine (burger, café)", bons.length >= 1 && bons.some((x) => x.startsWith("Cuisine")), bons.join(","));
+    v("retour visuel : bandeau Envoyé", (await p.locator(".mob-toast").count()) === 1);
     v("lignes marquées envoyées", (await p.locator(".mob-ligne.envoye").count()) === 3);
     await p.click("button:has-text('Envoyer')").catch(() => {});
     v("renvoi impossible (rien de nouveau)", await p.locator("button:has-text('Envoyer')").isDisabled());
