@@ -3290,3 +3290,4 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .cond-form { display: flex; flex-wrap: wrap; }
 .shell main .cond-form select { width: auto !important; max-width: 13rem !important; }
 .shell main .cond-form input:not([type="checkbox"]):not([type="date"]):not(.court) { width: 12rem; }
+.pos-bar-shop small { text-transform: none; }
