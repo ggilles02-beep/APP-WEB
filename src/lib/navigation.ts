@@ -73,6 +73,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
           items: [
             { label: "Nouvelle vente", href: "/app/caisse", icon: "caisse" },
             ...(m.salle ? [{ label: "Plan de salle (tables)", href: "/app/caisse/salle", icon: "salle" }] : []),
+            ...(m.mobilite ? [{ label: "Mobilité : commande tablette", href: "/app/mobilite", icon: "salle" }, { label: "Mobilité : écran cuisine et bar", href: "/app/mobilite/cuisine", icon: "liste" }] : []),
             ...(m.planning ? [{ label: "Planning des rendez-vous", href: "/app/caisse/planning", icon: "planning" }] : []),
             { label: "Tickets", href: "/app/ventes", icon: "ticket" },
             { label: "Devis", href: "/app/ventes/devis", icon: "liste" },

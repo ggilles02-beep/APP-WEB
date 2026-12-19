@@ -652,6 +652,20 @@ export const tableTickets = pgTable(
   (t) => [uniqueIndex("table_tickets_tenant_table_idx").on(t.tenantId, t.tableCode)],
 );
 
+// ---- Mobilité (commande tablette) : bons envoyés à la cuisine ou au bar ----
+export type BonLigne = { label: string; quantity: number; opts?: string; note?: string };
+export const mobiliteBons = pgTable("mobilite_bons", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  tableCode: text("table_code").notNull(),
+  poste: text("poste").notNull(),
+  lines: jsonb("lines").$type<BonLigne[]>().notNull().default([]),
+  sentBy: text("sent_by").notNull().default(""),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  status: text("status").notNull().default("nouveau"),
+  readyAt: timestamp("ready_at", { withTimezone: true }),
+});
+
 // ---- Réservations de tables (restauration) : table, date, heure d'arrivée ----
 export const reservationsTables = pgTable(
   "reservations_tables",
