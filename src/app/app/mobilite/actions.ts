@@ -10,7 +10,7 @@ import { logEvent } from "@/lib/events";
 import { lireGroupes, partagesDe } from "@/lib/groupes-options";
 import { saveTableTicket } from "../caisse/salle-actions";
 
-type Ligne = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number> };
+type Ligne = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number>; orig?: string };
 export type CommandeTable = { table: string; covers?: number | null; lines: Ligne[]; discountCents: number; customerId: string | null; extra: Record<string, string> };
 
 async function ctx() {

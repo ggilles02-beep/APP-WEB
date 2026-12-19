@@ -44,6 +44,7 @@ export const saleInput = z.object({
         supplementCents: z.number().int().min(0).max(100000).optional(), // suppléments des options, par unité
         majorationCents: z.number().int().min(0).max(10000000).optional(), // majoration du prix unitaire saisie en caisse (fiche caisse > Remises)
         serie: z.string().max(60).optional(),
+        partTotalCents: z.number().int().min(0).max(100000000).optional(), // part d'une addition séparée : montant TTC exact de la ligne (contrôlé contre le plan de la table)
         vendeur: z.uuid().optional(), // vendeur de la ligne (réglage de caisse « Saisie ligne de ticket »)
       }),
     )
@@ -63,7 +64,7 @@ export type SaleInput = z.input<typeof saleInput>;
  * pour rendre toute modification détectable (principe d'inaltérabilité).
  */
 /** maxDiscountPct : remise maximale autorisée pour l'utilisateur (Paramètres société > Tarifs et droits). */
-export async function recordSale(tenantId: string, userId: string, settings: TenantSettings, raw: unknown, maxDiscountPct = 100) {
+export async function recordSale(tenantId: string, userId: string, settings: TenantSettings, raw: unknown, maxDiscountPct = 100, autoriserParts = false) {
   const input = saleInput.parse(raw);
 
   return db.transaction(async (tx) => {
@@ -101,6 +102,13 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     const lines = input.lines.map((l) => {
       const p = byId.get(l.productId);
       if (!p) throw new Error("Article introuvable");
+      // Part d'une addition séparée : quantité décimale et montant exact, seulement par la voie contrôlée (plan de la table).
+      if (l.partTotalCents !== undefined) {
+        if (!autoriserParts) throw new Error("Montant de ligne imposé non autorisé.");
+        const q = Math.round(l.quantity * 1000) / 1000;
+        if (q <= 0) throw new Error("Quantité invalide");
+        return { p, qty: q, gross: l.partTotalCents, discount: 0, promo: 0, promos: [] as PromoAppliquee[], total: l.partTotalCents, note: l.note?.trim() || null, options: l.options?.trim() || null, prixU: Math.round(l.partTotalCents / q), serie: null as string | null, vendeur: l.vendeur && vendeursOk.has(l.vendeur) ? vendeursOk.get(l.vendeur)! : null, part: true };
+      }
       // V6 de l'audit : une quantité décimale est refusée (jamais arrondie sans prévenir), sauf pour un article au poids.
       if (p.type !== "poids" && !Number.isInteger(l.quantity)) throw new Error(`« ${p.name} » se vend à l'unité : la quantité ${String(l.quantity).replace(".", ",")} n'est pas acceptée.`);
       const qty = p.type === "poids" ? Math.round(l.quantity * 1000) / 1000 : l.quantity;
@@ -113,7 +121,7 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
       const gross = Math.round(prixU * qty);
       const discount = Math.min(l.discountCents, gross);
       if (discount > 0 && !flag(p.profile, "remisableLigne")) throw new Error(`« ${p.name} » n'accepte pas de remise sur la ligne`);
-      return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, options: l.options?.trim() || null, prixU, serie: l.serie?.trim().toUpperCase() || null, vendeur: l.vendeur && vendeursOk.has(l.vendeur) ? vendeursOk.get(l.vendeur)! : null };
+      return { p, qty, gross, discount, promo: 0, promos: [] as PromoAppliquee[], total: gross - discount, note: l.note?.trim() || null, options: l.options?.trim() || null, prixU, serie: l.serie?.trim().toUpperCase() || null, vendeur: l.vendeur && vendeursOk.has(l.vendeur) ? vendeursOk.get(l.vendeur)! : null, part: false };
     });
 
     // V7 de l'audit : « Vente sans stock : bloquer » est aussi contrôlé ici, sur le stock du dépôt de la caisse.
@@ -134,6 +142,8 @@ export async function recordSale(tenantId: string, userId: string, settings: Ten
     //   Promotions de ligne sur le prix de base, puis remise manuelle de la ligne, puis promotions sur le total.
     const reglages = reglagesPromo(settings.company);
     const promosDef = reglages.actif ? await chargerPromos(tenantId, { actives: true, tx }) : [];
+    const avecParts = lines.some((l) => l.part);
+    if (avecParts && (input.discountCents > 0 || promosDef.length)) throw new Error("Addition séparée : impossible avec des promotions actives ou une remise sur le total (elle est déjà répartie dans les parts).");
     if (promosDef.length) {
       const client = input.customerId
         ? await tx.query.customers.findFirst({ where: and(eq(schema.customers.id, input.customerId), eq(schema.customers.tenantId, tenantId), eq(schema.customers.type, "client")) })

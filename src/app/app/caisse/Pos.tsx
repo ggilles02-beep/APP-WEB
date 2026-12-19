@@ -14,6 +14,7 @@ import { donneesTicketLocal, enregistrerHorsLigne, envoyerFile, lignesTicketLoca
 import type { TicketLocal } from "@/components/TicketPreview";
 import { enregistrerOperationCaisse, ouvrirJourneeAuto, quitterPoste, signalerPoste } from "./connexion-actions";
 import { saveTableTicket } from "./salle-actions";
+import { SeparerAddition } from "./SeparerAddition";
 import { useRouter } from "next/navigation";
 import { FicheWindow } from "@/components/FicheWindow";
 import { ArticleSearch } from "@/components/ArticleSearch";
@@ -28,7 +29,7 @@ import FlashStock from "./FlashStock";
 import { libellePaiement, modesOperation, operationsCaisse } from "@/lib/modes-paiement";
 import { appliquerPromos, instantParis, REGLAGES_PROMO_DEFAUT, type AttrsP, type PromoDef, type ReglagesPromo } from "@/lib/promotions";
 import { PAYMENT_LABELS, type CaisseOptions, type Peripheriques, type CaissePrefs, type CaisseSale, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
-import {
+import { Users,
   Banknote, BarChart3, Ban, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Delete, Gift,
   Armchair, CalendarClock, LayoutGrid, Lock, Minus, NotebookPen, Pause, Percent, Play, Plus, Power, Printer, Receipt, RotateCcw, Search,
   ShoppingCart, Trash2, UserRound, Wallet, X, Eye, Inbox, Hash, Clock, Settings,
@@ -63,8 +64,8 @@ type Product = {
   poste?: string;
 };
 type Cust = { id: string; name: string; phone: string | null; code?: string | null; email?: string | null; card?: string | null; first?: string; last?: string; city?: string; mobile?: string; adresse?: string; fidele?: boolean };
-type LigneInit = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number };
-type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; maj?: number; env?: number; serie?: string; vendeur?: string };
+type LigneInit = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number>; orig?: string; fixed?: number };
+type Line = { key: number; product: Product; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; maj?: number; env?: number; serie?: string; vendeur?: string; tenv?: number[]; tl?: number; tg?: Record<string, number>; orig?: string; /** Part d'une addition séparée : montant TTC exact de la ligne. */ fixed?: number };
 type Payment = { method: string; amountCents: number; bon?: string };
 type Parked = { id?: string; at: string; lines: Line[]; globalDiscount: number; customerId: string; extra: Record<string, string>; jour?: string; caisse?: string };
 
@@ -118,6 +119,8 @@ export default function Pos(props: {
   searchConf: SearchConf;
   staff: string[];
   /** Ticket en cours d'une table ouverte depuis le plan de salle. */
+  /** Encaissement d'une part d'addition séparée (lignes de la part, montants imposés). */
+  partInit?: { k: number; n: number; amountCents: number } | null;
   tableInit?: { code: string; covers: number | null; lines: LigneInit[]; discountCents: number; customerId: string | null; extra: Record<string, string> } | null;
   /** Rendez-vous du planning à encaisser. */
   rdvInit?: { id: string; productId: string | null; customerId: string | null; prestataire: string; label: string } | null;
@@ -218,7 +221,7 @@ export default function Pos(props: {
   const R = props.rdvInit;
   const initLines = (): Line[] => {
     const src = T ? T.lines : props.devisInit ? (props.devisInit.lines as LigneInit[]) : props.resaInit ? (props.resaInit.lines as LigneInit[]) : R?.productId ? [{ productId: R.productId, quantity: 1, discountCents: 0 }] : [];
-    return src.flatMap((l, i) => { const base = props.products.find((p) => p.id === l.productId); const product = base && l.supp ? { ...base, priceCents: base.priceCents + l.supp } : base; return product ? [{ key: Date.now() + i, product, quantity: l.quantity, discountCents: l.discountCents, ...(l.note ? { note: l.note } : {}), ...(l.opts ? { opts: l.opts } : {}), ...(l.supp ? { supp: l.supp } : {}), ...(l.env ? { env: l.env } : {}) }] : []; });
+    return src.flatMap((l, i) => { const base = props.products.find((p) => p.id === l.productId); const product = base && l.supp ? { ...base, priceCents: base.priceCents + l.supp } : base; return product ? [{ key: Date.now() + i, product, quantity: l.quantity, discountCents: l.discountCents, ...(l.note ? { note: l.note } : {}), ...(l.opts ? { opts: l.opts } : {}), ...(l.supp ? { supp: l.supp } : {}), ...(l.env ? { env: l.env } : {}), ...(l.tenv ? { tenv: l.tenv } : {}), ...(l.tl ? { tl: l.tl } : {}), ...(l.tg ? { tg: l.tg } : {}), ...(l.orig ? { orig: l.orig } : {}), ...(l.fixed !== undefined ? { fixed: l.fixed } : {}) }] : []; });
   };
   const [lines, setLines] = useState<Line[]>(initLines);
   const [selected, setSelected] = useState<number | null>(null);
@@ -235,10 +238,12 @@ export default function Pos(props: {
   const router = useRouter();
   const [clientWin, setClientWin] = useState<{ href: string; title: string } | null>(null);
   const [extra, setExtra] = useState<Record<string, string>>(
-    T ? { service: "Sur place", ...T.extra, table: T.code } : R ? { ...(R.prestataire ? { prestataire: R.prestataire } : {}) } : isResto ? { service: PREFS.defaultService } : {},
+    T ? { service: "Sur place", ...Object.fromEntries(Object.entries(T.extra).filter(([k]) => k !== "plan" && !k.startsWith("fus_") && !k.startsWith("remise_"))), ...(props.partInit ? { partie: `${props.partInit.k + 1}/${props.partInit.n}` } : {}), table: T.code } : R ? { ...(R.prestataire ? { prestataire: R.prestataire } : {}) } : isResto ? { service: PREFS.defaultService } : {},
   );
   const tableMode = !!settings.modules.salle && !!extra.table;
   const [tableBusy, setTableBusy] = useState(false);
+  const [sepWin, setSepWin] = useState(false);
+  const [retourTable, setRetourTable] = useState(false);
   // Bon cuisine / bar : les lignes pas encore envoyées, par poste de préparation ; le bon ne montre ni prix ni TTC.
   const [bonWin, setBonWin] = useState<{ tout: boolean } | null>(null);
   const apresBon = useRef<null | "plan" | "addition">(null);
@@ -296,7 +301,7 @@ export default function Pos(props: {
     // Réglage de caisse « Imprimer le ticket cuisine » : le bon des nouvelles lignes est proposé avant de ranger la table.
     if (!sansBon && PREFS.printKitchen && isResto && nonEnvoyees.length) { apresBon.current = then; setBonWin({ tout: false }); return; }
     setTableBusy(true);
-    const r = await saveTableTicket({ table: extra.table, covers: T?.covers ?? null, lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, opts: l.opts, supp: l.supp, env: l.env })), discountCents: globalDiscount, customerId: customerId || null, extra });
+    const r = await saveTableTicket({ table: extra.table, covers: T?.covers ?? null, lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, opts: l.opts, supp: l.supp, env: l.env, tenv: l.tenv, tl: l.tl, tg: l.tg, orig: l.orig })), discountCents: globalDiscount, customerId: customerId || null, extra });
     setTableBusy(false);
     if (!r.ok) { setError(r.error); return; }
     if (then === "addition") { window.open(`/app/caisse/salle/addition?table=${encodeURIComponent(extra.table)}`, "_blank"); return; }
@@ -354,6 +359,11 @@ export default function Pos(props: {
   const [remplace, setRemplace] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ id: string; number: number; change: number; ref?: string; local?: TicketLocal } | null>(null);
+  // Part d'addition réglée : retour à la table (ou au plan de salle si toutes les parts sont réglées).
+  useEffect(() => { if (retourTable && !done && !apercu && !paying) { setRetourTable(false); router.push(`/app/caisse?table=${encodeURIComponent(extra.table ?? "")}`); } }, [retourTable, done, apercu, paying, router, extra.table]);
+  // Arrivée sur une part : la fenêtre de paiement s'ouvre toute seule.
+  useEffect(() => { if (props.partInit) { const t = window.setTimeout(() => ouvrirPaiement(), 150); return () => window.clearTimeout(t); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [pending, startTransition] = useTransition();
   const [now, setNow] = useState("");
   const catsRef = useRef<HTMLDivElement>(null);
@@ -421,7 +431,7 @@ export default function Pos(props: {
   const variantsOf = (id: string) => props.products.filter((p) => p.parentId === id);
   const choose = (p: Product) => (p.hasVariants ? setPicker(p) : add(p));
 
-  const lineGross = (l: Line) => Math.round(l.product.priceCents * l.quantity);
+  const lineGross = (l: Line) => (l.fixed !== undefined ? l.fixed : Math.round(l.product.priceCents * l.quantity));
   // Promotions en vigueur (heure, établissement de la caisse, client du ticket), recalculées à chaque changement.
   const RP = props.reglagesPromo ?? REGLAGES_PROMO_DEFAUT;
   const promoRes = useMemo(() => {
@@ -814,16 +824,17 @@ export default function Pos(props: {
     if (PV.obligatoire && PV.ligne && lines.some((l) => !l.vendeur)) { setError("Chaque ligne doit avoir son vendeur : sa saisie est obligatoire sur cette caisse."); return; }
     startTransition(async () => {
       const facturerDevis = !!devisId && !!props.devisInit?.facturer;
-      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined, devis: devisId || undefined, facture: facturerDevis || undefined, ...(pourboireActif && parseEuros(pourboire) > 0 ? { pourboire: { amountCents: parseEuros(pourboire), method: pourboireMode } } : {}) };
+      const links = { table: tableMode ? extra.table : undefined, ...(props.partInit ? { partie: props.partInit.k } : {}), rdv: rdvId || undefined, devis: devisId || undefined, facture: facturerDevis || undefined, ...(pourboireActif && parseEuros(pourboire) > 0 ? { pourboire: { amountCents: parseEuros(pourboire), method: pourboireMode } } : {}) };
       // Hors connexion : le ticket est fait avec les prix de la copie locale et envoyé au retour du réseau.
       if (typeof navigator !== "undefined" && !navigator.onLine) {
+        if (props.partInit) { setError("Le règlement d'une part d'addition demande la connexion au serveur."); return; }
         if (resa) { setError("Le retrait d'une réservation demande la connexion au serveur."); return; }
         if (pourboireActif && parseEuros(pourboire) > 0) setFlash("Pourboire non enregistré : il demande la connexion au serveur.");
         await venteHorsLigne(pays); return;
       }
       let r;
       try { r = await createSale({
-        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.opts ? { options: l.opts } : {}), ...(l.supp ? { supplementCents: l.supp } : {}), ...(l.maj ? { majorationCents: l.maj } : {}), ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
+        lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, ...(l.fixed !== undefined ? { partTotalCents: l.fixed } : {}), ...(l.opts ? { options: l.opts } : {}), ...(l.supp ? { supplementCents: l.supp } : {}), ...(l.maj ? { majorationCents: l.maj } : {}), ...(l.serie ? { serie: l.serie } : {}), ...(PV.ligne && l.vendeur ? { vendeur: l.vendeur } : {}) })),
         discountCents: globalDiscount,
         payments: pays,
         customerId: customerId || null,
@@ -837,6 +848,7 @@ export default function Pos(props: {
       }
       rafraichirEtat(caisse.code);
       reset();
+      if (props.partInit) setRetourTable(true);
       setDevisId("");
       window.localStorage.setItem("caisse_dernier", r.id);
       setLastTicket(r.id);
@@ -1383,10 +1395,12 @@ export default function Pos(props: {
               {MODES.length > 1 && <button type="button" className="tk-paymulti" onClick={() => ouvrirPaiement()} disabled={!lines.length} title="Régler avec plusieurs modes de paiement"><Layers size={18} />Paiement</button>}
             </div>}
             {rdvId && R && <p className="tk-rdv">Rendez-vous : {R.label}</p>}
-            {tableMode && (
+            {tableMode && props.partInit && <div className="sep-banner">Part {props.partInit.k + 1} sur {props.partInit.n} · table {extra.table}<span className="spacer" style={{ flex: 1 }} /><button type="button" className="btn" onClick={() => router.push(`/app/caisse?table=${encodeURIComponent(extra.table)}`)}>Retour à la table</button></div>}
+            {tableMode && !props.partInit && (
               <div className="tk-table">
                 <button type="button" className="btn" disabled={tableBusy} onClick={() => envoyerTable("plan")}><Armchair size={17} /> Garder sur la table {extra.table}</button>
                 <button type="button" className="btn" disabled={tableBusy || !lines.length} onClick={() => envoyerTable("addition")}><Printer size={17} /> Addition</button>
+                {isResto && <button type="button" className="btn" disabled={tableBusy || !lines.length} onClick={async () => { setTableBusy(true); const r = await saveTableTicket({ table: extra.table, covers: T?.covers ?? null, lines: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, discountCents: l.discountCents, note: l.note, opts: l.opts, supp: l.supp, env: l.env, tenv: l.tenv, tl: l.tl, tg: l.tg, orig: l.orig })), discountCents: globalDiscount, customerId: customerId || null, extra }); setTableBusy(false); if (!r.ok) setError(r.error); else setSepWin(true); }}><Users size={17} /> Séparer</button>}
               </div>
             )}
             <button className="btn btn-primary btn-lg tk-go" disabled={!lines.length} onClick={() => ouvrirPaiement()}>
@@ -1396,6 +1410,7 @@ export default function Pos(props: {
         </div>
       </aside>
 
+      {sepWin && <SeparerAddition table={extra.table} onClose={() => { setSepWin(false); router.refresh(); }} onPayer={(k) => router.push(`/app/caisse?table=${encodeURIComponent(extra.table)}&part=${k}`)} />}
       {menuLigne && (
         <div className="ligne-menu-fond" onMouseDown={() => setMenuLigne(null)} onContextMenu={(e) => { e.preventDefault(); setMenuLigne(null); }}>
           <div className="ligne-menu" role="menu" style={{ left: Math.min(menuLigne.x, window.innerWidth - 190), top: Math.min(menuLigne.y, window.innerHeight - 110) }} onMouseDown={(e) => e.stopPropagation()}>

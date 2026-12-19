@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftRight, Check, ChefHat, ChevronLeft, Minus, NotebookPen, Plus, Printer, Receipt, Send, Trash2, Users, X } from "lucide-react";
 import { euros } from "@/lib/money";
 import type { GroupeOptions } from "@/lib/groupes-options";
-import { transfererTable } from "../../caisse/salle-actions";
+import { separerTables, transfererTable } from "../../caisse/salle-actions";
+import { SeparerAddition } from "../../caisse/SeparerAddition";
 import { PaveQte } from "../PaveQte";
 import { nomTemps, suivant, tempsGroupe } from "@/lib/temps-service";
 import { demanderAddition, enregistrerCommande, envoyerCommande } from "../actions";
@@ -13,7 +14,7 @@ import { demanderAddition, enregistrerCommande, envoyerCommande } from "../actio
 type Prod = { id: string; name: string; priceCents: number; categoryId: string | null; groupes: GroupeOptions[]; tempsDef?: number };
 /** Temps d'une formule (1, 2, 3…) dans l'ordre ; vide pour un article ordinaire. */
 const tempsDe = (p?: Prod, tg?: Record<string, number>) => [...new Set((p?.groupes ?? []).map((g) => tempsGroupe(g, tg)).filter((t): t is number => !!t))].sort((a, b) => a - b);
-type L = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number> };
+type L = { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number>; orig?: string };
 
 /** Commande d'une table sur tablette : articles, options, notes, envoi cuisine et bar, transfert, addition. */
 export function CommandeTablette({ table, serveur, covers, lignesInit, discountCents, customerId, extra, tables, categories, produits }: {
@@ -30,6 +31,8 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
   const [toast, setToast] = useState("");
   const [grp, setGrp] = useState<{ p: Prod; i: number; sel: string[][] } | null>(null);
   const [transfert, setTransfert] = useState(false);
+  const [sep, setSep] = useState(false);
+  const fusionnees = [...new Set(lines.map((l) => l.orig).filter((o): o is string => !!o && o !== table))];
   const byId = useMemo(() => new Map(produits.map((p) => [p.id, p])), [produits]);
   const visibles = produits.filter((p) => !cat || p.categoryId === cat);
   const total = Math.max(0, lines.reduce((s, l) => s + Math.round(((byId.get(l.productId)?.priceCents ?? 0) + (l.supp ?? 0)) * l.quantity) - (l.discountCents || 0), 0) - discountCents);
@@ -171,10 +174,13 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
             <div className="mob-actions">
               <button type="button" className="btn primary" disabled={occupe || !nouvelles} onClick={() => agir(() => envoyerCommande(payload()), "rester")}><Send size={18} /> {occupe ? "Envoi…" : "Envoyer"}{nouvelles ? ` (${nouvelles})` : ""}</button>
               <button type="button" className="btn" disabled={occupe || !lines.length || nouvelles > 0} title={nouvelles ? "Envoie d'abord les nouvelles lignes" : "Demander l'addition : la caisse encaisse"} onClick={() => agir(() => demanderAddition(payload()), "plan")}><Receipt size={18} /> Addition</button>
+              <button type="button" className="btn" disabled={occupe || !lines.length || nouvelles > 0} title="Séparer l'addition par convive, en parts égales ou par montants, et éditer les notes" onClick={async () => { const r = await enregistrerCommande(payload()); if (r && "ok" in r && r.ok === false) { setMsg(String((r as { error?: string }).error ?? "Enregistrement impossible")); return; } setSep(true); }}><Users size={18} /> Séparer / notes</button>
+              {fusionnees.map((o) => <button key={o} type="button" className="btn" disabled={occupe} onClick={async () => { const r = await separerTables(table, o); if (!r.ok) setMsg(r.error); else router.push("/app/mobilite"); }}><ArrowLeftRight size={18} /> Séparer la table {o}</button>)}
             </div>
           </footer>
         </aside>
       </div>
+      {sep && <SeparerAddition table={table} onClose={() => { setSep(false); router.refresh(); }} />}
       {toast && <div className="mob-toast" role="status" aria-live="polite"><Check size={22} /> {toast}</div>}
       {paveDe !== null && lines[paveDe] && <PaveQte titre={`Quantité · ${byId.get(lines[paveDe].productId)?.name ?? ""}`} valeur={lines[paveDe].quantity} onClose={() => setPaveDe(null)} onOk={(n) => { const i = paveDe; setLines((ls) => ls.map((l, k) => (k === i ? { ...l, quantity: Math.max(Math.round(n), l.env ?? 0, 1) } : l))); setPaveDe(null); }} />}
       {grp && <GroupeTablette p={grp.p} i={grp.i} onOk={validerGroupe} onCancel={() => setGrp(null)} />}

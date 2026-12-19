@@ -6,9 +6,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireManager, requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
+import { baseTicket, lirePlan } from "@/lib/addition-serveur";
 import { sallesFor, toMin, type Salle } from "@/lib/salle";
 
-type TablePayload = { table: string; covers?: number | null; lines: { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number> }[]; discountCents: number; customerId: string | null; extra: Record<string, string> };
+type TablePayload = { table: string; covers?: number | null; lines: { productId: string; quantity: number; discountCents: number; note?: string; opts?: string; supp?: number; env?: number; tenv?: number[]; tl?: number; tg?: Record<string, number>; orig?: string }[]; discountCents: number; customerId: string | null; extra: Record<string, string> };
 
 /** Total TTC d'un ticket de table, recalculé côté serveur avec les prix en vigueur. */
 async function totalOf(tenantId: string, p: TablePayload) {
@@ -24,7 +25,7 @@ export async function saveTableTicket(p: TablePayload): Promise<{ ok: true } | {
   const { user, tenant } = await requireUser();
   const code = String(p.table ?? "").trim().slice(0, 20);
   if (!code) return { ok: false, error: "Table inconnue" };
-  const lines = (p.lines ?? []).filter((l) => l.productId && l.quantity).map((l) => ({ productId: l.productId, quantity: Number(l.quantity), discountCents: Math.max(0, Math.round(Number(l.discountCents) || 0)), ...(l.note ? { note: String(l.note).slice(0, 200) } : {}), ...(l.opts ? { opts: String(l.opts).slice(0, 300) } : {}), ...(l.supp ? { supp: Math.max(0, Math.round(Number(l.supp) || 0)) } : {}), ...(l.env ? { env: Math.max(0, Number(l.env) || 0) } : {}), ...(Array.isArray(l.tenv) && l.tenv.length ? { tenv: l.tenv.map((t) => Math.round(Number(t))).filter((t) => t >= 1 && t <= 4) } : {}), ...(Number(l.tl) >= 1 && Number(l.tl) <= 4 ? { tl: Math.round(Number(l.tl)) } : {}), ...(l.tg && typeof l.tg === "object" ? { tg: Object.fromEntries(Object.entries(l.tg).slice(0, 12).map(([k, t]) => [k.slice(0, 60), Math.round(Number(t))]).filter(([, t]) => (t as number) >= 1 && (t as number) <= 4)) } : {}) }));
+  const lines = (p.lines ?? []).filter((l) => l.productId && l.quantity).map((l) => ({ ...(l.orig ? { orig: String(l.orig).slice(0, 20) } : {}), productId: l.productId, quantity: Number(l.quantity), discountCents: Math.max(0, Math.round(Number(l.discountCents) || 0)), ...(l.note ? { note: String(l.note).slice(0, 200) } : {}), ...(l.opts ? { opts: String(l.opts).slice(0, 300) } : {}), ...(l.supp ? { supp: Math.max(0, Math.round(Number(l.supp) || 0)) } : {}), ...(l.env ? { env: Math.max(0, Number(l.env) || 0) } : {}), ...(Array.isArray(l.tenv) && l.tenv.length ? { tenv: l.tenv.map((t) => Math.round(Number(t))).filter((t) => t >= 1 && t <= 4) } : {}), ...(Number(l.tl) >= 1 && Number(l.tl) <= 4 ? { tl: Math.round(Number(l.tl)) } : {}), ...(l.tg && typeof l.tg === "object" ? { tg: Object.fromEntries(Object.entries(l.tg).slice(0, 12).map(([k, t]) => [k.slice(0, 60), Math.round(Number(t))]).filter(([, t]) => (t as number) >= 1 && (t as number) <= 4)) } : {}) }));
   const where = and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, code));
   if (!lines.length) {
     await db.delete(schema.tableTickets).where(where);
@@ -32,6 +33,15 @@ export async function saveTableTicket(p: TablePayload): Promise<{ ok: true } | {
     const extra = Object.fromEntries(Object.entries(p.extra ?? {}).filter(([k, v]) => typeof v === "string" && v && k !== "table").map(([k, v]) => [k, v.slice(0, 120)]));
     const data = { lines, discountCents: Math.max(0, Math.round(p.discountCents || 0)), customerId: p.customerId || null, extra, covers: p.covers ?? null, totalCents: await totalOf(tenant.id, { ...p, lines }), updatedAt: new Date() };
     const cur = await db.query.tableTickets.findFirst({ where });
+    // Addition séparée : une table dont une part est déjà réglée ne se modifie plus ; sinon le plan tombe si la commande change.
+    const planCur = lirePlan(cur);
+    delete (data.extra as Record<string, string>).plan;
+    if (cur) for (const [k, v] of Object.entries(cur.extra)) if (k.startsWith("fus_") || k.startsWith("remise_")) (data.extra as Record<string, string>)[k] = v;
+    if (cur && planCur) {
+      const meme = baseTicket({ lines: data.lines as typeof cur.lines, discountCents: data.discountCents }) === planCur.base;
+      if (meme) { (data.extra as Record<string, string>).plan = cur.extra.plan; if (planCur.parts.some((x) => x.saleId)) data.totalCents = planCur.parts.filter((x) => !x.saleId).reduce((a, x) => a + x.amountCents, 0); }
+      else if (planCur.parts.some((x) => x.saleId)) return { ok: false, error: "Une part de cette table est déjà réglée : la commande ne peut plus changer. Règle les autres parts." };
+    }
     if (cur) await db.update(schema.tableTickets).set(data).where(eq(schema.tableTickets.id, cur.id));
     else await db.insert(schema.tableTickets).values({ ...data, tenantId: tenant.id, tableCode: code, openedBy: user.name });
   }
@@ -62,14 +72,41 @@ export async function transfererTable(from: string, to: string): Promise<{ ok: t
   if (!dst) {
     await db.update(schema.tableTickets).set({ tableCode: to, updatedAt: new Date() }).where(eq(schema.tableTickets.id, src.id));
   } else {
-    const lines = [...dst.lines, ...src.lines];
-    const payload = { table: to, lines, discountCents: dst.discountCents + src.discountCents, customerId: dst.customerId ?? src.customerId, extra: { ...src.extra, ...dst.extra } };
-    await db.update(schema.tableTickets).set({ lines, discountCents: payload.discountCents, customerId: payload.customerId, covers: (dst.covers ?? 0) + (src.covers ?? 0) || null, totalCents: await totalOf(tenant.id, payload), updatedAt: new Date() }).where(eq(schema.tableTickets.id, dst.id));
+    // Les lignes de la table d'origine sont repérées (orig) pour pouvoir séparer les tables fusionnées ensuite.
+    if (lirePlan(src)?.parts.some((x) => x.saleId) || lirePlan(dst)?.parts.some((x) => x.saleId)) return { ok: false, error: "Une part de l'une des tables est déjà réglée : la fusion est impossible." };
+    const lines = [...dst.lines.map((l) => (l.orig ? l : { ...l, orig: to })), ...src.lines.map((l) => (l.orig ? l : { ...l, orig: from }))];
+    const { plan: _a, ...exSrc } = src.extra; const { plan: _b, ...exDst } = dst.extra; void _a; void _b;
+    const payload = { table: to, lines, discountCents: dst.discountCents + src.discountCents, customerId: dst.customerId ?? src.customerId, extra: { ...exSrc, ...exDst, [`fus_${from}`]: String(src.covers ?? 0), [`remise_${from}`]: String(src.discountCents) } };
+    await db.update(schema.tableTickets).set({ lines, extra: payload.extra, discountCents: payload.discountCents, customerId: payload.customerId, covers: (dst.covers ?? 0) + (src.covers ?? 0) || null, totalCents: await totalOf(tenant.id, payload), updatedAt: new Date() }).where(eq(schema.tableTickets.id, dst.id));
     await db.delete(schema.tableTickets).where(eq(schema.tableTickets.id, src.id));
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "vente", message: dst ? `Tables ${from} et ${to} fusionnées` : `Table ${from} transférée en ${to}` });
   revalidatePath("/app/caisse/salle");
   return { ok: true, merged: !!dst };
+}
+
+/** Sépare à nouveau des tables fusionnées : les lignes venues de `origine` retournent sur cette table (qui doit être libre). */
+export async function separerTables(table: string, origine: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { user, tenant } = await requireUser();
+  const t = await db.query.tableTickets.findFirst({ where: and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, table)) });
+  if (!t) return { ok: false, error: `La table ${table} est libre.` };
+  if (!origine || origine === table) return { ok: false, error: "Choisis la table à séparer." };
+  if (lirePlan(t)?.parts.some((x) => x.saleId)) return { ok: false, error: "Une part est déjà réglée : la séparation est impossible." };
+  if (await db.query.tableTickets.findFirst({ where: and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, origine)) })) return { ok: false, error: `La table ${origine} est occupée : libère-la d'abord.` };
+  const retour = t.lines.filter((l) => l.orig === origine).map(({ orig, ...l }) => { void orig; return l; });
+  const reste = t.lines.filter((l) => l.orig !== origine);
+  if (!retour.length) return { ok: false, error: `Aucune ligne de la table ${origine} dans cette table.` };
+  if (!reste.length) return { ok: false, error: "Toutes les lignes viennent de cette table : rien à séparer." };
+  const couverts = Number(t.extra[`fus_${origine}`]) || 0;
+  const remiseO = Math.min(t.discountCents, Number(t.extra[`remise_${origine}`]) || 0);
+  const { [`fus_${origine}`]: _f, [`remise_${origine}`]: _r, plan: _p, ...extra } = t.extra; void _f; void _r; void _p;
+  const base = { table, lines: reste, discountCents: t.discountCents - remiseO, customerId: t.customerId, extra };
+  await db.update(schema.tableTickets).set({ lines: reste, extra, discountCents: base.discountCents, covers: Math.max(0, (t.covers ?? 0) - couverts) || null, totalCents: await totalOf(tenant.id, base), updatedAt: new Date() }).where(eq(schema.tableTickets.id, t.id));
+  const nouv = { table: origine, lines: retour, discountCents: remiseO, customerId: null, extra: { service: t.extra.service ?? "Sur place" } };
+  await db.insert(schema.tableTickets).values({ tenantId: tenant.id, tableCode: origine, lines: retour, discountCents: remiseO, customerId: null, extra: nouv.extra, covers: couverts || null, totalCents: await totalOf(tenant.id, nouv), openedBy: user.name });
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "vente", message: `Tables séparées : les lignes de la table ${origine} reviennent sur la table ${origine}, la table ${table} garde les siennes` });
+  revalidatePath("/app/caisse/salle");
+  return { ok: true };
 }
 
 /** Plan de salle : salles et tables (gérant). */

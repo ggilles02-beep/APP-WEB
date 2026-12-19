@@ -3479,3 +3479,31 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .mob-resas { max-width: 720px; width: 94vw; }
 .mob-resa-l { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid #e3eaf1; }
 .mob-resa-l span { flex: 1; }
+
+/* Séparation de l'addition (caisse et tablette) */
+.sep-win { width: min(760px, 96vw); max-height: 92vh; overflow: auto; }
+.sep-total { margin: 0 0 8px; }
+.sep-onglets { display: flex; gap: 4px; margin-bottom: 8px; }
+.sep-onglets button { flex: 1; padding: 8px 6px; border: 1px solid var(--border, #cbd5e1); background: #fff; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.sep-onglets button.on { background: var(--primary, #0E3A5F); color: #fff; border-color: transparent; }
+.sep-n { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.sep-grille { display: grid; gap: 4px 4px; align-items: center; margin-bottom: 8px; }
+.sep-ligne { display: contents; }
+.sep-h { font-size: .8rem; color: #64748b; font-weight: 700; }
+.sep-h.c, .sep-tot { text-align: center; }
+.sep-tot { font-size: .8rem; }
+.sep-nom { overflow-wrap: anywhere; }
+.sep-reste { color: #b45309; }
+.sep-cell { height: 38px; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; font-weight: 800; cursor: pointer; }
+.sep-cell.on { background: #F28C28; color: #fff; border-color: transparent; }
+.sep-c { text-align: center; }
+.sep-parts, .sep-liste { display: grid; gap: 6px; margin-bottom: 8px; }
+.sep-part { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; flex-wrap: wrap; }
+.sep-part.ok { background: #ecfdf5; border-color: #86efac; }
+.sep-amt { font-weight: 800; min-width: 74px; text-align: right; }
+.sep-det { flex: 1; min-width: 140px; color: #475569; font-size: .85rem; }
+.sep-etat { font-size: .85rem; }
+.sep-in { width: 90px; }
+.sep-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.sep-actions .spacer { flex: 1; }
+.sep-banner { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fff7ed; border: 1px solid #F28C28; border-radius: 10px; margin: 6px 8px; font-weight: 700; }

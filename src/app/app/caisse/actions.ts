@@ -11,13 +11,38 @@ import { db, schema } from "@/db";
 
 export async function createSale(
   payload: unknown,
-  links?: { table?: string; rdv?: string; devis?: string; facture?: boolean; pourboire?: { amountCents: number; method: string } },
+  links?: { table?: string; partie?: number; rdv?: string; devis?: string; facture?: boolean; pourboire?: { amountCents: number; method: string } },
 ): Promise<{ ok: true; id: string; number: number; change: number } | { ok: false; error: string }> {
   const { user, tenant, d } = await requireUser();
   try {
-    const r = await recordSale(tenant.id, user.id, tenant.settings, payload, remiseMaxDe(d));
+    // Part d'une addition séparée : le ticket doit reprendre EXACTEMENT les lignes de la part prévue au plan de la table (relu en base).
+    let tableParts: { ticket: typeof schema.tableTickets.$inferSelect; plan: import("@/lib/addition-parts").Plan; k: number } | null = null;
+    if (links?.partie !== undefined) {
+      const { baseTicket, lirePlan } = await import("@/lib/addition-serveur");
+      if (tenant.metier !== "restauration" || !links.table) return { ok: false, error: "Part d'addition non valable." };
+      const ticket = await db.query.tableTickets.findFirst({ where: and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, String(links.table))) });
+      const plan = lirePlan(ticket);
+      const k = Math.round(Number(links.partie));
+      if (!ticket || !plan || plan.base !== baseTicket(ticket)) return { ok: false, error: "Le plan de parts n'est plus valable (la commande a changé). Reprends la séparation de l'addition." };
+      const part = plan.parts[k];
+      if (!part) return { ok: false, error: "Part inconnue." };
+      if (part.saleId) return { ok: false, error: "Cette part est déjà encaissée." };
+      const lg = ((payload as { lines?: { productId: string; quantity: number; partTotalCents?: number }[] } | null)?.lines ?? []);
+      const memes = lg.length === part.lines.length && lg.every((l, i) => l.productId === part.lines[i].productId && Math.abs(l.quantity - part.lines[i].qty) < 1e-9 && l.partTotalCents === part.lines[i].totalCents);
+      if (!memes) return { ok: false, error: "Les lignes du ticket ne correspondent pas à la part prévue." };
+      tableParts = { ticket, plan, k };
+    }
+    const r = await recordSale(tenant.id, user.id, tenant.settings, payload, remiseMaxDe(d), !!tableParts);
+    if (tableParts) {
+      // Part réglée : elle est marquée au plan ; la table redevient libre quand toutes les parts sont réglées.
+      const { plan, ticket, k } = tableParts;
+      plan.parts[k] = { ...plan.parts[k], saleId: r.id, saleNumber: r.number };
+      const reste = plan.parts.filter((x) => !x.saleId).reduce((a, x) => a + x.amountCents, 0);
+      if (plan.parts.every((x) => x.saleId)) await db.delete(schema.tableTickets).where(eq(schema.tableTickets.id, ticket.id));
+      else await db.update(schema.tableTickets).set({ extra: { ...ticket.extra, plan: JSON.stringify(plan) }, totalCents: reste, updatedAt: new Date() }).where(eq(schema.tableTickets.id, ticket.id));
+    }
     // Table encaissée : elle redevient libre. Rendez-vous encaissé : marqué comme tel, avec le ticket.
-    if (links?.table) await db.delete(schema.tableTickets).where(and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, String(links.table))));
+    if (links?.table && !tableParts) await db.delete(schema.tableTickets).where(and(eq(schema.tableTickets.tenantId, tenant.id), eq(schema.tableTickets.tableCode, String(links.table))));
     if (links?.rdv) await db.update(schema.appointments).set({ status: "termine", saleId: r.id }).where(and(eq(schema.appointments.tenantId, tenant.id), eq(schema.appointments.id, String(links.rdv))));
     // Devis transformé en vente : il passe à « Transformé en vente » (le ticket seul compte dans le CA et le stock).
     if (links?.devis && /^[0-9a-f-]{36}$/i.test(links.devis)) {

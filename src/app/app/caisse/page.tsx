@@ -22,7 +22,7 @@ import { depotCaisse, etablissementDeCaisse } from "@/lib/depots-caisse";
 import { reglagesPromo } from "@/lib/promotions";
 import { attrsProduit, chargerPromos, estFidele } from "@/lib/promotions-serveur";
 
-export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string; devis?: string; facture?: string }> }) {
+export default async function CaissePage({ searchParams }: { searchParams: Promise<{ table?: string; rdv?: string; apercu?: string; resa?: string; devis?: string; facture?: string; part?: string }> }) {
   const { user, tenant, d } = await requireUser();
   const sp = await searchParams;
   const s = tenant.settings;
@@ -77,6 +77,16 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
   const rdv = s.modules.planning && sp.rdv && /^[0-9a-f-]{36}$/.test(sp.rdv) ? await db.query.appointments.findFirst({ where: and(eq(schema.appointments.tenantId, tenant.id), eq(schema.appointments.id, sp.rdv)) }) : undefined;
   // Réservations clients : stock réservé retiré du disponible ; un retrait (?resa=) charge la réservation et lui rend sa part.
   await expirerReservations(tenant.id);
+  // Encaissement d'une part d'addition séparée : les lignes de la part (montants imposés) remplacent celles de la table.
+  const partInit = await (async () => {
+    if (!tt || sp.part === undefined || tenant.metier !== "restauration") return null;
+    const { baseTicket, lirePlan } = await import("@/lib/addition-serveur");
+    const plan = lirePlan(tt);
+    const k = Math.round(Number(sp.part));
+    const part = plan && plan.base === baseTicket(tt) ? plan.parts[k] : undefined;
+    if (!plan || !part || part.saleId) return null;
+    return { k, n: plan.parts.length, amountCents: part.amountCents, lines: part.lines.map((l) => ({ productId: l.productId, quantity: l.qty, discountCents: 0, ...(l.note ? { note: l.note } : {}), ...(l.opts ? { opts: l.opts } : {}), fixed: l.totalCents })) };
+  })();
   const resaId = sp.resa && /^[0-9a-f-]{36}$/.test(sp.resa) ? sp.resa : "";
   const reserves = await reservesParProduit(tenant.id, resaId || undefined);
   const resaCh = resaId ? await db.query.reservationsClients.findFirst({ where: and(eq(schema.reservationsClients.id, resaId), eq(schema.reservationsClients.tenantId, tenant.id), eq(schema.reservationsClients.status, "active")) }) : undefined;
@@ -94,11 +104,12 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
     <FermerListes />
     <Pos
       fenetre={process.env.VERCEL ? null : { arret: !!(await controleLocal()) }}
-      key={tableCode || rdv?.id || resaCh?.id || "vente"}
+      key={(tableCode ? tableCode + (partInit ? `-p${partInit.k}` : "") : "") || rdv?.id || resaCh?.id || "vente"}
       devisInit={devisInit ? { ...devisInit, ecarts: devisEcarts } : null}
       resaInit={resaCh ? { id: resaCh.id, number: resaCh.number, customerId: resaCh.customerId, arrhesCents: resaCh.arrhesSort ? 0 : resaCh.arrhesCents, lines: resaCh.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, discountCents: l.discountCents })) } : null}
       peutReserver={d.gerant || d.action("reservationCaisse")}
-      tableInit={tableCode ? { code: tableCode, covers: tt?.covers ?? null, lines: tt?.lines ?? [], discountCents: tt?.discountCents ?? 0, customerId: tt?.customerId ?? null, extra: tt?.extra ?? {} } : null}
+      partInit={partInit ? { k: partInit.k, n: partInit.n, amountCents: partInit.amountCents } : null}
+      tableInit={tableCode ? { code: tableCode, covers: tt?.covers ?? null, lines: partInit ? partInit.lines : tt?.lines ?? [], discountCents: partInit ? 0 : tt?.discountCents ?? 0, customerId: tt?.customerId ?? null, extra: tt?.extra ?? {} } : null}
       rdvInit={rdv && rdv.status !== "termine" ? { id: rdv.id, productId: rdv.productId, customerId: rdv.customerId, prestataire: rdv.prestataire, label: `${rdv.start} · ${rdv.customerName || "client"} · ${rdv.prestation}` } : null}
       caisses={caisses}
       apercu={user.role === "gerant" && sp.apercu && caisses.some((c) => c.code === sp.apercu) ? sp.apercu : undefined}
