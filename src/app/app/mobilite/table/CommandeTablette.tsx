@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, Check, ChefHat, ChevronLeft, Minus, NotebookPen, Plus, Receipt, Send, Trash2, Users, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChefHat, ChevronLeft, Minus, NotebookPen, Plus, Printer, Receipt, Send, Trash2, Users, X } from "lucide-react";
 import { euros } from "@/lib/money";
 import type { GroupeOptions } from "@/lib/groupes-options";
 import { transfererTable } from "../../caisse/salle-actions";
@@ -102,6 +102,7 @@ export function CommandeTablette({ table, serveur, covers, lignesInit, discountC
       <header className="mob-bar">
         <button type="button" className="mob-btn" onClick={() => agir(() => enregistrerCommande(payload()), "plan")} disabled={occupe} title="Garder la commande et revenir au plan"><ChevronLeft size={22} /> Plan</button>
         <div className="mob-titre"><b>Table {table}</b><small><Users size={12} /> {covers ?? "–"} couverts · {serveur}{extra.addition === "demandee" ? " · addition demandée" : ""}</small></div>
+        <a className="mob-btn" href={`/app/caisse/salle/addition?table=${encodeURIComponent(table)}`} target="_blank" rel="noreferrer" title="Voir et imprimer l'addition"><Printer size={19} /> Voir l&apos;addition</a>
         <button type="button" className="mob-btn" onClick={() => setTransfert(true)} disabled={occupe}><ArrowLeftRight size={19} /> Transférer</button>
       </header>
       <div className="mob-corps">

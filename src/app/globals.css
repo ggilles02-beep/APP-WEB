@@ -3471,3 +3471,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .pay-multi .pm-pourboire { display: flex; align-items: center; gap: .4rem; margin-bottom: .5rem; }
 .pay-multi .pm-pourboire input { width: 6.5rem; }
 .pay-multi .pm-pourboire select { width: auto; }
+
+.mob-mode { background: #DCEBF7; color: #0E3A5F; border-radius: 10px; padding: .5rem .8rem; margin: .4rem 1rem; }
+.mob-btn.on { background: #F28C28; color: #fff; border-color: #F28C28; }
+.mob-table.src { outline: 3px solid #F28C28; }
+.mob-table .mob-resa { font-style: normal; font-size: .72rem; background: #DCEBF7; color: #0E3A5F; border-radius: 999px; padding: 1px 8px; margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mob-resas { max-width: 720px; width: 94vw; }
+.mob-resa-l { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid #e3eaf1; }
+.mob-resa-l span { flex: 1; }
