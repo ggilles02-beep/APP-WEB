@@ -124,3 +124,10 @@ logos, marques ni données réelles visibles.
 Les décisions détaillées (métiers, stock multi-dépôts, achats/négoce, étiquettes, licences,
 hors connexion, NF525…) sont dans la mémoire du projet. Les relire avant de toucher à un domaine,
 et y noter toute nouvelle décision de GYL.
+
+- **Mobilité (commande sur tablette)** : module `mobilite`. Restauration : plan de salle tactile, commande par
+  table (mêmes tickets de table que la caisse), options, envoi cuisine/bar (table `mobilite_bons`, écran
+  /app/mobilite/cuisine), addition = demande à la caisse, qui reste seule à encaisser. Détail et négoce :
+  variante commerciaux (client, encours, catalogue, remise plafonnée par le profil) qui crée devis ou
+  commande par `creerDoc` (circuit négoce). Services : jamais. Rien sur les tickets ni la chaîne NF525.
+  Pas de hors connexion pour Mobilité (v1).
