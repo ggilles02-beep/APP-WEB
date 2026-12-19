@@ -130,6 +130,7 @@ export const SOCIETE_TREE: SocGroup[] = [
         kind: "form",
         fields: [
           { key: "seuilAlerte", label: "Seuil d'alerte de stock bas", type: "number", def: 5, applied: true, hint: "Utilisé par le tableau de bord du stock." },
+          { key: "seuilMaxi", label: "Seuil d'alerte de stock maxi", type: "number", def: 0, applied: true, hint: "0 = pas de seuil maxi. Doit dépasser le seuil bas." },
           { key: "frontOffice", label: "Module Stock sur les caisses (demande de transfert, disponible magasin et central, sans prix d'achat)", type: "bool", def: true, applied: true },
           { key: "cycleInventaire", label: "Cycle des inventaires tournants (un article compté depuis moins de ce délai n'est pas reproposé)", type: "number", def: 90, suffix: "jours", applied: true },
           { key: "valorisation", label: "Méthode de valorisation", type: "select", options: ["Prix d'achat de la fiche article", "Prix moyen pondéré (PMP)", "Dernier prix d'achat"], def: "Prix d'achat de la fiche article" },

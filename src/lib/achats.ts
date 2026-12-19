@@ -85,7 +85,8 @@ export async function propositionsParFournisseur(tenant: { id: string; settings:
   for (const r of rows) {
     const own = typeof r.profile.seuilAlerte === "number" ? r.profile.seuilAlerte : null;
     const s = own ?? seuil;
-    const target = Math.max(1, s * 2);
+    const maxi = typeof r.profile.seuilMaxi === "number" ? r.profile.seuilMaxi : socNum(tenant.settings, "stock", "seuilMaxi");
+    const target = maxi > 0 ? Math.min(Math.max(1, s * 2), maxi) : Math.max(1, s * 2);
     const enCde = ordered.get(r.id) ?? 0;
     if (!r.active || !enVente(r.profile) || flag(r.profile, "exclureReassort") || (r.stock ?? 0) + enCde > s) continue;
     const f = fournisseurDe(r.profile) || "À préciser";

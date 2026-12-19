@@ -83,6 +83,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     fichier: "Choisis un fichier CSV.",
     "longueur-borne": "La longueur d'un code doit être comprise entre 3 et 10 chiffres.",
     "longueur-baisse": "Des codes existent déjà : leur longueur ne peut plus être réduite, seulement agrandie.",
+    "seuil-maxi": "Le seuil maxi doit être supérieur au seuil bas (ou 0 pour ne pas en avoir).",
     "tva-aucune": "Coche au moins un taux de TVA disponible.",
     "compte-borne": "La longueur des comptes doit être comprise entre 6 et 10 chiffres.",
     "compte-baisse": "La longueur des comptes ne peut plus être réduite, seulement agrandie.",

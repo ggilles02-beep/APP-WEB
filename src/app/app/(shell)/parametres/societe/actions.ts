@@ -55,6 +55,12 @@ export async function saveRubrique(f: FormData) {
     }
     if (change && f.get("confirmLongueur") !== "on") redirect(`${SOCIETE_BASE}/clients?err=longueur-confirm`);
   }
+  if (slug === "stock") {
+    // Seuil maxi : 0 = aucun ; sinon strictement au-dessus du seuil bas.
+    const bas = Number(str(f, "seuilAlerte").replace(",", ".")) || 0;
+    const maxi = Number(str(f, "seuilMaxi").replace(",", ".")) || 0;
+    if (maxi < 0 || (maxi > 0 && maxi <= bas)) redirect(`${SOCIETE_BASE}/stock?err=seuil-maxi`);
+  }
   await saveSettings(slug, found.rub.label, (s) => {
     const out: Record<string, string | number | boolean> = {};
     for (const fl of found.rub.fields ?? []) {

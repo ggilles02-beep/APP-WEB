@@ -15,7 +15,7 @@ export type ArticleRow = {
   categoryId: string; category: string; fournisseur: string; collection: string; rayon: string; famille: string; marque: string;
   sousFamille: string; saison: string;
   nature: string; division: string; unite: string; origine: string; tarif: string; motsCles: string;
-  priceCents: number; costCents: number | null; vatRate: number; revientCents: number | null; dernierRevientCents: number | null; stock: number | null; seuil: number;
+  priceCents: number; costCents: number | null; vatRate: number; revientCents: number | null; dernierRevientCents: number | null; stock: number | null; seuil: number; seuilMaxi: number;
   active: boolean; enVente: boolean; suspendu: boolean; ferme: boolean; temporaire: boolean;
   created: string; updated: string; values: string[]; dimVals: Record<number, string>; nbDecl: number; masque: string; nbMatch?: number;
   /** Désignation affichée dans les listes : celle du générique pour une déclinaison (sans le suffixe « M / Noir »). */
@@ -47,6 +47,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
   const grillesDim = grillesFor(s, metier);
   const codeListe = (items: { code: string; label: string }[], v: string) => { const l = splitValue(v).label.toLowerCase(); return items.find((x) => x.label.toLowerCase() === l)?.code ?? splitValue(v).code; };
   const seuil = socNum(s, "stock", "seuilAlerte");
+  const seuilMax = socNum(s, "stock", "seuilMaxi");
   const kids = new Map<string, typeof prods>();
   for (const k of prods) if (k.parentId) kids.set(k.parentId, [...(kids.get(k.parentId) ?? []), k]);
   const byId = new Map(prods.map((p) => [p.id, p]));
@@ -73,6 +74,7 @@ export async function articleRows(tenantId: string, s: TenantSettings, metier: s
       priceCents: p.priceCents, costCents: p.costCents, vatRate: p.vatRate, revientCents: typeof pr.revientCents === "number" ? pr.revientCents : null, dernierRevientCents: typeof pr.dernierRevientCents === "number" ? pr.dernierRevientCents : null,
       stock: ks.length ? ks.reduce((n, k) => n + (k.stock ?? 0), 0) : p.stock,
       seuil: typeof pr.seuilAlerte === "number" ? pr.seuilAlerte : seuil,
+      seuilMaxi: typeof pr.seuilMaxi === "number" ? pr.seuilMaxi : seuilMax,
       active: p.active, enVente: p.active && enVente(pr), suspendu: pr.suspendu === true, ferme: pr.ferme === true, temporaire: pr.temporaire === true,
       created: p.createdAt.toISOString().slice(0, 10), updated: (p.updatedAt ?? p.createdAt).toISOString().slice(0, 10),
       values: p.variant?.values ?? [], dimVals, nbDecl: ks.length, masque: typeof mq === "string" ? mq : "",

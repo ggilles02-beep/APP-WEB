@@ -963,6 +963,7 @@ export function ArticleForm({
               {metier === "detail" && <T p={p} n="garantieTexte" l="Conditions de garantie propres à l'article" />}
               <T p={p} n="refFournisseur" l="Référence chez le fournisseur" />
               <T p={p} n="seuilAlerte" l="Seuil d'alerte de stock propre à l'article" ph="Celui de la société si vide" />
+              <T p={p} n="seuilMaxi" l="Seuil d'alerte de stock maxi propre à l'article" ph="Celui de la société si vide" />
             </div>
           </fieldset>
           <fieldset>
