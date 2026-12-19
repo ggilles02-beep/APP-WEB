@@ -2759,6 +2759,8 @@ table.list tbody tr:hover td.tc-accent { background: rgba(245, 158, 11, .22); }
 .vit-fond { position: absolute; z-index: 0; right: 24px; top: 90px; width: min(34vw, 420px); height: auto; opacity: .12; pointer-events: none; animation: vit-flotte 9s ease-in-out infinite; }
 .vit > * { position: relative; z-index: 1; }
 .vit .vit-fond { position: absolute; z-index: 0; }
+/* Connexion et création d'espace : même fourmi, même place et même taille que sur l'accueil du logiciel (GYL 19 déc.) */
+.vit > .fond-fourmi { position: fixed; z-index: 0; }
 .vit-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1rem, 4vw, 3rem); max-width: 1240px; margin: 0 auto; }
 .vit-marque { display: inline-flex; align-items: center; gap: .6rem; color: #0e3a5f; text-decoration: none; }
 .vit-marque:hover { text-decoration: none; }

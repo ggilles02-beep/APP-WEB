@@ -181,7 +181,7 @@ if (MODE === "reinitialiser") {
 const ETAPES = ["Base de données", "Mise à jour des tables", "Espaces de démonstration", "Ouverture du logiciel"];
 const avancement = { etape: 0, erreur: "" };
 const pageAttente = (caisse) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>${caisse ? "Rivtek Front Office" : "Rivtek Back Office"}</title><link rel="icon" href="/favicon.ico"><style>
+<title>${caisse ? "Rivtek Gestion — Encaissement" : "Rivtek Gestion — Gestion commerciale"}</title><link rel="icon" href="/favicon.ico"><style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e3a5f;font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:#172033}
 main{width:min(460px,92vw);background:#fff;border-radius:18px;padding:28px 32px}h1{font-size:22px;margin:0 0 4px}p{margin:0;color:#475467}
 ol{list-style:none;margin:20px 0 4px;padding:0;display:grid;gap:10px}li{display:flex;align-items:center;gap:12px;color:#667085}

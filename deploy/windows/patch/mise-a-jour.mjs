@@ -229,7 +229,7 @@ async function revenir() {
   await restaurer(dossier);
   // La sauvegarde utilisée est retirée : un 2e retour remonterait à la mise à jour encore d'avant.
   await supprimer(dossier).catch(() => {});
-  dire(`Retour fait : ${infos.versionAvant}. Relancer Rivtek Gestion avec l'icône « Rivtek Back Office ».`);
+  dire(`Retour fait : ${infos.versionAvant}. Relancer Rivtek Gestion avec l'icône « Rivtek Gestion commerciale ».`);
   return 0;
 }
 

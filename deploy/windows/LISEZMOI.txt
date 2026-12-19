@@ -9,17 +9,17 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
 - Double-cliquer sur RivtekGestion-Demo-Setup.exe. Pas besoin d'être administrateur.
 - Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »
   puis « Exécuter quand même » (le programme n'est pas encore signé).
-- L'installation ne lance rien : démarrer ensuite avec l'icône « Rivtek Back Office »
+- L'installation ne lance rien : démarrer ensuite avec l'icône « Rivtek Gestion commerciale »
   du bureau. La fenêtre s'ouvre tout de suite sur une page d'attente, puis passe toute seule
   sur le logiciel. Le premier démarrage prend environ une minute (création de la base et des
   espaces de démonstration).
 
 2. DÉMARRER UNE DÉMO
-- Bureau > « Rivtek Back Office » : ouvre le back office dans sa propre fenêtre
+- Bureau > « Rivtek Gestion commerciale » : ouvre le back office dans sa propre fenêtre
   (sans barre d'adresse ni onglets ; F11 pour le plein écran).
-- Bureau > « Rivtek Front Office » : ouvre l'écran de caisse dans sa propre fenêtre, comme
+- Bureau > « Rivtek Encaissement » : ouvre l'écran de caisse dans sa propre fenêtre, comme
   un second poste. La première fois : se connecter, choisir la caisse, « Ouvrir la caisse ».
-  Plein écran : touche F11. Mode kiosque : menu Démarrer > Rivtek Gestion (démo) > « Rivtek Front Office (mode kiosque) ».
+  Plein écran : touche F11. Mode kiosque : menu Démarrer > Rivtek Gestion (démo) > « Rivtek Encaissement (mode kiosque) ».
 - Une petite fenêtre noire, réduite dans la barre des tâches, fait tourner le tout :
   la laisser ouverte pendant la démo (la fermer arrête le logiciel proprement).
 
