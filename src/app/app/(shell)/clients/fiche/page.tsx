@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { nomsCommerciaux } from "@/lib/vendeurs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,7 +23,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
     : undefined;
   if (id && !c) notFound();
   const loyalty = { ...DEFAULT_LOYALTY, ...tenant.settings.loyalty };
-  const fmtDate = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const fmtDate = (d: Date) => d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const sales = c
     ? await db.query.sales.findMany({
@@ -71,7 +72,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
           <div className="card stat"><div className="muted">Chiffre d&apos;affaires</div><div className="value">{euros(total)}</div></div>
           <div className="card stat"><div className="muted">Visites</div><div className="value">{visits}</div></div>
           <div className="card stat"><div className="muted">Panier moyen</div><div className="value">{euros(visits ? Math.round(total / visits) : 0)}</div></div>
-          <div className="card stat"><div className="muted">Dernière visite</div><div className="value" style={{ fontSize: "1.2rem" }}>{real[0] ? real[0].createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—"}</div></div>
+          <div className="card stat"><div className="muted">Dernière visite</div><div className="value" style={{ fontSize: "1.2rem" }}>{real[0] ? real[0].createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU }) : "—"}</div></div>
           {loyalty.enabled && (
             <div className="card stat">
               <div className="muted">Points fidélité</div>
@@ -114,7 +115,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
                 {sales.map((s) => (
                   <tr key={s.id} style={s.cancelsSaleId ? { color: "#dc2626" } : undefined}>
                     <td><Link href={`/app/ventes/${s.id}`}>N° {s.number}</Link>{s.cancelsSaleId && " (annulation)"}</td>
-                    <td>{s.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
+                    <td>{s.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td>
                     <td className="num">{euros(s.totalCents)}</td>
                   </tr>
                 ))}
@@ -130,7 +131,7 @@ export default async function FicheClient({ searchParams }: { searchParams: Prom
                     <td>{b.label}</td>
                     <td className="num">{b.qty.toLocaleString("fr-FR")}</td>
                     <td className="num">{euros(b.total)}</td>
-                    <td>{new Date(b.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
+                    <td>{new Date(b.last).toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td>
                   </tr>
                 ))}
                 {!bought.length && <tr><td colSpan={4} className="muted">Aucun article.</td></tr>}

@@ -1,5 +1,6 @@
 "use server";
 
+import { FUSEAU } from "@/lib/fuseau";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -24,7 +25,7 @@ async function loadSale({ user, tenant }: Ctx, id: string, action: string) {
   if (!droitsDe(user, tenant.settings, tenant.metier).action(action === "annulation" ? "annulation" : "corrections")) fail("Tu n'as pas le droit de corriger un ticket (voir Administration > Droits et autorisations)");
   // Date de verrouillage (Paramètres société > Dates et exercice) : plus aucune correction avant.
   const lock = socStr(tenant.settings, "dates", "verrouillage");
-  const day = sale.createdAt.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const day = sale.createdAt.toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   if (lock && day <= lock) fail(`Période verrouillée jusqu'au ${lock.split("-").reverse().join("/")} : ce ticket ne peut plus être corrigé`);
   return sale;
 }

@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 import { and, eq, like, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -48,7 +49,7 @@ export async function journaliserImpression(tenant: Tenant, user: { id: string; 
 /** Données du modèle « Facture » à partir du ticket (prix TTC du ticket ramenés en HT par ligne ; totaux par taux de TVA). */
 export function donneesFactureTicket(tenant: Tenant, d: Detail & { aff?: { libelleCourt: boolean; codeArticle: boolean; barresArticle: boolean }; refs?: Map<string, { sku: string; court: string; barres: string }> }, client: Client, rang: number, conditions: string[] = []): DocData {
   const { emetteur } = emetteurDe(tenant as never);
-  const jj = (x: Date) => x.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  const jj = (x: Date) => x.toLocaleDateString("fr-FR", { timeZone: FUSEAU });
   const c = coordonnees(client);
   const lignes = d.lines.map((l) => {
     const r = l.vatRate;

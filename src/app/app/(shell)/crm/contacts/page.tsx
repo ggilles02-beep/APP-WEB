@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { pool } from "@/db";
 import { requireRight } from "@/lib/auth";
@@ -48,7 +49,7 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
                 <td>{x.etab || "—"}</td>
                 <td>{x.etab || "—"}</td>
                 <td>{x.phone ?? ""}</td><td>{x.email ?? ""}</td><td className="num">{x.nb}</td><td className="num">{euros(x.ca)}</td>
-                <td>{x.last ? x.last.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—"}</td><td className="num">{x.inter}</td><td>{frDate(x.tache)}</td>
+                <td>{x.last ? x.last.toLocaleDateString("fr-FR", { timeZone: FUSEAU }) : "—"}</td><td className="num">{x.inter}</td><td>{frDate(x.tache)}</td>
               </tr>
             ))}
             {!r.rows.length && <tr><td colSpan={10} className="muted">Aucun contact.</td></tr>}

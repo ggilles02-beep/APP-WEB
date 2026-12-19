@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -12,7 +13,7 @@ export const STATUTS_SERIE: Record<string, { label: string; color: string; bg: s
   sorti: { label: "Sorti du stock", color: "#6b7280", bg: "#f3f4f6" },
 };
 export const seriesActives = (s: TenantSettings) => s.modules?.series === true;
-const maintenant = () => new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const maintenant = () => new Date().toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export const evt = (type: SerieEvenement["type"], ref: string, par?: string, detail?: string): SerieEvenement => ({ date: maintenant(), type, ref, par, ...(detail ? { detail } : {}) });
 
 /** Numéros saisis ou scannés : un par ligne (ou séparés par des virgules / points-virgules), sans doublon. */

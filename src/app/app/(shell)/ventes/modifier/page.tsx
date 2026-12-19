@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { libellePaiement } from "@/lib/modes-paiement";
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
@@ -56,7 +57,7 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
             {liste.map((r) => (
               <tr key={r.id} className={sale?.id === r.id ? "sel" : ""}>
                 <td><Link href={lien(r.number)} data-pleine-page>N° {r.number}</Link></td>
-                <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                <td>{r.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                 <td>{crit.caisses.find((c) => c.code === r.caisse)?.label ?? r.caisse}</td>
                 <td>{r.seller ?? "—"}</td>
                 {clients && <td>{r.customer ?? ""}</td>}
@@ -83,7 +84,7 @@ export default async function ModifierPage({ searchParams }: { searchParams: Pro
               <Link href={`/app/ventes/${sale.id}`}>Détail</Link>
             </div>
             <p className="muted">
-              {sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })} — {d.user?.name}
+              {sale.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU })} — {d.user?.name}
               {d.customer && <> — {d.customer.name}</>}
             </p>
             {sale.cancelsSaleId && <p className="badge" style={{ background: "#fef2f2", color: "#dc2626" }}>Ticket d&apos;annulation ({sale.extra.annulation})</p>}

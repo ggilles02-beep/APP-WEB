@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { contient } from "@/lib/recherche-texte";
 import { RechercheAssistee } from "@/components/RechercheAssistee";
@@ -17,7 +18,7 @@ export default async function Annonces({ searchParams }: { searchParams: Promise
   const rows = await db.query.annonces.findMany({ where: and(eq(schema.annonces.tenantId, tenant.id), sp.statut ? eq(schema.annonces.status, sp.statut) : undefined), orderBy: desc(schema.annonces.number), limit: 500 });
   const cmds = await db.query.purchaseOrders.findMany({ where: eq(schema.purchaseOrders.tenantId, tenant.id), columns: { id: true, number: true } });
   const nCmd = new Map(cmds.map((c) => [c.id, c.number]));
-  const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const auj = jour(new Date());
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -32,7 +33,7 @@ export default async function Annonces({ searchParams }: { searchParams: Promise
     const st = STATUTS_AL[a.status] ?? STATUTS_AL.annoncee;
     const qa = a.lines.reduce((s, l) => s + l.qty, 0), qr = a.lines.reduce((s, l) => s + l.recu, 0);
     return { id: a.id, href: `/app/achats/annonces/fiche?id=${a.id}`,
-      cells: { numero: refAl(a.number), date: a.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }), fournisseur: a.supplier, expedition: a.reference ?? "—", commande: a.orderId && nCmd.has(a.orderId) ? ref("C", nCmd.get(a.orderId)!) : "—",
+      cells: { numero: refAl(a.number), date: a.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU }), fournisseur: a.supplier, expedition: a.reference ?? "—", commande: a.orderId && nCmd.has(a.orderId) ? ref("C", nCmd.get(a.orderId)!) : "—",
         prevue: a.expectedDate ? a.expectedDate.split("-").reverse().join("/") : "—", annonce: qa.toLocaleString("fr-FR"), recu: qr.toLocaleString("fr-FR"), statut: st.label, actions: "" },
       brut: { annonce: qa, recu: qr }, tons: { statut: st.color },
       liens: ecrire && (a.status === "annoncee" || a.status === "partielle") ? { actions: { href: `/app/stock/receptions/fiche?annonce=${a.id}`, label: "Réceptionner" } } : undefined };

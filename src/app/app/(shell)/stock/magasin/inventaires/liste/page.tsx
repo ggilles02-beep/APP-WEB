@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { requireAction } from "@/lib/auth";
 import { articleRows } from "@/lib/recherche";
@@ -14,7 +15,7 @@ import { CocherTout } from "../../../inventaires/nouveau/CocherTout";
 import { creerInventaireCaisseSelection } from "../../inventaire-actions";
 
 type SP = Record<string, string | undefined>;
-const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 
 /** Liste des articles d'un nouvel inventaire en caisse : mêmes critères que le back office, limitée au dépôt de la caisse, sans prix. */
 export default async function ListeInventaireCaisse({ searchParams }: { searchParams: Promise<SP> }) {

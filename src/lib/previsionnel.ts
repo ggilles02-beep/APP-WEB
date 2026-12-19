@@ -1,3 +1,4 @@
+import { debutDuJour, FUSEAU } from "@/lib/fuseau";
 import { delaisFournisseurs } from "@/lib/delai-fournisseur";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
@@ -101,7 +102,7 @@ export function etabsDe(s: TenantSettings) {
   return { list, principal, nom: (c: string) => (c ? list.find((e) => e.code === c)?.name ?? c : "Consolidé (tous)") };
 }
 
-const jourParis = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const jourParis = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 const moisDe = (d: Date | string, annee: number) => {
   const j = typeof d === "string" ? d : jourParis(d);
   return Number(j.slice(0, 4)) === annee ? Number(j.slice(5, 7)) - 1 : -1;
@@ -256,7 +257,7 @@ export async function realise(t: { id: string; settings: TenantSettings }, annee
     if (m >= 0) E(principal).decaiss_fourn[m] += (f.type === "facture" ? 1 : -1) * f.totalTtcCents;
   }
   // Stock en fin de mois (au prix d'achat) : stock actuel − mouvements postérieurs à la fin du mois.
-  const fins = Array.from({ length: 12 }, (_, m) => new Date(Date.UTC(annee, m + 1, 1) - 3600000));
+  const fins = Array.from({ length: 12 }, (_, m) => new Date(debutDuJour(new Date(Date.UTC(annee, m + 1, 1)).toISOString().slice(0, 10)).getTime() - 1));
   const ecoules = moisEcoules(annee);
   const cout = new Map(prods.map((p) => [p.id, p.costCents ?? 0]));
   const enfants = new Set(prods.filter((p) => p.parentId).map((p) => p.parentId!));

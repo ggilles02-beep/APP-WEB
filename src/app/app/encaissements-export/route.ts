@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { libellePaiement } from "@/lib/modes-paiement";
 import { perimetreVentes, ticketsDuPerimetre } from "@/lib/ventes-perimetre";
 import { requireUser } from "@/lib/auth";
@@ -19,8 +20,8 @@ export async function GET(req: Request) {
     ["Date", "Heure", "Ticket", "Moyen de paiement", "Montant", "Vendeur", "Client", "Table", "Statut"].join(";"),
     ...rows.map((r) =>
       [
-        r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }),
-        r.createdAt.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }),
+        r.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU }),
+        r.createdAt.toLocaleTimeString("fr-FR", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" }),
         String(r.number),
         libellePaiement(tenant.settings, r.method),
         (r.amount / 100).toFixed(2).replace(".", ","),

@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
@@ -19,7 +20,7 @@ import { RepriseSource } from "@/components/RepriseSource";
 import { sourceAchat } from "@/lib/achats-copie";
 import { avoirsDeja, restesApres } from "@/lib/avoirs-reste";
 
-const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const auj = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 
 /** Facture fournisseur : génération depuis une ou plusieurs réceptions (affectation des quantités), puis consultation. */
 export default async function FicheFactureFournisseur({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

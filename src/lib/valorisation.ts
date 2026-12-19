@@ -1,3 +1,4 @@
+import { finDuJour } from "@/lib/fuseau";
 import type { TenantSettings } from "./metiers";
 import "server-only";
 import { eq } from "drizzle-orm";
@@ -36,7 +37,7 @@ export async function valorisationArticles(tenantId: string, opts: { date?: stri
     opts.date ? prixADate(tenantId, opts.date) : Promise.resolve(null),
   ]);
   // À une date passée : seules les réceptions et calculs de revient déjà faits ce jour-là comptent.
-  const fin = opts.date ? new Date(`${opts.date}T23:59:59.999+01:00`) : null;
+  const fin = opts.date ? finDuJour(opts.date) : null;
   const recs = fin ? recs0.filter((r) => r.createdAt <= fin).map((r) => ({ ...r, revient: r.revient && r.revient.date <= opts.date! ? r.revient : null })) : recs0;
   recs.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const pa = new Map<string, { q: number; v: number; dernier: number }>();

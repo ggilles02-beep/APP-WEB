@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -23,7 +24,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
   const { tenant, d } = await requireUser();
   if (!d.gerant && !d.action("reservationCaisse")) return <p className="error">Tu n&apos;as pas le droit de consulter les réservations.</p>;
   const sp = await searchParams;
-  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const du = sp.du ?? auj, au = sp.au ?? auj;
   await expirerReservations(tenant.id);
   const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
@@ -32,7 +33,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
   const nomEtab = (code: string) => per.etablissements.find((e) => e.code === code)?.name ?? code;
   const all = await db.query.reservationsClients.findMany({ where: eq(schema.reservationsClients.tenantId, tenant.id), orderBy: desc(schema.reservationsClients.number), limit: 2000 });
   const q = (sp.q ?? "").trim().toLowerCase();
-  const jourDe = (x: Date) => x.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const jourDe = (x: Date) => x.toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const rows = all.filter((r) => per.garde(etabDe(r.caisseCode)) && (!per.caisse || r.caisseCode === per.caisse)
     && (!du || jourDe(r.createdAt) >= du) && (!au || jourDe(r.createdAt) <= au) && (!sp.statut || r.status === sp.statut) && (!sp.client || contient(r.customerName, sp.client))
     && (!q || refResa(r.number).toLowerCase().includes(q) || r.lines.some((l) => l.name.toLowerCase().includes(q) || (l.sku ?? "").toLowerCase().includes(q))));

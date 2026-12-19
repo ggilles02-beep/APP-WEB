@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { requireRight } from "@/lib/auth";
 import { socNum } from "@/lib/societe";
@@ -119,7 +120,7 @@ export default async function StockDisponible({ searchParams }: { searchParams: 
       collection: a?.collection ?? "", fournisseur: a?.fournisseur ?? "", unite: a?.unite ?? "",
       stock: qte(s), seuil: qte(a?.seuil ?? LOW_STOCK), transit: dp.get("transit") ? qte(dp.get("transit")!) : "",
       attendu: attendu.get(r.id) ? qte(attendu.get(r.id)!) : "",
-      dernierMvt: dernier.get(r.id) ? dernier.get(r.id)!.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "",
+      dernierMvt: dernier.get(r.id) ? dernier.get(r.id)!.toLocaleDateString("fr-FR", { timeZone: FUSEAU }) : "",
       pv: euros(r.price), pvht: euros(Math.round(r.price / (1 + r.vatRate / 10000))), pa: r.cost != null ? euros(r.cost) : "—",
       pr: f(pr.revientCents), dernierPr: f(pr.dernierRevientCents), valA: r.valueCost != null ? euros(r.valueCost) : "—", valV: euros(r.valueSale),
     };

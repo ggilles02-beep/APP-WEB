@@ -310,6 +310,8 @@ async function demarrer() {
     HOSTNAME: SERVEUR_RESEAU ? "0.0.0.0" : "127.0.0.1",
     // Réseau local en http (pas de certificat) : cookie de session sans l'attribut Secure.
     ...(SERVEUR_RESEAU ? { COOKIE_NON_SECURISE: "1" } : {}),
+    // La caisse suit l'heure du PC : tickets, début de la journée, périodes (GYL 19 déc.).
+    CAISSE_FUSEAU: process.env.CAISSE_FUSEAU || Intl.DateTimeFormat().resolvedOptions().timeZone,
     // Active « Quitter et arrêter le serveur » dans l'appli (elle appelle <url>/arreter, géré plus haut).
     // Pas sur un serveur : une caisse du réseau ne doit pas pouvoir arrêter le serveur central.
     ...(SERVEUR_RESEAU ? {} : { CAISSE_CONTROLE_URL: `http://127.0.0.1:${conf.portControle}` }),

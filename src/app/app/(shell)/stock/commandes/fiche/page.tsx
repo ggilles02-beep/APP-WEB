@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { TiersPlus } from "@/components/TiersPlus";
 import { taxesNature } from "@/lib/taxes-pieces";
 import Link from "next/link";
@@ -77,7 +78,7 @@ export default async function FicheCommande({ searchParams }: { searchParams: Pr
           {(o.status === "brouillon" || o.status === "envoyee") && (
             <form action={statutCommande}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="statut" value="annulee" /><button className="btn btn-danger">Annuler la commande</button></form>
           )}
-          <span className="muted" style={{ alignSelf: "center" }}>Créée le {o.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} par {o.createdBy}</span>
+          <span className="muted" style={{ alignSelf: "center" }}>Créée le {o.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })} par {o.createdBy}</span>
         </div>
       )}
     </>

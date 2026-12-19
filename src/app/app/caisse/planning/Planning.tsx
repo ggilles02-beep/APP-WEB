@@ -1,5 +1,6 @@
 "use client";
 
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Wallet, X } from "lucide-react";
@@ -35,7 +36,7 @@ export function Planning(props: {
     setPresta(e.productId ?? "");
     setDuree(e.duration ?? pr?.duree ?? conf.pas);
   };
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const block = (r: Rdv) => {
     const st = RDV_STATUTS[r.status] ?? RDV_STATUTS.prevu;
     return (

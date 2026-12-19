@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -53,7 +54,7 @@ export default async function Contact360({ searchParams }: { searchParams: Promi
         <div className="card stat"><div className="muted">CA</div><div className="value">{euros(ca)}</div></div>
         <div className="card stat"><div className="muted">Achats</div><div className="value">{ventes.rows.length}</div></div>
         <div className="card stat"><div className="muted">Panier moyen</div><div className="value">{ventes.rows.length ? euros(Math.round(ca / ventes.rows.length)) : "—"}</div></div>
-        <div className="card stat"><div className="muted">Dernier achat</div><div className="value">{ventes.rows[0] ? ventes.rows[0].created_at.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—"}</div></div>
+        <div className="card stat"><div className="muted">Dernier achat</div><div className="value">{ventes.rows[0] ? ventes.rows[0].created_at.toLocaleDateString("fr-FR", { timeZone: FUSEAU }) : "—"}</div></div>
         <div className="card stat"><div className="muted">Points fidélité</div><div className="value">{c.loyaltyPoints}</div></div>
         <div className="card stat"><div className="muted">Consentement</div><div className="value">{c.marketingConsent ? "Oui" : "Non"}</div></div>
       </div>
@@ -105,7 +106,7 @@ export default async function Contact360({ searchParams }: { searchParams: Promi
         <thead><tr><th>Date</th><th>Type</th><th>Objet</th><th>Détail</th><th className="num">Montant</th></tr></thead>
         <tbody>
           {evts.map((e, i) => (
-            <tr key={i}><td>{e.quand.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td><td>{e.type}</td><td>{e.href ? <Link href={e.href}>{e.texte}</Link> : e.texte}</td><td>{e.detail}</td><td className="num">{e.montant !== undefined ? euros(e.montant) : ""}</td></tr>
+            <tr key={i}><td>{e.quand.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td><td>{e.type}</td><td>{e.href ? <Link href={e.href}>{e.texte}</Link> : e.texte}</td><td>{e.detail}</td><td className="num">{e.montant !== undefined ? euros(e.montant) : ""}</td></tr>
           ))}
           {!evts.length && <tr><td colSpan={5} className="muted">Aucun historique.</td></tr>}
         </tbody>

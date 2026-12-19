@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -28,7 +29,7 @@ export default async function PieceEnLecture({ searchParams }: { searchParams: P
   type Ligne = { productId: string; qty: number; costCents: number | null; info?: string; ecoCents?: number | null };
   let titre = "", numero = "", statut = "", fournisseur = "", date = "", reference = "", refLabel = "Référence fournisseur", prevue = "", note = "", doc = "", nature: NatureDoc = "achat_commande", qtyLabel = "Quantité", infoLabel: string | undefined;
   let lignes: Ligne[] = [], pied: unknown, infos: { etablissement?: string; commercial?: string; refInterne?: string; devise?: string } = {};
-  const jour = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const jour = (d: Date) => d.toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   if (sp.type === "commande") {
     const o = await db.query.purchaseOrders.findFirst({ where: and(eq(schema.purchaseOrders.id, id), eq(schema.purchaseOrders.tenantId, T)) });
     if (!o) notFound();

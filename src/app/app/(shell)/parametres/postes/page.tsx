@@ -1,10 +1,11 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { requireManager } from "@/lib/auth";
 import { caissesFor } from "@/lib/metiers";
 import { currentPoste } from "@/lib/poste";
 import { declarePoste, removePoste, updatePoste } from "../actions";
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default async function Postes({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const { tenant } = await requireManager();

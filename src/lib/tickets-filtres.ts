@@ -1,5 +1,6 @@
 // Critères de sélection des tickets communs aux écrans de Vente détail (GYL 11 déc.) :
 // période (jour par défaut), établissements, caisse, vendeur, client, n° de ticket.
+import { FUSEAU } from "@/lib/fuseau";
 import { refTicket } from "@/lib/numerotation-caisse";
 import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -9,7 +10,7 @@ import { etabVente } from "./ventes-etab";
 import { perimetreVentes, type Perimetre } from "./ventes-perimetre";
 import type { Droits } from "./droits";
 
-const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 const valide = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined);
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 

@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { dateFr } from "@/lib/dates";
 import Link from "next/link";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
@@ -20,7 +21,7 @@ export default async function GarantiesPage({ searchParams }: { searchParams: Pr
   const { tenant, d } = await requireUser();
   if (!d.gerant && !d.action("garanties")) return <p className="error">Tu n&apos;as pas le droit de consulter les garanties.</p>;
   const sp = await searchParams;
-  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const alerte = socNum(tenant.settings, "articles", "garantieAlerteJours") || 30;
   const statut = sp.statut ?? "encours";
   const l = schema.saleLines, s = schema.sales;

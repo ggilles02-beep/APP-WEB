@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { proprietaireId } from "@/lib/maintenance";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -20,7 +21,7 @@ export default async function ModulePage({ params }: { params: Promise<{ key: st
   const mod = modules.find((m) => m.key === key);
   if (key === "clients") redirect("/app/module/data"); // module Clients fondu dans Data
   if (!mod) { if (["encaissement", "gestion", "stock", "statistiques", "data", "parametres", "administration", "crm"].includes(key)) redirect("/app?refus=1"); notFound(); }
-  const today = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const today = new Date().toLocaleDateString(LOCALE[lang], { timeZone: FUSEAU, weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   return (
     <>

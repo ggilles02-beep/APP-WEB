@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -63,7 +64,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 <td>{r.email}</td>
                 <td className="num">{r.visits}</td>
                 <td className="num">{euros(r.total)}</td>
-                <td>{r.last ? new Date(r.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "—"}</td>
+                <td>{r.last ? new Date(r.last).toLocaleDateString("fr-FR", { timeZone: FUSEAU }) : "—"}</td>
                 {tenant.settings.loyalty?.enabled && <td className="num">{r.points}</td>}
                 <td>{r.consent ? "✅" : "—"}</td>
               </tr>

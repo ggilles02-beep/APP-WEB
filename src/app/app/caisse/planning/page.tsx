@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { redirect } from "next/navigation";
 import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -12,7 +13,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const s = tenant.settings;
   if (!s.modules.planning) redirect("/app/caisse");
   const sp = await searchParams;
-  const jour = /^\d{4}-\d{2}-\d{2}$/.test(sp.jour ?? "") ? sp.jour! : new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const jour = /^\d{4}-\d{2}-\d{2}$/.test(sp.jour ?? "") ? sp.jour! : new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const vue = sp.vue === "semaine" ? "semaine" : "jour";
   const d = new Date(jour + "T12:00:00Z");
   const lundi = new Date(d); lundi.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));

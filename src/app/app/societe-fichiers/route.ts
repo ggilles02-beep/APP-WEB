@@ -1,3 +1,5 @@
+import { FUSEAU } from "@/lib/fuseau";
+import { FUSEAU_SQL } from "@/lib/fuseau-sql";
 import { libellePaiement } from "@/lib/modes-paiement";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -31,10 +33,10 @@ export async function GET(req: Request) {
   const S = schema.sales;
   const inPeriod = [
     eq(S.tenantId, tenant.id),
-    sql`${S.createdAt} >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris'`,
-    sql`${S.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`,
+    sql`${S.createdAt} >= (${du}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL}`,
+    sql`${S.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE ${FUSEAU_SQL}`,
   ];
-  const dayOf = sql<string>`to_char(${S.createdAt} AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')`;
+  const dayOf = sql<string>`to_char(${S.createdAt} AT TIME ZONE ${FUSEAU_SQL}, 'YYYY-MM-DD')`;
 
   if (type === "modele-articles")
     return file(csv([["nom", "reference", "prix_ttc", "tva", "categorie", "stock", "prix_achat"], ["T-shirt coton", "TS001", "19,90", "20", "Vêtements", "12", "7,50"]]), "modele_articles.csv");
@@ -86,7 +88,7 @@ export async function GET(req: Request) {
       csv([
         ["ticket", "date", "heure", "total_ttc", "tva", "total_ht", "remise", "vendeur", "client", "annule_ticket", "cloture"],
         ...rows.map(({ s, seller, customer }) => [
-          s.number, s.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }), s.createdAt.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }),
+          s.number, s.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU }), s.createdAt.toLocaleTimeString("fr-FR", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" }),
           num(s.totalCents), num(s.vatCents), num(s.totalCents - s.vatCents), num(s.discountCents), seller ?? "", customer ?? "", s.cancelsSaleId ? "oui" : "", s.closureId ? "oui" : "non",
         ]),
       ]),
@@ -105,7 +107,7 @@ export async function GET(req: Request) {
     return file(
       csv([
         ["ticket", "date", "reference", "article", "quantite", "prix_unitaire_ttc", "remise", "total_ttc", "taux_tva"],
-        ...rows.map((r) => [r.number, r.at.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }), r.sku ?? "", r.l.label, String(r.l.quantity).replace(".", ","), num(r.l.unitPriceCents), num(r.l.discountCents), num(r.l.totalCents), r.l.vatRate / 100]),
+        ...rows.map((r) => [r.number, r.at.toLocaleDateString("fr-FR", { timeZone: FUSEAU }), r.sku ?? "", r.l.label, String(r.l.quantity).replace(".", ","), num(r.l.unitPriceCents), num(r.l.discountCents), num(r.l.totalCents), r.l.vatRate / 100]),
       ]),
       `lignes_${du}_${au}.csv`,
     );
