@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 // Dates de péremption (GYL 10 déc.) : un lot par ligne de réception d'un article périssable.
 // Début du lot = date d'achat (réception) ; fin = DLC saisie sur la ligne, sinon début + durée de conservation de la fiche.
@@ -14,7 +15,7 @@ export type LotDlc = {
   debut: string; dlc: string | null; saisie: boolean; qty: number; restant: number; jours: number | null; etat: "perime" | "alerte" | "ok" | "sans";
 };
 
-const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const jour = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: FUSEAU });
 const plusJours = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const ecart = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
 

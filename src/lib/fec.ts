@@ -1,3 +1,5 @@
+import { FUSEAU_SQL } from "@/lib/fuseau-sql";
+import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -38,7 +40,7 @@ export const journalLib = (r: FecReglages, code: string) => JOURNAUX_LIB(r)[code
 
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const ymd = (iso: string) => iso.replace(/-/g, "");
-const parisDate = (d: Date | string) => new Date(d).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const parisDate = (d: Date | string) => new Date(d).toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 
 export async function construireFec(tenantId: string, settings: TenantSettings, du: string, au: string): Promise<ResultatFec> {
   const c = comptesFor(settings);
@@ -67,9 +69,9 @@ export async function construireFec(tenantId: string, settings: TenantSettings, 
   // ---------- 1. Ventes de caisse : une écriture par jour (centralisation journalière, détail dans les tickets) ----------
   {
     const S = schema.sales;
-    const jour = sql<string>`to_char(${S.createdAt} AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')`;
+    const jour = sql<string>`to_char(${S.createdAt} AT TIME ZONE ${FUSEAU_SQL}, 'YYYY-MM-DD')`;
     const ventes = await db.select({ id: S.id, jour, number: S.number, total: S.totalCents, arrondi: sql<string>`coalesce(${S.extra}->>'arrondi','0')` }).from(S)
-      .where(and(eq(S.tenantId, tenantId), sql`${S.createdAt} >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris'`, sql`${S.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`));
+      .where(and(eq(S.tenantId, tenantId), sql`${S.createdAt} >= (${du}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL}`, sql`${S.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE ${FUSEAU_SQL}`));
     stats.tickets = ventes.length;
     const jourDe = new Map(ventes.map((v) => [v.id, v.jour]));
     const ids = ventes.map((v) => v.id);
@@ -228,7 +230,7 @@ export async function construireFec(tenantId: string, settings: TenantSettings, 
   // ---------- 4. Opérations de caisse (entrées et sorties d'espèces ou autres modes) : compte d'attente en contrepartie ----------
   {
     const O = schema.operationsCaisse;
-    const ops = await db.select().from(O).where(and(eq(O.tenantId, tenantId), sql`${O.createdAt} >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris'`, sql`${O.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`)).orderBy(asc(O.createdAt));
+    const ops = await db.select().from(O).where(and(eq(O.tenantId, tenantId), sql`${O.createdAt} >= (${du}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL}`, sql`${O.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE ${FUSEAU_SQL}`)).orderBy(asc(O.createdAt));
     stats.operations = ops.length;
     ops.forEach((o, i) => {
       const jour = parisDate(o.createdAt);
@@ -265,8 +267,8 @@ export async function construireFec(tenantId: string, settings: TenantSettings, 
   if (sansAuxClient) controles.push({ niveau: "alerte", texte: `${sansAuxClient} pièce(s) client sans code auxiliaire (client non enregistré ou sans code) : le compte collectif est utilisé seul.` });
   if (sansAuxFourn) controles.push({ niveau: "alerte", texte: `${sansAuxFourn} pièce(s) fournisseur sans code auxiliaire (le fournisseur n'est pas rattaché par son nom dans Data > Fournisseurs).` });
   // Période verrouillée : tous les mois ayant des tickets doivent être clôturés (clôtures mensuelles NF525).
-  const mois = (await db.selectDistinct({ m: sql<string>`to_char(${schema.sales.createdAt} AT TIME ZONE 'Europe/Paris', 'YYYY-MM')` }).from(schema.sales)
-    .where(and(eq(schema.sales.tenantId, tenantId), sql`${schema.sales.createdAt} >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris'`, sql`${schema.sales.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`))).map((x) => x.m);
+  const mois = (await db.selectDistinct({ m: sql<string>`to_char(${schema.sales.createdAt} AT TIME ZONE ${FUSEAU_SQL}, 'YYYY-MM')` }).from(schema.sales)
+    .where(and(eq(schema.sales.tenantId, tenantId), sql`${schema.sales.createdAt} >= (${du}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL}`, sql`${schema.sales.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE ${FUSEAU_SQL}`))).map((x) => x.m);
   const faites = new Set((await db.select({ p: schema.cloturesPeriodiques.periode }).from(schema.cloturesPeriodiques).where(and(eq(schema.cloturesPeriodiques.tenantId, tenantId), eq(schema.cloturesPeriodiques.type, "mois")))).map((x) => x.p));
   const nonCloses = mois.filter((m) => !faites.has(m)).sort();
   const aujourdhui = parisDate(new Date());

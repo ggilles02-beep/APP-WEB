@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
@@ -66,7 +67,7 @@ export default async function FlashArticle({ searchParams }: { searchParams: Pro
         <tbody>
           {moves.map(({ m, user: u }) => (
             <tr key={m.id}>
-              <td>{m.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</td>
+              <td>{m.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, dateStyle: "short", timeStyle: "short" })}</td>
               <td>{MOVEMENT_LABELS[m.type] ?? m.type}</td>
               <td className="num" style={{ color: m.quantity < 0 ? "#dc2626" : "#059669" }}>{m.quantity > 0 ? "+" : ""}{m.quantity.toLocaleString("fr-FR")}</td>
               <td className="num">{m.stockAfter?.toLocaleString("fr-FR")}</td>

@@ -1,4 +1,5 @@
 "use server";
+import { FUSEAU } from "@/lib/fuseau";
 
 import { apercuNegoce } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
@@ -118,7 +119,7 @@ export async function enregistrerDoc(f: FormData) {
       const diff: string[] = [];
       for (const [pid, n] of apres) { const a = avant.get(pid); if (!a) diff.push(`+ ${n.name} ×${n.qty}`); else if (a.qty !== n.qty || a.priceCents !== n.priceCents || (a.remisePct || 0) !== (n.remisePct || 0)) diff.push(`${n.name} : ${a.qty}×${eur(a.priceCents)}${a.remisePct ? ` -${a.remisePct}%` : ""} → ${n.qty}×${eur(n.priceCents)}${n.remisePct ? ` -${n.remisePct}%` : ""} HT`); }
       for (const [pid, a] of avant) if (!apres.has(pid)) diff.push(`− ${a.name}`);
-      const echeance = (champs.dueDate ?? "") !== (d.dueDate ?? "") ? ` ; validité ${d.dueDate ?? "—"} → ${champs.dueDate ?? "—"}${d.dueDate && d.dueDate < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) ? " (devis expiré réactivé)" : ""}` : "";
+      const echeance = (champs.dueDate ?? "") !== (d.dueDate ?? "") ? ` ; validité ${d.dueDate ?? "—"} → ${champs.dueDate ?? "—"}${d.dueDate && d.dueDate < new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU }) ? " (devis expiré réactivé)" : ""}` : "";
       await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Devis ${refDoc("devis", d.number)} modifié par ${user.name}${communique ? ` (révision ${lettreRevision(rev + 1)}, à renvoyer au client)` : ""} : total ${eur(d.totalTtcCents)} → ${eur(t.ttc)} TTC${diff.length ? ` ; ${diff.join(" ; ")}` : ""}${echeance}` });
     }
     await maj(id, { ...champs, infos, status: statut, date: champs.date || d.date, lines: lines.map((l) => ({ ...l, done: 0 })), pied, totalHtCents: t.ht, totalTvaCents: t.tva, totalTtcCents: t.ttc });
@@ -371,7 +372,7 @@ export async function nouvelleVersionDevis(f: FormData) {
   const [src] = await docs(tenant.id, [id]);
   if (!src || src.type !== "devis" || src.infos?.remplacePar || src.status === "remplace") redirect(`${retour}?err=etat`);
   const rev = (src.infos?.revision ?? 0) + 1;
-  const nv = await creerDoc({ tenantId: tenant.id, user, type: "devis", customerId: src.customerId, customerName: src.customerName, customerRef: src.customerRef, date: undefined, dueDate: src.dueDate && src.dueDate >= new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) ? src.dueDate : undefined,
+  const nv = await creerDoc({ tenantId: tenant.id, user, type: "devis", customerId: src.customerId, customerName: src.customerName, customerRef: src.customerRef, date: undefined, dueDate: src.dueDate && src.dueDate >= new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU }) ? src.dueDate : undefined,
     lines: src.lines.map((l) => ({ ...l, done: 0 })), sourceIds: [src.id], note: src.note, stock: false, pied: src.pied, infos: { ...src.infos, revision: rev, versionDe: refDoc("devis", src.number), remplacePar: undefined } });
   const garde = ["vendu", "facture", "transforme", "refuse"].includes(src.status);
   await maj(src.id, { status: garde ? src.status : "remplace", infos: { ...src.infos, remplacePar: refDoc("devis", nv.number) } });

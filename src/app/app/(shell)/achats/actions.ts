@@ -1,4 +1,5 @@
 "use server";
+import { FUSEAU } from "@/lib/fuseau";
 
 import { delaisFournisseurs } from "@/lib/delai-fournisseur";
 import { apercuAchat } from "@/lib/apercu";
@@ -67,7 +68,7 @@ export async function dupliquerPiece(f: FormData) {
     const lines = src.lines.map((l) => ({ productId: l.productId, name: l.name, qty: l.qty, unitCostCents: l.unitCostCents ?? 0, vatRate: tva.get(l.productId) ?? 2000, receptionId: "", ...(l.ecoCents ? { ecoCents: l.ecoCents } : {}) }));
     const ht = lines.reduce((s, l) => s + Math.round(l.qty * l.unitCostCents) + Math.round(l.qty * (l.ecoCents ?? 0)), 0);
     const tv = lines.reduce((s, l) => s + Math.round((Math.round(l.qty * l.unitCostCents) * l.vatRate) / 10000), 0);
-    const jour = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+    const jour = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("fr-CA", { timeZone: FUSEAU });
     const [n] = await db.insert(schema.facturesFournisseurs).values({
       tenantId: T, type: cible, number, supplier: src.supplier, supplierRef: null, date: jour(0), dueDate: jour((await delaisFournisseurs(T, tenant.settings)).de(src.supplier)), lines,
       totalHtCents: ht, totalTvaCents: tv, totalTtcCents: ht + tv, sourceIds: [], note: `Copie de ${src.label}`, createdBy: user.name, infos: src.infos as typeof schema.facturesFournisseurs.$inferInsert.infos,

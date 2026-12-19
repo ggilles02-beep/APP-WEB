@@ -1,4 +1,5 @@
 "use server";
+import { FUSEAU } from "@/lib/fuseau";
 
 import { apercuAchat } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
@@ -197,7 +198,7 @@ export async function creerInventaire(f: FormData) {
     .values({
       tenantId: tenant.id, number, createdBy: user.name, type: total ? "total" : "tournant",
       label: str(f, "label").slice(0, 80) || [
-        `Inventaire du ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`,
+        `Inventaire du ${new Date().toLocaleDateString("fr-FR", { timeZone: FUSEAU })}`,
         cat && rows[0].category ? `catégorie ${rows[0].category}` : "",
         fournisseur ? `fournisseur ${fournisseur}` : "",
         famille ? `famille ${famille}` : "",
@@ -217,7 +218,7 @@ export async function creerInventaire(f: FormData) {
 export async function creerInventaireSelection(f: FormData) {
   const { user, tenant } = await requireManager();
   const total = str(f, "type") === "total";
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, "date")) ? str(f, "date") : new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   const ids = [...new Set(f.getAll("ids").map(String).filter(Boolean))];
   if (!total && !ids.length) redirect("/app/stock/inventaires/nouveau?err=vide");
   const P = schema.products;

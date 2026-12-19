@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // Tâches planifiées : types, fréquences et calcul de la prochaine exécution (heure de Paris, « AAAA-MM-JJ HH:MM »).
 export const TYPES_TACHE = {
   abonnements: { label: "Générer les factures d'abonnement échues", champs: [] as string[] },
@@ -13,7 +14,7 @@ export type Frequence = keyof typeof FREQUENCES;
 export const estFrequence = (f: unknown): f is Frequence => typeof f === "string" && f in FREQUENCES;
 export const JOURS_SEMAINE = ["", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
-export const maintenantParis = () => new Date().toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 16);
+export const maintenantParis = () => new Date().toLocaleString("sv-SE", { timeZone: FUSEAU }).slice(0, 16);
 const dateAjout = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const heureValide = (h: string) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(h) ? h : "07:00");
 

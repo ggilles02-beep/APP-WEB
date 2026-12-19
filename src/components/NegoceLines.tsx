@@ -1,4 +1,5 @@
 "use client";
+import { FUSEAU } from "@/lib/fuseau";
 
 import { useEffect, useState } from "react";
 import { conditionLigne, conditionsDuTiers, resumeGenerales, type ConditionsSaisie } from "@/lib/conditions";
@@ -47,7 +48,7 @@ export function NegoceLines({ products, initial, readOnly = false, infoLabel, pi
     if (!conditions) return;
     const lire = () => {
       setTiers(((document.getElementById(tiersInput) as HTMLInputElement | null)?.value ?? "").trim());
-      setDate(((document.getElementById(dateInput) as HTMLInputElement | null)?.value ?? "") || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }));
+      setDate(((document.getElementById(dateInput) as HTMLInputElement | null)?.value ?? "") || new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }));
     };
     lire();
     const ev = (e: Event) => { const id = (e.target as HTMLElement | null)?.id; if (id === tiersInput || id === dateInput) lire(); };

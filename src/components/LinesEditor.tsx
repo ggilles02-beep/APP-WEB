@@ -1,4 +1,5 @@
 "use client";
+import { FUSEAU } from "@/lib/fuseau";
 
 import { useEffect, useState } from "react";
 import { useHauteurDispo } from "@/components/useHauteur";
@@ -57,7 +58,7 @@ export function LinesEditor({
   }, []);
   const fournPiece = () => fp;
   const fournId = conditions?.noms?.[fp.toLowerCase()] ?? "";
-  const applicables = conditions && fournId ? conditionsDuTiers(conditions, fournId, new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" })) : [];
+  const applicables = conditions && fournId ? conditionsDuTiers(conditions, fournId, new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU })) : [];
   const avecCondition = (l: L): L => {
     const p = byId.get(l.productId);
     if (!p || !conditions) return l;

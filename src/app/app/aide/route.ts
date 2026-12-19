@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { pool } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { socBool } from "@/lib/societe";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
   if (!messages.length || messages[messages.length - 1].role !== "user") return rep("Pose ta question.", 400);
 
   // Quota du jour (par utilisateur) : comptage en base, il survit au redémarrage.
-  const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const jour = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const q = await pool.query<{ n: number }>(
     `insert into preferences (tenant_id, user_id, cle, valeur) values ($1, $2, $3, '{"n":1}'::jsonb)
      on conflict (tenant_id, user_id, cle) do update set valeur = jsonb_build_object('n', coalesce((preferences.valeur->>'n')::int, 0) + 1), updated_at = now()

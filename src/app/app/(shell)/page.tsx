@@ -1,3 +1,5 @@
+import { FUSEAU_SQL } from "@/lib/fuseau-sql";
+import { FUSEAU } from "@/lib/fuseau";
 import { proprietaireId } from "@/lib/maintenance";
 import Link from "next/link";
 import { and, eq, gte, sql } from "drizzle-orm";
@@ -29,10 +31,10 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   const [today] = await db
     .select({ count: sql<number>`count(*)::int`, total: sql<number>`coalesce(sum(${s.totalCents}),0)::int` })
     .from(s)
-    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, sql`(${todayParis()}::date)::timestamp AT TIME ZONE 'Europe/Paris'`)));
-  const hour = Number(new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris", hour: "numeric", hour12: false }));
+    .where(and(eq(s.tenantId, tenant.id), gte(s.createdAt, sql`(${todayParis()}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL}`)));
+  const hour = Number(new Date().toLocaleString("fr-FR", { timeZone: FUSEAU, hour: "numeric", hour12: false }));
   const firstName = user.name.split(/\s+/)[0];
-  const dateLongue = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const dateLongue = new Date().toLocaleDateString(LOCALE[lang], { timeZone: FUSEAU, weekday: "long", day: "numeric", month: "long", year: "numeric" });
   // Alerte de péremption (GYL 10 déc.) : affichée seulement s'il y a des lots à écouler.
   const dlcAlerte = d.page("/app/stock/dlc") !== "aucun" ? await lotsEnAlerte(tenant.id, tenant.settings) : [];
   const alertes = await alertesAccueil(tenant, (h) => d.page(h) !== "aucun");

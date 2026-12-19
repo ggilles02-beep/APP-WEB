@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -9,7 +10,7 @@ import { perimetreVentes } from "@/lib/ventes-perimetre";
 import { caissesFor } from "@/lib/metiers";
 import { etablissementDeCaisse } from "@/lib/depots-caisse";
 
-const fmt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
+const fmt = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 
 export default async function Historique({ searchParams }: { searchParams: Promise<{ ferme?: string; z?: string; etab?: string; caisse?: string }> }) {
   const { tenant, d: droits } = await requireUser();

@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { ExportTableau } from "@/components/ExportTableau";
 import Link from "next/link";
 import { requireManager } from "@/lib/auth";
@@ -19,7 +20,7 @@ const CRITERES = [
 ] as const;
 type Cle = (typeof CRITERES)[number][0];
 const liste = (v?: string) => (v ? v.split("|").filter(Boolean) : []);
-const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 
 export default async function ListeInventaire({ searchParams }: { searchParams: Promise<SP> }) {
   const { tenant } = await requireManager();

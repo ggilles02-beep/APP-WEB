@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 // Rubrique Administration › Tables : lecture des tables de la base, limitée aux données de l'entreprise connectée.
 import { sql, type SQL } from "drizzle-orm";
@@ -73,7 +74,7 @@ export async function lignes(t: TableDef, tenantId: string, o: { q?: string; tri
 /** Valeur lisible d'une cellule. */
 export function texteCellule(v: unknown): string {
   if (v === null || v === undefined) return "";
-  if (v instanceof Date) return v.toLocaleString("fr-FR", { timeZone: "Europe/Paris" });
+  if (v instanceof Date) return v.toLocaleString("fr-FR", { timeZone: FUSEAU });
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 }

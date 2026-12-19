@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { dateFr } from "@/lib/dates";
 import Link from "next/link";
 import { desc, and, eq } from "drizzle-orm";
@@ -31,7 +32,7 @@ export default async function DevisConsultation({ searchParams }: { searchParams
   const { tenant, d } = await requireUser();
   if (!d.gerant && !d.action("devisConsulter")) return <p className="error">Tu n&apos;as pas le droit de consulter les devis.</p>;
   const sp = await searchParams;
-  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const du = sp.du ?? auj, au = sp.au ?? auj;
   // Devis établis en magasin (caisse) seulement : les devis du négoce se consultent dans Vente négoce > Consultation (pièce Devis).
   const origine = "caisse";

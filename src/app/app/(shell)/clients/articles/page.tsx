@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq, ilike, inArray, isNotNull, sql } from "drizzle-orm";
@@ -57,7 +58,7 @@ export default async function ArticlesAchetes({ searchParams }: { searchParams: 
                 <td>{r.label}</td>
                 <td className="num">{r.qty.toLocaleString("fr-FR")}</td>
                 <td className="num">{euros(r.total)}</td>
-                <td>{new Date(r.last).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td>
+                <td>{new Date(r.last).toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={5} className="muted">Aucun achat de client identifié sur cette période.</td></tr>}

@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // CRM (GYL 12 déc.) : étapes du pipeline, relances, calculs communs.
 import type { TenantSettings } from "./metiers";
 import { socNum, socStr } from "./societe";
@@ -22,6 +23,6 @@ export function probaEtape(etapes: string[], etape: string): number {
 export const delaiInactif = (s: TenantSettings) => Math.max(1, socNum(s, "crm", "relanceInactif") || 90);
 export const delaiProspect = (s: TenantSettings) => Math.max(1, socNum(s, "crm", "relanceProspect") || 7);
 
-export const aujourdhui = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-export const plusJours = (j: number) => new Date(Date.now() + j * 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+export const aujourdhui = () => new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
+export const plusJours = (j: number) => new Date(Date.now() + j * 86400000).toLocaleDateString("sv-SE", { timeZone: FUSEAU });
 export const frDate = (d?: string | null) => (d ? d.split("-").reverse().join("/") : "—");

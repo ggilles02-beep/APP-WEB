@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { requireRight } from "@/lib/auth";
 import { euros } from "@/lib/money";
@@ -10,7 +11,7 @@ import { LigneClic } from "@/components/LigneClic";
 import { avoirsDeja, restesApres } from "@/lib/avoirs-reste";
 import { genererCommandeFournisseur, genererCommandes } from "../actions";
 
-const dateFr = (d: Date | string | null | undefined) => (d ? (typeof d === "string" ? d.split("-").reverse().join("/") : d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })) : "—");
+const dateFr = (d: Date | string | null | undefined) => (d ? (typeof d === "string" ? d.split("-").reverse().join("/") : d.toLocaleDateString("fr-FR", { timeZone: FUSEAU })) : "—");
 
 /** Génération des commandes fournisseurs : propositions de réassort regroupées par fournisseur principal. */
 export default async function Generation({ searchParams }: { searchParams: Promise<{ err?: string; bloc?: string; ok?: string }> }) {

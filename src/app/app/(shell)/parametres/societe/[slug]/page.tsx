@@ -1,3 +1,5 @@
+import { FUSEAU_SQL } from "@/lib/fuseau-sql";
+import { FUSEAU } from "@/lib/fuseau";
 import { codesExistants } from "@/lib/codes";
 import { tauxProposes, tvaDossier } from "@/lib/tva";
 import { famillesComptables, usageFamillesComptables } from "@/lib/familles-comptables";
@@ -581,8 +583,8 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
   const e = schema.events;
   const conds: SQL[] = [eq(e.tenantId, tenantId)];
   if (type) conds.push(eq(e.type, type));
-  if (du) conds.push(sql`${e.createdAt} >= (${du}::date)::timestamp AT TIME ZONE 'Europe/Paris'`);
-  if (au) conds.push(sql`${e.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`);
+  if (du) conds.push(sql`${e.createdAt} >= (${du}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL}`);
+  if (au) conds.push(sql`${e.createdAt} < ((${au}::date + 1))::timestamp AT TIME ZONE ${FUSEAU_SQL}`);
   const rows = await db.select().from(e).where(and(...conds)).orderBy(desc(e.createdAt)).limit(300);
   return (
     <>
@@ -603,7 +605,7 @@ async function Journal({ tenantId, sp }: { tenantId: string; sp: SP }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td style={{ whiteSpace: "nowrap" }}>{r.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                <td style={{ whiteSpace: "nowrap" }}>{r.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
                 <td><span className="badge">{EVENT_TYPES[r.type] ?? r.type}</span></td>
                 <td>{r.userName || "—"}</td>
                 <td>{r.message}</td>

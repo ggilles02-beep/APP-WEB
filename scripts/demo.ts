@@ -1,3 +1,4 @@
+import { FUSEAU } from "../src/lib/fuseau";
 // Crée trois commerces de démonstration (un par métier) avec des données fictives prêtes à montrer.
 // Usage : npm run db:demo   (l'installation Windows le lance au premier démarrage et après « Réinitialiser la démo »)
 // Toutes les données sont inventées : aucun nom, logo ni donnée réelle d'un tiers.
@@ -23,7 +24,7 @@ const CLIENTS = [
   { name: "Lucas Bernard", phone: "06 70 80 90 10", email: "" },
 ];
 
-const jour = (decalage = 0) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); };
+const jour = (decalage = 0) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d.toLocaleDateString("fr-CA", { timeZone: FUSEAU }); };
 
 /** Restauration : groupes d'options partagés (Administration > Articles) et propres à certains articles. */
 async function optionsRestauration(tenantId: string, settings: TenantSettings) {

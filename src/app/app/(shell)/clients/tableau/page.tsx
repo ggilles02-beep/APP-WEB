@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import Link from "next/link";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
@@ -17,7 +18,7 @@ export default async function ClientsTableau({ searchParams }: { searchParams: P
   const month = new Date(Date.now() - 30 * 86400_000);
   const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
   const fin = todayParis();
-  const debut = new Date(Date.now() - 30 * 86400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const debut = new Date(Date.now() - 30 * 86400_000).toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const ids = await ticketsDuPerimetre(tenant.id, tenant.settings, per, debut, fin);
   const dansEtab = ids ? (ids.length ? inArray(s.id, ids) : sql`false`) : undefined;
   const [counts] = await db

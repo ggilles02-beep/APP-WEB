@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { proprietaireId } from "@/lib/maintenance";
 import { DoubleClicFichiers } from "@/components/DoubleClicFichiers";
 import { FermerListes } from "@/components/FermerListes";
@@ -29,7 +30,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   // Affichage compact : choix de l'utilisateur sur cet appareil, sinon réglage par défaut du gérant (compact).
   const pref = (await cookies()).get("affichage")?.value;
   const compact = pref ? pref === "compact" : tenant.settings.company?.affichageCompact !== false;
-  const today = new Date().toLocaleDateString(LOCALE[lang], { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
+  const today = new Date().toLocaleDateString(LOCALE[lang], { timeZone: FUSEAU, weekday: "long", day: "numeric", month: "long" });
   const espaces = await espacesLies(user);
   const sv = user.role === "gerant" ? confSauvegarde(tenant.settings.company) : null;
   return (

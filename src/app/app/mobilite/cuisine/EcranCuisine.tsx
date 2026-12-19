@@ -1,4 +1,5 @@
 "use client";
+import { FUSEAU } from "@/lib/fuseau";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -29,7 +30,7 @@ export function EcranCuisine({ poste, bons }: { poste: "Cuisine" | "Bar"; bons: 
     connus.current = ids;
   }, [bons]);
   const attente = (at: string) => (now ? Math.max(0, Math.round((now - new Date(at).getTime()) / 60000)) : 0);
-  const hh = (at: string) => new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+  const hh = (at: string) => new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: FUSEAU });
   return (
     <div className="mob">
       <header className="mob-bar no-print">

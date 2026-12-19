@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // Base de test (GYL 10 déc. : « la base doit être alimentée avec un certain nombre d'articles et de documents
 // d'achat et de vente et de tickets »). Données fictives marquées (profile.baseTest, note « Base de test »)
 // pour pouvoir les retirer ; les tickets de caisse restent (inaltérabilité), leurs articles sont alors désactivés.
@@ -31,7 +32,7 @@ function alea(graine: number) {
   return { r, entre: (a: number, b: number) => a + Math.floor(r() * (b - a + 1)), un: <T,>(t: readonly T[]) => t[Math.floor(r() * t.length)] };
 }
 const ean13 = (base12: string) => { const s = [...base12].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0); return base12 + ((10 - (s % 10)) % 10); };
-const jourMoins = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); };
+const jourMoins = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("fr-CA", { timeZone: FUSEAU }); };
 const instant = (n: number, h: number) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, (h * 7) % 60, 0, 0); return d; };
 const maxNum = async (table: typeof schema.purchaseOrders | typeof schema.receptions, tenantId: string) =>
   ((await db.select({ n: sql<number>`coalesce(max(${table.number}), 0)::int` }).from(table).where(eq(table.tenantId, tenantId)))[0]?.n ?? 0);

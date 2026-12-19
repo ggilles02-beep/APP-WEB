@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { libelleGarantie } from "@/lib/garanties";
 import { libellePaiement } from "@/lib/modes-paiement";
 import { notFound } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const mise = miseChoisie(tenant.settings.company, sp.mise ?? model.mise);
   const data: TicketData = {
     header: model.header || tenant.name, duplicata: t.duplicata || undefined, shopLines: shopLines(tenant.settings), logoUrl: t.logoUrl, numero: refTicket(sale), numeroCode: sale.number,
-    date: t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }),
+    date: t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU }),
     vendeur: model.showSeller && t.user ? t.user.name : undefined, client: model.showCustomer && clientLignes(t) ? [clientLignes(t)!.nom, clientLignes(t)!.adresse].filter(Boolean).join(" · ") : undefined,
     infos: extraLines(sale.extra),
     lignes: t.lines.map((l) => {

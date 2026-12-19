@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -10,7 +11,7 @@ import { todayParis } from "@/lib/encaissements";
 import CashCount from "@/components/CashCount";
 import { ouvrirJournee } from "../actions";
 
-const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export default async function Ouverture({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string; caisse?: string; attente?: string }> }) {
   const { user, tenant } = await requireUser();

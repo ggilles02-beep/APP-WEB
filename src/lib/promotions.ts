@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // Promotions de la vente détail (GYL 10 déc., niveau C) : moteur de calcul commun à la caisse (affichage)
 // et au serveur (recordSale, qui fait foi). Aucun accès à la base ici : le fichier sert aussi dans le navigateur.
 
@@ -119,7 +120,7 @@ export function etatPromo(p: Pick<PromoDef, "actif" | "debut" | "fin">, jour: st
 // ---------- Contexte (heure de Paris) ----------
 export type Instant = { jour: string; dow: number; hm: string };
 export function instantParis(d = new Date()): Instant {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(d).map((p) => [p.type, p.value]));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: FUSEAU, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(d).map((p) => [p.type, p.value]));
   const dow = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday) + 1;
   return { jour: `${parts.year}-${parts.month}-${parts.day}`, dow, hm: `${parts.hour}:${parts.minute}` };
 }
