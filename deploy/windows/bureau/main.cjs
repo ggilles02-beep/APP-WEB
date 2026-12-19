@@ -18,7 +18,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
 const tls = require("node:tls");
-const { X509Certificate, createHmac, randomBytes } = require("node:crypto");
+const { X509Certificate, createHmac, randomBytes, randomInt } = require("node:crypto");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -336,7 +336,7 @@ function menuApplication() {
   const aide = [
     { label: "Mode d'emploi", click: () => shell.openPath(fs.existsSync(path.join(RACINE, "Guide-utilisation-Rivtek-Gestion.pdf")) ? path.join(RACINE, "Guide-utilisation-Rivtek-Gestion.pdf") : path.join(RACINE, "LISEZMOI.txt")) },
     { label: "Dossier des données et journaux", click: () => shell.openPath(DONNEES) },
-    ...(ROLE === "serveur" ? [{ label: "Appairer un poste de caisse…", click: afficherAppairage }] : []),
+    ...(ROLE === "serveur" ? [{ label: "Appairer un poste de caisse…", click: afficherAppairage }, { label: "Nouveau code d'appairage…", click: nouveauCode }, { label: "Retirer un poste de caisse…", click: retirerPoste }] : []),
     ...(CAISSE_HTTPS_LOCAL ? [{ label: "Appairer à nouveau le serveur…", click: reappairer }] : []),
     { type: "separator" },
     { label: "Outils techniques", accelerator: "Ctrl+Shift+I", click: (_m, w) => w?.webContents.toggleDevTools() },
@@ -377,6 +377,39 @@ function afficherAppairage() {
     message: a ? `Code d'appairage : ${a.code}` : "Serveur en cours de démarrage",
     detail: a ? `Sur le poste de caisse, à l'installation, choisir « Poste de caisse » et taper l'adresse :\n${a.adresses.join("\n") || "(pas de réseau)"}\n\nAu premier démarrage de la caisse, taper ce code. La liaison entre la caisse et ce serveur est chiffrée ; seuls les postes appairés y ont accès.\n\nPostes appairés : ${(a.postes ?? []).map((p) => p.nom).join(", ") || "aucun"}` : "Réessayer dans quelques secondes." });
 }
+// Serveur : nouveau code d'appairage (l'ancien ne sert plus ; les postes déjà appairés restent) et retrait d'un poste.
+const FICHIER_APPAIRAGE = path.join(DONNEES, "certificat", "appairage.json");
+function lireSecret() { try { return JSON.parse(fs.readFileSync(FICHIER_APPAIRAGE, "utf8")); } catch { return null; } }
+function ecrireSecret(a) {
+  fs.writeFileSync(FICHIER_APPAIRAGE, JSON.stringify(a, null, 2), { mode: 0o600 });
+  // Copie lisible par l'application (sans les jetons).
+  let pub = {};
+  try { pub = JSON.parse(fs.readFileSync(path.join(DONNEES, "appairage.json"), "utf8")); } catch { /* rien */ }
+  fs.writeFileSync(path.join(DONNEES, "appairage.json"), JSON.stringify({ ...pub, code: a.code, postes: a.postes.map(({ jeton, ...p }) => p) }, null, 2), { mode: 0o600 });
+}
+async function nouveauCode() {
+  const a = lireSecret();
+  if (!a) return;
+  const r = await dialog.showMessageBox({ type: "question", title: "Nouveau code d'appairage", message: "Remplacer le code d'appairage ?", detail: "L'ancien code ne permettra plus d'appairer une caisse. Les caisses déjà appairées continuent de fonctionner.", buttons: ["Remplacer le code", "Annuler"], defaultId: 0, cancelId: 1 });
+  if (r.response !== 0) return;
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  a.code = Array.from({ length: 12 }, () => A[randomInt(A.length)]).join("").match(/.{4}/g).join("-");
+  ecrireSecret(a);
+  dire("Nouveau code d'appairage créé.");
+  afficherAppairage();
+}
+async function retirerPoste() {
+  const a = lireSecret();
+  if (!a?.postes?.length) return dialog.showMessageBox({ type: "info", title: "Postes appairés", message: "Aucun poste de caisse appairé." });
+  const liste = a.postes.slice(0, 8);
+  const r = await dialog.showMessageBox({ type: "question", title: "Retirer un poste de caisse", message: "Quel poste ne doit plus accéder au serveur ?", detail: "Le poste retiré est refusé dans la minute ; il devra être appairé à nouveau avec le code.",
+    buttons: [...liste.map((p) => `${p.nom} (${p.adresse}, ${new Date(p.date).toLocaleDateString("fr-FR")})`), "Annuler"], cancelId: liste.length });
+  if (r.response >= liste.length) return;
+  const p = liste[r.response];
+  a.postes = a.postes.filter((x) => x.id !== p.id);
+  ecrireSecret(a);
+  dire(`Poste retiré : ${p.nom} (${p.adresse}).`);
+}
 async function reappairer() {
   if (await appairer(true)) for (const f of Object.values(fenetres)) f?.webContents.reload();
 }
@@ -385,7 +418,7 @@ function creerTray() {
   if (!img) return;
   tray = new Tray(img);
   tray.setToolTip(ROLE === "serveur" ? "Rivtek Gestion (serveur en marche)" : "Rivtek Gestion");
-  const lignes = ROLE === "serveur" ? [{ label: "Appairer un poste de caisse…", click: afficherAppairage }] : ROLE === "caisse" && CAISSE_HTTPS_LOCAL ? [{ label: "Appairer à nouveau le serveur…", click: reappairer }] : [];
+  const lignes = ROLE === "serveur" ? [{ label: "Appairer un poste de caisse…", click: afficherAppairage }, { label: "Nouveau code d'appairage…", click: nouveauCode }, { label: "Retirer un poste de caisse…", click: retirerPoste }] : ROLE === "caisse" && CAISSE_HTTPS_LOCAL ? [{ label: "Appairer à nouveau le serveur…", click: reappairer }] : [];
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Ouvrir la gestion commerciale", click: () => ouvrir({ caisse: false }) },
     { label: "Ouvrir l'encaissement", click: () => ouvrir({ caisse: true }) },

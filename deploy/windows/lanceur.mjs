@@ -517,7 +517,7 @@ async function ouvrirAccesChiffre(etape) {
     const h = createHash("sha256").update(j).digest("hex");
     return appairage.postes.some((p) => egal(p.jeton, h));
   };
-  setInterval(() => { try { appairage = lireAppairage(); } catch { /* rien */ } }, 30e3).unref(); // postes retirés à la main
+  setInterval(() => { try { appairage = lireAppairage(); } catch { /* rien */ } }, 10e3).unref(); // postes retirés ou nouveau code (application de bureau)
 
   const relais = https.createServer({ key: cle, cert, minVersion: "TLSv1.2", headersTimeout: 20e3, requestTimeout: 120e3 }, (req, res) => {
     const ip = req.socket.remoteAddress ?? "?";
