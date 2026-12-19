@@ -3338,3 +3338,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .trt-form input.court { width: 6.5rem !important; }
 .trt-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; align-items: center; }
 .trt-actions form { margin: 0; }
+/* Touches articles : prix et stock ne sont jamais coupés */
+.pos-product .foot { flex-wrap: wrap; min-width: 0; }
+.pos-product .foot small { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: clip; }
+.pos-grid.size-s .pos-product .foot, .pos-grid.size-xs .pos-product .foot { gap: .1rem .3rem; }
