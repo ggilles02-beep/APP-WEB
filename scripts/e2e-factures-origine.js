@@ -1,0 +1,38 @@
+// Origine Caisse / Négoce des factures dans la consultation négoce. Compte de test.
+const { chromium } = require("playwright");
+const { execFileSync } = require("child_process");
+const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
+const sql = (q) => execFileSync("psql", ["-h", "localhost", "-U", "caisse", "caisse", "-At", "-c", q], { env: { ...process.env, PGPASSWORD: "caisse" } }).toString().trim();
+let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" : "KO", n, d); };
+const CAP = "/mnt/project-files/caisse-web/captures/";
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); const p = await ctx.newPage();
+  await p.goto(base + "/connexion"); await p.fill("#email", email); await p.fill("#password", mdp);
+  await p.click("button:has-text('Se connecter')"); await p.waitForTimeout(2500);
+  const tenant = sql("select tenant_id from users where email='" + email + "'");
+  const prod = sql(`select id from products where tenant_id='${tenant}' and name='Article auto' and parent_id is null and stock>5 limit 1`);
+  const num = +sql(`select coalesce(max(number),0)+1 from pieces_vente where tenant_id='${tenant}' and nature='devis'`);
+  const ligne = JSON.stringify([{ productId: prod, name: "Article auto", sku: null, qty: 1, priceCents: 417, vatRate: 2000, remisePct: 0, done: 0 }]).replace(/'/g, "''");
+  const did = sql(`insert into pieces_vente (tenant_id, nature, number, status, customer_name, date, due_date, lines, total_ht_cents, total_tva_cents, total_ttc_cents, created_by, infos) values ('${tenant}','devis',${num},'envoye','Client Origine Test',to_char(now(),'YYYY-MM-DD'),to_char(now()+interval '30 days','YYYY-MM-DD'),'${ligne}'::jsonb,417,83,500,'Démo','{"origine":"caisse","caisse":"Comptoir"}') returning id`).split("\n")[0];
+  await p.goto(base + `/app/ventes/devis/facturer?id=${did}`); await p.click("button:has-text('Générer la facture')"); await p.waitForTimeout(3500);
+  const fo = sql(`select infos->>'origine' from pieces_vente where tenant_id='${tenant}' and nature='facture' and customer_name='Client Origine Test' order by created_at desc limit 1`);
+  v("facture issue du devis de caisse : origine caisse", fo === "caisse", fo);
+  const n2 = +sql(`select coalesce(max(number),0)+1 from pieces_vente where tenant_id='${tenant}' and nature='facture'`);
+  sql(`insert into pieces_vente (tenant_id, nature, number, status, customer_name, date, lines, total_ht_cents, total_tva_cents, total_ttc_cents, created_by, infos) values ('${tenant}','facture',${n2},'a_regler','Client Négoce Origine',to_char(now(),'YYYY-MM-DD'),'[]'::jsonb,1000,0,1000,'Démo','{"origine":"negoce"}')`);
+  await p.goto(base + "/app/negoce/consultation?type=facture"); await p.waitForTimeout(1200);
+  let t = await p.locator("table.pieces-table").innerText();
+  v("liste : les deux origines visibles", /Caisse/.test(t) && /Négoce/.test(t));
+  await p.screenshot({ path: CAP + "factures-origine-1366.png" });
+  await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(400); await p.screenshot({ path: CAP + "factures-origine-1920.png" });
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.goto(base + "/app/negoce/consultation?type=facture&origine=caisse"); await p.waitForTimeout(1000);
+  t = await p.locator("table.pieces-table").innerText();
+  v("filtre Caisse : seulement caisse", /Client Origine Test/.test(t) && !/Client Négoce Origine/.test(t));
+  await p.goto(base + "/app/negoce/consultation?type=facture&origine=negoce"); await p.waitForTimeout(1000);
+  t = await p.locator("table.pieces-table").innerText();
+  v("filtre Négoce : seulement négoce", /Client Négoce Origine/.test(t) && !/Client Origine Test/.test(t));
+  await p.goto(base + "/app/ventes"); await p.waitForTimeout(1000);
+  v("page tickets charge", (await p.locator("body").innerText()).includes("Ticket"));
+  sql(`delete from pieces_vente where tenant_id='${tenant}' and customer_name in ('Client Négoce Origine')`);
+  console.log(ko ? `${ko} KO` : "TOUT OK"); await b.close(); process.exit(0);
+})();

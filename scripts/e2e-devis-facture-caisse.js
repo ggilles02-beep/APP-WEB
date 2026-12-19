@@ -1,0 +1,41 @@
+// Devis de caisse facturé EN CAISSE : règlement par les modes de paiement, ticket dans la journée, facture A4 du ticket, devis « Facturé », pas de pièce négoce (aucun double comptage). Compte de test.
+const { chromium } = require("playwright");
+const { execFileSync } = require("child_process");
+const [email, mdp, base = "http://localhost:3000"] = process.argv.slice(2);
+const sql = (q) => execFileSync("psql", ["-h", "localhost", "-U", "caisse", "caisse", "-At", "-c", q], { env: { ...process.env, PGPASSWORD: "caisse" } }).toString().trim();
+let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" : "KO", n, d); };
+const CAP = "/mnt/project-files/caisse-web/captures/";
+(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); const p = await ctx.newPage();
+  await p.goto(base + "/connexion"); await p.fill("#email", email); await p.fill("#password", mdp);
+  await p.click("button:has-text('Se connecter')"); await p.waitForTimeout(2500);
+  const tenant = sql("select tenant_id from users where email='" + email + "'");
+  for (let i = 0; i < 3; i++) { await p.goto(base + "/app/journee/ouverture"); const bt = await p.$("button:has-text('Ouvrir la journée')"); if (!bt) break; await bt.click(); await p.waitForTimeout(1500); }
+  sql(`delete from tiers where tenant_id='${tenant}' and name='Client Facture Caisse'`);
+  const cli = sql(`insert into tiers (tenant_id, type, name, code, profile) values ('${tenant}','client','Client Facture Caisse','CFC','{"address1":"5 rue du Port","zip":"97100","city":"Basse-Terre"}') returning id`).split("\n")[0];
+  const prod = sql(`select id from products where tenant_id='${tenant}' and name='Article auto' and parent_id is null and stock>5 limit 1`);
+  const num = +sql(`select coalesce(max(number),0)+1 from pieces_vente where tenant_id='${tenant}' and nature='devis'`);
+  const ligne = JSON.stringify([{ productId: prod, name: "Article auto", sku: null, qty: 1, priceCents: 417, vatRate: 2000, remisePct: 0, done: 0 }]).replace(/'/g, "''");
+  const did = sql(`insert into pieces_vente (tenant_id, nature, number, status, customer_id, customer_name, date, due_date, lines, total_ht_cents, total_tva_cents, total_ttc_cents, created_by, infos) values ('${tenant}','devis',${num},'envoye','${cli}','Client Facture Caisse',to_char(now(),'YYYY-MM-DD'),to_char(now()+interval '30 days','YYYY-MM-DD'),'${ligne}'::jsonb,417,83,500,'Démo','{"origine":"caisse","caisse":"Comptoir"}') returning id`).split("\n")[0];
+  const nbFact0 = +sql(`select count(*) from pieces_vente where tenant_id='${tenant}' and nature='facture'`);
+  const nbSales0 = +sql(`select count(*) from sales where tenant_id='${tenant}'`);
+  await p.goto(base + "/app/ventes/devis?du=&au="); await p.waitForTimeout(1500);
+  v("consultation devis : lien « Facturer en caisse »", (await p.locator("a:has-text('Facturer en caisse')").count()) >= 1);
+  await p.goto(base + `/app/caisse?devis=${did}&facture=1`); await p.waitForTimeout(2500);
+  await p.screenshot({ path: CAP + "devis-facture-caisse-reglement-1366.png" });
+  await p.locator('button:has-text("Espèces")').first().click(); await p.waitForTimeout(1200); await p.waitForTimeout(6000); await p.screenshot({ path: '/tmp/apres.png' });
+  const sel = p.locator('select[aria-label="Modèle d\'édition"]');
+  v("après règlement : aperçu en modèle Facture A4", (await sel.count()) === 1 && (await sel.inputValue()) === "facture");
+  await p.waitForTimeout(1500);
+  const fr = p.frameLocator("iframe.apercu-frame");
+  v("première édition = original (pas de DUPLICATA)", !/DUPLICATA/.test(await fr.locator("body").innerText()));
+  v("facture A4 : désignation et total", /TOTAL TTC|Facture/i.test(await fr.locator("body").innerText()));
+  await p.screenshot({ path: CAP + "devis-facture-caisse-a4-1366.png" });
+  await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(500); await p.screenshot({ path: CAP + "devis-facture-caisse-a4-1920.png" });
+  v("devis passé à Facturé", sql(`select status from pieces_vente where id='${did}'`) === "facture");
+  v("ticket créé avec son règlement", +sql(`select count(*) from sales where tenant_id='${tenant}'`) === nbSales0 + 1 && +sql(`select count(*) from payments p join sales s on s.id=p.sale_id where s.id=(select id from sales where tenant_id='${tenant}' order by created_at desc limit 1)`) >= 1);
+  v("aucune pièce facture négoce créée (pas de double comptage)", +sql(`select count(*) from pieces_vente where tenant_id='${tenant}' and nature='facture'`) === nbFact0);
+  v("devis relié au ticket", sql(`select coalesce(infos->>'ticketId','') from pieces_vente where id='${did}'`).length > 10);
+  sql(`delete from tiers where tenant_id='${tenant}' and name='Client Facture Caisse' and false`);
+  console.log(ko ? `${ko} KO` : "TOUT OK"); await b.close(); process.exit(0);
+})();
