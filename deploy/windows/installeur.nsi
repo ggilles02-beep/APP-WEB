@@ -39,7 +39,7 @@ VIAddVersionKey "LegalCopyright" "Rivtek"
 !define MUI_WELCOMEPAGE_TITLE "Installer Rivtek Gestion (version bêta ${VERSION})"
 !define MUI_WELCOMEPAGE_TEXT "Cet assistant installe sur ce poste le back office et le front office (écran de caisse) de Rivtek Gestion, logiciel de gestion et d'encaissement, avec sa propre base de données.$\r$\n$\r$\nTout reste sur cet ordinateur : rien n'est envoyé sur Internet. Trois espaces de démonstration (commerce de détail, restauration, services) sont créés au premier lancement, avec des données fictives. Le raccourci « Réinitialiser la démonstration » les remet à neuf.$\r$\n$\r$\nVersion de démonstration : ne pas utiliser pour de vraies ventes."
 ; Rien n'est lancé à la fin (demande GYL 18 déc.) : démarrage seulement par les raccourcis.
-!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est installé sur ce poste.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Back Office » ou « Rivtek Front Office » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre."
+!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est installé sur ce poste.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Gestion commerciale » ou « Rivtek Encaissement » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
