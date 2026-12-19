@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -27,7 +28,7 @@ export default async function FusionClients({ searchParams }: { searchParams: Pr
             <tr><td>Téléphone</td><td>{[c.phone, c.profile.mobile].filter(Boolean).join(" · ")}</td></tr>
             <tr><td>E-mail</td><td>{c.email}</td></tr>
             <tr><td>Ville</td><td>{[c.profile.zip, c.profile.city].filter(Boolean).join(" ")}</td></tr>
-            <tr><td>Créé le</td><td>{c.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}</td></tr>
+            <tr><td>Créé le</td><td>{c.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })}</td></tr>
             <tr><td>Tickets</td><td className="num">{n.tickets}</td></tr>
             <tr><td>Pièces de vente</td><td className="num">{n.pieces}</td></tr>
             <tr><td>Rendez-vous</td><td className="num">{n.rdv}</td></tr>

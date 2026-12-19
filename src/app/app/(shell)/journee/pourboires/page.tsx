@@ -1,10 +1,11 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { euros } from "@/lib/money";
 import { pourboiresPeriode } from "@/lib/pourboires";
 
-const jour = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const jour = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 
 /** Pourboires par serveur et par mode : carte = à reverser au personnel, espèces = déjà dans le tiroir. Hors chiffre d'affaires. */
 export default async function Pourboires({ searchParams }: { searchParams: Promise<{ du?: string; au?: string }> }) {

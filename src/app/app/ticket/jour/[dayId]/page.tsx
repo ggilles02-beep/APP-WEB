@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -27,7 +28,7 @@ export default async function TicketJour({ params, searchParams }: { params: Pro
   const zNum = day.closureId ? (await db.query.closures.findFirst({ where: eq(schema.closures.id, day.closureId) }))?.number : null;
   const ouverte = day.status === "open";
   const titre = ouverte ? "TICKET X" : "TICKET Z";
-  const heure = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }) : "—");
+  const heure = (d: Date | null) => (d ? d.toLocaleString("fr-FR", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" }) : "—");
   const ligne = (a: string, b: string) => <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}><span>{a}</span><span>{b}</span></div>;
   return (
     <>
@@ -71,7 +72,7 @@ export default async function TicketJour({ params, searchParams }: { params: Pro
           </>
         )}
         <hr />
-        <div style={{ textAlign: "center" }}>{new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</div>
+        <div style={{ textAlign: "center" }}>{new Date().toLocaleString("fr-FR", { timeZone: FUSEAU })}</div>
       </div>
     </>
   );

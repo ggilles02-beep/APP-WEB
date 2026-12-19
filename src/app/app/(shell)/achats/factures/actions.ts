@@ -1,5 +1,6 @@
 "use server";
 
+import { FUSEAU } from "@/lib/fuseau";
 import { delaisFournisseurs, plusJours } from "@/lib/delai-fournisseur";
 import { apercuAchat } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
@@ -72,7 +73,7 @@ export async function genererFactureFournisseur(f: FormData) {
   }
   const tp = calculPied([...parTaux.entries()], pied);
   const ht = tp.htNet, tvaC = tp.tva;
-  const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   const number = await prochainNumero(tenant.id, "facture");
   const ff = await db.transaction(async (tx) => {
     const [ff] = await tx.insert(schema.facturesFournisseurs).values({
@@ -162,7 +163,7 @@ export async function creerFactureDirecte(f: FormData) {
   for (const l of lines) parTaux.set(l.vatRate, (parTaux.get(l.vatRate) ?? 0) + Math.round(l.qty * l.unitCostCents));
   const pied = lirePied(f);
   const t = calculPied([...parTaux.entries()], pied);
-  const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const date = jour(str(f, "date")) || new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   // Modification d'une facture ou d'un avoir financier saisi à la ligne, non payé (GYL 11 déc.).
   const idModif = str(f, "id");
   if (idModif) {

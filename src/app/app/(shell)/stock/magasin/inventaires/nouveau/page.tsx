@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { requireAction } from "@/lib/auth";
 import { articleRows } from "@/lib/recherche";
@@ -9,7 +10,7 @@ import { cycleInventaire, dansLeCycle, derniersComptages } from "@/lib/inventair
 import { valeurCritere } from "@/lib/inventaire-criteres";
 
 type SP = Record<string, string | undefined>;
-const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+const aujourdhui = () => new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 const fr = (d: string) => d.split("-").reverse().join("/");
 
 /** Création d'une liste d'inventaire en caisse : les mêmes critères que le back office ; le magasin et le dépôt sont ceux de la caisse. */

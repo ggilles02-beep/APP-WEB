@@ -1,6 +1,7 @@
 // Sauvegarde et restauration d'un espace (GYL 11 déc. : Administration › Sauvegardes).
 // Une sauvegarde = toutes les lignes de l'espace (tables avec tenant_id + lignes de tickets et paiements),
 // en JSON compressé (.json.gz), envoyée vers les destinations choisies : dossier du serveur, cloud S3 compatible, WebDAV.
+import { FUSEAU } from "@/lib/fuseau";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -17,7 +18,7 @@ export type ConfWebdav = { actif: boolean; url: string; utilisateur: string; mot
 export type ConfSauvegarde = {
   auto: boolean;
   frequence: Frequence;
-  heure: string; // HH:MM, heure de Paris
+  heure: string; // HH:MM, heure du logiciel
   jour: number; // 1 = lundi … 7 = dimanche (fréquence semaine)
   conserver: number; // copies gardées par destination
   serveur: { actif: boolean; dossier: string };
@@ -307,7 +308,7 @@ export async function tester(dest: Dest, tenantId: string, conf: ConfSauvegarde)
 }
 
 export const nomFichier = (nom: string, d = new Date(), chiffree = false) => {
-  const p = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d);
+  const p = new Intl.DateTimeFormat("fr-FR", { timeZone: FUSEAU, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d);
   const v = (t: string) => p.find((x) => x.type === t)?.value ?? "";
   const slug = nom.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 30) || "espace";
   return `sauvegarde-${slug}-${v("year")}${v("month")}${v("day")}-${v("hour")}${v("minute")}${v("second")}-${randomBytes(2).toString("hex")}${chiffree ? ".cwsave" : ".json.gz"}`;
@@ -353,11 +354,11 @@ async function nettoyer(tenantId: string, conf: ConfSauvegarde) {
 }
 
 // ——— Programmation ———
-/** Moment de la dernière échéance prévue (≤ maintenant), heure de Paris. */
+/** Moment de la dernière échéance prévue (≤ maintenant), heure du logiciel. */
 export function derniereEcheance(conf: ConfSauvegarde, now = new Date()): Date {
   const [hh, mm] = (conf.heure || "02:00").split(":").map(Number);
   // Décalage de Paris à cet instant.
-  const paris = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Paris" }));
+  const paris = new Date(now.toLocaleString("en-US", { timeZone: FUSEAU }));
   const decal = paris.getTime() - new Date(now.toLocaleString("en-US", { timeZone: "UTC" })).getTime();
   const base = new Date(paris); base.setHours(hh || 0, mm || 0, 0, 0);
   const vers = (d: Date) => new Date(d.getTime() - decal);

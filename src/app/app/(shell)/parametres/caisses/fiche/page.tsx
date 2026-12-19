@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { misesDe } from "@/lib/tickets-modeles";
 import { notFound } from "next/navigation";
@@ -33,7 +34,7 @@ const TABS: { key: string; label: string; later?: boolean }[] = [
 ];
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const money = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
 function Check({ name, label, checked, hint, value }: { name: string; label: string; checked: boolean; hint?: string; value?: string }) {

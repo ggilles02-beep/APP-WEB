@@ -8,6 +8,7 @@ import { db, schema } from "../src/db";
 import { createTenant } from "../src/lib/onboarding";
 import { recordSale } from "../src/lib/sales";
 import { caissesFor, type TenantSettings } from "../src/lib/metiers";
+import { FUSEAU } from "../src/lib/fuseau";
 import { exemplePretAPorter } from "../src/lib/declinaisons";
 
 const DEMOS = [
@@ -23,7 +24,7 @@ const CLIENTS = [
   { name: "Lucas Bernard", phone: "06 70 80 90 10", email: "" },
 ];
 
-const jour = (decalage = 0) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }); };
+const jour = (decalage = 0) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d.toLocaleDateString("fr-CA", { timeZone: FUSEAU }); };
 
 /** Restauration : groupes d'options partagés (Administration > Articles) et propres à certains articles. */
 async function optionsRestauration(tenantId: string, settings: TenantSettings) {

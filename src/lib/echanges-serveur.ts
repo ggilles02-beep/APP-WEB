@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import "server-only";
 import { mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -16,7 +17,7 @@ const esc = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : 
 export const csv = (rows: (string | number)[][]) => "﻿" + rows.map((r) => r.map((c) => esc(String(c))).join(";")).join("\r\n");
 const num = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
-const stamp = () => new Date().toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 16).replace(/[-: ]/g, "").replace(/^(\d{8})(\d{4})$/, "$1-$2");
+const stamp = () => new Date().toLocaleString("sv-SE", { timeZone: FUSEAU }).slice(0, 16).replace(/[-: ]/g, "").replace(/^(\d{8})(\d{4})$/, "$1-$2");
 
 export async function ecrireEchange(tenantId: string, prefixe: string, contenu: string) {
   if (!echangesDisponibles()) throw new Error("Dossier serveur indisponible sur cet hébergement");

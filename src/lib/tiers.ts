@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Fournisseur } from "@/lib/societe";
@@ -14,7 +15,7 @@ const T = schema.customers; // table « tiers » (nom gardé dans le code pour n
 export const estClient = eq(T.type, "client");
 
 type Ligne = typeof schema.customers.$inferSelect;
-const fr = (d: Date | null | undefined) => (d ? d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : undefined);
+const fr = (d: Date | null | undefined) => (d ? d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : undefined);
 
 /** Ligne de la table tiers → fiche fournisseur (forme utilisée par les écrans). */
 export function versFournisseur(r: Ligne): Fournisseur & { id: string } {

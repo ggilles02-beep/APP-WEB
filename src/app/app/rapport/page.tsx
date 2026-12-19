@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { lireRapport } from "@/lib/rapports";
@@ -12,7 +13,7 @@ export default async function RapportPage({ searchParams }: { searchParams: Prom
   const { id, retour } = await searchParams;
   const r = id ? await lireRapport(tenant.id, id) : null;
   if (!r) notFound();
-  const quand = new Date(r.date).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const quand = new Date(r.date).toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
     <div className="rp">
       <style>{`

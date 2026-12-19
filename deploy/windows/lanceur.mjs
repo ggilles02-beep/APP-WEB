@@ -288,6 +288,8 @@ async function demarrer() {
     SESSION_SECRET: conf.secretSession,
     PORT: String(conf.portApp),
     HOSTNAME: "127.0.0.1",
+    // La caisse suit l'heure du PC : tickets, début de la journée, périodes (GYL 19 déc.).
+    CAISSE_FUSEAU: process.env.CAISSE_FUSEAU || Intl.DateTimeFormat().resolvedOptions().timeZone,
     // Active « Quitter et arrêter le serveur » dans l'appli (elle appelle <url>/arreter, géré plus haut).
     CAISSE_CONTROLE_URL: `http://127.0.0.1:${conf.portControle}`,
     // Sauvegardes et fichiers d'échange dans le dossier des données : ils survivent à une mise à jour ou une désinstallation.

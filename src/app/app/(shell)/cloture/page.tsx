@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { revalidatePath } from "next/cache";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -68,7 +69,7 @@ export default async function CloturePage() {
         <details key={c.id} className="card" style={{ marginBottom: ".6rem" }}>
           <summary className="row" style={{ cursor: "pointer" }}>
             <b>Z N° {c.number}</b>
-            <span className="muted">{c.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</span>
+            <span className="muted">{c.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU })}</span>
             <span className="spacer" />
             {c.salesCount} vente(s) — <b>{euros(c.totalCents)}</b>
           </summary>

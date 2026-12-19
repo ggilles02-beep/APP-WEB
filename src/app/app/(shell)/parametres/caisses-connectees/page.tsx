@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -7,7 +8,7 @@ import { openDays } from "@/lib/journees";
 import { ZoneAjustee } from "@/components/ZoneAjustee";
 import { Rafraichir } from "@/components/Rafraichir";
 
-const h = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const h = (d: Date) => d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export default async function CaissesConnectees({ searchParams }: { searchParams: Promise<{ tout?: string }> }) {
   const { tenant } = await requireManager();

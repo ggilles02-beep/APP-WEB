@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
@@ -31,7 +32,7 @@ export default async function ReservationFiche({ params }: { params: Promise<{ i
           <span>Client : <b>{r.customerName}</b></span>
           <span>Caisse : <b>{caisse?.label ?? r.caisseCode ?? "—"}</b></span>
           <span>Vendeur : <b>{r.createdBy || "—"}</b></span>
-          <span>Faite le : <b>{dateFr(r.createdAt.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }))}</b></span>
+          <span>Faite le : <b>{dateFr(r.createdAt.toLocaleDateString("sv-SE", { timeZone: FUSEAU }))}</b></span>
           <span>Retrait avant le : <b>{dateFr(r.retraitLe)}</b></span>
           <span>Statut : <b style={{ color: st?.ton }}>{st?.label ?? r.status}</b></span>
         </div>

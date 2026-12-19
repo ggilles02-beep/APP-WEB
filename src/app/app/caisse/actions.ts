@@ -1,5 +1,6 @@
 "use server";
 
+import { FUSEAU, jourLocal } from "@/lib/fuseau";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
@@ -56,7 +57,7 @@ export async function createSale(
       const ex = (payload as { extra?: { vendeur?: string } } | null)?.extra;
       const serveur = ex?.vendeur && /^[0-9a-f-]{36}$/i.test(ex.vendeur) ? await db.query.users.findFirst({ where: and(eq(schema.users.id, ex.vendeur), eq(schema.users.tenantId, tenant.id)) }) : null;
       const jour = vente?.dayId ? await db.query.days.findFirst({ where: eq(schema.days.id, vente.dayId) }) : null;
-      await db.insert(schema.pourboires).values({ tenantId: tenant.id, saleId: r.id, dayId: vente?.dayId ?? null, workDate: jour?.workDate ?? new Date().toISOString().slice(0, 10), caisseCode: jour?.caisseCode ?? "", userId: (serveur ?? user).id, userName: (serveur ?? user).name, method: pb.method, amountCents: pb.amountCents });
+      await db.insert(schema.pourboires).values({ tenantId: tenant.id, saleId: r.id, dayId: vente?.dayId ?? null, workDate: jour?.workDate ?? jourLocal(), caisseCode: jour?.caisseCode ?? "", userId: (serveur ?? user).id, userName: (serveur ?? user).name, method: pb.method, amountCents: pb.amountCents });
     }
     revalidatePath("/app");
     return { ok: true, id: r.id, number: r.number, change: r.change };
@@ -105,7 +106,7 @@ export async function creerDevisCaisse(p: { customerId: string | null; lignes: {
     const ht = Math.round(pr.priceCents / (1 + pr.vatRate / 10000));
     lines.push({ productId: pr.id, name: pr.name, sku: pr.sku, qty: l.quantity, priceCents: ht, vatRate: pr.vatRate, remisePct: brut > 0 ? Math.max(0, Math.round((1 - Math.max(0, l.netCents) / brut) * 1000000) / 10000) : 0 });
   }
-  const date = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const date = new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   const doc = await creerDoc({ tenantId: tenant.id, user, type: "devis", customerId: client.id, customerName: client.name, date, dueDate: plusJours(date, jours), lines, stock: false, note: "Devis établi depuis la caisse", infos: { caisse: caisse?.label ?? "", origine: "caisse" } });
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "devis", message: `Devis A4 n° ${doc.number} établi depuis la caisse (${client.name})` });
   return { ok: true, id: doc.id };

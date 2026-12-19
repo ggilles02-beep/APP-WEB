@@ -1,3 +1,4 @@
+import { FUSEAU, debutDuJour } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -11,8 +12,7 @@ import { todayParis } from "@/lib/encaissements";
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, d } = await requireRight("gestion");
   const sp = await searchParams;
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const startOfDay = debutDuJour(todayParis());
 
   const s = schema.sales;
   const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);
@@ -97,7 +97,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {recent.map((r) => (
                 <tr key={r.id}>
                   <td><Link href={`/app/ventes/${r.id}`}>N° {r.number}</Link></td>
-                  <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}</td>
+                  <td>{r.createdAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: FUSEAU })}</td>
                   <td className="num">{euros(r.totalCents)}</td>
                 </tr>
               ))}

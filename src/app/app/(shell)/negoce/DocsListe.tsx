@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { dateFr } from "@/lib/dates";
 import { ChoixEtablissements } from "@/components/ChoixEtablissements";
 import { codesEtab } from "@/lib/stock-etab";
@@ -30,7 +31,7 @@ export async function DocsListe({ mode, searchParams }: { mode: "consultation" |
   const ici = `${base}?${new URLSearchParams(Object.entries({ origine: sp.origine, type: sp.type, etab: etab.join(",") || undefined, client: sp.client, vendeur: sp.vendeur, caisse: sp.caisse, statut: sp.statut, du: sp.du, au: sp.au, q: sp.q }).filter(([, v]) => v !== undefined) as [string, string][]).toString()}`;
   const q = (sp.q ?? "").trim().toLowerCase();
   // GYL 10 déc. : par défaut, les dates du filtre sont celles du jour ; « Tout afficher » les vide.
-  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const auj = new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });
   const du = sp.du ?? auj, au = sp.au ?? auj;
   const origDe = (d: { infos?: { origine?: string } | null }) => (d.infos?.origine === "caisse" ? "caisse" : "negoce");
   const rows = all.filter((d) =>

@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { reglage } from "@/lib/reglages-caisse";
 import { refTicket } from "./numerotation-caisse";
 import { libellePaiement } from "./modes-paiement";
@@ -27,7 +28,7 @@ export async function journaliserImpressionTicket(tenant: Tenant, user: { id: st
   return rang;
 }
 /** Texte du marquage d'une réimpression (vide pour l'original). */
-export const texteDuplicata = (rang: number) => (rang > 1 ? `DUPLICATA n° ${rang} · ${new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}` : "");
+export const texteDuplicata = (rang: number) => (rang > 1 ? `DUPLICATA n° ${rang} · ${new Date().toLocaleDateString("fr-FR", { timeZone: FUSEAU })}` : "");
 
 export async function loadTicket(tenant: Tenant, id: string, rang?: number) {
   const d = await getSaleDetail(tenant.id, id);
@@ -108,7 +109,7 @@ export function ticketText(tenant: Tenant, t: NonNullable<Awaited<ReturnType<typ
   out.push(`^=**${model.header || tenant.name}`);
   for (const l of shopLines(tenant.settings)) out.push(`^${l}`);
   if (t.duplicata) out.push(`^=**${t.duplicata}`);
-  out.push(sep, `Ticket N° ${refTicket(sale)}`, (t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })));
+  out.push(sep, `Ticket N° ${refTicket(sale)}`, (t.aff.heure ? sale.createdAt.toLocaleString("fr-FR", { timeZone: FUSEAU }) : sale.createdAt.toLocaleDateString("fr-FR", { timeZone: FUSEAU })));
   if (model.showSeller && t.user) out.push(`Vendeur : ${t.user.name}`);
   const cl = clientLignes(t);
   if (model.showCustomer && cl) { out.push(`Client : ${cl.nom}`); if (cl.adresse) for (const a of couper(cl.adresse, width - 2)) out.push(`  ${a}`); }

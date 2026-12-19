@@ -1,5 +1,6 @@
 "use server";
 
+import { FUSEAU } from "@/lib/fuseau";
 import { amorcerPrix, enregistrerPrix } from "@/lib/prix-historique";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -49,7 +50,7 @@ export async function validerRevient(f: FormData) {
   const lignes = (await lignesRevient(tenant.id, rec)).map((l) => ({ ...l, manuelCents: Math.round(num(f.get(`manuel_${l.cle}`)) * 100) }));
   const o = optionsRevient(tenant.settings.company, rec);
   const r = calculRevient(lignes, frais, o);
-  const date = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const date = new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   const ref = `R${String(rec.number).padStart(5, "0")}`;
   await db.update(schema.receptions).set({ revient: { date, par: user.name, frais, remisePct: o.remisePct, lignes: r.lignes.map(({ productId, qty, paNetCents, fraisCents, ecoCents, revientUnitCents }) => ({ productId, qty, paNetCents, fraisCents, ecoCents, revientUnitCents })) } }).where(eq(schema.receptions.id, rec.id));
   const majBase = f.get("majBase") === "on";
@@ -91,7 +92,7 @@ export async function validerRevientSelection(f: FormData) {
       ecoCents: typeof p.profile?.ecoCents === "number" ? (p.profile.ecoCents as number) : 0, poids: poids > 0 ? poids : 0, manuelCents: Math.round(num(f.get(`manuel_${p.id}`)) * 100) };
   });
   const r = calculRevient(lignes, frais, { remisePct: 0, eco: taxesNature(tenant.settings.company, "reception").eco.revient });
-  const date = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  const date = new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
   const majBase = f.get("majBase") === "on";
   const detail = frais.map((x) => x.label).join(", ") || "sans frais";
   const rapport = await rapportRevient(tenant.id, user.name, [["Source", `Sélection de ${prods.length} article(s)`]], frais, r.lignes, prods);

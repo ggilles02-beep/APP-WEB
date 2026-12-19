@@ -23,6 +23,8 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
 - Une petite fenêtre noire, réduite dans la barre des tâches, fait tourner le tout :
   la laisser ouverte pendant la démo (la fermer arrête le logiciel proprement).
 
+- L'heure des tickets et le début de la journée de caisse suivent l'heure de ce PC.
+
 3. LES TROIS ESPACES (mot de passe pour tous : demo1234)
 - demo-detail@caisse.test    Commerce de détail « Boutique Lumière » : articles, tailles et
                              couleurs (prêt-à-porter), stock, clients, ventes du jour.

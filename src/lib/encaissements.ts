@@ -1,3 +1,5 @@
+import { FUSEAU } from "@/lib/fuseau";
+import { FUSEAU_SQL } from "@/lib/fuseau-sql";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 
@@ -5,7 +7,7 @@ export type EncFilters = { from: string; to: string; method: string };
 
 /** Date du jour à Paris au format AAAA-MM-JJ. */
 export function todayParis() {
-  return new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+  return new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU });
 }
 
 export function readFilters(sp: Record<string, string | undefined>): EncFilters {
@@ -15,14 +17,14 @@ export function readFilters(sp: Record<string, string | undefined>): EncFilters 
   return { from, to: to < from ? from : to, method: sp.moyen ?? "" };
 }
 
-/** Liste des encaissements (un paiement = une ligne) sur une période, heure de Paris. */
+/** Liste des encaissements (un paiement = une ligne) sur une période, heure du logiciel (lib/fuseau.ts). */
 export async function listEncaissements(tenantId: string, f: EncFilters) {
   const s = schema.sales;
   const p = schema.payments;
   const conds = [
     eq(s.tenantId, tenantId),
-    sql`${s.createdAt} >= (${f.from}::date)::timestamp AT TIME ZONE 'Europe/Paris'`,
-    sql`${s.createdAt} < ((${f.to}::date + 1))::timestamp AT TIME ZONE 'Europe/Paris'`,
+    sql`${s.createdAt} >= (${f.from}::date)::timestamp AT TIME ZONE ${FUSEAU_SQL}`,
+    sql`${s.createdAt} < ((${f.to}::date + 1))::timestamp AT TIME ZONE ${FUSEAU_SQL}`,
   ];
   if (f.method) conds.push(eq(p.method, f.method));
   return db

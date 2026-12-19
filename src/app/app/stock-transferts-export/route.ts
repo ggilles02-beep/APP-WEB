@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { requireRight } from "@/lib/auth";
 import { readFilters } from "@/lib/encaissements";
 import { logEvent } from "@/lib/events";
@@ -7,13 +8,13 @@ import { STATUTS_TR, depotsInfo, listeTransferts } from "@/lib/transferts";
 export async function GET(req: Request) {
   const { user, tenant } = await requireRight("gestion");
   const sp = Object.fromEntries(new URL(req.url).searchParams);
-  const f = readFilters({ du: sp.du ?? new Date(Date.now() - 90 * 86400000).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) });
+  const f = readFilters({ du: sp.du ?? new Date(Date.now() - 90 * 86400000).toLocaleDateString("fr-CA", { timeZone: FUSEAU }), au: sp.au ?? new Date().toLocaleDateString("fr-CA", { timeZone: FUSEAU }) });
   const rows = await listeTransferts(tenant.id, tenant.settings, { from: f.from, to: f.to, vue: sp.vue, etab: sp.etab, statut: sp.statut, q: sp.q });
   const depots = depotsInfo(tenant.settings);
   const nom = (c: string) => { const d = depots.find((x) => x.code === c); return d ? `${d.code} ${d.name} (${d.etabName})` : c; };
   const esc = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const nb = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
-  const d = (x: Date | null) => (x ? x.toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : "");
+  const d = (x: Date | null) => (x ? x.toLocaleString("fr-FR", { timeZone: FUSEAU }) : "");
   const out = [
     ["N°", "Créé le", "De", "Vers", "Statut", "Code", "Article", "Dimension", "Envoyé", "Reçu", "Écart", "PU cession HT", "Montant HT", "Facture", "Émis le", "Émis par", "Reçu le", "Reçu par"].join(";"),
     ...rows.flatMap((t) => t.lines.map((l) => {

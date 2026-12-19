@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 import { famillesComptables } from "@/lib/familles-comptables";
 import { tvaDossier } from "@/lib/tva";
 import Link from "next/link";
@@ -28,7 +29,7 @@ export default async function FicheArticle({ searchParams }: { searchParams: Pro
   // Une déclinaison s'ouvre dans la fiche de sa référence, onglet Déclinaisons.
   if (p?.parentId) redirect(`/app/articles/fiche?id=${p.parentId}&tab=declinaisons`);
   const s = tenant.settings;
-  const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const fmt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: FUSEAU, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
   const [cats, all, suppliers] = await Promise.all([
     db.query.categories.findMany({ where: eq(schema.categories.tenantId, tenant.id), orderBy: asc(schema.categories.position) }),
