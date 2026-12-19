@@ -3467,3 +3467,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 
 .mob-temps-b { border: 1px solid #c9d6e2; background: #fff; color: #0E3A5F; border-radius: 999px; padding: 4px 12px; font-size: .8rem; min-height: 32px; cursor: pointer; }
 .mob-temps-b.on { background: #DCEBF7; border-color: #0E3A5F; font-weight: 600; }
+
+.pay-multi .pm-pourboire { display: flex; align-items: center; gap: .4rem; margin-bottom: .5rem; }
+.pay-multi .pm-pourboire input { width: 6.5rem; }
+.pay-multi .pm-pourboire select { width: auto; }

@@ -11,7 +11,7 @@ import { db, schema } from "@/db";
 
 export async function createSale(
   payload: unknown,
-  links?: { table?: string; rdv?: string; devis?: string; facture?: boolean },
+  links?: { table?: string; rdv?: string; devis?: string; facture?: boolean; pourboire?: { amountCents: number; method: string } },
 ): Promise<{ ok: true; id: string; number: number; change: number } | { ok: false; error: string }> {
   const { user, tenant, d } = await requireUser();
   try {
@@ -23,6 +23,15 @@ export async function createSale(
     if (links?.devis && /^[0-9a-f-]{36}$/i.test(links.devis)) {
       const dv = await db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, links.devis), eq(schema.salesDocs.tenantId, tenant.id), eq(schema.salesDocs.type, "devis")) });
       if (dv) await db.update(schema.salesDocs).set({ status: links.facture ? "facture" : "vendu", infos: { ...dv.infos, ticketId: r.id }, updatedAt: new Date() }).where(eq(schema.salesDocs.id, dv.id));
+    }
+    // Pourboire : enregistré à part, hors ticket, hors TVA, hors empreinte (le ticket et la chaîne NF525 ne le contiennent pas).
+    const pb = links?.pourboire;
+    if (pb && Number.isInteger(pb.amountCents) && pb.amountCents > 0 && pb.amountCents <= 1000000 && (pb.method === "carte" || pb.method === "especes")) {
+      const vente = await db.query.sales.findFirst({ where: and(eq(schema.sales.id, r.id), eq(schema.sales.tenantId, tenant.id)) });
+      const ex = (payload as { extra?: { vendeur?: string } } | null)?.extra;
+      const serveur = ex?.vendeur && /^[0-9a-f-]{36}$/i.test(ex.vendeur) ? await db.query.users.findFirst({ where: and(eq(schema.users.id, ex.vendeur), eq(schema.users.tenantId, tenant.id)) }) : null;
+      const jour = vente?.dayId ? await db.query.days.findFirst({ where: eq(schema.days.id, vente.dayId) }) : null;
+      await db.insert(schema.pourboires).values({ tenantId: tenant.id, saleId: r.id, dayId: vente?.dayId ?? null, workDate: jour?.workDate ?? new Date().toISOString().slice(0, 10), caisseCode: jour?.caisseCode ?? "", userId: (serveur ?? user).id, userName: (serveur ?? user).name, method: pb.method, amountCents: pb.amountCents });
     }
     revalidatePath("/app");
     return { ok: true, id: r.id, number: r.number, change: r.change };

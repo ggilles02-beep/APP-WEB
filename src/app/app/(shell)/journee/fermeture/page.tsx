@@ -1,3 +1,4 @@
+import { pourboiresDeJournee } from "@/lib/pourboires";
 import Link from "next/link";
 import { libellesPaiement } from "@/lib/modes-paiement";
 import { redirect } from "next/navigation";
@@ -32,7 +33,9 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
   const t = await openTotals(tenant.id, day.id);
   const cash = t.byPayment.especes ?? 0;
   const ops = await operationsDuJour(tenant.id, day.id);
-  const expected = day.openingFundCents + cash + ops.especes;
+  const pb = await pourboiresDeJournee(tenant.id, day.id);
+  // Les pourboires en espèces sont dans le tiroir : ils comptent pour le rapprochement, mais ne sont pas du chiffre d'affaires.
+  const expected = day.openingFundCents + cash + ops.especes + pb.especes;
   const last = open.length === 1;
   const attente = await attenteDeCaisse(tenant.id, day.caisseCode);
   const caisseJour = caissesFor(tenant.settings).find((c) => c.code === day.caisseCode);
@@ -84,9 +87,11 @@ export default async function Fermeture({ searchParams }: { searchParams: Promis
             <tr><td>Fonds de caisse de départ</td><td className="num">{euros(day.openingFundCents)}</td></tr>
             <tr><td>Encaissements en espèces</td><td className="num">{euros(cash)}</td></tr>
             {ops.rows.length > 0 && <tr><td>Opérations de caisse en espèces</td><td className="num">{euros(ops.especes)}</td></tr>}
+            {pb.especes > 0 && <tr><td>Pourboires en espèces (hors ventes, à remettre au personnel)</td><td className="num">{euros(pb.especes)}</td></tr>}
             {!aveugle && <tr><td><b>Espèces attendues dans le tiroir</b></td><td className="num"><b>{euros(expected)}</b></td></tr>}
           </tbody>
         </table>
+        {pb.carte > 0 && <p className="muted" style={{ marginTop: ".6rem" }}>Pourboires réglés par carte : {euros(pb.carte)} à reverser au personnel (le terminal de paiement a encaissé ce montant en plus des ventes).</p>}
         {ops.rows.length > 0 && (
           <table className="list ops-jour" style={{ marginTop: "1rem" }}>
             <thead><tr><th>Opération de caisse</th><th>Heure</th><th>Règlement</th><th>Commentaire</th><th>Par</th><th className="num">Montant</th></tr></thead>

@@ -102,6 +102,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
             { label: "Fermeture de journée", href: "/app/journee/fermeture", icon: "cloture" },
             { label: "Historique des journées", href: "/app/journee/historique", icon: "liste" },
             { label: "Clôtures Z", href: "/app/cloture", icon: "cloture" },
+            ...(metier !== "detail" ? [{ label: "Pourboires", href: "/app/journee/pourboires", icon: "liste" }] : []),
           ],
         },
         {

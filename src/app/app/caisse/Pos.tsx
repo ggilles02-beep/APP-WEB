@@ -344,6 +344,10 @@ export default function Pos(props: {
   const [lastTicket, setLastTicket] = useState<string | null>(null);
   /** Montant saisi par mode de paiement (fenêtre Paiement : plusieurs modes sur un ticket, GYL 11 déc.). */
   const [montants, setMontants] = useState<Record<string, string>>({});
+  // Pourboire (restauration, services) : saisi à l'encaissement, enregistré à part, hors ticket et hors TVA.
+  const [pourboire, setPourboire] = useState("");
+  const [pourboireMode, setPourboireMode] = useState<"carte" | "especes">("carte");
+  const pourboireActif = props.metier === "restauration" || props.metier === "services";
   const [bonCode, setBonCode] = useState(""); // N° du bon d'avoir (règlement « avoir »)
   const [modeActif, setModeActif] = useState<string>("");
   /** Montant mis automatiquement (reste à payer) : la première touche du pavé le remplace. */
@@ -669,6 +673,7 @@ export default function Pos(props: {
   }
 
   function reset() {
+    setPourboire("");
     setLines([]);
     setSelected(null);
     setBuffer("");
@@ -809,10 +814,11 @@ export default function Pos(props: {
     if (PV.obligatoire && PV.ligne && lines.some((l) => !l.vendeur)) { setError("Chaque ligne doit avoir son vendeur : sa saisie est obligatoire sur cette caisse."); return; }
     startTransition(async () => {
       const facturerDevis = !!devisId && !!props.devisInit?.facturer;
-      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined, devis: devisId || undefined, facture: facturerDevis || undefined };
+      const links = { table: tableMode ? extra.table : undefined, rdv: rdvId || undefined, devis: devisId || undefined, facture: facturerDevis || undefined, ...(pourboireActif && parseEuros(pourboire) > 0 ? { pourboire: { amountCents: parseEuros(pourboire), method: pourboireMode } } : {}) };
       // Hors connexion : le ticket est fait avec les prix de la copie locale et envoyé au retour du réseau.
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         if (resa) { setError("Le retrait d'une réservation demande la connexion au serveur."); return; }
+        if (pourboireActif && parseEuros(pourboire) > 0) setFlash("Pourboire non enregistré : il demande la connexion au serveur.");
         await venteHorsLigne(pays); return;
       }
       let r;
@@ -1488,6 +1494,15 @@ export default function Pos(props: {
               <div className={`rest ${due ? "" : "zero"}`}><small>Reste à payer</small><b>{euros(due)}</b></div>
               <div className={change ? "rendu" : ""}><small>Rendu</small><b>{euros(change)}</b></div>
             </div>
+            {pourboireActif && (
+              <div className="pm-pourboire">
+                <b>Pourboire</b>
+                <input inputMode="decimal" aria-label="Pourboire" placeholder="0,00" value={pourboire} onChange={(e) => setPourboire(e.target.value)} />
+                {[5, 10, 15].map((pc) => <button key={pc} type="button" className="btn" onClick={() => setPourboire((Math.round((total * pc) / 100) / 100).toFixed(2).replace(".", ","))}>{pc} %</button>)}
+                <select aria-label="Mode du pourboire" value={pourboireMode} onChange={(e) => setPourboireMode(e.target.value === "especes" ? "especes" : "carte")}><option value="carte">Carte</option><option value="especes">Espèces</option></select>
+                {pourboire && <button type="button" className="icon-btn" onClick={() => setPourboire("")} aria-label="Sans pourboire"><X size={16} /></button>}
+              </div>
+            )}
             <div className="pm-corps">
               <div className="pm-modes">
                 {MODES.map((m) => (

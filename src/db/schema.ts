@@ -1186,3 +1186,18 @@ export const vendeurs = pgTable("vendeurs", {
   userId: uuid("user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ---- Pourboires : hors ticket, hors TVA, hors chaîne NF525 ----
+export const pourboires = pgTable("pourboires", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  saleId: uuid("sale_id").references(() => sales.id, { onDelete: "set null" }),
+  dayId: uuid("day_id"),
+  workDate: text("work_date").notNull(),
+  caisseCode: text("caisse_code").notNull().default(""),
+  userId: uuid("user_id"),
+  userName: text("user_name").notNull().default(""),
+  method: text("method").notNull(), // carte | especes
+  amountCents: integer("amount_cents").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
