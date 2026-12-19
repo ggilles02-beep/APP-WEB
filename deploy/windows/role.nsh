@@ -173,3 +173,20 @@ FunctionEnd
   WriteRegStr HKCU "Software\CaisseWebTest" "Role" "$RoleChoisi"
   WriteRegStr HKCU "Software\CaisseWebTest" "AdresseServeur" "$AdresseServeur"
 !macroend
+
+; Serveur : règle du pare-feu Windows posée automatiquement (une seule demande d'autorisation administrateur) :
+; seul le relais chiffré des caisses (port 3443, programme node.exe de Rivtek Gestion) est ouvert, sur les réseaux
+; privés et de domaine seulement (jamais « public »). La base et l'application restent fermées au réseau.
+!define REGLE_PAREFEU "Rivtek Gestion - caisses (liaison chiffrée)"
+!macro PareFeuWindows
+  ${If} $RoleChoisi == "serveur"
+    DetailPrint "Pare-feu Windows : ouverture du port 3443 (réseau privé) pour les caisses…"
+    ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c netsh advfirewall firewall delete rule name="${REGLE_PAREFEU}" >nul 2>&1 & netsh advfirewall firewall add rule name="${REGLE_PAREFEU}" dir=in action=allow protocol=TCP localport=3443 profile=private,domain program="$INSTDIR\node\node.exe" enable=yes' SW_HIDE
+  ${EndIf}
+!macroend
+!macro RetirerPareFeuWindows
+  ReadRegStr $0 HKCU "Software\CaisseWebTest" "Role"
+  ${If} $0 == "serveur"
+    ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c netsh advfirewall firewall delete rule name="${REGLE_PAREFEU}"' SW_HIDE
+  ${EndIf}
+!macroend

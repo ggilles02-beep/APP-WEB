@@ -399,6 +399,64 @@ function ecrireAppairage(a) {
 const hmac = (cle, txt) => createHmac("sha256", cle).update(txt).digest("hex");
 const egal = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
 
+// ---- Pare-feu intégré du serveur (indépendant du pare-feu Windows) ----
+// 1. Réseau local seulement : adresses privées (192.168.x, 10.x, 172.16-31.x, fe80::, fd00::) ; Internet refusé
+//    (pareFeu.reseauxPublics = true dans config.json pour l'ouvrir, déconseillé).
+// 2. Liste blanche facultative : pareFeu.adressesAutorisees = ["192.168.1.20", ...] dans config.json.
+// 3. Débit : 300 demandes par minute et 30 connexions simultanées par adresse.
+// 4. Blocage 15 min d'une adresse après 5 appairages ratés ou 20 refus « poste non appairé » en 10 min.
+// 5. Journal des refus : journaux/pare-feu.log. La base, elle, n'écoute que ce PC (127.0.0.1), jamais le réseau.
+const PARE_FEU = { reseauxPublics: false, adressesAutorisees: [], ...(conf.pareFeu ?? {}) };
+const journalPareFeu = fs.createWriteStream(path.join(JOURNAUX, "pare-feu.log"), { flags: "a" });
+const dernierRefus = new Map();
+function refusPareFeu(ip, motif) {
+  const cle = ip + motif;
+  if (Date.now() - (dernierRefus.get(cle) ?? 0) < 60e3) return; // une ligne par minute et par motif
+  dernierRefus.set(cle, Date.now());
+  journalPareFeu.write(`${new Date().toISOString()} ${ip} refusé : ${motif}${os.EOL}`);
+}
+const ipPropre = (ip) => String(ip ?? "").replace(/^::ffff:/, "");
+function reseauPrive(ip) {
+  const a = ipPropre(ip);
+  if (/^(10\.|192\.168\.|127\.|169\.254\.)/.test(a) || /^172\.(1[6-9]|2\d|3[01])\./.test(a)) return true;
+  if (/^(::1$|fe[89ab][0-9a-f]:|f[cd][0-9a-f]{2}:)/i.test(a)) return true;
+  return false;
+}
+// Adresses de test réservées (RFC 5737) acceptées comme locales : réseaux d'essai.
+const reseauTest = (ip) => /^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/.test(ipPropre(ip));
+const compteurs = new Map(); // ip -> { minute, demandes, connexions, refus, refusDebut, bloqueJusqua }
+function etatIp(ip) {
+  let e = compteurs.get(ip);
+  if (!e) { e = { minute: 0, demandes: 0, connexions: 0, refus: 0, refusDebut: 0, bloqueJusqua: 0 }; compteurs.set(ip, e); }
+  return e;
+}
+function bloquer(ip, motif) {
+  etatIp(ip).bloqueJusqua = Date.now() + 15 * 60e3;
+  journalPareFeu.write(`${new Date().toISOString()} ${ip} BLOQUÉ 15 min : ${motif}${os.EOL}`);
+  dire(`Pare-feu : ${ip} bloqué 15 minutes (${motif}).`);
+}
+function compterRefus(ip) {
+  const e = etatIp(ip);
+  if (Date.now() - e.refusDebut > 10 * 60e3) { e.refus = 0; e.refusDebut = Date.now(); }
+  if (++e.refus >= 20) bloquer(ip, "trop de demandes sans appairage");
+}
+// Contrôle à l'ouverture de la connexion (avant même le chiffrement) : renvoie un motif de refus ou null.
+function filtrerConnexion(ip) {
+  const e = etatIp(ip);
+  if (e.bloqueJusqua > Date.now()) return "adresse bloquée";
+  if (PARE_FEU.adressesAutorisees.length && !PARE_FEU.adressesAutorisees.includes(ipPropre(ip))) return "hors liste des adresses autorisées";
+  if (!PARE_FEU.reseauxPublics && !reseauPrive(ip) && !reseauTest(ip)) return "adresse hors réseau local";
+  if (e.connexions >= 30) return "trop de connexions simultanées";
+  return null;
+}
+function filtrerDemande(ip) {
+  const e = etatIp(ip);
+  const m = Math.floor(Date.now() / 60e3);
+  if (e.minute !== m) { e.minute = m; e.demandes = 0; }
+  return ++e.demandes > 300 ? "plus de 300 demandes par minute" : null;
+}
+setInterval(() => { const t = Date.now(); for (const [ip, e] of compteurs) if (!e.connexions && e.bloqueJusqua < t && t - e.refusDebut > 3600e3 && e.minute < Math.floor(t / 60e3) - 60) compteurs.delete(ip); }, 600e3).unref();
+
 async function ouvrirAccesChiffre(etape) {
   const dossier = path.join(DONNEES, "certificat");
   if (!fs.existsSync(path.join(dossier, "certificat.pem"))) {
@@ -411,6 +469,7 @@ async function ouvrirAccesChiffre(etape) {
   let appairage = lireAppairage();
   ecrireAppairage(appairage);
   const erreurs = new Map(); // adresse -> { n, jusqua }
+  const noncesVus = new Set();
   let erreursHeure = { n: 0, debut: Date.now() };
 
   const repondre = (res, code, corps, type = "application/json") => {
@@ -431,9 +490,15 @@ async function ouvrirAccesChiffre(etape) {
       appairage = lireAppairage();
       const code = normaliserCode(appairage.code);
       const nonce = String(q.nonce ?? "");
+      // Une preuve ne sert qu'une fois (rejeu refusé).
+      if (noncesVus.has(nonce)) return repondre(res, 403, { erreur: "Demande déjà utilisée." });
+      noncesVus.add(nonce);
+      if (noncesVus.size > 5000) noncesVus.clear();
       if (!/^[0-9a-f]{32,64}$/.test(nonce) || !egal(String(q.preuve ?? ""), hmac(code, `caisse|${empreinte}|${nonce}`))) {
         const n = (e?.jusqua > Date.now() ? 0 : e?.n ?? 0) + 1;
         erreurs.set(ip, { n: n >= 5 ? 0 : n, jusqua: n >= 5 ? Date.now() + 15 * 60e3 : 0 });
+        refusPareFeu(ip, "code d'appairage incorrect");
+        if (n >= 5) bloquer(ip, "5 codes d'appairage incorrects");
         erreursHeure.n++;
         dire(`Appairage refusé (code incorrect) depuis ${ip}.`);
         return repondre(res, 403, { erreur: "Code d'appairage incorrect." });
@@ -455,9 +520,14 @@ async function ouvrirAccesChiffre(etape) {
   setInterval(() => { try { appairage = lireAppairage(); } catch { /* rien */ } }, 30e3).unref(); // postes retirés à la main
 
   const relais = https.createServer({ key: cle, cert, minVersion: "TLSv1.2", headersTimeout: 20e3, requestTimeout: 120e3 }, (req, res) => {
+    const ip = req.socket.remoteAddress ?? "?";
+    const tropVite = filtrerDemande(ip);
+    if (tropVite) { refusPareFeu(ip, tropVite); return repondre(res, 429, { erreur: "Trop de demandes." }); }
     if (req.url === "/_rivtek/appairage" && req.method === "POST") return appairer(req, res);
     if (req.url?.startsWith("/_rivtek/")) return repondre(res, 404, { erreur: "Inconnu." });
     if (!jetonValide(String(req.headers["x-rivtek-jeton"] ?? ""))) {
+      refusPareFeu(ip, "poste non appairé");
+      compterRefus(ip);
       return repondre(res, 403, "<!doctype html><meta charset=utf-8><title>Rivtek Gestion</title><p>Poste non appairé : accès refusé. Utiliser l'application Rivtek Gestion installée en « Poste de caisse ».</p>", "text/html");
     }
     const entetes = { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-for": req.socket.remoteAddress ?? "" };
@@ -469,6 +539,16 @@ async function ouvrirAccesChiffre(etape) {
     amont.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
     req.pipe(amont);
   });
+  // Pare-feu : filtrage dès l'ouverture de la connexion TCP (avant le chiffrement).
+  relais.on("connection", (sock) => {
+    const ip = sock.remoteAddress ?? "?";
+    const motif = filtrerConnexion(ip);
+    if (motif) { refusPareFeu(ip, motif); sock.destroy(); return; }
+    const e = etatIp(ip);
+    e.connexions++;
+    sock.once("close", () => { e.connexions--; });
+  });
+  relais.on("tlsClientError", (_e, sock) => refusPareFeu(sock.remoteAddress ?? "?", "échec du chiffrement (TLS)"));
   await new Promise((ok, ko) => { relais.once("error", ko); relais.listen(conf.portReseau, "0.0.0.0", ok); })
     .catch((e) => { throw new Error(`Accès des caisses impossible sur le port ${conf.portReseau} (${e.code ?? e.message})`); });
   const adresses = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `https://${i.address}:${conf.portReseau}`);
