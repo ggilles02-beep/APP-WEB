@@ -2319,7 +2319,7 @@ table.list.fusion-carte td:first-child{color:var(--muted);white-space:nowrap}
 .pos-search-ligne > .pos-search-btns { margin: 0; flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
 .pos-search-ligne > .pos-search-btns .btn { height: 36px; white-space: nowrap; }
 @media (max-width: 760px) { .pos-left .pos-search-ligne { order: 1; flex-wrap: wrap; } .pos-search-ligne > .pos-search { flex: 1 1 100%; } .pos-search-ligne > .pos-search-btns { flex-wrap: wrap; } }
-.pos-search-ligne > .pos-search { flex: 1 1 300px; max-width: 300px; min-width: 215px; }
+.pos-search-ligne > .pos-search { flex: 1 1 300px; max-width: 300px; min-width: 145px; } /* « Rechercher… » entier, boutons à droite sans débordement en 1366 */
 .pos-search-ligne > .pos-search-btns { flex: 0 0 auto; overflow: visible; gap: .3rem; }
 .pos-search-ligne > .pos-search-btns .btn { font-size: .8rem; padding: 0 .5rem; gap: .25rem; }
 .pos-search-ligne > .pos-search-btns .pos-client-chip { white-space: nowrap; }
