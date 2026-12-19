@@ -279,6 +279,38 @@ export const ordresFabrication = pgTable(
   (t) => [uniqueIndex("ordres_fabrication_number_idx").on(t.tenantId, t.number)],
 );
 
+// Traiteur : événements (devis, production, courses).
+export const evenementsTraiteur = pgTable(
+  "evenements_traiteur",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    number: text("number").notNull(),
+    nom: text("nom").notNull(),
+    clientId: uuid("client_id").references((): AnyPgColumn => customers.id, { onDelete: "set null" }),
+    dateEvenement: text("date_evenement").notNull(),
+    convives: integer("convives").notNull().default(0),
+    statut: text("statut").notNull().default("devis"), // devis | confirme | realise | annule
+    note: text("note").notNull().default(""),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("evenements_traiteur_number_idx").on(t.tenantId, t.number)],
+);
+export const evenementLignes = pgTable(
+  "evenement_lignes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    evenementId: uuid("evenement_id").notNull().references(() => evenementsTraiteur.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    qte: doublePrecision("qte").notNull().default(1),
+    prixCents: integer("prix_cents").notNull().default(0),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("evenement_lignes_evt_idx").on(t.evenementId)],
+);
+
 // Compteur et dernière empreinte de chaque caisse (une chaîne par caisse).
 export const caisseCompteurs = pgTable(
   "caisse_compteurs",

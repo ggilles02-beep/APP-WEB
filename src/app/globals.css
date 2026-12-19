@@ -3329,3 +3329,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .shell main .fab-form input[name="datePrevue"] { width: min(9rem, 100%) !important; }
 .shell main .fab-form input[name="note"] { width: 16rem; }
 .shell main .filtres select { width: auto; }
+
+/* Traiteur */
+.shell main .trt-form { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .4rem .5rem; }
+.shell main .trt-form select { width: auto !important; max-width: 18rem !important; }
+.shell main .trt-form input { width: 12rem; }
+.shell main .trt-form input[type="date"] { width: min(9rem, 100%) !important; }
+.shell main .trt-form input.court { width: 6.5rem !important; }
+.trt-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; align-items: center; }
+.trt-actions form { margin: 0; }

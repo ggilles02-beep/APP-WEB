@@ -282,6 +282,7 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
               ],
             },
             ...(m.recettes ? [{ title: "Production", icon: "stock", items: [{ label: "Ordres de fabrication", href: "/app/stock/fabrication", icon: "liste" }] }] : []),
+            ...(m.recettes ? [{ title: "Traiteur", icon: "stock", items: [{ label: "Événements", href: "/app/stock/traiteur", icon: "liste" }] }] : []),
             // Rubrique Mouvements retirée (GYL 10 déc.) : les mouvements exceptionnels suffisent ; les lignes restent ouvertes depuis leur liste.
             {
               title: "Mouvements exceptionnels",

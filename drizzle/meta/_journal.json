@@ -442,6 +442,13 @@
       "when": 1799000100000,
       "tag": "0062_ordres_fabrication",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1799000200000,
+      "tag": "0063_traiteur",
+      "breakpoints": true
     }
   ]
 }
