@@ -15,6 +15,7 @@ import {
   LISTES, LISTES_ARTICLES, LISTES_PARAM_ARTICLES, SOCIETE_BASE, ONGLETS_RUBRIQUE, PARENT_RUBRIQUE, comptesFor, listesFor, listesArticlesFor, listesArticlesItems, listesItems, masquesFor, dimensionsFor, grillesFor, MAX_DIMENSIONS, type ListeKey, type ListeArticleKey, etablissementsFor, findRubrique, soc,
   type SocField, type SocRubrique,
 } from "@/lib/societe";
+import { FecPage } from "./FecPage";
 import { ValuesTable } from "@/components/ValuesTable";
 import { MasquesTable } from "@/components/MasquesTable";
 import { importData, saveComptes, saveFamillesComptables, saveCoordonnees, saveEtablissements, creerExemplePAP, saveDimensions, saveMasques, saveListes, saveListesArticles, saveRubrique, saveTvaDossier } from "../actions";
@@ -52,6 +53,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
   else if (slug === "comptes") body = <ComptesForm s={s} />;
   else if (slug === "familles-comptables") body = await FamillesComptablesPage({ tenantId: tenant.id, erreur: sp.erreur });
   else if (slug === "passation") body = <Passation s={s} />;
+  else if (slug === "fec") body = await FecPage({ s, tenantId: tenant.id, du: sp.du, au: sp.au });
   else if (slug === "etablissements") body = <Etablissements s={s} />;
   else if (slug === "listes-clients") body = await Listes({ s, tenantId: tenant.id });
   else if (slug === "listes-articles") body = await ListesArticles({ s, tenantId: tenant.id });

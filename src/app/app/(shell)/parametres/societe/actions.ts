@@ -92,6 +92,16 @@ export async function saveCoordonnees(f: FormData) {
   });
 }
 
+/** Réglages du FEC (Administration > Comptabilité > FEC) : codes de journaux et comptes par défaut des achats, de la banque et de l'attente. */
+export async function saveFec(f: FormData) {
+  const j = (k: string, d: string) => (str(f, k).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || d);
+  const a = (k: string, d: string) => (str(f, k).replace(/\s/g, "").replace(/\D/g, "").slice(0, 10) || d);
+  await saveSettings("fec", "FEC", (s) => {
+    (s.company as Record<string, unknown>).fec = { journalVE: j("journalVE", "VE"), journalVN: j("journalVN", "VN"), journalHA: j("journalHA", "HA"), journalBQ: j("journalBQ", "BQ"), journalOD: j("journalOD", "OD"),
+      compteAchat: a("compteAchat", "607000"), compteTvaAchat: a("compteTvaAchat", "445660"), compteBanque: a("compteBanque", "512000"), compteAttente: a("compteAttente", "471000"), compteAcompte: a("compteAcompte", "419100") };
+  });
+}
+
 export async function saveComptes(f: FormData) {
   const { tenant } = await requireManager();
   const s0 = tenant.settings;

@@ -3507,3 +3507,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .sep-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .sep-actions .spacer { flex: 1; }
 .sep-banner { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fff7ed; border: 1px solid #F28C28; border-radius: 10px; margin: 6px 8px; font-weight: 700; }
+
+/* FEC : liste des contrôles avant export */
+.fec-controles { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fec-controles li { padding: 6px 10px; border-radius: 8px; border: 1px solid #cbd5e1; }
+.fec-controles li.fec-ok { background: #ecfdf5; border-color: #86efac; }
+.fec-controles li.fec-alerte { background: #fffbeb; border-color: #fcd34d; }
+.fec-controles li.fec-erreur { background: #fef2f2; border-color: #fca5a5; }
+.fec-controles li b { display: inline-block; min-width: 56px; }

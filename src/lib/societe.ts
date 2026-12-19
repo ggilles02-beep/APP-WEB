@@ -211,6 +211,7 @@ export const SOCIETE_TREE: SocGroup[] = [
       { slug: "comptes", label: "Comptes comptables", icon: "liste", kind: "page" },
       { slug: "familles-comptables", label: "Familles comptables", icon: "liste", kind: "page" },
       { slug: "passation", label: "Passation comptable", icon: "export", kind: "page" },
+      { slug: "fec", label: "FEC", icon: "export", kind: "page" },
       soon("cloture-stock", "Clôture comptable de stock", "cloture"),
       soon("front-office", "Front office", "caisse"),
       soon("hors-ligne", "Caisse hors connexion", "caisse"),
@@ -335,7 +336,7 @@ export const SOCIETE_BASE = "/app/parametres/societe";
 export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
   defaut: [{ slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
   clients: [{ slug: "clients", label: "Codes et longueur" }, { slug: "delais", label: "Délais et conservation" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
-  dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "familles-comptables", label: "Familles comptables" }, { slug: "passation", label: "Passation comptable" }],
+  dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "familles-comptables", label: "Familles comptables" }, { slug: "passation", label: "Passation comptable" }, { slug: "fec", label: "FEC" }],
 };
 export const PARENT_RUBRIQUE: Record<string, string> = Object.fromEntries(Object.entries(ONGLETS_RUBRIQUE).flatMap(([p, l]) => l.filter((o) => o.slug !== p).map((o) => [o.slug, p])));
 
