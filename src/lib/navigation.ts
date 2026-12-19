@@ -441,8 +441,8 @@ function buildModulesComplet(metier: string, settings: TenantSettings, d: Droits
               title: "Commerciaux",
               icon: "vendeur",
               items: [
-                { label: "Fichier des commerciaux", href: "/app/equipe", icon: "vendeur" },
-                { label: "Nouveau commercial", href: "/app/parametres/societe/utilisateur", icon: "nouveau" },
+                { label: "Fichier des commerciaux", href: "/app/data/commerciaux", icon: "vendeur" },
+                { label: "Nouveau commercial", href: "/app/data/commerciaux/fiche", icon: "nouveau" },
               ],
             },
             {

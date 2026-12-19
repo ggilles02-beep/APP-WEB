@@ -1,5 +1,6 @@
 "use server";
 
+import { nomCommercial } from "@/lib/vendeurs";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
@@ -50,7 +51,7 @@ export async function creerPieceTablette(p: { type: "devis" | "commande"; custom
     return [{ productId: pr.id, name: pr.name, sku: pr.sku, qty: Math.round(Number(l.qty) * 1000) / 1000, priceCents: Math.round(pr.priceCents / (1 + pr.vatRate / 10000)), vatRate: pr.vatRate, remisePct: Math.max(0, Math.min(100, Number(l.remisePct) || 0)) }];
   });
   if (!lines.length) return { ok: false, error: "Articles introuvables" };
-  const doc = await creerDoc({ tenantId: tenant.id, user, type: p.type, customerId: client.id, customerName: client.name, lines, stock: false, note: (p.note ?? "").slice(0, 500) || null, infos: { commercial: user.name } });
+  const doc = await creerDoc({ tenantId: tenant.id, user, type: p.type, customerId: client.id, customerName: client.name, lines, stock: false, note: (p.note ?? "").slice(0, 500) || null, infos: { commercial: await nomCommercial(tenant.id, user) } });
   const ref = refDoc(p.type, doc.number);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "mobilite", message: `${ref} pris sur tablette chez ${client.name}` });
   return { ok: true, id: doc.id, ref };

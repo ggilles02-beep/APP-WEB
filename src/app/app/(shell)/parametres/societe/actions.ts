@@ -1,5 +1,6 @@
 "use server";
 
+import { rattacherVendeur } from "@/lib/vendeurs";
 import { codeServeurValide } from "@/lib/code-serveur";
 import { tvaDossier } from "@/lib/tva";
 import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
@@ -250,6 +251,7 @@ export async function addUser(f: FormData) {
   if (exists) redirect(`${SOCIETE_BASE}/utilisateurs?err=email`);
   const role = f.get("role") === "gerant" ? "gerant" : "vendeur";
   const [nu] = await db.insert(schema.users).values({ tenantId: tenant.id, email, name, passwordHash: await bcrypt.hash(password, 10), role }).returning({ id: schema.users.id });
+  await rattacherVendeur(tenant.id, { id: nu.id, name, active: true }, String(f.get("vendeurId") ?? ""));
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur créé : ${name} (${role === "gerant" ? "gérant" : "vendeur"})` });
   revalidatePath("/app", "layout");
   redirect(`${SOCIETE_BASE}/utilisateurs?ok=1${await doublonUtilisateur(tenant, nu.id, name)}`);
@@ -271,6 +273,7 @@ export async function updateUser(f: FormData) {
     .update(schema.users)
     .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}), ...(pin ? { pinHash: await bcrypt.hash(pin, 10) } : f.get("pinRetirer") === "on" ? { pinHash: null } : {}) })
     .where(eq(schema.users.id, id));
+  if (f.get("vendeurId") !== null) await rattacherVendeur(tenant.id, { id, name: str(f, "name") || target.name, active }, String(f.get("vendeurId")));
   const changes = [
     role !== target.role && `rôle ${role === "gerant" ? "gérant" : "vendeur"}`,
     active !== target.active && (active ? "réactivé" : "désactivé"),

@@ -1175,3 +1175,14 @@ export const prixHistorique = pgTable(
   },
   (t) => [index("prix_historique_produit_date_idx").on(t.tenantId, t.productId, t.dateEffet)],
 );
+
+// ---- Commerciaux / vendeurs : fichier distinct des utilisateurs, rattachement facultatif ----
+export const vendeurs = pgTable("vendeurs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  code: text("code").notNull().default(""),
+  active: boolean("active").notNull().default(true),
+  userId: uuid("user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

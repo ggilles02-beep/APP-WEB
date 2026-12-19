@@ -1,3 +1,4 @@
+import { nomsVendeursParUtilisateur } from "@/lib/vendeurs";
 import { refDevis } from "@/lib/negoce";
 import { enVente } from "@/lib/articles";
 import { controleLocal } from "@/app/app/fenetre-actions";
@@ -39,7 +40,8 @@ export default async function CaissePage({ searchParams }: { searchParams: Promi
       : Promise.resolve([]),
   ]);
 
-  const vendeurs = (await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), orderBy: asc(schema.users.name) })).map((u) => ({ id: u.id, name: u.name }));
+  const nomsParUtilisateur = await nomsVendeursParUtilisateur(tenant.id);
+  const vendeurs = (await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)), orderBy: asc(schema.users.name) })).map((u) => ({ id: u.id, name: nomsParUtilisateur.get(u.id) ?? u.name }));
 
   // Références déclinées : la tuile ouvre le choix taille / couleur… ; une référence sans déclinaison active disparaît.
   const live = prods.filter((p) => enVente(p.profile));
