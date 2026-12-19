@@ -1,5 +1,5 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { FUSEAU_SQL } from "@/lib/fuseau-sql";
+import { FUSEAU } from "@/lib/fuseau";
 import { proprietaireId } from "@/lib/maintenance";
 import Link from "next/link";
 import { and, eq, gte, sql } from "drizzle-orm";

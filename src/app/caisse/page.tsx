@@ -5,7 +5,7 @@ import { caissesFor } from "@/lib/metiers";
 import { changerEspace, espacesLies, logout } from "@/app/(auth)/actions";
 import { lierPoste } from "./actions";
 
-export const metadata = { title: "Rivtek Front Office" };
+export const metadata = { title: "Rivtek Gestion — Encaissement" };
 
 /** Lien direct du front office : après connexion, ouvre la caisse de cet appareil ; sinon propose de choisir la caisse (mémorisée). */
 export default async function LienCaisse({ searchParams }: { searchParams: Promise<{ refus?: string }> }) {

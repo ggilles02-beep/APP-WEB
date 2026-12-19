@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // Sauvegarde et restauration d'un espace (GYL 11 déc. : Administration › Sauvegardes).
 // Une sauvegarde = toutes les lignes de l'espace (tables avec tenant_id + lignes de tickets et paiements),
 // en JSON compressé (.json.gz), envoyée vers les destinations choisies : dossier du serveur, cloud S3 compatible, WebDAV.

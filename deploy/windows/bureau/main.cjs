@@ -50,7 +50,9 @@ function lireConf() {
   return { role: "monoposte", portApp: 3210, portControle: 3211, ...c };
 }
 const conf = lireConf();
-const ROLE = ["serveur", "caisse"].includes(conf.role) ? conf.role : "monoposte";
+// web : version en ligne (installation web, SaaS) ouverte dans la fenêtre Rivtek ; rien ne tourne sur ce PC.
+const ROLE = ["serveur", "caisse", "web"].includes(conf.role) ? conf.role : "monoposte";
+const DISTANT = ROLE === "caisse" || ROLE === "web";
 // Adresse du serveur : https par défaut (liaison chiffrée), port 3443 si rien n'est précisé.
 const adresse = (a) => {
   let t = String(a || "").trim().replace(/\/+$/, "");
@@ -62,7 +64,7 @@ const adresse = (a) => {
     return u.origin;
   } catch { return t; }
 };
-const URL_APP = ROLE === "caisse" ? adresse(conf.adresseServeur || "http://localhost:3210") : `http://localhost:${conf.portApp}`;
+const URL_APP = DISTANT ? adresse(conf.adresseServeur || "http://localhost:3210") : `http://localhost:${conf.portApp}`;
 
 // Poste de caisse relié en https au serveur du magasin (certificat auto-signé du serveur) : seule l'empreinte retenue
 // à l'appairage est acceptée (appairage = code affiché sur le serveur, tapé une fois sur la caisse).
@@ -115,7 +117,7 @@ async function appairer(forcer = false) {
 function demanderCode(erreur) {
   return new Promise((ok) => {
     let fini = false;
-    const w = new BrowserWindow({ width: 560, height: 360, resizable: false, minimizable: false, maximizable: false, title: "Appairer ce poste de caisse", icon: iconeFenetre(), autoHideMenuBar: true, backgroundColor: "#FFFFFF", show: false });
+    const w = new BrowserWindow({ width: 560, height: 300, resizable: false, minimizable: false, maximizable: false, title: "Appairer ce poste de caisse", icon: iconeFenetre(), autoHideMenuBar: true, backgroundColor: "#FFFFFF", show: false });
     w.setMenu(null);
     const html = `<!doctype html><meta charset="utf-8"><title>Appairer ce poste de caisse</title>
 <style>html,body{margin:0;font:15px "Segoe UI",system-ui,sans-serif;color:#0A1726;background:#fff}
@@ -146,7 +148,7 @@ small{display:block;color:#567;margin-top:12px}</style>
 
 // Poste de caisse relié au serveur en http sur le réseau local : on le traite comme une origine sûre,
 // sinon Chromium refuse le service worker (pages en cache pour vendre sans réseau) et le cookie de session.
-if (ROLE === "caisse" && !/^https:|\/\/(localhost|127\.0\.0\.1)[:/]/i.test(URL_APP + "/")) {
+if (DISTANT && !/^https:|\/\/(localhost|127\.0\.0\.1)[:/]/i.test(URL_APP + "/")) {
   app.commandLine.appendSwitch("unsafely-treat-insecure-origin-as-secure", new URL(URL_APP).origin);
 }
 
@@ -235,7 +237,7 @@ function ouvrir({ caisse = false, kiosque = false } = {}) {
   const cle = caisse ? "caisse" : "backoffice";
   const f = fenetres[cle];
   if (f && !f.isDestroyed()) { if (f.isMinimized()) f.restore(); f.show(); f.focus(); return f; }
-  const titre = caisse ? "Rivtek Front Office" : "Rivtek Back Office";
+  const titre = caisse ? "Rivtek Gestion — Encaissement" : "Rivtek Gestion — Gestion commerciale";
   // Toute la surface de l'écran (hors barre des tâches), puis fenêtre agrandie.
   const zone = screen.getPrimaryDisplay().workArea;
   const w = new BrowserWindow({
@@ -258,7 +260,13 @@ function ouvrir({ caisse = false, kiosque = false } = {}) {
   w.webContents.on("did-fail-load", (_e, code, _desc, url, principal) => {
     if (!principal || code === -3) return; // -3 = chargement annulé (navigation suivante)
     dire(`Chargement impossible (${code}) : ${url}`);
-    w.loadURL(pageAttente("Serveur injoignable", ROLE === "caisse"
+    const certificat = code === -2 || (code <= -200 && code > -300);
+    if (certificat && CAISSE_HTTPS_LOCAL) {
+      w.loadURL(pageAttente("Serveur non reconnu", `Le serveur ${URL_APP} ne présente pas le certificat appairé avec cette caisse : connexion refusée par sécurité. Si le serveur a été réinstallé, appairer à nouveau (menu Aide &gt; Appairer à nouveau le serveur).`, `<div><button onclick="location.href='${URL_APP}${caisse ? "/caisse" : "/app"}'">Réessayer</button></div>`));
+      w.show(); fermerAttente();
+      return;
+    }
+    w.loadURL(pageAttente("Serveur injoignable", DISTANT
       ? `Le serveur Rivtek Gestion (${URL_APP}) ne répond pas et cette page n'est pas encore en mémoire sur ce poste. Ouvrir la caisse une fois avec le réseau pour pouvoir ensuite vendre sans réseau.`
       : "L'application ne répond pas. Voir le dossier des journaux.", `<div><button onclick="location.href='${URL_APP}${caisse ? "/caisse" : "/app"}'">Réessayer</button></div>`));
     w.show(); fermerAttente();
@@ -283,7 +291,7 @@ async function toutQuitter() {
   if (quitter) return;
   quitter = true;
   for (const f of Object.values(fenetres)) f?.destroy();
-  if (ROLE !== "caisse" && (serveur || (await appRepond(800)))) {
+  if (!DISTANT && (serveur || (await appRepond(800)))) {
     montrerAttente("Arrêt de Rivtek Gestion…", "Arrêt du serveur et de la base de données.");
     await arreterServeur();
   }
@@ -303,12 +311,12 @@ function menuApplication() {
   ];
   return Menu.buildFromTemplate([
     { label: "&Fichier", submenu: [
-      { label: "Back Office", accelerator: "Ctrl+Shift+B", click: () => ouvrir({ caisse: false }) },
-      { label: "Front Office (caisse)", accelerator: "Ctrl+Shift+F", click: () => ouvrir({ caisse: true }) },
+      { label: "Gestion commerciale", accelerator: "Ctrl+Shift+G", click: () => ouvrir({ caisse: false }) },
+      { label: "Encaissement", accelerator: "Ctrl+Shift+E", click: () => ouvrir({ caisse: true }) },
       { type: "separator" },
       { label: "Imprimer…", accelerator: "Ctrl+P", click: (_m, w) => w?.webContents.print() },
       { type: "separator" },
-      { label: ROLE === "caisse" ? "Quitter" : ROLE === "serveur" ? "Arrêter le serveur et quitter" : "Quitter (arrête le serveur)", accelerator: "Ctrl+Q", click: toutQuitter },
+      { label: DISTANT ? "Quitter" : ROLE === "serveur" ? "Arrêter le serveur et quitter" : "Quitter (arrête le serveur)", accelerator: "Ctrl+Q", click: toutQuitter },
     ] },
     { label: "&Affichage", submenu: [
       { label: "Actualiser", accelerator: "F5", click: (_m, w) => w?.webContents.reload() },
@@ -325,7 +333,7 @@ function menuApplication() {
 function aPropos() {
   let version = "";
   try { version = fs.readFileSync(path.join(RACINE, "version-installee.txt"), "utf8").trim(); } catch { /* setup d'origine */ }
-  const role = { monoposte: "Poste unique (base, serveur, back office et caisse)", serveur: "Serveur (base centrale)", caisse: `Poste de caisse relié à ${URL_APP}` }[ROLE];
+  const role = { monoposte: "Poste unique (base, serveur, back office et caisse)", serveur: "Serveur (base centrale)", caisse: `Poste de caisse relié à ${URL_APP}`, web: `Version en ligne : ${URL_APP}` }[ROLE];
   dialog.showMessageBox({ type: "info", title: "À propos", message: "Rivtek Gestion", detail: `Logiciel de gestion et d'encaissement.\n${version ? `Version : ${version}\n` : ""}Rôle de ce poste : ${role}\nDonnées : ${DONNEES}`, icon: iconeFenetre() ? nativeImage.createFromPath(iconeFenetre()) : undefined });
 }
 // Serveur : adresse et code d'appairage à taper sur chaque poste de caisse (écrits par le lanceur).
@@ -346,11 +354,11 @@ function creerTray() {
   tray.setToolTip(ROLE === "serveur" ? "Rivtek Gestion (serveur en marche)" : "Rivtek Gestion");
   const lignes = ROLE === "serveur" ? [{ label: "Appairer un poste de caisse…", click: afficherAppairage }] : ROLE === "caisse" && CAISSE_HTTPS_LOCAL ? [{ label: "Appairer à nouveau le serveur…", click: reappairer }] : [];
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Ouvrir le Back Office", click: () => ouvrir({ caisse: false }) },
-    { label: "Ouvrir le Front Office", click: () => ouvrir({ caisse: true }) },
+    { label: "Ouvrir la gestion commerciale", click: () => ouvrir({ caisse: false }) },
+    { label: "Ouvrir l'encaissement", click: () => ouvrir({ caisse: true }) },
     ...(lignes.length ? [{ type: "separator" }, ...lignes] : []),
     { type: "separator" },
-    { label: ROLE === "caisse" ? "Quitter" : ROLE === "serveur" ? "Arrêter le serveur et quitter" : "Quitter (arrête le serveur)", click: toutQuitter },
+    { label: DISTANT ? "Quitter" : ROLE === "serveur" ? "Arrêter le serveur et quitter" : "Quitter (arrête le serveur)", click: toutQuitter },
   ]));
   tray.on("double-click", () => ouvrir({ caisse: false }));
 }
@@ -375,7 +383,7 @@ app.whenReady().then(async () => {
   try { creerTray(); } catch (e) { dire(`Icône de notification indisponible : ${e.message}`); }
   dire(`Ouverture (rôle ${ROLE}, ${URL_APP})`);
   try {
-    if (ROLE !== "caisse") await demarrerServeur();
+    if (!DISTANT) await demarrerServeur();
     else await appairer();
   } catch (e) {
     dire(`ERREUR : ${e.message}`);

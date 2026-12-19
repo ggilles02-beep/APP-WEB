@@ -40,7 +40,7 @@ VIAddVersionKey "LegalCopyright" "Rivtek"
 !define MUI_WELCOMEPAGE_TITLE "Installer Rivtek Gestion (version bêta ${VERSION})"
 !define MUI_WELCOMEPAGE_TEXT "Cet assistant installe Rivtek Gestion, logiciel de gestion et d'encaissement, comme une application Windows : sa propre fenêtre, son icône, son menu.$\r$\n$\r$\nCe PC peut être un poste unique (tout sur ce PC), le serveur du magasin (base centrale et back office) ou un poste de caisse relié au serveur : le choix se fait plus loin. Trois espaces de démonstration (commerce de détail, restauration, services) sont créés au premier lancement, avec des données fictives. Le raccourci « Réinitialiser la démonstration » les remet à neuf.$\r$\n$\r$\nVersion de démonstration : ne pas utiliser pour de vraies ventes."
 ; Rien n'est lancé à la fin (demande GYL 18 déc.) : démarrage seulement par les raccourcis.
-!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est installé sur ce poste.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Back Office » ou « Rivtek Front Office » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre.$\r$\n$\r$\nServeur : au premier démarrage, Windows peut demander d'autoriser Rivtek Gestion sur le réseau privé (répondre Autoriser), pour que les caisses le joignent."
+!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est installé sur ce poste.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Gestion commerciale » ou « Rivtek Encaissement » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre.$\r$\n$\r$\nServeur : au premier démarrage, Windows peut demander d'autoriser Rivtek Gestion sur le réseau privé (répondre Autoriser), pour que les caisses le joignent."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom PageRole PageRoleQuitter

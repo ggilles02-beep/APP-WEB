@@ -33,7 +33,8 @@ cd "$TRAVAIL/src"
 grep -q 'const nextConfig: NextConfig = {' next.config.ts
 sed -i 's/const nextConfig: NextConfig = {/const nextConfig: NextConfig = { output: "standalone",/' next.config.ts
 npm ci --no-audit --no-fund
-NEXT_TELEMETRY_DISABLED=1 npx next build
+# Poste Windows : heure du PC (src/lib/fuseau.ts), écrite dans le code serveur et navigateur à la construction.
+NEXT_PUBLIC_FUSEAU=local NEXT_TELEMETRY_DISABLED=1 npx next build
 cp -r .next/standalone "$STAGE/app"
 cp -r .next/static "$STAGE/app/.next/static"
 [ -d public ] && cp -r public "$STAGE/app/public"
@@ -42,7 +43,7 @@ echo "" > "$TRAVAIL/vide.js"
 ESB="npx esbuild --bundle --platform=node --format=esm --target=node22 --external:pg --external:next"
 REQ="--banner:js=import{createRequire}from'module';const require=createRequire(import.meta.url);"
 $ESB scripts/migrate.mjs "$REQ" --outfile="$STAGE/app/migrate.mjs"
-$ESB scripts/demo.ts "$REQ" --alias:server-only="$TRAVAIL/vide.js" --outfile="$STAGE/app/demo.mjs"
+$ESB scripts/demo.ts "$REQ" --define:process.env.NEXT_PUBLIC_FUSEAU='"local"'  --alias:server-only="$TRAVAIL/vide.js" --outfile="$STAGE/app/demo.mjs"
 $ESB deploy/windows/creer-base.mjs --outfile="$STAGE/app/creer-base.mjs"
 # Certificat du serveur (liaison chiffrée avec les caisses) : node-forge intégré au fichier, pas ajouté à l'appli web.
 npm i --no-save --no-audit --no-fund node-forge@1 >/dev/null

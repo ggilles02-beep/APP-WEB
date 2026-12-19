@@ -7,5 +7,5 @@ export function dateFr(d?: string | Date | null, vide = ""): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
 }
-/** Date du jour, au format ISO (valeur initiale des champs de date, filtres Du/Au). */
+/** Date du jour à Paris, au format ISO (valeur initiale des champs de date, filtres Du/Au). */
 export const aujourdhuiIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: FUSEAU });

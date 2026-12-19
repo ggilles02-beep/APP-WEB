@@ -1,6 +1,6 @@
 "use client";
+import { FUSEAU } from "@/lib/fuseau";
 
-import { FUSEAU, jourLocal } from "@/lib/fuseau";
 import { envoyer as envoyerEscpos, liaisonDirecte, ticketBytes } from "@/lib/escpos";
 import { arrondiSur, libelleArrondi, pasCaisse } from "@/lib/arrondi";
 import { libelleNb, type GroupeOptions } from "@/lib/groupes-options";
@@ -388,14 +388,14 @@ export default function Pos(props: {
       if (Array.isArray(v)) {
         // Historisation : les tickets en attente plus anciens que le nombre de jours réglé sont retirés (0 = pas de limite).
         const jours = reglage<number>(PREFS, "attenteJours");
-        const limite = jours > 0 ? jourLocal(new Date(Date.now() - jours * 86400000)) : "";
+        const limite = jours > 0 ? new Date(Date.now() - jours * 86400000).toISOString().slice(0, 10) : "";
         const garde = (v as Parked[]).filter((t) => !limite || !t.jour || t.jour >= limite);
         const sansId = garde.some((t) => !t.id);
         for (const t of garde) if (!t.id) t.id = crypto.randomUUID();
         setParked(garde);
         if (garde.length !== v.length || sansId) ecrirePreference("caisse_attente", garde).catch(() => {});
         // Brouillons restés d'un jour à l'autre : signalés à l'ouverture de la caisse.
-        const aujourdhui = jourLocal();
+        const aujourdhui = new Date().toISOString().slice(0, 10);
         const anciens = garde.filter((t) => t.jour && t.jour < aujourdhui).length;
         if (anciens) setFlash(`${anciens} ticket(s) en attente d'un jour précédent : reprends-les ou abandonne-les avant la fermeture.`);
         if (ouvrirAttente || anciens) setShowParked(true);
@@ -709,7 +709,7 @@ export default function Pos(props: {
   /** Brouillon du ticket en cours (ni stock, ni numéro, ni chaîne NF525 : il n'existe qu'à l'encaissement). */
   function brouillon(): Parked {
     const at = new Date().toLocaleTimeString("fr-FR", { timeZone: FUSEAU, hour: "2-digit", minute: "2-digit" });
-    return { id: crypto.randomUUID(), at, lines, globalDiscount, customerId, extra, jour: jourLocal(), caisse: caisse.code };
+    return { id: crypto.randomUUID(), at, lines, globalDiscount, customerId, extra, jour: new Date().toISOString().slice(0, 10), caisse: caisse.code };
   }
   /** Bon provisoire d'un ticket en attente : « NON VALIDÉ, ceci n'est pas un ticket » ; aucun numéro, aucun règlement. */
   function bonProvisoire(t: Parked) {

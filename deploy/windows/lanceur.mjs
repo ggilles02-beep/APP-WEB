@@ -45,7 +45,7 @@ const FICHIER_CONF = path.join(DONNEES, "config.json");
 let conf = {};
 try { conf = JSON.parse(fs.readFileSync(FICHIER_CONF, "utf8")); } catch { /* première ouverture */ }
 // Choix faits à l'installation (installation.json écrit par le setup) : rôle du poste, base, démonstration.
-//   role : "monoposte" (défaut) | "serveur" (base centrale, ouvert au réseau local) | "caisse" (rien à démarrer ici)
+//   role : "monoposte" (défaut) | "serveur" (base centrale, accès chiffré des caisses) | "caisse" | "web" (rien à démarrer ici)
 //   base : "integree" (PostgreSQL embarqué, défaut) | "externe" (urlBase = serveur PostgreSQL existant)
 const FICHIER_INSTALL = path.join(DONNEES, "installation.json");
 try {
@@ -71,8 +71,8 @@ const URL_APP = `http://localhost:${conf.portApp}`;
 const BASE_EXTERNE = conf.base === "externe" && !!conf.urlBase;
 const DATABASE_URL = BASE_EXTERNE ? conf.urlBase : `postgres://caisse:${conf.motDePasseBase}@127.0.0.1:${conf.portBase}/caisse`;
 const SERVEUR_RESEAU = conf.role === "serveur";
-if (conf.role === "caisse" && MODE !== "arreter") {
-  dire(`Poste de caisse relié au serveur ${conf.adresseServeur || "(adresse non renseignée)"} : rien à démarrer sur ce poste.`);
+if ((conf.role === "caisse" || conf.role === "web") && MODE !== "arreter") {
+  dire(`Poste relié à ${conf.adresseServeur || "(adresse non renseignée)"} (${conf.role === "web" ? "version en ligne" : "poste de caisse"}) : rien à démarrer sur ce poste.`);
   process.exit(0);
 }
 // Caisse : lien direct du front office (après connexion, choix de la caisse de ce poste la première fois).
@@ -201,7 +201,7 @@ if (MODE === "reinitialiser") {
 const ETAPES = ["Base de données", "Mise à jour des tables", "Espaces de démonstration", "Ouverture du logiciel"];
 const avancement = { etape: 0, erreur: "" };
 const pageAttente = (caisse) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>${caisse ? "Rivtek Front Office" : "Rivtek Back Office"}</title><link rel="icon" href="/favicon.ico"><style>
+<title>${caisse ? "Rivtek Gestion — Encaissement" : "Rivtek Gestion — Gestion commerciale"}</title><link rel="icon" href="/favicon.ico"><style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e3a5f;font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:#172033}
 main{width:min(460px,92vw);background:#fff;border-radius:18px;padding:28px 32px}h1{font-size:22px;margin:0 0 4px}p{margin:0;color:#475467}
 ol{list-style:none;margin:20px 0 4px;padding:0;display:grid;gap:10px}li{display:flex;align-items:center;gap:12px;color:#667085}
@@ -305,6 +305,8 @@ async function demarrer() {
     ...process.env,
     NODE_ENV: "production",
     NEXT_TELEMETRY_DISABLED: "1",
+    // Heure du PC pour les dates, tickets et journées de caisse (src/lib/fuseau.ts), pas l'heure de Paris.
+    NEXT_PUBLIC_FUSEAU: "local",
     DATABASE_URL,
     SESSION_SECRET: conf.secretSession,
     PORT: String(conf.portApp),

@@ -1,4 +1,5 @@
 "use client";
+import { FUSEAU } from "@/lib/fuseau";
 
 import { FUSEAU } from "@/lib/fuseau";
 import { useEffect, useState } from "react";

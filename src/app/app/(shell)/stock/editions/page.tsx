@@ -1,4 +1,4 @@
-import { FUSEAU, finDuJour } from "@/lib/fuseau";
+import { FUSEAU } from "@/lib/fuseau";
 import { RechercheAssistee } from "@/components/RechercheAssistee";
 import { contient } from "@/lib/recherche-texte";
 import Link from "next/link";
@@ -62,7 +62,7 @@ export default async function EditionsStock({ searchParams }: { searchParams: Pr
   // Stock à la date : dernier stock après mouvement ≤ fin du jour ; sans mouvement avant, stock après le 1er mouvement moins sa quantité ; sans mouvement, stock actuel.
   const stockADate = new Map<string, number>();
   if (etat === "date" || etat === "sansmvt") {
-    const fin = finDuJour(date);
+    const fin = new Date(`${date}T23:59:59.999+01:00`);
     const mv = await db.select({ id: schema.stockMovements.productId, apres: schema.stockMovements.stockAfter, q: schema.stockMovements.quantity, le: schema.stockMovements.createdAt })
       .from(schema.stockMovements).where(eq(schema.stockMovements.tenantId, tenant.id)).orderBy(asc(schema.stockMovements.createdAt));
     const dernier = new Map<string, { apres: number | null }>(), premier = new Map<string, { apres: number | null; q: number }>();

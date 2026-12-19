@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm";
 import { FUSEAU } from "./fuseau";
-
-/** Fuseau pour « AT TIME ZONE ». Écrit tel quel (valeur contrôlée dans fuseau.ts) : un paramètre lié empêcherait les GROUP BY. */
+/** Fuseau en littéral SQL (pas un paramètre : la même expression peut servir dans SELECT et GROUP BY). FUSEAU est contrôlé. */
 export const FUSEAU_SQL = sql.raw(`'${FUSEAU}'`);

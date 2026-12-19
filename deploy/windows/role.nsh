@@ -13,6 +13,7 @@ Var AvecDemo          ; 1 | 0
 Var hMono
 Var hServeur
 Var hCaisse
+Var hWeb
 Var hAdresse
 Var hInteg
 Var hExterne
@@ -35,28 +36,34 @@ Function PageRole
   !insertmacro MUI_HEADER_TEXT "Rôle de ce poste" "Choisir comment ce PC utilise Rivtek Gestion."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateRadioButton} 0 0u 100% 12u "Tout sur ce PC (monoposte) : base, back office et caisse"
+  ${NSD_CreateRadioButton} 0 0u 100% 11u "Tout sur ce PC (monoposte) : base, gestion commerciale et encaissement"
   Pop $hMono
-  ${NSD_CreateLabel} 12u 13u 95% 10u "Un commerce avec une seule caisse, ou une démonstration."
+  ${NSD_CreateLabel} 12u 11u 95% 9u "Un commerce avec une seule caisse, ou une démonstration."
   Pop $0
-  ${NSD_CreateRadioButton} 0 28u 100% 12u "Serveur : base centrale et back office, pour plusieurs caisses"
+  ${NSD_CreateRadioButton} 0 23u 100% 11u "Serveur du magasin : base centrale, pour plusieurs caisses"
   Pop $hServeur
-  ${NSD_CreateLabel} 12u 41u 95% 10u "Les postes de caisse du magasin se relient à ce PC par le réseau local."
+  ${NSD_CreateLabel} 12u 34u 95% 9u "Les postes de caisse se relient à ce PC par le réseau local, en liaison chiffrée."
   Pop $0
-  ${NSD_CreateRadioButton} 0 56u 100% 12u "Poste de caisse relié à un serveur"
+  ${NSD_CreateRadioButton} 0 46u 100% 11u "Poste de caisse relié au serveur du magasin"
   Pop $hCaisse
-  ${NSD_CreateLabel} 12u 69u 95% 10u "Liaison chiffrée, copie locale : vend sans réseau, puis se synchronise."
+  ${NSD_CreateLabel} 12u 57u 95% 9u "Liaison chiffrée, copie locale : vend sans réseau, puis se synchronise."
   Pop $0
-  ${NSD_CreateLabel} 12u 84u 70u 12u "Adresse du serveur :"
+  ${NSD_CreateRadioButton} 0 69u 100% 11u "Version en ligne (web) : ouvre l'adresse internet de Rivtek Gestion"
+  Pop $hWeb
+  ${NSD_CreateLabel} 12u 80u 95% 9u "Aucune base ni serveur sur ce PC : les données sont sur la version en ligne."
   Pop $0
-  ${NSD_CreateText} 84u 82u 200u 13u "$AdresseServeur"
+  ${NSD_CreateLabel} 12u 97u 70u 10u "Adresse :"
+  Pop $0
+  ${NSD_CreateText} 84u 95u 200u 13u "$AdresseServeur"
   Pop $hAdresse
-  ${NSD_CreateLabel} 12u 99u 95% 20u "Exemple : 192.168.1.10. Adresse et code d'appairage : clic droit sur l'icône Rivtek Gestion du serveur, près de l'horloge."
+  ${NSD_CreateLabel} 12u 111u 95% 18u "Caisse : adresse du serveur (ex. 192.168.1.10) et code d'appairage, par clic droit sur l'icône Rivtek du serveur près de l'horloge. Version en ligne : adresse internet reçue (https://…)."
   Pop $0
   ${If} $RoleChoisi == "serveur"
     ${NSD_Check} $hServeur
   ${ElseIf} $RoleChoisi == "caisse"
     ${NSD_Check} $hCaisse
+  ${ElseIf} $RoleChoisi == "web"
+    ${NSD_Check} $hWeb
   ${Else}
     ${NSD_Check} $hMono
   ${EndIf}
@@ -66,6 +73,7 @@ FunctionEnd
 Function PageRoleQuitter
   ${NSD_GetState} $hServeur $0
   ${NSD_GetState} $hCaisse $1
+  ${NSD_GetState} $hWeb $2
   ${NSD_GetText} $hAdresse $AdresseServeur
   ${If} $0 == ${BST_CHECKED}
     StrCpy $RoleChoisi "serveur"
@@ -75,14 +83,22 @@ Function PageRoleQuitter
       MessageBox MB_OK|MB_ICONEXCLAMATION "Indiquer l'adresse du serveur Rivtek Gestion (par exemple 192.168.1.10)."
       Abort
     ${EndIf}
+  ${ElseIf} $2 == ${BST_CHECKED}
+    StrCpy $RoleChoisi "web"
+    StrCpy $3 $AdresseServeur 8
+    ${If} $3 != "https://"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Indiquer l'adresse internet de la version en ligne, qui commence par https://"
+      Abort
+    ${EndIf}
   ${Else}
     StrCpy $RoleChoisi "monoposte"
   ${EndIf}
 FunctionEnd
 
 Function PageBase
-  ; Un poste de caisse n'a pas de base centrale : il utilise celle du serveur (et sa copie locale).
+  ; Poste de caisse ou version en ligne : pas de base sur ce PC.
   ${If} $RoleChoisi == "caisse"
+  ${OrIf} $RoleChoisi == "web"
     Abort
   ${EndIf}
   !insertmacro MUI_HEADER_TEXT "Base de données" "Choisir où Rivtek Gestion range ses données."

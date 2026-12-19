@@ -1,5 +1,5 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { FUSEAU_SQL } from "@/lib/fuseau-sql";
+import { FUSEAU } from "@/lib/fuseau";
 import { codesExistants } from "@/lib/codes";
 import { tauxProposes, tvaDossier } from "@/lib/tva";
 import { famillesComptables, usageFamillesComptables } from "@/lib/familles-comptables";

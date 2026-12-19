@@ -1,3 +1,4 @@
+import { FUSEAU } from "../src/lib/fuseau";
 // Crée trois commerces de démonstration (un par métier) avec des données fictives prêtes à montrer.
 // Usage : npm run db:demo   (l'installation Windows le lance au premier démarrage et après « Réinitialiser la démo »)
 // Toutes les données sont inventées : aucun nom, logo ni donnée réelle d'un tiers.

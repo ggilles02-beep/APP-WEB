@@ -1,5 +1,5 @@
-import { FUSEAU } from "@/lib/fuseau";
 import { FUSEAU_SQL } from "@/lib/fuseau-sql";
+import { FUSEAU } from "@/lib/fuseau";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 
@@ -17,7 +17,7 @@ export function readFilters(sp: Record<string, string | undefined>): EncFilters 
   return { from, to: to < from ? from : to, method: sp.moyen ?? "" };
 }
 
-/** Liste des encaissements (un paiement = une ligne) sur une période, heure du logiciel (lib/fuseau.ts). */
+/** Liste des encaissements (un paiement = une ligne) sur une période, heure de Paris. */
 export async function listEncaissements(tenantId: string, f: EncFilters) {
   const s = schema.sales;
   const p = schema.payments;

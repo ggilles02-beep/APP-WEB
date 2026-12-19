@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // Critères de sélection des tickets communs aux écrans de Vente détail (GYL 11 déc.) :
 // période (jour par défaut), établissements, caisse, vendeur, client, n° de ticket.
 import { FUSEAU } from "@/lib/fuseau";

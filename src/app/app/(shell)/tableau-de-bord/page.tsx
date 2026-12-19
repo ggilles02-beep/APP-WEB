@@ -1,4 +1,4 @@
-import { FUSEAU, debutDuJour } from "@/lib/fuseau";
+import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -12,7 +12,8 @@ import { todayParis } from "@/lib/encaissements";
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { tenant, d } = await requireRight("gestion");
   const sp = await searchParams;
-  const startOfDay = debutDuJour(todayParis());
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
 
   const s = schema.sales;
   const per = await perimetreVentes(tenant.settings, d, sp.etab, sp.caisse);

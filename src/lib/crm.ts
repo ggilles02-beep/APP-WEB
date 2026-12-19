@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // CRM (GYL 12 déc.) : étapes du pipeline, relances, calculs communs.
 import { FUSEAU } from "@/lib/fuseau";
 import type { TenantSettings } from "./metiers";

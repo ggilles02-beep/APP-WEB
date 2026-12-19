@@ -1,4 +1,4 @@
-import { debutDuJour, FUSEAU } from "@/lib/fuseau";
+import { FUSEAU } from "@/lib/fuseau";
 import { delaisFournisseurs } from "@/lib/delai-fournisseur";
 import { etablissementDeCaisse } from "./depots-caisse";
 import { refPieceFf, signeFf } from "@/lib/factures-fournisseurs";
@@ -257,7 +257,7 @@ export async function realise(t: { id: string; settings: TenantSettings }, annee
     if (m >= 0) E(principal).decaiss_fourn[m] += (f.type === "facture" ? 1 : -1) * f.totalTtcCents;
   }
   // Stock en fin de mois (au prix d'achat) : stock actuel − mouvements postérieurs à la fin du mois.
-  const fins = Array.from({ length: 12 }, (_, m) => new Date(debutDuJour(new Date(Date.UTC(annee, m + 1, 1)).toISOString().slice(0, 10)).getTime() - 1));
+  const fins = Array.from({ length: 12 }, (_, m) => new Date(Date.UTC(annee, m + 1, 1) - 3600000));
   const ecoules = moisEcoules(annee);
   const cout = new Map(prods.map((p) => [p.id, p.costCents ?? 0]));
   const enfants = new Set(prods.filter((p) => p.parentId).map((p) => p.parentId!));

@@ -13,7 +13,7 @@ export function SignupForm({ initialMetier }: { initialMetier: string }) {
   const [metier, setMetier] = useState(METIERS[initialMetier] ? initialMetier : "detail");
   return (
     <div className="vit vit-auth">
-      <FourmiEuro className="vit-fond" />
+      <FourmiEuro className="fond-fourmi" />
       <MarqueCaisse />
       <form action={action} className="card auth-card">
         <h1>Créer mon espace</h1>

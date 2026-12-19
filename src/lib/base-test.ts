@@ -1,3 +1,4 @@
+import { FUSEAU } from "@/lib/fuseau";
 // Base de test (GYL 10 déc. : « la base doit être alimentée avec un certain nombre d'articles et de documents
 // d'achat et de vente et de tickets »). Données fictives marquées (profile.baseTest, note « Base de test »)
 // pour pouvoir les retirer ; les tickets de caisse restent (inaltérabilité), leurs articles sont alors désactivés.
