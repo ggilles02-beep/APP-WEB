@@ -68,6 +68,17 @@ Pour tout écran, filtre, liste, fenêtre ou fiche créé ou modifié :
 
 ## 5. Ergonomie
 
+- **Serrer toutes les fenêtres (GYL, 18 déc., « dernière fois »)** : fenêtres, fiches et écrans sont serrés
+  partout où c'est nécessaire. **Valeur courte = champ court** (code postal, pays, forme juridique,
+  capital, préfixe, nombre, durée, taux, date, heure…) : jamais de champ étiré sur toute la colonne ;
+  champ long seulement pour une valeur longue (adresse, libellé, e-mail). Largeurs par type de champ
+  dans le bloc « valeur courte = champ court » de `globals.css` (pas au cas par cas) ; le balayage
+  (`scripts/audit-balayage.js`) signale les champs courts trop larges. Pas de vide à droite, pas de
+  texte d'aide qui crée des vides. Avant de présenter un écran : « est-ce que ça fait pro ? ».
+- **Dates (GYL, 19 déc.)** : tout champ date est **initialisé à la date du jour** (début et fin de période
+  des filtres, journaux, listes, date d'une pièce ou d'une fiche à la création). Vides voulus : date
+  facultative (livraison prévue, échéance calculée, naissance, clôture prévue, fin de promotion),
+  filtres de suivi long (garanties), date de verrouillage. Le balayage liste les dates restées vides.
 - **Un clic = taper** (saisie avec suggestions) ; **double-clic = ouvrir le fichier** en fenêtre de
   sélection (article, client, fournisseur).
 - Fiches et formulaires s'ouvrent **dans une fenêtre** au-dessus de la page (`FicheWindow`) ;
