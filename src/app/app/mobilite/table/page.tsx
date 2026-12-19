@@ -10,7 +10,7 @@ import { CommandeTablette } from "./CommandeTablette";
 export default async function TablePage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const { user, tenant } = await requireUser();
   const s = tenant.settings;
-  if (!s.modules.mobilite) redirect("/app");
+  if (!s.modules.mobilite || tenant.metier !== "restauration") redirect("/app");
   const code = String((await searchParams).code ?? "").slice(0, 20);
   if (!code) redirect("/app/mobilite");
   const [cats, prods, tt] = await Promise.all([

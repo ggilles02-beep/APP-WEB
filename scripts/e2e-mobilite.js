@@ -64,7 +64,7 @@ let ko = 0; const v = (n, ok, d = "") => { if (!ok) ko++; console.log(ok ? "ok" 
     await d.goto(base + "/app/mobilite"); await d.waitForTimeout(1500);
     v("détail : page refusée", !/\/app\/mobilite/.test(d.url()));
     await d.goto(base + "/app/parametres"); await d.waitForTimeout(1200);
-    v("détail : pas de case Mobilité", (await d.locator("input[name=mod_mobilite]").count()) === 0);
+    v("détail : case Mobilité proposée (variante commerciaux), module éteint par défaut", (await d.locator("input[name=mod_mobilite]").count()) === 1 && !(await d.locator("input[name=mod_mobilite]").isChecked()));
   } finally {
     sql(`delete from table_tickets where tenant_id='${T}' and table_code='${code}'; delete from mobilite_bons where tenant_id='${T}'`);
     await b.close();

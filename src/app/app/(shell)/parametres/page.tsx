@@ -135,7 +135,7 @@ export default async function ParametresPage() {
             </select>
           </div>
         )}
-        {(Object.keys(MODULES) as ModuleKey[]).filter((k) => (k !== "recettes" && k !== "mobilite") || tenant.metier === "restauration").map((k) => (
+        {(Object.keys(MODULES) as ModuleKey[]).filter((k) => (k !== "recettes" || tenant.metier === "restauration") && (k !== "mobilite" || tenant.metier !== "services")).map((k) => (
           <label key={k} className="row" style={{ fontWeight: 400, marginBottom: ".4rem" }}>
             <input type="checkbox" name={`mod_${k}`} defaultChecked={s.modules[k]} />{(k === "recettes" || k === "mobilite") && <input type="hidden" name={`${k}_visible`} value="1" />}
             <b>{MODULES[k].label}</b> <span className="muted">— {MODULES[k].description}</span>

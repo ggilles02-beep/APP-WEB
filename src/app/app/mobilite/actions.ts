@@ -13,7 +13,7 @@ export type CommandeTable = { table: string; covers?: number | null; lines: Lign
 
 async function ctx() {
   const c = await requireUser();
-  if (!c.tenant.settings.modules.mobilite) throw new Error("Module Mobilité inactif");
+  if (!c.tenant.settings.modules.mobilite || c.tenant.metier !== "restauration") throw new Error("Module Mobilité inactif");
   return c;
 }
 
