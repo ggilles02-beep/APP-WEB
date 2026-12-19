@@ -3,16 +3,17 @@ import { notFound, redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireRight } from "@/lib/auth";
-import { ajouterLigne, changerStatut, modifierEvenement, retirerLigne } from "../actions";
+import { ajouterLigne, changerStatut, creerPieceVente, modifierEvenement, retirerLigne } from "../actions";
+import { refDoc } from "@/lib/negoce";
 import { LIB_STATUT } from "@/lib/traiteur";
 
 const eur = (c: number) => (c / 100).toFixed(2).replace(".", ",") + " €";
 const q = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
-export default async function FicheEvenement({ searchParams }: { searchParams: Promise<{ id?: string; ok?: string; err?: string }> }) {
+export default async function FicheEvenement({ searchParams }: { searchParams: Promise<{ id?: string; ok?: string; err?: string; piece?: string }> }) {
   const { tenant, ecrire } = await requireRight("gestion");
   if (!tenant.settings.modules.recettes) redirect("/app/stock");
-  const { id = "", ok, err } = await searchParams;
+  const { id = "", ok, err, piece } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const e = await db.query.evenementsTraiteur.findFirst({ where: and(eq(schema.evenementsTraiteur.id, id), eq(schema.evenementsTraiteur.tenantId, tenant.id)) });
   if (!e) notFound();
@@ -22,12 +23,17 @@ export default async function FicheEvenement({ searchParams }: { searchParams: P
     db.select({ id: schema.customers.id, name: schema.customers.name }).from(schema.customers).where(and(eq(schema.customers.tenantId, tenant.id), eq(schema.customers.type, "client"))).orderBy(asc(schema.customers.name)).limit(500),
   ]);
   const nom = new Map(produits.map((p) => [p.id, p.name]));
+  const docs = (await Promise.all([e.devisDocId, e.commandeDocId].map(async (x) => (x ? db.query.salesDocs.findFirst({ where: and(eq(schema.salesDocs.id, x), eq(schema.salesDocs.tenantId, tenant.id)) }) : null)))).filter(Boolean).map((d) => ({ id: d!.id, label: `${d!.type === "devis" ? "Devis" : "Commande"} ${refDoc(d!.type, d!.number)}` }));
   const total = lignes.reduce((n, l) => n + Math.round(l.qte * l.prixCents), 0);
   return (
     <>
       <div className="row"><h1>{e.number} · {e.nom}</h1><span className="spacer" /><span className="badge">{LIB_STATUT[e.statut]}</span><Link className="btn hors-fenetre" href="/app/stock/traiteur">← Événements</Link></div>
       {ok && <p className="ok">✅ Enregistré.</p>}
-      {err && <p className="error">Choisis un article et une quantité.</p>}
+      {err === "ligne" && <p className="error">Choisis un article et une quantité.</p>}
+      {err === "client" && <p className="error">Choisis un client et enregistre avant de créer la pièce de vente.</p>}
+      {err === "vide" && <p className="error">Ajoute au moins une ligne.</p>}
+      {err === "nature" && <p className="error">Cette nature de pièce n&apos;est pas activée dans Administration, Vente négoce.</p>}
+      {piece && <p className="ok">✅ Pièce créée dans la vente négoce.</p>}
       <form action={modifierEvenement} className="card trt-form">
         <input type="hidden" name="id" value={e.id} />
         <input name="nom" defaultValue={e.nom} aria-label="Nom" maxLength={120} />
@@ -59,6 +65,9 @@ export default async function FicheEvenement({ searchParams }: { searchParams: P
         </form>
       )}
       <div className="trt-actions">
+        {docs.map((d) => <Link key={d.id} className="btn btn-sm" href={`/app/negoce/fiche?id=${d.id}`}>{d.label}</Link>)}
+        {ecrire && !e.devisDocId && <form action={creerPieceVente}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="type" value="devis" /><button className="btn btn-sm">Créer le devis de vente</button></form>}
+        {ecrire && !e.commandeDocId && <form action={creerPieceVente}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="type" value="commande" /><button className="btn btn-sm btn-primary">Créer la commande (acompte, facture)</button></form>}
         <Link className="btn" href={`/app/stock/traiteur/devis?id=${e.id}`}>Devis imprimable</Link>
         <Link className="btn" href={`/app/stock/traiteur/production?id=${e.id}`}>Production et courses</Link>
         {ecrire && ["devis", "confirme", "realise", "annule"].filter((s) => s !== e.statut).map((s) => (

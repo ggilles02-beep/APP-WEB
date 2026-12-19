@@ -292,6 +292,8 @@ export const evenementsTraiteur = pgTable(
     convives: integer("convives").notNull().default(0),
     statut: text("statut").notNull().default("devis"), // devis | confirme | realise | annule
     note: text("note").notNull().default(""),
+    devisDocId: uuid("devis_doc_id").references((): AnyPgColumn => salesDocs.id, { onDelete: "set null" }),
+    commandeDocId: uuid("commande_doc_id").references((): AnyPgColumn => salesDocs.id, { onDelete: "set null" }),
     createdBy: text("created_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

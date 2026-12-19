@@ -7,6 +7,8 @@ import { requireRight } from "@/lib/auth";
 import { besoinsDe, prochainNumero, prochainNumeroEvenement } from "@/lib/fabrication";
 import { logEvent } from "@/lib/events";
 import { todayParis } from "@/lib/encaissements";
+import { creerDoc } from "@/lib/negoce-serveur";
+import { naturesActives, refDoc, type TypeDoc } from "@/lib/negoce";
 
 const nb = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace(",", ".")) || 0;
 const BASE = "/app/stock/traiteur";
@@ -89,4 +91,25 @@ export async function creerOrdresProduction(f: FormData) {
   }
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "traiteur", message: `${n} ordre(s) de fabrication créé(s) pour ${e.number}` });
   redirect(`${BASE}/production?id=${e.id}&ordres=${n}`);
+}
+
+/** Crée dans la chaîne de vente négoce le devis ou la commande de l'événement (l'acompte et la facture se font ensuite depuis la commande). */
+export async function creerPieceVente(f: FormData) {
+  const { user, tenant } = await ctx();
+  const e = await evt(tenant.id, String(f.get("id")));
+  const type = String(f.get("type")) as TypeDoc;
+  if (type !== "devis" && type !== "commande") redirect(`${BASE}/fiche?id=${e.id}`);
+  const back = `${BASE}/fiche?id=${e.id}`;
+  if (!naturesActives(tenant.settings.company).includes(type)) redirect(`${back}&err=nature`);
+  if (!e.clientId) redirect(`${back}&err=client`);
+  if ((type === "devis" ? e.devisDocId : e.commandeDocId)) redirect(back);
+  const client = await db.query.customers.findFirst({ where: and(eq(schema.customers.id, e.clientId), eq(schema.customers.tenantId, tenant.id)) });
+  if (!client) redirect(`${back}&err=client`);
+  const rows = await db.select({ l: schema.evenementLignes, p: schema.products }).from(schema.evenementLignes).innerJoin(schema.products, eq(schema.products.id, schema.evenementLignes.productId)).where(eq(schema.evenementLignes.evenementId, e.id));
+  if (!rows.length) redirect(`${back}&err=vide`);
+  const lines = rows.map(({ l, p }) => ({ productId: p.id, name: p.name, sku: p.sku, qty: l.qte, priceCents: Math.round(l.prixCents / (1 + p.vatRate / 10000)), vatRate: p.vatRate, remisePct: 0 }));
+  const d = await creerDoc({ tenantId: tenant.id, user, type, customerId: client.id, customerName: client.name, lines, stock: false, note: `Événement ${e.number} · ${e.nom} le ${e.dateEvenement.split("-").reverse().join("/")}` });
+  await db.update(schema.evenementsTraiteur).set(type === "devis" ? { devisDocId: d.id } : { commandeDocId: d.id, statut: "confirme" }).where(eq(schema.evenementsTraiteur.id, e.id));
+  await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "traiteur", message: `${refDoc(type, d.number)} créé depuis l'événement ${e.number}` });
+  redirect(`${back}&piece=${type}`);
 }
