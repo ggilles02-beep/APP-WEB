@@ -33,6 +33,20 @@ const NODE = WIN ? path.join(RACINE, "node", "node.exe") : process.execPath;
 const GARDER = 3; // sauvegardes d'avant mise à jour conservées
 // Ce que la mise à jour remplace dans le dossier d'installation (node et pgsql ne bougent pas).
 const FICHIERS = ["lanceur.mjs", "LISEZMOI.txt", "caisse.ico"];
+// Dossiers remplacés en entier : l'application et, depuis le 19 déc., l'application de bureau (Electron).
+const DOSSIERS = ["app", "bureau"];
+function copierDossiers(de, vers) {
+  for (const d of DOSSIERS) if (fs.existsSync(path.join(de, d))) fs.cpSync(path.join(de, d), path.join(vers, d), { recursive: true });
+}
+async function remplacerDossiers(de) {
+  for (const d of DOSSIERS) {
+    // Absent de la source (sauvegarde d'avant le 19 déc.) : on garde l'application de bureau en place,
+    // elle fonctionne aussi avec l'ancienne version (raccourcis inchangés).
+    if (!fs.existsSync(path.join(de, d))) continue;
+    await supprimer(path.join(RACINE, d));
+    fs.cpSync(path.join(de, d), path.join(RACINE, d), { recursive: true });
+  }
+}
 
 fs.mkdirSync(JOURNAUX, { recursive: true });
 const journal = path.join(JOURNAUX, "mise-a-jour.log");
@@ -108,8 +122,7 @@ function migrer(conf) {
 // Remet une sauvegarde d'avant mise à jour (programme + base).
 async function restaurer(dossier) {
   const infos = JSON.parse(fs.readFileSync(path.join(dossier, "infos.json"), "utf8"));
-  await supprimer(path.join(RACINE, "app"));
-  fs.cpSync(path.join(dossier, "app"), path.join(RACINE, "app"), { recursive: true });
+  await remplacerDossiers(dossier);
   for (const f of FICHIERS) if (fs.existsSync(path.join(dossier, f))) fs.copyFileSync(path.join(dossier, f), path.join(RACINE, f));
   if (infos.base) {
     await supprimer(BASE);
@@ -151,7 +164,7 @@ async function appliquer() {
   const dossier = path.join(SAUVEGARDES, horodatage);
   dire(`2/5 Sauvegarde du programme${avecBase ? " et de la base" : ""} dans ${dossier}…`);
   fs.mkdirSync(dossier, { recursive: true });
-  fs.cpSync(path.join(RACINE, "app"), path.join(dossier, "app"), { recursive: true });
+  copierDossiers(RACINE, dossier);
   for (const f of FICHIERS) if (fs.existsSync(path.join(RACINE, f))) fs.copyFileSync(path.join(RACINE, f), path.join(dossier, f));
   if (avecBase) fs.cpSync(BASE, path.join(dossier, "base"), { recursive: true });
   let versionAvant = "version d'origine (setup du 18 déc. matin)";
@@ -161,8 +174,7 @@ async function appliquer() {
 
   try {
     dire("3/5 Remplacement du programme…");
-    await supprimer(path.join(RACINE, "app"));
-    fs.cpSync(path.join(SOURCE, "app"), path.join(RACINE, "app"), { recursive: true });
+    await remplacerDossiers(SOURCE);
     for (const f of FICHIERS) if (fs.existsSync(path.join(SOURCE, f))) fs.copyFileSync(path.join(SOURCE, f), path.join(RACINE, f));
     fs.copyFileSync(path.join(SOURCE, "mise-a-jour.mjs"), path.join(RACINE, "mise-a-jour.mjs"));
 

@@ -1,0 +1,8 @@
+{
+  "name": "rivtek-gestion",
+  "productName": "Rivtek Gestion",
+  "description": "Rivtek Gestion, logiciel de gestion et d'encaissement",
+  "version": "0.1.0",
+  "main": "main.cjs",
+  "private": true
+}

@@ -12,6 +12,8 @@ CIBLE="${CIBLE:-win}"
 NODE_VERSION="${NODE_VERSION:-22.24.0}"
 PG_VERSION="${PG_VERSION:-17.12.0-beta.19}"     # paquets npm @embedded-postgres (PostgreSQL 17)
 VC_VERSION="${VC_VERSION:-14.51.36231}"        # paquet PyPI msvc-runtime (vcruntime140.dll, msvcp140.dll)
+ELECTRON_VERSION="${ELECTRON_VERSION:-45.8.2}" # coque de l'application de bureau (fenêtre, icône, menu)
+ELECTRON_CACHE="${ELECTRON_CACHE:-$HOME/.cache/rivtek-electron}"
 TRAVAIL="$(mktemp -d)"
 trap 'rm -rf "$TRAVAIL"' EXIT
 STAGE="$TRAVAIL/stage"
@@ -55,7 +57,34 @@ else
   cp -r node_modules/@img/sharp-linux-x64 node_modules/@img/sharp-libvips-linux-x64 "$STAGE/app/node_modules/@img/" 2>/dev/null || true
 fi
 
-# APP_SEULE=1 : on s'arrête ici, le dossier « app » (et le lanceur) suffit pour un patch de mise à jour.
+echo "== 1b. Application de bureau (Electron $ELECTRON_VERSION) : dossier « bureau »"
+# Même application que l'installation web : la coque ne fait qu'ouvrir sa fenêtre sur le serveur (local ou réseau).
+EPLAT="$([ "$CIBLE" = win ] && echo win32-x64 || echo linux-x64)"
+EZIP="electron-v$ELECTRON_VERSION-$EPLAT.zip"
+mkdir -p "$ELECTRON_CACHE"
+if [ ! -f "$ELECTRON_CACHE/$EZIP" ]; then
+  curl -fsSL "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/$EZIP" -o "$ELECTRON_CACHE/$EZIP.tmp"
+  curl -fsSL "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/SHASUMS256.txt" | grep " \*\?$EZIP\$" | sed "s#$EZIP#$ELECTRON_CACHE/$EZIP.tmp#" | sha256sum -c -
+  mv "$ELECTRON_CACHE/$EZIP.tmp" "$ELECTRON_CACHE/$EZIP"
+fi
+mkdir -p "$STAGE/bureau"
+unzip -q "$ELECTRON_CACHE/$EZIP" -d "$STAGE/bureau"
+# Langues de l'interface Chromium : français et anglais seulement ; pas l'appli d'exemple d'Electron.
+find "$STAGE/bureau/locales" -name '*.pak' ! -name 'fr.pak' ! -name 'en-US.pak' -delete
+rm -f "$STAGE/bureau/resources/default_app.asar" "$STAGE/bureau/LICENSES.chromium.html"
+mkdir -p "$STAGE/bureau/resources/app"
+cp "$DEPOT/deploy/windows/bureau/main.cjs" "$DEPOT/deploy/windows/bureau/icone.png" "$STAGE/bureau/resources/app/"
+VERSION_APP="$(sed -n 's/^export const VERSION = "\(.*\)";/\1/p' "$DEPOT/src/lib/version.ts")"
+node -e 'const f=process.argv[1],p=require(f);p.version=process.argv[2]||p.version;require("fs").writeFileSync(process.argv[3],JSON.stringify(p,null,2))' "$DEPOT/deploy/windows/bureau/package.json" "${VERSION_APP:-0.1.0}" "$STAGE/bureau/resources/app/package.json"
+if [ "$CIBLE" = win ]; then
+  mv "$STAGE/bureau/electron.exe" "$STAGE/bureau/Rivtek Gestion.exe"
+  (cd "$TRAVAIL/dl" && npm init -y >/dev/null && npm i --no-audit --no-fund resedit@3 >/dev/null)
+  NODE_PATH="$TRAVAIL/dl/node_modules" node "$DEPOT/deploy/windows/bureau/habiller-exe.cjs" "$STAGE/bureau/Rivtek Gestion.exe" "$DEPOT/deploy/windows/caisse.ico" "${VERSION_APP:-0.1.0}"
+else
+  mv "$STAGE/bureau/electron" "$STAGE/bureau/rivtek-gestion"
+fi
+
+# APP_SEULE=1 : on s'arrête ici, les dossiers « app » et « bureau » (et le lanceur) suffisent pour un patch de mise à jour.
 if [ "${APP_SEULE:-0}" = 1 ]; then
   rm -rf "$SORTIE/stage-app"; mv "$STAGE" "$SORTIE/stage-app"
   echo "Dossier pour le patch : $SORTIE/stage-app"; exit 0

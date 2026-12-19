@@ -1,5 +1,5 @@
 ; Patch de mise à jour de Rivtek Gestion (démo), aussi pour une démo installée avant le renommage (CaisseWeb-Demo-Setup.exe).
-; Ne contient que l'application : Node.js, PostgreSQL et les données du poste ne sont pas touchés.
+; Contient l'application et l'application de bureau (dossier « bureau ») : Node.js, PostgreSQL et les données du poste ne sont pas touchés.
 ; Le travail est fait par mise-a-jour.mjs (sauvegarde, remplacement, migrations, retour automatique si échec).
 ; Généré par deploy/windows/construire-patch.sh.
 Unicode true
@@ -65,6 +65,10 @@ Section "Mise à jour" SecMaj
   SetOutPath "$PLUGINSDIR\maj"
   File /r "${STAGE}\*.*"
   SetOutPath "$INSTDIR"
+  ; Application de bureau ouverte (poste de caisse) : fermée pour pouvoir la remplacer.
+  nsExec::Exec 'taskkill /IM "Rivtek Gestion.exe"'
+  Sleep 1500
+  nsExec::Exec 'taskkill /F /IM "Rivtek Gestion.exe"'
   DetailPrint "Arrêt, sauvegarde, remplacement et mise à jour des tables…"
   nsExec::ExecToLog '"$INSTDIR\node\node.exe" "$PLUGINSDIR\maj\mise-a-jour.mjs" --appliquer "$PLUGINSDIR\maj" "$INSTDIR"'
   Pop $0

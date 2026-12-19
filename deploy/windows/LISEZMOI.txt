@@ -1,4 +1,4 @@
-RIVTEK GESTION - POSTE DE DÉMONSTRATION (un seul PC, version bêta)
+RIVTEK GESTION - APPLICATION WINDOWS (version bêta)
 ==================================================================
 
 Ce poste fait tourner tout le logiciel sans Internet : back office, écran de caisse et base
@@ -19,8 +19,9 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
 - Bureau > « Rivtek Front Office » : ouvre l'écran de caisse dans sa propre fenêtre, comme
   un second poste. La première fois : se connecter, choisir la caisse, « Ouvrir la caisse ».
   Plein écran : touche F11. Mode kiosque : menu Démarrer > Rivtek Gestion (démo) > « Rivtek Front Office (mode kiosque) ».
-- Une petite fenêtre noire, réduite dans la barre des tâches, fait tourner le tout :
-  la laisser ouverte pendant la démo.
+- Rivtek Gestion est une application Windows : sa propre fenêtre, son icône dans la barre
+  des tâches, son menu (Fichier, Affichage, Aide). La base et le serveur démarrent et
+  s'arrêtent avec elle (plus de fenêtre noire ni de navigateur).
 
 3. LES TROIS ESPACES (mot de passe pour tous : demo1234)
 - demo-detail@caisse.test    Commerce de détail « Boutique Lumière » : articles, tailles et
@@ -40,8 +41,10 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
   trois espaces sont recréés comme au premier jour. Le back office se rouvre tout seul.
 
 5. ARRÊTER
-- Dans l'appli : « Quitter et arrêter le serveur », ou fermer la fenêtre noire,
-  ou menu Démarrer > Rivtek Gestion (démo) > « Arrêter Rivtek Gestion ».
+- Poste unique : fermer les fenêtres (ou menu Fichier > Quitter) arrête aussi le serveur et la base.
+- Serveur : fermer les fenêtres laisse le serveur en marche pour les caisses (icône Rivtek près
+  de l'horloge). Pour l'arrêter : clic droit sur cette icône > « Arrêter le serveur et quitter ».
+- Toujours possible : menu Démarrer > Rivtek Gestion (démo) > « Arrêter Rivtek Gestion ».
 
 6. EN CAS DE SOUCI
 - Menu Démarrer > Rivtek Gestion (démo) > « Dossier des données et journaux » : le dossier
@@ -50,7 +53,18 @@ de données. Toutes les données sont fictives. Ne pas utiliser pour de vraies v
 - Désinstaller : menu Démarrer > Rivtek Gestion (démo) > « Désinstaller » (on peut garder ou
   supprimer les données).
 
-7. METTRE À JOUR SANS PERDRE LES DONNÉES
+7. SERVEUR ET POSTES DE CAISSE (choisi à l'installation, page « Rôle de ce poste »)
+- Tout sur ce PC (monoposte) : comme ci-dessus.
+- Serveur : base centrale et back office. Au premier démarrage, Windows peut demander d'autoriser
+  Rivtek Gestion sur le réseau privé : répondre « Autoriser ». L'adresse à donner aux caisses est
+  affichée par clic droit sur l'icône Rivtek près de l'horloge (ex. http://192.168.1.10:3210).
+- Poste de caisse : installer le même setup, choisir « Poste de caisse » et taper l'adresse du
+  serveur. Ouvrir la caisse une fois avec le réseau ; ensuite, si le réseau coupe, la caisse
+  continue de vendre (copie locale) et envoie les tickets au serveur au retour du réseau.
+- Base : PostgreSQL intégré (par défaut) ou un serveur PostgreSQL déjà installé (adresse
+  postgres://...). Microsoft SQL Server : prévu plus tard.
+
+8. METTRE À JOUR SANS PERDRE LES DONNÉES
 - Lancer le patch Mise-a-jour-RivtekGestion-demo.exe : il sauvegarde le programme et la base,
   met à jour, et remet l'ancienne version tout seul si ça échoue.
 - Menu Démarrer > Rivtek Gestion (démo) > « Revenir à la version d'avant la mise à jour »

@@ -42,7 +42,19 @@ function dire(msg) {
 const FICHIER_CONF = path.join(DONNEES, "config.json");
 let conf = {};
 try { conf = JSON.parse(fs.readFileSync(FICHIER_CONF, "utf8")); } catch { /* première ouverture */ }
+// Choix faits à l'installation (installation.json écrit par le setup) : rôle du poste, base, démonstration.
+//   role : "monoposte" (défaut) | "serveur" (base centrale, ouvert au réseau local) | "caisse" (rien à démarrer ici)
+//   base : "integree" (PostgreSQL embarqué, défaut) | "externe" (urlBase = serveur PostgreSQL existant)
+const FICHIER_INSTALL = path.join(DONNEES, "installation.json");
+try {
+  const choix = JSON.parse(fs.readFileSync(FICHIER_INSTALL, "utf8").replace(/^\uFEFF/, ""));
+  for (const k of ["role", "adresseServeur", "base", "urlBase", "demo"]) if (choix[k] !== undefined && choix[k] !== "") conf[k] = choix[k];
+  fs.rmSync(FICHIER_INSTALL, { force: true });
+} catch { /* pas de nouveau choix */ }
 conf = {
+  role: "monoposte",
+  base: "integree",
+  demo: true,
   portApp: 3210,
   portBase: 54329,
   portControle: 3211,
@@ -53,7 +65,13 @@ conf = {
 fs.writeFileSync(FICHIER_CONF, JSON.stringify(conf, null, 2));
 
 const URL_APP = `http://localhost:${conf.portApp}`;
-const DATABASE_URL = `postgres://caisse:${conf.motDePasseBase}@127.0.0.1:${conf.portBase}/caisse`;
+const BASE_EXTERNE = conf.base === "externe" && !!conf.urlBase;
+const DATABASE_URL = BASE_EXTERNE ? conf.urlBase : `postgres://caisse:${conf.motDePasseBase}@127.0.0.1:${conf.portBase}/caisse`;
+const SERVEUR_RESEAU = conf.role === "serveur";
+if (conf.role === "caisse" && MODE !== "arreter") {
+  dire(`Poste de caisse relié au serveur ${conf.adresseServeur || "(adresse non renseignée)"} : rien à démarrer sur ce poste.`);
+  process.exit(0);
+}
 // Caisse : lien direct du front office (après connexion, choix de la caisse de ce poste la première fois).
 const PAGE = MODE === "caisse" ? "/caisse" : "/app";
 
@@ -184,8 +202,9 @@ async function demarrer() {
   if (WIN) process.title = "Rivtek Gestion (démo) - garder cette fenêtre ouverte";
   dire(`Données : ${DONNEES}`);
 
-  // 1. Base : création au premier lancement.
-  if (!fs.existsSync(path.join(BASE, "PG_VERSION"))) {
+  // 1. Base : création au premier lancement (base intégrée seulement).
+  if (BASE_EXTERNE) dire("Base de données : serveur PostgreSQL choisi à l'installation.");
+  if (!BASE_EXTERNE && !fs.existsSync(path.join(BASE, "PG_VERSION"))) {
     dire("Première ouverture : création de la base de données (quelques secondes)…");
     const pw = path.join(DONNEES, "pw.tmp");
     fs.writeFileSync(pw, conf.motDePasseBase);
@@ -197,7 +216,7 @@ async function demarrer() {
 
   // 2. Base : démarrage (seulement sur ce poste, pas sur le réseau).
   const pgCtl = path.join(PG_BIN, "pg_ctl" + EXE);
-  if (lancer(pgCtl, ["status", "-D", BASE]).status !== 0) {
+  if (!BASE_EXTERNE && lancer(pgCtl, ["status", "-D", BASE]).status !== 0) {
     fs.rmSync(path.join(BASE, "postmaster.pid"), { force: true });
     dire("Démarrage de la base de données…");
     // Sorties vers un fichier, pas vers un tube : sous Windows, le serveur hériterait du tube et pg_ctl ne rendrait jamais la main.
@@ -215,9 +234,13 @@ async function demarrer() {
     DATABASE_URL,
     SESSION_SECRET: conf.secretSession,
     PORT: String(conf.portApp),
-    HOSTNAME: "127.0.0.1",
+    // Serveur : ouvert aux postes de caisse du réseau local ; sinon ce PC seulement.
+    HOSTNAME: SERVEUR_RESEAU ? "0.0.0.0" : "127.0.0.1",
+    // Réseau local en http (pas de certificat) : cookie de session sans l'attribut Secure.
+    ...(SERVEUR_RESEAU ? { COOKIE_NON_SECURISE: "1" } : {}),
     // Active « Quitter et arrêter le serveur » dans l'appli (elle appelle <url>/arreter, géré plus haut).
-    CAISSE_CONTROLE_URL: `http://127.0.0.1:${conf.portControle}`,
+    // Pas sur un serveur : une caisse du réseau ne doit pas pouvoir arrêter le serveur central.
+    ...(SERVEUR_RESEAU ? {} : { CAISSE_CONTROLE_URL: `http://127.0.0.1:${conf.portControle}` }),
     // Sauvegardes et fichiers d'échange dans le dossier des données : ils survivent à une mise à jour ou une désinstallation.
     SAUVEGARDE_DIR: process.env.SAUVEGARDE_DIR || path.join(DONNEES, "sauvegardes"),
     ECHANGES_DOSSIER: process.env.ECHANGES_DOSSIER || path.join(DONNEES, "echanges"),
@@ -231,13 +254,13 @@ async function demarrer() {
     fs.appendFileSync(path.join(JOURNAUX, "installation.log"), `--- ${new Date().toISOString()} ${fichier}\n${r.stdout ?? ""}${r.stderr ?? ""}`);
     if (r.status !== 0) throw new Error(`${libelle} : échec (voir ${path.join(JOURNAUX, "installation.log")})\n${(r.stderr ?? "").slice(-800)}`);
   };
-  etape("creer-base.mjs", "Création de la base");
+  if (!BASE_EXTERNE) etape("creer-base.mjs", "Création de la base");
   dire("Mise à jour des tables…");
   etape("migrate.mjs", "Mise à jour des tables");
 
   // 4. Espaces de démonstration, une seule fois.
   const marque = path.join(DONNEES, "demo-creee");
-  if (!fs.existsSync(marque)) {
+  if (conf.demo !== false && !fs.existsSync(marque)) {
     dire("Création des 3 espaces de démonstration (détail, restauration, services)…");
     etape("demo.mjs", "Espaces de démonstration");
     fs.writeFileSync(marque, new Date().toISOString());
@@ -254,6 +277,10 @@ async function demarrer() {
   dire("");
   dire("Rivtek Gestion est prêt.");
   dire(`  Back office : ${URL_APP}/app       Caisse : ${URL_APP}/caisse`);
+  if (SERVEUR_RESEAU) {
+    const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `http://${i.address}:${conf.portApp}`);
+    dire(`  Adresse à donner aux postes de caisse : ${ips.join("  ou  ") || "(pas de réseau)"}`);
+  }
   dire("  Comptes de démo (mot de passe demo1234) : demo-detail@caisse.test, demo-resto@caisse.test, demo-services@caisse.test");
   dire("  Pour tout arrêter : fermer cette fenêtre ou le raccourci « Arrêter Rivtek Gestion ».");
   dire("  Pour repartir de zéro : menu Démarrer > Rivtek Gestion (démo) > « Réinitialiser la démonstration ».");

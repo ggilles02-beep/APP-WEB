@@ -31,33 +31,44 @@ VIAddVersionKey "LegalCopyright" "Rivtek"
 
 !include "MUI2.nsh"
 !include "${__FILEDIR__}\raccourcis.nsh"
+!include "${__FILEDIR__}\role.nsh"
 !define MUI_ICON "${STAGE}\caisse.ico"
 !define MUI_UNICON "${STAGE}\caisse.ico"
 !define MUI_ABORTWARNING
 ; Image latérale de l'assistant : fond marine uni et symbole du logo (pas l'image NSIS par défaut, tramée).
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}\assistant.bmp"
 !define MUI_WELCOMEPAGE_TITLE "Installer Rivtek Gestion (version bêta ${VERSION})"
-!define MUI_WELCOMEPAGE_TEXT "Cet assistant installe sur ce poste le back office et le front office (écran de caisse) de Rivtek Gestion, logiciel de gestion et d'encaissement, avec sa propre base de données.$\r$\n$\r$\nTout reste sur cet ordinateur : rien n'est envoyé sur Internet. Trois espaces de démonstration (commerce de détail, restauration, services) sont créés au premier lancement, avec des données fictives. Le raccourci « Réinitialiser la démonstration » les remet à neuf.$\r$\n$\r$\nVersion de démonstration : ne pas utiliser pour de vraies ventes."
+!define MUI_WELCOMEPAGE_TEXT "Cet assistant installe Rivtek Gestion, logiciel de gestion et d'encaissement, comme une application Windows : sa propre fenêtre, son icône, son menu.$\r$\n$\r$\nCe PC peut être un poste unique (tout sur ce PC), le serveur du magasin (base centrale et back office) ou un poste de caisse relié au serveur : le choix se fait plus loin. Trois espaces de démonstration (commerce de détail, restauration, services) sont créés au premier lancement, avec des données fictives. Le raccourci « Réinitialiser la démonstration » les remet à neuf.$\r$\n$\r$\nVersion de démonstration : ne pas utiliser pour de vraies ventes."
 ; Rien n'est lancé à la fin (demande GYL 18 déc.) : démarrage seulement par les raccourcis.
-!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est installé sur ce poste.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Back Office » ou « Rivtek Front Office » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre."
+!define MUI_FINISHPAGE_TEXT "Rivtek Gestion est installé sur ce poste.$\r$\n$\r$\nPour démarrer : double-cliquer sur « Rivtek Back Office » ou « Rivtek Front Office » sur le bureau. Le logiciel s'ouvre dans sa propre fenêtre.$\r$\n$\r$\nServeur : au premier démarrage, Windows peut demander d'autoriser Rivtek Gestion sur le réseau privé (répondre Autoriser), pour que les caisses le joignent."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
+Page custom PageRole PageRoleQuitter
+Page custom PageBase PageBaseQuitter
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "French"
 
+Function .onInit
+  Call RoleInit
+FunctionEnd
+
 Section "Rivtek Gestion" SecPrincipale
   SectionIn RO
   ; Une version déjà lancée est arrêtée avant d'être remplacée (les données sont conservées).
   IfFileExists "$INSTDIR\lanceur.mjs" 0 +2
     nsExec::Exec '"$INSTDIR\node\node.exe" "$INSTDIR\lanceur.mjs" --arreter'
+  ; Application de bureau encore ouverte (poste de caisse) : fermée pour pouvoir la remplacer.
+  nsExec::Exec 'taskkill /F /IM "Rivtek Gestion.exe"'
   RMDir /r "$INSTDIR\app"
+  RMDir /r "$INSTDIR\bureau"
   SetOutPath "$INSTDIR"
   File /r "${STAGE}\*.*"
 
   ; Raccourcis (raccourcis.nsh) : bureau et menu Démarrer « Rivtek Gestion (démo) », anciens « Caisse web » retirés.
+  !insertmacro EcrireChoixInstallation
   !insertmacro CreerRaccourcis
 
   WriteUninstaller "$INSTDIR\desinstaller.exe"
@@ -73,6 +84,7 @@ SectionEnd
 
 Section "Uninstall"
   nsExec::Exec '"$INSTDIR\node\node.exe" "$INSTDIR\lanceur.mjs" --arreter'
+  nsExec::Exec 'taskkill /F /IM "Rivtek Gestion.exe"'
   !insertmacro RetirerRaccourcis
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${CLE_DESINST}"

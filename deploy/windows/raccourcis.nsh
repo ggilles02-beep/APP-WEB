@@ -17,14 +17,27 @@
   RMDir /r "${MENU}"
 !macroend
 
+!define BUREAU_EXE "$INSTDIR\bureau\Rivtek Gestion.exe"
+
 !macro CreerRaccourcis
   !insertmacro RetirerRaccourcis
+  CreateDirectory "${MENU}"
+  ; Application de bureau (dossier « bureau », setup ou patch du 19 déc. et après) : sa propre fenêtre.
+  ; Sinon (ancienne installation sans ce dossier) : lanceur et fenêtre Edge comme avant.
+  IfFileExists "${BUREAU_EXE}" 0 sansBureau
+    CreateShortCut "$DESKTOP\Rivtek Back Office.lnk" "${BUREAU_EXE}" "" "$INSTDIR\caisse.ico" 0 SW_SHOWNORMAL "" "Ouvre le back office de Rivtek Gestion"
+    CreateShortCut "$DESKTOP\Rivtek Front Office.lnk" "${BUREAU_EXE}" "--caisse" "$INSTDIR\caisse.ico" 0 SW_SHOWNORMAL "" "Ouvre le front office (écran de caisse) de Rivtek Gestion"
+    CreateShortCut "${MENU}\Rivtek Back Office.lnk" "${BUREAU_EXE}" "" "$INSTDIR\caisse.ico" 0
+    CreateShortCut "${MENU}\Rivtek Front Office.lnk" "${BUREAU_EXE}" "--caisse" "$INSTDIR\caisse.ico" 0
+    CreateShortCut "${MENU}\Rivtek Front Office (mode kiosque).lnk" "${BUREAU_EXE}" "--caisse --kiosque" "$INSTDIR\caisse.ico" 0
+    Goto finRaccourcisApp
+  sansBureau:
   CreateShortCut "$DESKTOP\Rivtek Back Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED "" "Ouvre le back office de Rivtek Gestion"
   CreateShortCut "$DESKTOP\Rivtek Front Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED "" "Ouvre le front office (écran de caisse) de Rivtek Gestion"
-  CreateDirectory "${MENU}"
   CreateShortCut "${MENU}\Rivtek Back Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs"' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "${MENU}\Rivtek Front Office.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "${MENU}\Rivtek Front Office (mode kiosque).lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --caisse --kiosque' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
+  finRaccourcisApp:
   CreateShortCut "${MENU}\Arrêter Rivtek Gestion.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --arreter' "$INSTDIR\caisse.ico" 0 SW_SHOWMINIMIZED
   CreateShortCut "${MENU}\Réinitialiser la démonstration.lnk" "$INSTDIR\node\node.exe" '"$INSTDIR\lanceur.mjs" --reinitialiser' "$INSTDIR\caisse.ico" 0 SW_SHOWNORMAL "" "Efface toutes les données de ce poste et recrée les 3 espaces de démonstration"
   CreateShortCut "${MENU}\Mode d'emploi.lnk" "$INSTDIR\LISEZMOI.txt"
