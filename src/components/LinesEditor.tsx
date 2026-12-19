@@ -1,7 +1,6 @@
 "use client";
 import { FUSEAU } from "@/lib/fuseau";
 
-import { FUSEAU } from "@/lib/fuseau";
 import { useEffect, useState } from "react";
 import { useHauteurDispo } from "@/components/useHauteur";
 import { Trash2 } from "lucide-react";

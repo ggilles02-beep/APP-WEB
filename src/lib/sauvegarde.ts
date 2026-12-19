@@ -2,7 +2,6 @@ import { FUSEAU } from "@/lib/fuseau";
 // Sauvegarde et restauration d'un espace (GYL 11 déc. : Administration › Sauvegardes).
 // Une sauvegarde = toutes les lignes de l'espace (tables avec tenant_id + lignes de tickets et paiements),
 // en JSON compressé (.json.gz), envoyée vers les destinations choisies : dossier du serveur, cloud S3 compatible, WebDAV.
-import { FUSEAU } from "@/lib/fuseau";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -19,7 +18,7 @@ export type ConfWebdav = { actif: boolean; url: string; utilisateur: string; mot
 export type ConfSauvegarde = {
   auto: boolean;
   frequence: Frequence;
-  heure: string; // HH:MM, heure du logiciel
+  heure: string; // HH:MM, heure de Paris
   jour: number; // 1 = lundi … 7 = dimanche (fréquence semaine)
   conserver: number; // copies gardées par destination
   serveur: { actif: boolean; dossier: string };
@@ -355,7 +354,7 @@ async function nettoyer(tenantId: string, conf: ConfSauvegarde) {
 }
 
 // ——— Programmation ———
-/** Moment de la dernière échéance prévue (≤ maintenant), heure du logiciel. */
+/** Moment de la dernière échéance prévue (≤ maintenant), heure de Paris. */
 export function derniereEcheance(conf: ConfSauvegarde, now = new Date()): Date {
   const [hh, mm] = (conf.heure || "02:00").split(":").map(Number);
   // Décalage de Paris à cet instant.

@@ -1,7 +1,6 @@
 "use client";
 import { FUSEAU } from "@/lib/fuseau";
 
-import { FUSEAU } from "@/lib/fuseau";
 import { useEffect, useState } from "react";
 import { conditionLigne, conditionsDuTiers, resumeGenerales, type ConditionsSaisie } from "@/lib/conditions";
 import { useHauteurDispo } from "@/components/useHauteur";

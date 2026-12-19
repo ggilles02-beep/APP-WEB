@@ -1,4 +1,3 @@
-import { jourLocal } from "@/lib/fuseau";
 // Fiche article : listes de valeurs, cases à cocher, calculs de prix et de marge.
 
 export type ArticleProfile = Record<string, string | boolean | number | null | undefined>;
@@ -32,7 +31,7 @@ export function flag(profile: unknown, key: string): boolean {
 }
 
 /** Article proposé à la vente aujourd'hui (ni suspendu, ni fermé, ni supprimé). */
-export function enVente(profile: unknown, today = jourLocal()): boolean {
+export function enVente(profile: unknown, today = new Date().toISOString().slice(0, 10)): boolean {
   const p = (profile ?? {}) as ArticleProfile;
   if (p.suspendu === true || p.ferme === true) return false;
   if (typeof p.supprimeLe === "string" && p.supprimeLe && p.supprimeLe <= today) return false;

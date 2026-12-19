@@ -1,7 +1,6 @@
 "use server";
 import { FUSEAU } from "@/lib/fuseau";
 
-import { FUSEAU } from "@/lib/fuseau";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";

@@ -1,7 +1,6 @@
 "use server";
 import { FUSEAU } from "@/lib/fuseau";
 
-import { FUSEAU } from "@/lib/fuseau";
 import { apercuNegoce } from "@/lib/apercu";
 import { lireInfos } from "@/lib/infos";
 

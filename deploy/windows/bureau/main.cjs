@@ -18,7 +18,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
 const tls = require("node:tls");
-const { X509Certificate } = require("node:crypto");
+const { X509Certificate, createHmac, randomBytes } = require("node:crypto");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -95,24 +95,57 @@ function certificatServeur() {
 // Appairage : la caisse lit l'empreinte du serveur et demande le code affiché sur le serveur ; s'ils
 // correspondent, l'empreinte est retenue. Sans réseau, on passe (la caisse vend avec sa copie locale).
 async function appairer(forcer = false) {
-  if (!CAISSE_HTTPS_LOCAL || (conf.empreinteServeur && !forcer)) return true;
+  if (!CAISSE_HTTPS_LOCAL || (conf.empreinteServeur && conf.jetonPoste && !forcer)) return true;
   let fp;
   try { fp = await certificatServeur(); } catch (e) {
     dire(`Appairage impossible pour l'instant (${e.message}).`);
     if (!conf.empreinteServeur) await dialog.showMessageBox({ type: "warning", title: "Rivtek Gestion", message: "Serveur injoignable", detail: `Le serveur ${URL_APP} ne répond pas. Le poste de caisse doit être appairé une fois avec le réseau (serveur Rivtek Gestion démarré).` });
     return !!conf.empreinteServeur;
   }
+  let message = "";
   for (let essai = 0; essai < 5; essai++) {
-    const saisi = await demanderCode(essai > 0);
+    const saisi = await demanderCode(message);
     if (saisi === null) return !!conf.empreinteServeur;
-    if (saisi.replace(/[^0-9a-f]/gi, "").toUpperCase() === fp.slice(0, 12)) {
-      enregistrerConf({ empreinteServeur: fp });
+    const r = await echangerAppairage(fp, saisi).catch((e) => ({ erreur: e.message }));
+    if (r.jeton) {
+      enregistrerConf({ empreinteServeur: fp, jetonPoste: r.jeton });
       dire(`Appairé au serveur ${URL_APP} (empreinte ${fp.slice(0, 12)}…).`);
       return true;
     }
-    dire("Code d'appairage incorrect.");
+    message = r.erreur || "Appairage refusé.";
+    dire(`Appairage refusé : ${message}`);
   }
   return !!conf.empreinteServeur;
+}
+// Échange d'appairage avec le serveur : le code n'est jamais envoyé, seulement une preuve liée au certificat vu
+// (empreinte) et à un nombre tiré au hasard ; le serveur renvoie le jeton du poste et sa propre preuve.
+function echangerAppairage(fp, saisi) {
+  const code = String(saisi).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const nonce = randomBytes(16).toString("hex");
+  const hm = (t) => createHmac("sha256", code).update(t).digest("hex");
+  const corps = JSON.stringify({ nonce, preuve: hm(`caisse|${fp}|${nonce}`), nom: os.hostname() });
+  const u = new URL(URL_APP);
+  return new Promise((ok, ko) => {
+    const req = https.request({ host: u.hostname, port: Number(u.port || 443), path: "/_rivtek/appairage", method: "POST", rejectUnauthorized: false, timeout: 10000,
+      headers: { "content-type": "application/json", "content-length": Buffer.byteLength(corps) } }, (res) => {
+      // Même certificat que celui lu juste avant (sinon : quelqu'un s'intercale).
+      const vu = res.socket.getPeerX509Certificate?.()?.fingerprint256.replace(/:/g, "");
+      let t = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => { t += d; });
+      res.on("end", () => {
+        if (vu !== fp) return ok({ erreur: "Certificat du serveur changé pendant l'appairage." });
+        let j = {};
+        try { j = JSON.parse(t); } catch { /* rien */ }
+        if (res.statusCode !== 200) return ok({ erreur: j.erreur || `Refus du serveur (${res.statusCode}).` });
+        if (!j.jeton || j.preuve !== hm(`serveur|${fp}|${nonce}`)) return ok({ erreur: "Le serveur n'a pas prouvé qu'il connaît le code : appairage annulé." });
+        ok({ jeton: j.jeton });
+      });
+    });
+    req.on("error", ko);
+    req.on("timeout", () => { req.destroy(new Error("délai dépassé")); });
+    req.end(corps);
+  });
 }
 function demanderCode(erreur) {
   return new Promise((ok) => {
@@ -129,7 +162,7 @@ small{display:block;color:#567;margin-top:12px}</style>
 <main><h1>Appairer ce poste de caisse</h1>
 <p>Pour sécuriser la liaison avec le serveur <b>${URL_APP.replace(/[<>&"]/g, "")}</b>, taper le code d'appairage affiché sur le serveur (clic droit sur l'icône Rivtek Gestion près de l'horloge).</p>
 <form id="f"><input id="c" maxlength="14" placeholder="XXXX-XXXX-XXXX" autofocus autocomplete="off" spellcheck="false"><button class="ok" type="submit">Appairer</button><button class="non" type="button" id="a">Annuler</button></form>
-<p class="err">${erreur ? "Code incorrect : vérifier le code affiché sur le serveur." : ""}</p>
+<p class="err">${String(erreur || "").replace(/[<>&"]/g, "")}</p>
 <small>À faire une seule fois. Ensuite, la caisse refuse tout autre serveur que celui-ci.</small></main>
 <script>f.onsubmit=e=>{e.preventDefault();location.href="rivtek-appairage://code/"+encodeURIComponent(c.value)};a.onclick=()=>{location.href="rivtek-appairage://annuler/"}</script>`;
     w.webContents.on("will-navigate", (e, url) => {
@@ -342,7 +375,7 @@ function afficherAppairage() {
   try { a = JSON.parse(fs.readFileSync(path.join(DONNEES, "appairage.json"), "utf8")); } catch { /* pas encore */ }
   dialog.showMessageBox({ type: "info", title: "Appairer un poste de caisse", icon: iconeFenetre() ? nativeImage.createFromPath(iconeFenetre()) : undefined,
     message: a ? `Code d'appairage : ${a.code}` : "Serveur en cours de démarrage",
-    detail: a ? `Sur le poste de caisse, à l'installation, choisir « Poste de caisse » et taper l'adresse :\n${a.adresses.join("\n") || "(pas de réseau)"}\n\nAu premier démarrage de la caisse, taper ce code. La liaison entre la caisse et ce serveur est chiffrée.` : "Réessayer dans quelques secondes." });
+    detail: a ? `Sur le poste de caisse, à l'installation, choisir « Poste de caisse » et taper l'adresse :\n${a.adresses.join("\n") || "(pas de réseau)"}\n\nAu premier démarrage de la caisse, taper ce code. La liaison entre la caisse et ce serveur est chiffrée ; seuls les postes appairés y ont accès.\n\nPostes appairés : ${(a.postes ?? []).map((p) => p.nom).join(", ") || "aucun"}` : "Réessayer dans quelques secondes." });
 }
 async function reappairer() {
   if (await appairer(true)) for (const f of Object.values(fenetres)) f?.webContents.reload();
@@ -373,6 +406,10 @@ app.whenReady().then(async () => {
     if (CAISSE_HTTPS_LOCAL) {
       // Serveur du magasin : seul le certificat appairé est accepté (et alors tenu pour valide : service worker,
       // cookies sécurisés et copie locale fonctionnent). Les autres sites gardent la vérification normale.
+      // Jeton du poste (reçu à l'appairage) joint à chaque demande vers le serveur : sans lui, le serveur refuse.
+      session.fromPartition(p).webRequest.onBeforeSendHeaders({ urls: [`${URL_APP}/*`] }, (d, cb) => {
+        cb({ requestHeaders: conf.jetonPoste ? { ...d.requestHeaders, "x-rivtek-jeton": conf.jetonPoste } : d.requestHeaders });
+      });
       session.fromPartition(p).setCertificateVerifyProc((req, cb) => {
         if (`${req.hostname}` !== new URL(URL_APP).hostname) return cb(-3);
         cb(conf.empreinteServeur && empreinte(req.certificate.data) === conf.empreinteServeur ? 0 : -2);

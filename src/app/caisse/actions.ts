@@ -7,7 +7,6 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { currentUser } from "@/lib/auth";
 import { POSTE_COOKIE, caissesFor } from "@/lib/metiers";
-import { cookieSecurise } from "@/lib/cookie-securise";
 
 /** Lien direct /caisse : lie cet appareil à une caisse (poste de front office) puis ouvre l'écran de caisse. Gérant, ou profil ayant le choix de la caisse. */
 export async function lierPoste(f: FormData) {
@@ -21,7 +20,7 @@ export async function lierPoste(f: FormData) {
   const id = randomUUID();
   s.postes = [...(s.postes ?? []), { id, name: `Caisse ${code}`, caisseCode: code, createdAt: now, createdBy: user.name, updatedAt: now, updatedBy: user.name }];
   await db.update(schema.tenants).set({ settings: s }).where(eq(schema.tenants.id, tenant.id));
-  (await cookies()).set(POSTE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: cookieSecurise(), path: "/", maxAge: 60 * 60 * 24 * 365 * 5 });
+  (await cookies()).set(POSTE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 * 5 });
   redirect("/app/caisse");
 }
 

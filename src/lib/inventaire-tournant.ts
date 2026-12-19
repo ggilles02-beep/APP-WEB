@@ -1,4 +1,3 @@
-import { jourLocal } from "@/lib/fuseau";
 import "server-only";
 import { eq, and } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -24,7 +23,7 @@ export async function derniersComptages(tenantId: string, etab: string, depot: s
   const res = new Map<string, string>();
   for (const i of invs) {
     if (i.etablissement !== etab || !listeDepots(i.depot).includes(depot)) continue;
-    const jour = i.dateInventaire ?? (i.validatedAt ? jourLocal(i.validatedAt) : "");
+    const jour = i.dateInventaire ?? (i.validatedAt ? i.validatedAt.toISOString().slice(0, 10) : "");
     if (!jour) continue;
     for (const l of i.lines) if (l.counted !== null && (res.get(l.productId) ?? "") < jour) res.set(l.productId, jour);
   }

@@ -17,7 +17,6 @@ import { requireManager } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { lireReglages } from "@/lib/reglages-caisse";
 import { POSTE_COOKIE, caissesFor, optionsCaisse, newCaisse, DEFAULT_DENOMINATIONS, POS_BLOCKS, POS_FUNCTIONS, type PosBlockKey, type PosBouton, type PosFunctionKey, type PosLayout, type TenantSettings } from "@/lib/metiers";
-import { cookieSecurise } from "@/lib/cookie-securise";
 
 const PAGES: Record<string, string> = {
   etablissement: "Établissement", demarque: "Motifs de démarque", especes: "Pièces et billets", ticket: "Modèle de ticket",
@@ -364,7 +363,7 @@ export async function declarePoste(f: FormData) {
     const caisses = caissesFor(s);
     const code = caisses.some((c) => c.code === str(f, "caisseCode")) ? str(f, "caisseCode") : caisses[0].code;
     s.postes = [...(s.postes ?? []), { id, name: str(f, "name").slice(0, 40) || "Poste", caisseCode: code, createdAt: now, createdBy: by, updatedAt: now, updatedBy: by }];
-    jar.set(POSTE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: cookieSecurise(), path: "/", maxAge: 60 * 60 * 24 * 365 * 5 });
+    jar.set(POSTE_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 * 5 });
   });
 }
 

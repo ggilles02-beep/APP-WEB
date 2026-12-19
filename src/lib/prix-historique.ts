@@ -1,4 +1,3 @@
-import { finDuJour } from "@/lib/fuseau";
 import "server-only";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -75,7 +74,7 @@ export type PrixADate = { paFiche: number | null; prFiche: number | null; dernie
 /** Prix de chaque article tels qu'ils étaient à la fin du jour `date` (AAAA-MM-JJ). Sans ligne antérieure : la plus ancienne connue. */
 export async function prixADate(tenantId: string, date: string): Promise<Map<string, PrixADate>> {
   await reconstituerPrix(tenantId);
-  const fin = finDuJour(date);
+  const fin = new Date(`${date}T23:59:59.999+01:00`);
   const rows = await db.select().from(schema.prixHistorique).where(and(eq(schema.prixHistorique.tenantId, tenantId))).orderBy(asc(schema.prixHistorique.dateEffet));
   const res = new Map<string, PrixADate>();
   const premiere = new Map<string, PrixADate>();

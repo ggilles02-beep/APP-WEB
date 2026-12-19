@@ -9,7 +9,6 @@ import { db, schema } from "../src/db";
 import { createTenant } from "../src/lib/onboarding";
 import { recordSale } from "../src/lib/sales";
 import { caissesFor, type TenantSettings } from "../src/lib/metiers";
-import { FUSEAU } from "../src/lib/fuseau";
 import { exemplePretAPorter } from "../src/lib/declinaisons";
 
 const DEMOS = [

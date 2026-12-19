@@ -117,7 +117,7 @@ export function etatPromo(p: Pick<PromoDef, "actif" | "debut" | "fin">, jour: st
   return { k: "encours", label: "En cours", bg: "#ecfdf5", fg: "#047857" };
 }
 
-// ---------- Contexte (heure du logiciel) ----------
+// ---------- Contexte (heure de Paris) ----------
 export type Instant = { jour: string; dow: number; hm: string };
 export function instantParis(d = new Date()): Instant {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: FUSEAU, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(d).map((p) => [p.type, p.value]));

@@ -10,7 +10,6 @@ import { socBool } from "./societe";
 import { withModuleDefaults } from "./metiers";
 import { estFrontOffice } from "./poste";
 import { MODULES_FRONT_OFFICE, buildModules, moduleDuChemin } from "./navigation";
-import { cookieSecurise } from "@/lib/cookie-securise";
 
 const COOKIE = "caisse_session";
 
@@ -28,7 +27,7 @@ export async function createSession(userId: string, tenantId: string) {
     .sign(secret());
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
-    secure: cookieSecurise(),
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 12,

@@ -9,7 +9,7 @@
 // Dossiers : le programme est à côté de ce fichier (node, pgsql, app) ; les données sont dans
 // %LOCALAPPDATA%\CaisseWebTest (ou CAISSE_DONNEES), et ne sont pas touchées par une mise à jour.
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes, X509Certificate } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual, X509Certificate } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -371,8 +371,34 @@ async function demarrer() {
 }
 
 // ---- Serveur : accès chiffré des postes de caisse (https), certificat créé à la première ouverture ----
-// Relais TLS devant l'application : https://<ce PC>:portReseau -> http://127.0.0.1:portApp. Le code d'appairage
-// (début de l'empreinte SHA-256 du certificat) est tapé une fois sur chaque caisse, qui retient ensuite l'empreinte.
+// Relais TLS devant l'application : https://<ce PC>:portReseau -> http://127.0.0.1:portApp.
+// Seuls les postes APPAIRÉS passent : chacun a reçu un jeton à l'appairage (en-tête x-rivtek-jeton), révocable.
+// Appairage (POST /_rivtek/appairage) : le code secret affiché sur le serveur n'est jamais envoyé sur le réseau.
+// La caisse prouve qu'elle le connaît (HMAC lié à l'empreinte du certificat qu'elle voit : un intermédiaire
+// avec un autre certificat est refusé), le serveur prouve à son tour qu'il le connaît, puis la caisse retient
+// l'empreinte du certificat. Essais limités (5 erreurs par adresse : 15 min de blocage ; 20 erreurs par heure en tout).
+const ALPHABET_CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const normaliserCode = (c) => String(c ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function lireAppairage() {
+  const f = path.join(DONNEES, "certificat", "appairage.json");
+  let a = null;
+  try { a = JSON.parse(fs.readFileSync(f, "utf8")); } catch { /* premier lancement */ }
+  a ??= {};
+  if (!a.code) {
+    // Code secret : 12 caractères tirés au hasard (60 bits), sans lettres ambiguës (O/0, I/1).
+    const brut = Array.from({ length: 12 }, () => ALPHABET_CODE[randomInt(ALPHABET_CODE.length)]).join("");
+    a.code = brut.match(/.{4}/g).join("-");
+  }
+  a.postes ??= [];
+  return a;
+}
+function ecrireAppairage(a) {
+  const f = path.join(DONNEES, "certificat", "appairage.json");
+  fs.writeFileSync(f, JSON.stringify(a, null, 2), { mode: 0o600 });
+}
+const hmac = (cle, txt) => createHmac("sha256", cle).update(txt).digest("hex");
+const egal = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
+
 async function ouvrirAccesChiffre(etape) {
   const dossier = path.join(DONNEES, "certificat");
   if (!fs.existsSync(path.join(dossier, "certificat.pem"))) {
@@ -382,11 +408,62 @@ async function ouvrirAccesChiffre(etape) {
   const cle = fs.readFileSync(path.join(dossier, "cle.pem"));
   const cert = fs.readFileSync(path.join(dossier, "certificat.pem"));
   const empreinte = new X509Certificate(cert).fingerprint256.replace(/:/g, "");
-  const code = empreinte.slice(0, 12).match(/.{4}/g).join("-");
-  const relais = https.createServer({ key: cle, cert, minVersion: "TLSv1.2" }, (req, res) => {
-    const amont = http.request({ host: "127.0.0.1", port: conf.portApp, method: req.method, path: req.url,
-      headers: { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-for": req.socket.remoteAddress ?? "" } }, (r) => {
-      res.writeHead(r.statusCode ?? 502, r.headers);
+  let appairage = lireAppairage();
+  ecrireAppairage(appairage);
+  const erreurs = new Map(); // adresse -> { n, jusqua }
+  let erreursHeure = { n: 0, debut: Date.now() };
+
+  const repondre = (res, code, corps, type = "application/json") => {
+    res.writeHead(code, { "content-type": `${type}; charset=utf-8`, "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    res.end(typeof corps === "string" ? corps : JSON.stringify(corps));
+  };
+  function appairer(req, res) {
+    const ip = req.socket.remoteAddress ?? "?";
+    const e = erreurs.get(ip);
+    if (Date.now() - erreursHeure.debut > 3600e3) erreursHeure = { n: 0, debut: Date.now() };
+    if ((e && e.jusqua > Date.now()) || erreursHeure.n >= 20) return repondre(res, 429, { erreur: "Trop d'essais : attendre 15 minutes." });
+    let corps = "";
+    req.setEncoding("utf8");
+    req.on("data", (d) => { corps += d; if (corps.length > 4096) req.destroy(); });
+    req.on("end", () => {
+      let q;
+      try { q = JSON.parse(corps); } catch { return repondre(res, 400, { erreur: "Demande illisible." }); }
+      appairage = lireAppairage();
+      const code = normaliserCode(appairage.code);
+      const nonce = String(q.nonce ?? "");
+      if (!/^[0-9a-f]{32,64}$/.test(nonce) || !egal(String(q.preuve ?? ""), hmac(code, `caisse|${empreinte}|${nonce}`))) {
+        const n = (e?.jusqua > Date.now() ? 0 : e?.n ?? 0) + 1;
+        erreurs.set(ip, { n: n >= 5 ? 0 : n, jusqua: n >= 5 ? Date.now() + 15 * 60e3 : 0 });
+        erreursHeure.n++;
+        dire(`Appairage refusé (code incorrect) depuis ${ip}.`);
+        return repondre(res, 403, { erreur: "Code d'appairage incorrect." });
+      }
+      erreurs.delete(ip);
+      const jeton = randomBytes(32).toString("hex");
+      const poste = { id: randomBytes(6).toString("hex"), nom: String(q.nom ?? "").slice(0, 60) || ip, adresse: ip, date: new Date().toISOString(), jeton: createHash("sha256").update(jeton).digest("hex") };
+      appairage.postes.push(poste);
+      ecrireAppairage(appairage);
+      dire(`Poste de caisse appairé : ${poste.nom} (${ip}).`);
+      repondre(res, 200, { jeton, preuve: hmac(code, `serveur|${empreinte}|${nonce}`) });
+    });
+  }
+  const jetonValide = (j) => {
+    if (!j || !/^[0-9a-f]{64}$/.test(j)) return false;
+    const h = createHash("sha256").update(j).digest("hex");
+    return appairage.postes.some((p) => egal(p.jeton, h));
+  };
+  setInterval(() => { try { appairage = lireAppairage(); } catch { /* rien */ } }, 30e3).unref(); // postes retirés à la main
+
+  const relais = https.createServer({ key: cle, cert, minVersion: "TLSv1.2", headersTimeout: 20e3, requestTimeout: 120e3 }, (req, res) => {
+    if (req.url === "/_rivtek/appairage" && req.method === "POST") return appairer(req, res);
+    if (req.url?.startsWith("/_rivtek/")) return repondre(res, 404, { erreur: "Inconnu." });
+    if (!jetonValide(String(req.headers["x-rivtek-jeton"] ?? ""))) {
+      return repondre(res, 403, "<!doctype html><meta charset=utf-8><title>Rivtek Gestion</title><p>Poste non appairé : accès refusé. Utiliser l'application Rivtek Gestion installée en « Poste de caisse ».</p>", "text/html");
+    }
+    const entetes = { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-for": req.socket.remoteAddress ?? "" };
+    delete entetes["x-rivtek-jeton"];
+    const amont = http.request({ host: "127.0.0.1", port: conf.portApp, method: req.method, path: req.url, headers: entetes }, (r) => {
+      res.writeHead(r.statusCode ?? 502, { ...r.headers, "strict-transport-security": "max-age=31536000" });
       r.pipe(res);
     });
     amont.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
@@ -395,9 +472,10 @@ async function ouvrirAccesChiffre(etape) {
   await new Promise((ok, ko) => { relais.once("error", ko); relais.listen(conf.portReseau, "0.0.0.0", ok); })
     .catch((e) => { throw new Error(`Accès des caisses impossible sur le port ${conf.portReseau} (${e.code ?? e.message})`); });
   const adresses = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `https://${i.address}:${conf.portReseau}`);
-  fs.writeFileSync(path.join(DONNEES, "appairage.json"), JSON.stringify({ adresses, code, empreinte }, null, 2));
+  // Pour l'application (zone de notification) : adresse et code à taper sur les caisses.
+  fs.writeFileSync(path.join(DONNEES, "appairage.json"), JSON.stringify({ adresses, code: appairage.code, postes: appairage.postes.map(({ jeton, ...p }) => p) }, null, 2), { mode: 0o600 });
   dire(`  Adresse à donner aux postes de caisse : ${adresses.join("  ou  ") || "(pas de réseau)"}`);
-  dire(`  Code d'appairage des caisses : ${code}`);
+  dire(`  Code d'appairage des caisses : ${appairage.code} (${appairage.postes.length} poste(s) appairé(s))`);
 }
 
 demarrer().catch(async (e) => {

@@ -1,7 +1,6 @@
 "use client";
 import { FUSEAU } from "@/lib/fuseau";
 
-import { FUSEAU } from "@/lib/fuseau";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
