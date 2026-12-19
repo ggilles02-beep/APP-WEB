@@ -45,6 +45,8 @@ export const users = pgTable(
     // Double authentification (TOTP, lib/totp.ts) : facultative, par utilisateur.
     totpSecret: text("totp_secret"),
     totpActif: boolean("totp_actif").notNull().default(false),
+    // Code serveur (Mobilité) : empreinte bcrypt, jamais le code.
+    pinHash: text("pin_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],

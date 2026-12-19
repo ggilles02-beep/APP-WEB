@@ -10,7 +10,7 @@ import { ouvrirTable, transfererTable } from "../salle-actions";
 import { annulerReservation, arriveeReservation } from "../reservation-actions";
 import { FormReservation } from "./Reservations";
 
-type Occ = { total: number; covers: number | null; since: string; by: string; n: number };
+type Occ = { total: number; covers: number | null; since: string; by: string; n: number; addition?: boolean };
 
 /** Plan de salle : tables libres (vert) ou occupées (orange, montant, durée), ouverture, transfert et fusion. */
 export function SallePlan({ shopName, salles, occupees, isManager, reservations, clients, dureeResa }: { shopName: string; salles: Salle[]; occupees: Record<string, Occ>; isManager: boolean; reservations: Reservation[]; clients: { id: string; name: string }[]; dureeResa: number }) {
@@ -76,12 +76,13 @@ export function SallePlan({ shopName, salles, occupees, isManager, reservations,
         {S?.tables.map((t) => {
           const o = occupees[t.code];
           return (
-            <button key={t.code} type="button" className={`salle-table ${o ? "occ" : "libre"} ${source === t.code ? "src" : ""} places-${Math.min(t.places, 8)}`} onClick={() => clic(t.code)} aria-label={`Table ${t.code} ${o ? "occupée" : "libre"}`}>
+            <button key={t.code} type="button" className={`salle-table ${o ? "occ" : "libre"}${o?.addition ? " addition" : ""} ${source === t.code ? "src" : ""} places-${Math.min(t.places, 8)}`} onClick={() => clic(t.code)} aria-label={`Table ${t.code} ${o ? "occupée" : "libre"}`}>
               <span className="st-code">{t.code}</span>
               {o ? (
                 <>
                   <span className="st-total">{euros(o.total)}</span>
                   <span className="st-info"><Users size={13} /> {o.covers ?? "—"} · {duree(o.since)}</span>
+                  {o.addition && <span className="st-info st-add">Addition demandée</span>}
                 </>
               ) : (
                 <span className="st-info"><Armchair size={13} /> {t.places} places</span>

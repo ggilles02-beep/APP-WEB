@@ -3452,3 +3452,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid #f28c28; outline-offs
 .mob-remise { display: inline-flex; gap: .3rem; margin-left: auto; }
 .mob-remise button { width: auto !important; min-width: 44px; padding: 0 .6rem; }
 .mob-btn:active, .mob-art:active, .mob-table:active { filter: brightness(.92); }
+.salle-table.addition { background: #fef2f2; border-color: #dc2626; color: #991b1b; }
+.salle-table .st-add { font-weight: 700; color: #dc2626; }
+@keyframes mob-clignote { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,140,40,.0); } 50% { box-shadow: 0 0 0 8px rgba(242,140,40,.45); } }
+.mob-bon.neuf { animation: mob-clignote 1s ease-in-out 6; }
+.mob-bon.retard header span { color: #dc2626; font-weight: 700; }

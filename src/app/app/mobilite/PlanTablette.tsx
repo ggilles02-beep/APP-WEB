@@ -34,6 +34,7 @@ export function PlanTablette({ shopName, serveur, salles, occupees }: { shopName
       <header className="mob-bar">
         <Link href="/app" className="mob-btn" title="Retour"><ChevronLeft size={22} /></Link>
         <div className="mob-titre"><b>{shopName}</b><small>Mobilité · {serveur}</small></div>
+        <Link href="/app/mobilite/serveur" className="mob-btn"><Users size={19} /> Changer</Link>
         <Link href="/app/mobilite/cuisine" className="mob-btn"><ChefHat size={20} /> Cuisine et bar</Link>
       </header>
       <nav className="mob-salles">

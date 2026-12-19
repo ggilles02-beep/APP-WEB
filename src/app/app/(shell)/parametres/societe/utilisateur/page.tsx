@@ -29,7 +29,12 @@ export default async function FicheUtilisateur({ searchParams }: { searchParams:
             <label>{m ? "Nouveau mot de passe" : "Mot de passe"}</label>
             <input name="password" type="password" minLength={10} required={!m} placeholder={m ? "Inchangé" : "10 caractères min."} autoComplete="new-password" />
           </div>
+          <div className="field">
+            <label>Code serveur (tablette)</label>
+            <input name="pin" className="court" inputMode="numeric" pattern="[0-9]{4,6}" maxLength={6} placeholder={m?.pinHash ? "Défini" : "4 à 6 chiffres"} autoComplete="off" style={{ width: "8rem" }} />
+          </div>
         </div>
+        {m?.pinHash && <label className="chk"><input type="checkbox" name="pinRetirer" /><span>Retirer le code serveur</span></label>}
         {m && <label className="chk"><input type="checkbox" name="active" defaultChecked={m.active} disabled={self} /><span>Compte actif{self && <small>Tu ne peux pas désactiver ton propre compte.</small>}</span></label>}
         <div className="soc-actions" style={{ marginTop: "1rem" }}>
           <button className="btn btn-primary">{m ? "Enregistrer" : "Créer l'utilisateur"}</button>

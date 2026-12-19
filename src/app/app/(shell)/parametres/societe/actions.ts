@@ -1,5 +1,6 @@
 "use server";
 
+import { codeServeurValide } from "@/lib/code-serveur";
 import { tvaDossier } from "@/lib/tva";
 import { reglesDoublons, trouverDoublons } from "@/lib/doublons";
 
@@ -264,14 +265,18 @@ export async function updateUser(f: FormData) {
   const active = self ? true : f.get("active") === "on";
   const password = String(f.get("password") ?? "");
   if (password && password.length < 10) redirect(`${SOCIETE_BASE}/utilisateurs?err=mdp`);
+  const pin = String(f.get("pin") ?? "").trim();
+  if (pin && !codeServeurValide(pin)) redirect(`${SOCIETE_BASE}/utilisateurs?err=pin`);
   await db
     .update(schema.users)
-    .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) })
+    .set({ name: str(f, "name") || target.name, role, active, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}), ...(pin ? { pinHash: await bcrypt.hash(pin, 10) } : f.get("pinRetirer") === "on" ? { pinHash: null } : {}) })
     .where(eq(schema.users.id, id));
   const changes = [
     role !== target.role && `rôle ${role === "gerant" ? "gérant" : "vendeur"}`,
     active !== target.active && (active ? "réactivé" : "désactivé"),
     password && "mot de passe changé",
+    pin && "code serveur défini",
+    !pin && f.get("pinRetirer") === "on" && "code serveur retiré",
   ].filter(Boolean);
   await logEvent({ tenantId: tenant.id, userId: user.id, userName: user.name, type: "equipe", message: `Utilisateur modifié : ${target.name}${changes.length ? ` (${changes.join(", ")})` : ""}` });
   revalidatePath("/app", "layout");

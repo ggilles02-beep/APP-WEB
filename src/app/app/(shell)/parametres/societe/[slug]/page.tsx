@@ -80,6 +80,7 @@ export default async function SocietePage({ params, searchParams }: { params: Pr
     champs: "Nom, e-mail et mot de passe (10 caractères minimum) sont obligatoires.",
     email: "Un compte existe déjà avec cette adresse e-mail.",
     mdp: "Le nouveau mot de passe doit faire au moins 10 caractères.",
+    pin: "Le code serveur doit faire 4 à 6 chiffres, sans répétition ni suite évidente (1111, 1234…).",
     fichier: "Choisis un fichier CSV.",
     "longueur-borne": "La longueur d'un code doit être comprise entre 3 et 10 chiffres.",
     "longueur-baisse": "Des codes existent déjà : leur longueur ne peut plus être réduite, seulement agrandie.",

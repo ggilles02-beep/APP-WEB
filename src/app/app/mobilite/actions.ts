@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
+import bcrypt from "bcryptjs";
 import { db, schema } from "@/db";
-import { requireUser } from "@/lib/auth";
+import { createSession, requireUser } from "@/lib/auth";
 import { logEvent } from "@/lib/events";
 import { lireGroupes, partagesDe } from "@/lib/groupes-options";
 import { saveTableTicket } from "../caisse/salle-actions";
@@ -88,4 +89,32 @@ export async function avancerBon(id: string, statut: "pret" | "servi") {
     .set({ status: statut, ...(statut === "pret" ? { readyAt: new Date() } : {}) })
     .where(and(eq(schema.mobiliteBons.id, id), eq(schema.mobiliteBons.tenantId, tenant.id)));
   revalidatePath("/app/mobilite/cuisine");
+}
+
+const PIN_MAX = 5, PIN_FENETRE_MS = 15 * 60 * 1000;
+
+/** Liste des serveurs qui ont un code (hors gérants) : pour changer de serveur sur une tablette déjà connectée. */
+export async function serveursAvecCode() {
+  const { tenant } = await ctx();
+  const us = await db.query.users.findMany({ where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true), eq(schema.users.role, "vendeur")), columns: { id: true, name: true, pinHash: true } });
+  return us.filter((u) => u.pinHash).map((u) => ({ id: u.id, name: u.name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Change de serveur avec son code. Seulement sur une tablette déjà connectée à l'espace, jamais pour un gérant ;
+ *  5 codes faux en 15 minutes bloquent ce serveur pendant 15 minutes. */
+export async function ouvrirSessionServeur(userId: string, pin: string): Promise<{ ok: boolean; error?: string }> {
+  const { tenant } = await ctx();
+  const cible = await db.query.users.findFirst({ where: and(eq(schema.users.id, userId), eq(schema.users.tenantId, tenant.id)) });
+  if (!cible || !cible.active || cible.role !== "vendeur" || !cible.pinHash) return { ok: false, error: "Code incorrect" };
+  const depuis = new Date(Date.now() - PIN_FENETRE_MS);
+  const echecs = await db.query.events.findMany({ where: and(eq(schema.events.userId, cible.id), eq(schema.events.type, "connexion_echec"), gt(schema.events.createdAt, depuis)), columns: { id: true } });
+  if (echecs.length >= PIN_MAX) return { ok: false, error: "Trop d'essais : réessaie dans quelques minutes." };
+  if (!/^\d{4,6}$/.test(String(pin ?? "")) || !(await bcrypt.compare(String(pin), cible.pinHash))) {
+    await logEvent({ tenantId: tenant.id, userId: cible.id, userName: cible.name, type: "connexion_echec", message: "Échec de connexion : code serveur incorrect (tablette)" });
+    return { ok: false, error: "Code incorrect" };
+  }
+  await createSession(cible.id, tenant.id);
+  await logEvent({ tenantId: tenant.id, userId: cible.id, userName: cible.name, type: "connexion", message: "Connexion par code serveur (tablette Mobilité)" });
+  revalidatePath("/app", "layout");
+  return { ok: true };
 }
