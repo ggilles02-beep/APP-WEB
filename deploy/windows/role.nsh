@@ -45,14 +45,13 @@ Function PageRole
   Pop $0
   ${NSD_CreateRadioButton} 0 56u 100% 12u "Poste de caisse relié à un serveur"
   Pop $hCaisse
-  ${NSD_CreateLabel} 12u 69u 95% 10u "Garde une copie locale et continue de vendre sans réseau, puis se synchronise."
+  ${NSD_CreateLabel} 12u 69u 95% 10u "Liaison chiffrée, copie locale : vend sans réseau, puis se synchronise."
   Pop $0
   ${NSD_CreateLabel} 12u 84u 70u 12u "Adresse du serveur :"
   Pop $0
   ${NSD_CreateText} 84u 82u 200u 13u "$AdresseServeur"
   Pop $hAdresse
-  ${NSD_SetCueBannerText} $hAdresse "http://192.168.1.10:3210 ou adresse web"
-  ${NSD_CreateLabel} 12u 99u 95% 20u "Adresse affichée sur le serveur (icône Rivtek Gestion près de l'horloge), ou adresse de l'installation web."
+  ${NSD_CreateLabel} 12u 99u 95% 20u "Exemple : 192.168.1.10. Adresse et code d'appairage : clic droit sur l'icône Rivtek Gestion du serveur, près de l'horloge."
   Pop $0
   ${If} $RoleChoisi == "serveur"
     ${NSD_Check} $hServeur
@@ -73,7 +72,7 @@ Function PageRoleQuitter
   ${ElseIf} $1 == ${BST_CHECKED}
     StrCpy $RoleChoisi "caisse"
     ${If} $AdresseServeur == ""
-      MessageBox MB_OK|MB_ICONEXCLAMATION "Indiquer l'adresse du serveur Rivtek Gestion (par exemple http://192.168.1.10:3210)."
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Indiquer l'adresse du serveur Rivtek Gestion (par exemple 192.168.1.10)."
       Abort
     ${EndIf}
   ${Else}
@@ -97,11 +96,12 @@ Function PageBase
   Pop $0
   ${NSD_CreateText} 84u 32u 200u 13u "$UrlBase"
   Pop $hUrl
-  ${NSD_SetCueBannerText} $hUrl "postgres://utilisateur:motdepasse@serveur:5432/rivtek"
-  ${NSD_CreateRadioButton} 0 52u 100% 12u "Microsoft SQL Server (bientôt disponible)"
+  ${NSD_CreateLabel} 84u 47u 200u 10u "Exemple : postgres://utilisateur:motdepasse@serveur:5432/rivtek"
+  Pop $0
+  ${NSD_CreateRadioButton} 0 60u 100% 12u "Microsoft SQL Server (bientôt disponible)"
   Pop $0
   EnableWindow $0 0
-  ${NSD_CreateCheckbox} 0 74u 100% 12u "Créer les 3 espaces de démonstration (détail, restauration, services)"
+  ${NSD_CreateCheckbox} 0 80u 100% 12u "Créer les 3 espaces de démonstration (détail, restauration, services)"
   Pop $hDemo
   ${If} $AvecDemo == "1"
     ${NSD_Check} $hDemo

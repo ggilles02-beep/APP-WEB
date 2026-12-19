@@ -16,6 +16,9 @@ const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, screen, sess
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
+const https = require("node:https");
+const tls = require("node:tls");
+const { X509Certificate } = require("node:crypto");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -48,8 +51,98 @@ function lireConf() {
 }
 const conf = lireConf();
 const ROLE = ["serveur", "caisse"].includes(conf.role) ? conf.role : "monoposte";
-const adresse = (a) => String(a || "").trim().replace(/\/+$/, "").replace(/^(?!https?:\/\/)/i, "http://");
+// Adresse du serveur : https par défaut (liaison chiffrée), port 3443 si rien n'est précisé.
+const adresse = (a) => {
+  let t = String(a || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(t)) t = "https://" + t;
+  try {
+    const u = new URL(t);
+    // Serveur du magasin (adresse IP ou nom de PC) sans port : port de l'accès chiffré des caisses.
+    if (!u.port && u.protocol === "https:" && /^(\d+\.){3}\d+$|^[^.]+$/.test(u.hostname)) u.port = "3443";
+    return u.origin;
+  } catch { return t; }
+};
 const URL_APP = ROLE === "caisse" ? adresse(conf.adresseServeur || "http://localhost:3210") : `http://localhost:${conf.portApp}`;
+
+// Poste de caisse relié en https au serveur du magasin (certificat auto-signé du serveur) : seule l'empreinte retenue
+// à l'appairage est acceptée (appairage = code affiché sur le serveur, tapé une fois sur la caisse).
+// (Installation web : adresse publique en https avec un vrai certificat, vérification normale, pas d'appairage.)
+const CAISSE_HTTPS_LOCAL = ROLE === "caisse" && (() => { try { const u = new URL(URL_APP); return u.protocol === "https:" && (/^(\d+\.){3}\d+$|^[^.]+$/.test(u.hostname) || u.port === "3443"); } catch { return false; } })();
+function empreinte(pem) { try { return new X509Certificate(pem).fingerprint256.replace(/:/g, ""); } catch { return ""; } }
+function enregistrerConf(maj) {
+  const f = path.join(DONNEES, "config.json");
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync(f, "utf8")); } catch { /* rien */ }
+  Object.assign(c, maj);
+  fs.writeFileSync(f, JSON.stringify(c, null, 2));
+  Object.assign(conf, maj);
+}
+// Certificat présenté par le serveur (sans le vérifier : c'est l'empreinte qui compte).
+function certificatServeur() {
+  return new Promise((ok, ko) => {
+    const u = new URL(URL_APP);
+    const s = tls.connect({ host: u.hostname, port: Number(u.port || 443), servername: /^\d+(\.\d+){3}$/.test(u.hostname) ? undefined : u.hostname, rejectUnauthorized: false, timeout: 5000 }, () => {
+      const c = s.getPeerX509Certificate?.();
+      s.end();
+      c ? ok(c.fingerprint256.replace(/:/g, "")) : ko(new Error("pas de certificat"));
+    });
+    s.on("error", ko);
+    s.on("timeout", () => { s.destroy(); ko(new Error("délai dépassé")); });
+  });
+}
+// Appairage : la caisse lit l'empreinte du serveur et demande le code affiché sur le serveur ; s'ils
+// correspondent, l'empreinte est retenue. Sans réseau, on passe (la caisse vend avec sa copie locale).
+async function appairer(forcer = false) {
+  if (!CAISSE_HTTPS_LOCAL || (conf.empreinteServeur && !forcer)) return true;
+  let fp;
+  try { fp = await certificatServeur(); } catch (e) {
+    dire(`Appairage impossible pour l'instant (${e.message}).`);
+    if (!conf.empreinteServeur) await dialog.showMessageBox({ type: "warning", title: "Rivtek Gestion", message: "Serveur injoignable", detail: `Le serveur ${URL_APP} ne répond pas. Le poste de caisse doit être appairé une fois avec le réseau (serveur Rivtek Gestion démarré).` });
+    return !!conf.empreinteServeur;
+  }
+  for (let essai = 0; essai < 5; essai++) {
+    const saisi = await demanderCode(essai > 0);
+    if (saisi === null) return !!conf.empreinteServeur;
+    if (saisi.replace(/[^0-9a-f]/gi, "").toUpperCase() === fp.slice(0, 12)) {
+      enregistrerConf({ empreinteServeur: fp });
+      dire(`Appairé au serveur ${URL_APP} (empreinte ${fp.slice(0, 12)}…).`);
+      return true;
+    }
+    dire("Code d'appairage incorrect.");
+  }
+  return !!conf.empreinteServeur;
+}
+function demanderCode(erreur) {
+  return new Promise((ok) => {
+    let fini = false;
+    const w = new BrowserWindow({ width: 560, height: 360, resizable: false, minimizable: false, maximizable: false, title: "Appairer ce poste de caisse", icon: iconeFenetre(), autoHideMenuBar: true, backgroundColor: "#FFFFFF", show: false });
+    w.setMenu(null);
+    const html = `<!doctype html><meta charset="utf-8"><title>Appairer ce poste de caisse</title>
+<style>html,body{margin:0;font:15px "Segoe UI",system-ui,sans-serif;color:#0A1726;background:#fff}
+main{padding:24px 28px}h1{font-size:19px;margin:0 0 8px;color:#0E3A5F}p{margin:0 0 14px;line-height:1.45;color:#334}
+form{display:flex;gap:10px;align-items:stretch}input{flex:1;font:600 20px Consolas,monospace;letter-spacing:2px;text-transform:uppercase;padding:0 12px;height:44px;border:1px solid #9bb;border-radius:6px;box-sizing:border-box;min-width:0}
+input:focus{outline:2px solid #F28C28;border-color:#F28C28}button{font:inherit;height:44px;padding:0 18px;border:0;border-radius:6px;cursor:pointer;white-space:nowrap}
+.ok{background:#0E3A5F;color:#fff}.non{background:#DCEBF7;color:#0E3A5F}.err{color:#b42318;font-weight:600;min-height:20px;margin:10px 0 0}
+small{display:block;color:#567;margin-top:12px}</style>
+<main><h1>Appairer ce poste de caisse</h1>
+<p>Pour sécuriser la liaison avec le serveur <b>${URL_APP.replace(/[<>&"]/g, "")}</b>, taper le code d'appairage affiché sur le serveur (clic droit sur l'icône Rivtek Gestion près de l'horloge).</p>
+<form id="f"><input id="c" maxlength="14" placeholder="XXXX-XXXX-XXXX" autofocus autocomplete="off" spellcheck="false"><button class="ok" type="submit">Appairer</button><button class="non" type="button" id="a">Annuler</button></form>
+<p class="err">${erreur ? "Code incorrect : vérifier le code affiché sur le serveur." : ""}</p>
+<small>À faire une seule fois. Ensuite, la caisse refuse tout autre serveur que celui-ci.</small></main>
+<script>f.onsubmit=e=>{e.preventDefault();location.href="rivtek-appairage://code/"+encodeURIComponent(c.value)};a.onclick=()=>{location.href="rivtek-appairage://annuler/"}</script>`;
+    w.webContents.on("will-navigate", (e, url) => {
+      if (!url.startsWith("rivtek-appairage://")) return;
+      e.preventDefault();
+      fini = true;
+      const m = url.match(/^rivtek-appairage:\/\/code\/(.*)$/);
+      w.destroy();
+      ok(m ? decodeURIComponent(m[1]) : null);
+    });
+    w.on("closed", () => { if (!fini) ok(null); });
+    w.once("ready-to-show", () => { w.show(); fermerAttente(); });
+    w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+  });
+}
 
 // Poste de caisse relié au serveur en http sur le réseau local : on le traite comme une origine sûre,
 // sinon Chromium refuse le service worker (pages en cache pour vendre sans réseau) et le cookie de session.
@@ -202,6 +295,8 @@ function menuApplication() {
   const aide = [
     { label: "Mode d'emploi", click: () => shell.openPath(fs.existsSync(path.join(RACINE, "Guide-utilisation-Rivtek-Gestion.pdf")) ? path.join(RACINE, "Guide-utilisation-Rivtek-Gestion.pdf") : path.join(RACINE, "LISEZMOI.txt")) },
     { label: "Dossier des données et journaux", click: () => shell.openPath(DONNEES) },
+    ...(ROLE === "serveur" ? [{ label: "Appairer un poste de caisse…", click: afficherAppairage }] : []),
+    ...(CAISSE_HTTPS_LOCAL ? [{ label: "Appairer à nouveau le serveur…", click: reappairer }] : []),
     { type: "separator" },
     { label: "Outils techniques", accelerator: "Ctrl+Shift+I", click: (_m, w) => w?.webContents.toggleDevTools() },
     { label: "À propos de Rivtek Gestion", click: aPropos },
@@ -233,15 +328,23 @@ function aPropos() {
   const role = { monoposte: "Poste unique (base, serveur, back office et caisse)", serveur: "Serveur (base centrale)", caisse: `Poste de caisse relié à ${URL_APP}` }[ROLE];
   dialog.showMessageBox({ type: "info", title: "À propos", message: "Rivtek Gestion", detail: `Logiciel de gestion et d'encaissement.\n${version ? `Version : ${version}\n` : ""}Rôle de ce poste : ${role}\nDonnées : ${DONNEES}`, icon: iconeFenetre() ? nativeImage.createFromPath(iconeFenetre()) : undefined });
 }
-function adressesReseau() {
-  return Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `http://${i.address}:${conf.portApp}`);
+// Serveur : adresse et code d'appairage à taper sur chaque poste de caisse (écrits par le lanceur).
+function afficherAppairage() {
+  let a = null;
+  try { a = JSON.parse(fs.readFileSync(path.join(DONNEES, "appairage.json"), "utf8")); } catch { /* pas encore */ }
+  dialog.showMessageBox({ type: "info", title: "Appairer un poste de caisse", icon: iconeFenetre() ? nativeImage.createFromPath(iconeFenetre()) : undefined,
+    message: a ? `Code d'appairage : ${a.code}` : "Serveur en cours de démarrage",
+    detail: a ? `Sur le poste de caisse, à l'installation, choisir « Poste de caisse » et taper l'adresse :\n${a.adresses.join("\n") || "(pas de réseau)"}\n\nAu premier démarrage de la caisse, taper ce code. La liaison entre la caisse et ce serveur est chiffrée.` : "Réessayer dans quelques secondes." });
+}
+async function reappairer() {
+  if (await appairer(true)) for (const f of Object.values(fenetres)) f?.webContents.reload();
 }
 function creerTray() {
   const img = iconeFenetre();
   if (!img) return;
   tray = new Tray(img);
   tray.setToolTip(ROLE === "serveur" ? "Rivtek Gestion (serveur en marche)" : "Rivtek Gestion");
-  const lignes = ROLE === "serveur" ? adressesReseau().map((a) => ({ label: `Adresse pour les caisses : ${a}`, enabled: false })) : [];
+  const lignes = ROLE === "serveur" ? [{ label: "Appairer un poste de caisse…", click: afficherAppairage }] : ROLE === "caisse" && CAISSE_HTTPS_LOCAL ? [{ label: "Appairer à nouveau le serveur…", click: reappairer }] : [];
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Ouvrir le Back Office", click: () => ouvrir({ caisse: false }) },
     { label: "Ouvrir le Front Office", click: () => ouvrir({ caisse: true }) },
@@ -259,12 +362,21 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(menuApplication());
   // Pas de demande de micro, caméra, géolocalisation… ; notifications et presse-papiers autorisés.
   for (const p of ["persist:backoffice", "persist:caisse"]) {
+    if (CAISSE_HTTPS_LOCAL) {
+      // Serveur du magasin : seul le certificat appairé est accepté (et alors tenu pour valide : service worker,
+      // cookies sécurisés et copie locale fonctionnent). Les autres sites gardent la vérification normale.
+      session.fromPartition(p).setCertificateVerifyProc((req, cb) => {
+        if (`${req.hostname}` !== new URL(URL_APP).hostname) return cb(-3);
+        cb(conf.empreinteServeur && empreinte(req.certificate.data) === conf.empreinteServeur ? 0 : -2);
+      });
+    }
     session.fromPartition(p).setPermissionRequestHandler((_wc, perm, cb) => cb(["clipboard-read", "clipboard-sanitized-write", "notifications", "fullscreen"].includes(perm)));
   }
   try { creerTray(); } catch (e) { dire(`Icône de notification indisponible : ${e.message}`); }
   dire(`Ouverture (rôle ${ROLE}, ${URL_APP})`);
   try {
     if (ROLE !== "caisse") await demarrerServeur();
+    else await appairer();
   } catch (e) {
     dire(`ERREUR : ${e.message}`);
     fermerAttente();

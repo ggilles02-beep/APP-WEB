@@ -9,9 +9,10 @@
 // Dossiers : le programme est à côté de ce fichier (node, pgsql, app) ; les données sont dans
 // %LOCALAPPDATA%\CaisseWebTest (ou CAISSE_DONNEES), et ne sont pas touchées par une mise à jour.
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, X509Certificate } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,6 +60,7 @@ conf = {
   portApp: 3210,
   portBase: 54329,
   portControle: 3211,
+  portReseau: 3443, // serveur : accès chiffré (https) des postes de caisse
   motDePasseBase: randomBytes(18).toString("hex"),
   secretSession: randomBytes(32).toString("hex"),
   ...conf,
@@ -307,9 +309,8 @@ async function demarrer() {
     SESSION_SECRET: conf.secretSession,
     PORT: String(conf.portApp),
     // Serveur : ouvert aux postes de caisse du réseau local ; sinon ce PC seulement.
-    HOSTNAME: SERVEUR_RESEAU ? "0.0.0.0" : "127.0.0.1",
-    // Réseau local en http (pas de certificat) : cookie de session sans l'attribut Secure.
-    ...(SERVEUR_RESEAU ? { COOKIE_NON_SECURISE: "1" } : {}),
+    // L'application n'écoute que ce PC. Serveur : les caisses passent par l'accès chiffré (https, portReseau).
+    HOSTNAME: "127.0.0.1",
     // La caisse suit l'heure du PC : tickets, début de la journée, périodes (GYL 19 déc.).
     CAISSE_FUSEAU: process.env.CAISSE_FUSEAU || Intl.DateTimeFormat().resolvedOptions().timeZone,
     // Active « Quitter et arrêter le serveur » dans l'appli (elle appelle <url>/arreter, géré plus haut).
@@ -323,8 +324,8 @@ async function demarrer() {
   };
 
   // 3. Base « caisse » et tables (mises à jour à chaque lancement, données conservées).
-  const etape = async (fichier, libelle) => {
-    const r = await lancerSansBloquer(NODE, [path.join(APP, fichier)], { cwd: APP, env });
+  const etape = async (fichier, libelle, extra = []) => {
+    const r = await lancerSansBloquer(NODE, [path.join(APP, fichier), ...extra], { cwd: APP, env });
     fs.appendFileSync(path.join(JOURNAUX, "installation.log"), `--- ${new Date().toISOString()} ${fichier}\n${r.stdout ?? ""}${r.stderr ?? ""}`);
     if (r.status !== 0) throw new Error(`${libelle} : échec (voir ${path.join(JOURNAUX, "installation.log")})\n${(r.stderr ?? "").slice(-800)}`);
   };
@@ -360,14 +361,41 @@ async function demarrer() {
   dire("");
   dire("Rivtek Gestion est prêt.");
   dire(`  Back office : ${URL_APP}/app       Caisse : ${URL_APP}/caisse`);
-  if (SERVEUR_RESEAU) {
-    const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `http://${i.address}:${conf.portApp}`);
-    dire(`  Adresse à donner aux postes de caisse : ${ips.join("  ou  ") || "(pas de réseau)"}`);
-  }
+  if (SERVEUR_RESEAU) await ouvrirAccesChiffre(etape);
   dire("  Comptes de démo (mot de passe demo1234) : demo-detail@caisse.test, demo-resto@caisse.test, demo-services@caisse.test");
   dire("  Pour tout arrêter : fermer cette fenêtre ou le raccourci « Arrêter Rivtek Gestion ».");
   dire("  Pour repartir de zéro : menu Démarrer > Rivtek Gestion (démo) > « Réinitialiser la démonstration ».");
   if (!dejaOuvert) ouvrirNavigateur();
+}
+
+// ---- Serveur : accès chiffré des postes de caisse (https), certificat créé à la première ouverture ----
+// Relais TLS devant l'application : https://<ce PC>:portReseau -> http://127.0.0.1:portApp. Le code d'appairage
+// (début de l'empreinte SHA-256 du certificat) est tapé une fois sur chaque caisse, qui retient ensuite l'empreinte.
+async function ouvrirAccesChiffre(etape) {
+  const dossier = path.join(DONNEES, "certificat");
+  if (!fs.existsSync(path.join(dossier, "certificat.pem"))) {
+    dire("Création du certificat du serveur (liaison chiffrée avec les caisses)…");
+    await etape("certificat.mjs", "Certificat du serveur", [dossier]);
+  }
+  const cle = fs.readFileSync(path.join(dossier, "cle.pem"));
+  const cert = fs.readFileSync(path.join(dossier, "certificat.pem"));
+  const empreinte = new X509Certificate(cert).fingerprint256.replace(/:/g, "");
+  const code = empreinte.slice(0, 12).match(/.{4}/g).join("-");
+  const relais = https.createServer({ key: cle, cert, minVersion: "TLSv1.2" }, (req, res) => {
+    const amont = http.request({ host: "127.0.0.1", port: conf.portApp, method: req.method, path: req.url,
+      headers: { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-for": req.socket.remoteAddress ?? "" } }, (r) => {
+      res.writeHead(r.statusCode ?? 502, r.headers);
+      r.pipe(res);
+    });
+    amont.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+    req.pipe(amont);
+  });
+  await new Promise((ok, ko) => { relais.once("error", ko); relais.listen(conf.portReseau, "0.0.0.0", ok); })
+    .catch((e) => { throw new Error(`Accès des caisses impossible sur le port ${conf.portReseau} (${e.code ?? e.message})`); });
+  const adresses = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `https://${i.address}:${conf.portReseau}`);
+  fs.writeFileSync(path.join(DONNEES, "appairage.json"), JSON.stringify({ adresses, code, empreinte }, null, 2));
+  dire(`  Adresse à donner aux postes de caisse : ${adresses.join("  ou  ") || "(pas de réseau)"}`);
+  dire(`  Code d'appairage des caisses : ${code}`);
 }
 
 demarrer().catch(async (e) => {

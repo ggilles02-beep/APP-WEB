@@ -44,6 +44,9 @@ REQ="--banner:js=import{createRequire}from'module';const require=createRequire(i
 $ESB scripts/migrate.mjs "$REQ" --outfile="$STAGE/app/migrate.mjs"
 $ESB scripts/demo.ts "$REQ" --alias:server-only="$TRAVAIL/vide.js" --outfile="$STAGE/app/demo.mjs"
 $ESB deploy/windows/creer-base.mjs --outfile="$STAGE/app/creer-base.mjs"
+# Certificat du serveur (liaison chiffrée avec les caisses) : node-forge intégré au fichier, pas ajouté à l'appli web.
+npm i --no-save --no-audit --no-fund node-forge@1 >/dev/null
+$ESB deploy/windows/certificat.mjs "$REQ" --outfile="$STAGE/app/certificat.mjs"
 cp deploy/windows/lanceur.mjs "$STAGE/lanceur.mjs"
 cp deploy/windows/LISEZMOI.txt "$STAGE/LISEZMOI.txt"
 cp deploy/windows/caisse.ico "$STAGE/caisse.ico"
