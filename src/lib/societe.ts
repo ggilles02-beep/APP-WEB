@@ -150,8 +150,6 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "prefixeF", label: "Préfixe du code fournisseur", type: "text", def: "F", applied: true },
           { key: "longueurF", label: "Longueur du code fournisseur", type: "number", suffix: "chiffres", def: 4, applied: true },
           { key: "prochainF", label: "Prochain numéro fournisseur", type: "number", def: 0, applied: true, hint: "0 = suite du plus grand code existant." },
-          { key: "rgpdMois", label: "Anonymiser un client inactif après", type: "number", def: 36, suffix: "mois", hint: "Durée de conservation conseillée par la CNIL : 3 ans après le dernier achat." },
-          { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours" },
         ],
       },
       {
@@ -166,6 +164,17 @@ export const SOCIETE_TREE: SocGroup[] = [
           { key: "email", label: "Même e-mail", type: "bool", def: true, applied: true },
           { key: "telephone", label: "Même téléphone", type: "bool", def: true, applied: true },
           { key: "siret", label: "Même SIRET", type: "bool", def: true, applied: true },
+        ],
+      },
+      {
+        // GYL 19 déc. : sortis de « Codes et longueur », qui ne garde que les codes.
+        slug: "delais",
+        label: "Délais et conservation",
+        icon: "clients",
+        kind: "form",
+        fields: [
+          { key: "delaiFournisseur", label: "Délai de paiement fournisseurs", type: "number", def: 30, suffix: "jours", applied: true },
+          { key: "rgpdMois", label: "Anonymiser un client inactif après", type: "number", def: 36, suffix: "mois", hint: "Durée de conservation conseillée par la CNIL : 3 ans après le dernier achat." },
         ],
       },
       { slug: "listes-clients", label: "Listes de choix (clients)", icon: "liste", kind: "page" },
@@ -325,7 +334,7 @@ export const SOCIETE_BASE = "/app/parametres/societe";
 /** Rubriques regroupées en onglets sous une rubrique parente (GYL 18 déc.). Les anciennes adresses redirigent vers le parent. */
 export const ONGLETS_RUBRIQUE: Record<string, { slug: string; label: string }[]> = {
   defaut: [{ slug: "preferences", label: "Préférences" }, { slug: "documents-saisie", label: "Document saisi" }, { slug: "documents-traitement", label: "Document traitement" }],
-  clients: [{ slug: "clients", label: "Codes et longueur" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
+  clients: [{ slug: "clients", label: "Codes et longueur" }, { slug: "delais", label: "Délais et conservation" }, { slug: "doublons", label: "Gestion des doublons" }, { slug: "listes-clients", label: "Listes de choix" }, { slug: "formatage", label: "Formatage des zones clients" }],
   dossier: [{ slug: "dossier", label: "Paramétrage" }, { slug: "comptes", label: "Compte comptable" }, { slug: "familles-comptables", label: "Familles comptables" }, { slug: "passation", label: "Passation comptable" }],
 };
 export const PARENT_RUBRIQUE: Record<string, string> = Object.fromEntries(Object.entries(ONGLETS_RUBRIQUE).flatMap(([p, l]) => l.filter((o) => o.slug !== p).map((o) => [o.slug, p])));

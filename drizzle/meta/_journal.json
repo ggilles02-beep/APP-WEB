@@ -456,6 +456,13 @@
       "when": 1799000300000,
       "tag": "0064_traiteur_pieces",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1799000400000,
+      "tag": "0065_delais_conservation",
+      "breakpoints": true
     }
   ]
 }

@@ -53,7 +53,7 @@ export default async function FicheFournisseur({ searchParams }: { searchParams:
           autoCode={confFournisseur(tenant.settings).auto}
           auxAuto={comptesFor(tenant.settings).auxAuto}
           nextAux={f ? "" : auxDepuisCode(tenant.settings, "fournisseur", (await prochainsCodesFournisseurs(tenant.id, tenant.settings))[0])}
-          delaiPaiementDefaut={String(soc(tenant.settings, "clients", "delaiFournisseur") ?? 30)}
+          delaiPaiementDefaut={String(soc(tenant.settings, "delais", "delaiFournisseur") ?? 30)}
           choix={!!sp.choix}
           action={saveFournisseur}
         />
