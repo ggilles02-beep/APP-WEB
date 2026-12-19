@@ -49,11 +49,14 @@ export default async function Accueil({ searchParams }: { searchParams: Promise<
   ].filter((q): q is { href: string; icon: string; label: string } => q !== null && d.page(q.href.split("?")[0]) !== "aucun");
 
   const foAppareil = user.role === "gerant" && (await estFrontOffice(tenant.settings));
+  // Modules réellement ouverts sur ce poste (Encaissement, Stock s'il est activé pour les caisses, Paramètres).
+  const nomsFo = modules.map((m) => m.label);
+  const listeModulesFo = nomsFo.length > 1 ? `${nomsFo.slice(0, -1).join(", ")} et ${nomsFo[nomsFo.length - 1]}` : (nomsFo[0] ?? "Encaissement");
   return (
     <>
       {foAppareil && (
         <form action={quitterPoste} className="card poste-caisse">
-          <span>Cet appareil est un poste de caisse : seuls Encaissement et Paramètres sont ouverts.</span>
+          <span>Cet appareil est un poste de caisse : seuls {listeModulesFo} sont ouverts.</span>
           <button className="btn btn-sm" type="submit">Quitter le mode caisse et ouvrir tout le back office</button>
         </form>
       )}
