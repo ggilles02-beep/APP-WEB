@@ -262,10 +262,13 @@ export default function Pos(props: {
       for (const seg of (l.opts ?? "").split(" · ").filter(Boolean)) {
         const g = l.product.groupes?.find((x) => seg.startsWith(`${x.nom} : `));
         const dest = g?.poste ?? posteArt;
-        parPoste.set(dest, [...(parPoste.get(dest) ?? []), seg]);
+        // Formule à plusieurs temps : le bon indique le temps de chaque groupe (« Temps 2 · Plat : Poisson »).
+        parPoste.set(dest, [...(parPoste.get(dest) ?? []), g?.temps ? `Temps ${g.temps} · ${seg}` : seg]);
       }
-      poser(posteArt, { l, qte, segs: parPoste.get(posteArt) ?? [] });
-      for (const [dest, segs] of parPoste) if (dest !== posteArt) poser(dest, { l, qte, segs });
+      const cle = (x: string) => Number(/^Temps (\d) · /.exec(x)?.[1] ?? 0);
+      const tri = (a: string[]) => [...a].sort((x, y) => cle(x) - cle(y));
+      poser(posteArt, { l, qte, segs: tri(parPoste.get(posteArt) ?? []) });
+      for (const [dest, segs] of parPoste) if (dest !== posteArt) poser(dest, { l, qte, segs: tri(segs) });
     }
     return [...m.entries()];
   }
@@ -696,7 +699,7 @@ export default function Pos(props: {
   function bonProvisoire(t: Parked) {
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     const client = props.customers.find((c) => c.id === t.customerId)?.name ?? "";
-    t = { ...t, lines: t.lines.map((l) => ({ ...l, product: props.products.find((p) => p.id === l.product.id) ?? l.product })) }; // prix du jour
+    t = { ...t, lines: t.lines.map((l) => { const cur = props.products.find((p) => p.id === l.product.id); return { ...l, product: cur ? (l.supp ? { ...cur, priceCents: cur.priceCents + l.supp } : cur) : l.product }; }) }; // prix du jour, supplément des options compris
     const tot = Math.max(0, t.lines.reduce((a, l) => a + Math.round(l.product.priceCents * l.quantity) - l.discountCents, 0) - t.globalDiscount);
     const lignes = t.lines.map((l) => `<tr><td>${esc(l.product.name)}<br><small>${l.quantity} × ${euros(l.product.priceCents)}${l.discountCents > 0 ? ` (remise −${euros(l.discountCents)})` : ""}</small></td><td class="d">${euros(Math.round(l.product.priceCents * l.quantity) - l.discountCents)}</td></tr>`).join("");
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:80mm auto;margin:0}body{margin:0;width:80mm;box-sizing:border-box;padding:4mm;font:9.4px/1.3 "Courier New",monospace}.c{text-align:center}.nv{border:3px solid #000;font-weight:800;font-size:17px;padding:4px;margin:0 0 4px}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:1px 0}td.d{text-align:right}hr{border:none;border-top:1px dashed #000}small{font-size:.9em}</style></head><body><div class="c nv">NON VALIDÉ</div><div class="c"><b>Bon provisoire : ceci n'est pas un ticket</b></div><hr>${esc(props.shopName ?? "")}<br>Édité le ${new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}<br>Ticket en attente de ${esc(t.at)}${t.extra.table ? `<br>Table ${esc(t.extra.table)}` : ""}${client ? `<br>Client : ${esc(client)}` : ""}<hr><table>${lignes}</table><hr><table><tr><td><b>TOTAL À PAYER</b></td><td class="d"><b>${euros(tot)}</b></td></tr></table><hr><div class="c">Aucun règlement enregistré.<br>Prix au jour de l'édition ; le ticket sera numéroté à l'encaissement.</div></body></html>`;
@@ -731,7 +734,8 @@ export default function Pos(props: {
     if (lines.length) park();
     // Prix relus à la reprise : ceux du jour (fiche article actuelle) remplacent ceux de la mise en attente.
     let modifies = 0;
-    const frais = t.lines.map((l) => { const cur = props.products.find((p) => p.id === l.product.id); if (cur && cur.priceCents !== l.product.priceCents) modifies++; return cur ? { ...l, product: cur } : l; });
+    // Le prix gardé comprend le supplément des options (l.supp) : on compare et on relit prix de base + supplément.
+    const frais = t.lines.map((l) => { const cur = props.products.find((p) => p.id === l.product.id); const supp = l.supp ?? 0; if (cur && cur.priceCents !== l.product.priceCents - supp) modifies++; return cur ? { ...l, product: supp ? { ...cur, priceCents: cur.priceCents + supp } : cur } : l; });
     if (modifies) setFlash(`Prix mis à jour à la reprise : ${modifies} article(s).`);
     setLines(frais); setGlobalDiscount(t.globalDiscount); setCustomerId(t.customerId); setExtra(t.extra);
     saveParked(parked.filter((_, j) => j !== i).concat(lines.length ? [] : []));
